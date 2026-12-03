@@ -1,7 +1,7 @@
 [package]
-name = "lifelog-journal"
+name = "waylog"
 version = "1.0.1"
-description = "A Tauri App"
+description = "Waylog - Local-First Lifelog & Markdown Journal"
 authors = ["you"]
 license = ""
 repository = ""

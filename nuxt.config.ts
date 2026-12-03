@@ -9,9 +9,9 @@ export default defineNuxtConfig({
   ],
   app: {
     head: {
-      title: 'Lifelog & Markdown Journal',
+      title: 'Waylog — Local-First Lifelog & Markdown Journal',
       meta: [
-        { name: 'description', content: 'Local-first lifelogging and markdown journal with timeline' }
+        { name: 'description', content: 'Local-first lifelogging, GPS route timeline, and markdown journal' }
       ],
       link: [
         { rel: 'icon', type: 'image/png', href: '/favicon.png' },

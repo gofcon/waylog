@@ -1,6 +1,7 @@
 import Database from 'better-sqlite3';
 import path from 'node:path';
 import fs from 'node:fs';
+import { randomBytes } from 'node:crypto';
 
 let dbInstance: Database.Database | null = null;
 
@@ -11,7 +12,9 @@ export function getDb(): Database.Database {
 
   let dataDir = path.resolve(process.cwd(), 'data');
   if (process.env.APPDATA && (process.cwd().includes('Program Files') || !fs.existsSync(dataDir))) {
-    dataDir = path.join(process.env.APPDATA, 'lifelog-journal', 'data');
+    const legacyDir = path.join(process.env.APPDATA, 'lifelog-journal', 'data');
+    const waylogDir = path.join(process.env.APPDATA, 'waylog', 'data');
+    dataDir = fs.existsSync(legacyDir) ? legacyDir : waylogDir;
   }
   if (!fs.existsSync(dataDir)) {
     fs.mkdirSync(dataDir, { recursive: true });
@@ -275,7 +278,7 @@ function initSchema(db: Database.Database) {
   insertSetting.run('chrome_path', defaultChromePath);
   insertSetting.run('chrome_enabled', 'true');
   insertSetting.run('timeline_enabled', 'true');
-  insertSetting.run('expense_webhook_token', 'local_lifelog_secret_token');
+  insertSetting.run('expense_webhook_token', randomBytes(24).toString('hex'));
 
   // 첫 실행 시 오늘 날짜의 샘플 데이터 생성 (체험용)
   seedSampleDataIfEmpty(db);

@@ -311,56 +311,28 @@
             </button>
           </div>
 
-          <!-- B: Google OAuth가 아직 미설정된 경우 (Gmail 주소로 즉시 로그인) -->
+          <!-- B: Google OAuth가 아직 미설정된 경우 -->
           <div v-else class="space-y-3.5">
-            <div class="p-3.5 rounded-2xl bg-indigo-50/60 dark:bg-indigo-950/30 border border-indigo-100 dark:border-indigo-900/50 text-xs text-indigo-700 dark:text-indigo-300">
-              <p class="font-bold mb-1 flex items-center gap-1.5 text-indigo-900 dark:text-indigo-200">
-                <UIcon name="i-lucide-sparkles" class="text-indigo-500 text-sm" />
-                <span>Google (Gmail) 계정으로 즉시 로그인</span>
+            <div class="p-3.5 rounded-2xl bg-amber-50/70 dark:bg-amber-950/30 border border-amber-200/80 dark:border-amber-900/50 text-xs text-amber-800 dark:text-amber-200">
+              <p class="font-bold mb-1 flex items-center gap-1.5">
+                <UIcon name="i-lucide-shield-alert" class="text-amber-500 text-sm" />
+                <span>Google OAuth가 아직 설정되지 않았습니다</span>
               </p>
-              <p class="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">
-                Google Cloud 설정 없이도 아래에 <strong>본인의 Gmail 주소</strong>를 입력하시면 즉시 가족 계정으로 로그인되어 스마트폰 위치 연동을 시작할 수 있습니다.
+              <p class="text-[11px] text-slate-600 dark:text-slate-400 leading-relaxed">
+                보안을 위해 비밀번호 없는 자동 로그인은 비활성화되었습니다. <code>.env</code>에 Google OAuth 키를 등록하거나, 우측 <strong>[이메일 로그인]</strong> 탭에서 개별 비밀번호로 계정을 생성해 주세요.
               </p>
             </div>
 
-            <div class="space-y-2.5">
-              <div>
-                <label class="block font-medium text-slate-600 dark:text-slate-300 mb-1 text-[11px]">이름 (가족 표출용)</label>
-                <input
-                  type="text"
-                  v-model="gmailName"
-                  placeholder="예: 아빠, 엄마, 홍길동"
-                  class="w-full bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 text-xs focus:outline-none focus:ring-1 focus:ring-primary-500"
-                />
-              </div>
-
-              <div>
-                <label class="block font-medium text-slate-600 dark:text-slate-300 mb-1 text-[11px]">Google (Gmail) 주소</label>
-                <input
-                  type="email"
-                  v-model="gmailEmail"
-                  placeholder="your-account@gmail.com"
-                  @keyup.enter="handleGmailDirectSignIn"
-                  class="w-full bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 text-xs focus:outline-none focus:ring-1 focus:ring-primary-500"
-                />
-              </div>
-
-              <button
-                type="button"
-                @click="handleGmailDirectSignIn"
-                :disabled="isGmailLoading"
-                class="w-full py-2.5 px-4 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-700 hover:to-violet-700 text-white font-semibold text-xs flex items-center justify-center gap-2 shadow-sm transition-all cursor-pointer"
-              >
-                <!-- Google 컬러 G 로고 SVG -->
-                <svg class="w-4 h-4 bg-white rounded-full p-0.5" viewBox="0 0 24 24">
-                  <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" />
-                  <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" />
-                  <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l2.85-2.22.81-.63z" />
-                  <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z" />
-                </svg>
-                <span>{{ isGmailLoading ? 'Google 계정 생성 및 로그인 중...' : 'Google 계정으로 바로 시작하기' }}</span>
-              </button>
-            </div>
+            <UButton
+              size="sm"
+              color="primary"
+              variant="soft"
+              icon="i-lucide-mail"
+              class="w-full justify-center"
+              @click="activeTab = 'email'"
+            >
+              이메일 & 비밀번호로 로그인 / 회원가입
+            </UButton>
 
             <!-- 공식 Google Cloud OAuth 가이드 (아코디언) -->
             <div class="pt-2 border-t border-slate-100 dark:border-slate-800 text-xs">
@@ -395,34 +367,15 @@
           </div>
         </div>
 
-        <!-- 탭 2: 이메일 / 테스트 빠른 로그인 -->
+        <!-- 탭 2: 이메일 로그인 / 회원가입 -->
         <div v-else class="space-y-3 pt-1 text-xs">
           <p class="text-[11px] text-slate-400">
-            개발 및 로컬 환경에서 가족 구성원별 기기 연동을 즉시 테스트할 수 있는 빠른 로그인입니다.
+            이메일과 8자리 이상의 비밀번호로 로컬 계정에 로그인하거나 새 계정을 생성합니다.
           </p>
 
-          <div class="grid grid-cols-2 gap-2 pt-1">
-            <button
-              type="button"
-              @click="quickLogin('아빠', 'dad@family.local')"
-              class="p-2.5 rounded-xl border border-indigo-200 dark:border-indigo-800/60 bg-indigo-50/50 dark:bg-indigo-950/20 text-indigo-700 dark:text-indigo-300 font-semibold text-center hover:scale-102 transition-transform"
-            >
-              👨 아빠로 로그인<br/>
-              <span class="text-[10px] font-normal text-indigo-500">dad@family.local</span>
-            </button>
-            <button
-              type="button"
-              @click="quickLogin('엄마', 'mom@family.local')"
-              class="p-2.5 rounded-xl border border-rose-200 dark:border-rose-800/60 bg-rose-50/50 dark:bg-rose-950/20 text-rose-700 dark:text-rose-300 font-semibold text-center hover:scale-102 transition-transform"
-            >
-              👩 엄마로 로그인<br/>
-              <span class="text-[10px] font-normal text-rose-500">mom@family.local</span>
-            </button>
-          </div>
-
-          <div class="pt-2 border-t border-slate-100 dark:border-slate-800 space-y-2">
+          <div class="pt-1 space-y-2">
             <div>
-              <label class="block font-medium text-slate-600 dark:text-slate-300 mb-1 text-[11px]">이름</label>
+              <label class="block font-medium text-slate-600 dark:text-slate-300 mb-1 text-[11px]">이름 (회원가입 시)</label>
               <input
                 type="text"
                 v-model="customName"
@@ -444,7 +397,8 @@
               <input
                 type="password"
                 v-model="customPassword"
-                placeholder="6자리 이상 비밀번호"
+                placeholder="8자리 이상 비밀번호"
+                @keyup.enter="handleEmailSignIn"
                 class="w-full bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-1.5 text-xs focus:outline-none focus:ring-1 focus:ring-primary-500"
               />
             </div>
@@ -540,56 +494,14 @@ const handleSelectOrg = async (orgId: string) => {
 };
 
 const isGoogleLoading = ref(false);
-const isGmailLoading = ref(false);
 const isEmailLoading = ref(false);
 const isSigningOut = ref(false);
 const authError = ref('');
 const showOAuthGuide = ref(false);
 
-const gmailName = ref('');
-const gmailEmail = ref('');
-
 const customName = ref('');
 const customEmail = ref('');
-const customPassword = ref('password123');
-
-// Gmail 계정 직접 즉시 로그인 (Google Cloud 설정 없이 원클릭 사용)
-const handleGmailDirectSignIn = async () => {
-  if (!gmailEmail.value.trim()) {
-    authError.value = 'Google (Gmail) 주소를 입력해주세요.';
-    return;
-  }
-  isGmailLoading.value = true;
-  authError.value = '';
-  try {
-    const email = gmailEmail.value.trim();
-    const name = gmailName.value.trim() || email.split('@')[0];
-    const password = 'family_lifelog_default_password_2026';
-
-    // 1. 먼저 기존 등록된 계정으로 로그인 시도
-    const res = await authClient.signIn.email({
-      email,
-      password
-    });
-    if (res?.error) {
-      // 2. 등록된 계정이 없다면 자동 회원가입 후 로그인
-      const signUpRes = await authClient.signUp.email({
-        name,
-        email,
-        password
-      });
-      if (signUpRes?.error) {
-        authError.value = signUpRes.error.message || '로그인 실패';
-        return;
-      }
-    }
-    isLoginModalOpen.value = false;
-  } catch (err: any) {
-    authError.value = err.message || '로그인 중 오류가 발생했습니다.';
-  } finally {
-    isGmailLoading.value = false;
-  }
-};
+const customPassword = ref('');
 
 // Google 소셜 로그인 실행
 const handleGoogleSignIn = async () => {
@@ -633,7 +545,7 @@ const handleSignOut = async () => {
 
 // 이메일 로그인
 const handleEmailSignIn = async () => {
-  if (!customEmail.value || !customPassword.value) {
+  if (!customEmail.value.trim() || !customPassword.value) {
     authError.value = '이메일과 비밀번호를 입력해주세요.';
     return;
   }
@@ -641,13 +553,13 @@ const handleEmailSignIn = async () => {
   authError.value = '';
   try {
     const res = await authClient.signIn.email({
-      email: customEmail.value,
+      email: customEmail.value.trim(),
       password: customPassword.value
     });
     if (res?.error) {
-      // 계정이 없으면 자동 회원가입 시도
-      await handleEmailSignUp();
+      authError.value = res.error.message || '이메일 또는 비밀번호가 올바르지 않습니다.';
     } else {
+      customPassword.value = '';
       isLoginModalOpen.value = false;
     }
   } catch (err: any) {
@@ -659,21 +571,26 @@ const handleEmailSignIn = async () => {
 
 // 이메일 회원가입
 const handleEmailSignUp = async () => {
-  if (!customEmail.value || !customPassword.value) {
+  if (!customEmail.value.trim() || !customPassword.value) {
     authError.value = '이메일과 비밀번호를 입력해주세요.';
+    return;
+  }
+  if (customPassword.value.length < 8) {
+    authError.value = '비밀번호는 최소 8자리 이상이어야 합니다.';
     return;
   }
   isEmailLoading.value = true;
   authError.value = '';
   try {
     const res = await authClient.signUp.email({
-      name: customName.value || customEmail.value.split('@')[0],
-      email: customEmail.value,
+      name: customName.value.trim() || customEmail.value.trim().split('@')[0],
+      email: customEmail.value.trim(),
       password: customPassword.value
     });
     if (res?.error) {
       authError.value = res.error.message || '회원가입 실패';
     } else {
+      customPassword.value = '';
       isLoginModalOpen.value = false;
     }
   } catch (err: any) {
@@ -681,14 +598,6 @@ const handleEmailSignUp = async () => {
   } finally {
     isEmailLoading.value = false;
   }
-};
-
-// 빠른 테스트 계정 로그인
-const quickLogin = async (name: string, email: string) => {
-  customName.value = name;
-  customEmail.value = email;
-  customPassword.value = 'password123';
-  await handleEmailSignIn();
 };
 
 // 외부 클릭 감지 시 드롭다운 닫기

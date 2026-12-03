@@ -1,4 +1,4 @@
-# 🪐 Lifelog & Markdown Journal (Nuxt 4 + Nuxt UI + SQLite)
+# 🧭 Waylog — Local-First Lifelog & Markdown Journal (Nuxt 4 + Nuxt UI + SQLite)
 
 로컬 우선(Local-First) 개인화 라이프로그 및 마크다운 일기 애플리케이션입니다.  
 방문 장소, 카드 결제(식사/지출), 웹 브라우징 기록을 시간대별 타임라인으로 모으고, 이를 참고하여 마크다운으로 하루의 일기를 작성 및 보관합니다.

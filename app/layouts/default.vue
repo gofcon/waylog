@@ -11,7 +11,7 @@
             </div>
             <div>
               <span class="font-bold text-lg tracking-tight bg-gradient-to-r from-indigo-600 to-violet-600 dark:from-indigo-400 dark:to-violet-400 bg-clip-text text-transparent">
-                Lifelog Journal
+                Waylog
               </span>
               <span class="ml-1.5 text-xs px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-500 border border-slate-200 dark:border-slate-700">
                 Local-First
@@ -113,7 +113,7 @@
 
     <!-- 푸터 -->
     <footer class="border-t border-slate-200 dark:border-slate-800/80 py-4 px-4 text-center text-xs text-slate-400">
-      <p>Local-First Lifelog & Markdown Journal | 로컬 SQLite에 안전하게 저장됩니다 (외부 전송 없음)</p>
+      <p>Waylog — Local-First Lifelog & Markdown Journal | 로컬 SQLite에 안전하게 저장됩니다 (외부 전송 없음)</p>
     </footer>
   </div>
 </template>

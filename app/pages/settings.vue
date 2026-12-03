@@ -693,7 +693,7 @@
             </p>
             <ul class="list-disc pl-4 space-y-1 text-[11px] text-slate-600 dark:text-slate-300 leading-relaxed">
               <li><strong>모드 (Mode)</strong>: HTTP 모드로 설정</li>
-              <li><strong>호스트 URL (Host URL)</strong>: <code class="px-1.5 py-0.5 rounded bg-white dark:bg-slate-900 font-mono text-primary-600 dark:text-primary-400 font-bold select-all">{{ (settings.relay_url || 'http://your-relay-server:8001').replace(/\/+$/, '') }}/api/owntracks?token={{ settings.relay_token || 'YOUR_AUTH_TOKEN' }}</code></li>
+              <li><strong>호스트 URL (Host URL)</strong>: <code class="px-1.5 py-0.5 rounded bg-white dark:bg-slate-900 font-mono text-primary-600 dark:text-primary-400 font-bold select-all">{{ (settings.relay_url || 'http://your-relay-server:8001').replace(/\/+$/, '') }}/api/owntracks?token=&lt;YOUR_AUTH_TOKEN&gt;</code></li>
               <li><strong>인증(Identification) 설정</strong>:
                 <ul class="list-circle pl-4 mt-0.5 space-y-0.5">
                   <li><strong>사용자 이름 (Username)</strong>: 위에서 등록한 가족 영문 이름(예: <code class="font-mono font-bold text-primary-500">dad</code>, <code class="font-mono font-bold text-primary-500">mom</code>)</li>
@@ -846,11 +846,19 @@
                 />
               </div>
               <div>
-                <label class="block font-semibold text-slate-600 dark:text-slate-300 mb-1">보안 인증 토큰 (AUTH_TOKEN)</label>
+                <div class="flex items-center justify-between mb-1">
+                  <label class="block font-semibold text-slate-600 dark:text-slate-300">보안 인증 토큰 (AUTH_TOKEN)</label>
+                  <span
+                    v-if="secretStatus.relay_token"
+                    class="text-[10px] px-1.5 py-0.5 rounded bg-emerald-50 dark:bg-emerald-950 text-emerald-600 dark:text-emerald-400 font-semibold"
+                  >
+                    {{ envStatus.relay_token ? '.env 설정됨' : '저장됨 (보호됨)' }}
+                  </span>
+                </div>
                 <input
                   type="password"
                   v-model="settings.relay_token"
-                  placeholder="중계 서버 인증 토큰 입력"
+                  :placeholder="secretStatus.relay_token ? '저장된 토큰 유지 (변경 시에만 새로 입력)' : '중계 서버 인증 토큰 입력'"
                   class="w-full bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 text-xs font-mono focus:outline-none focus:ring-1 focus:ring-primary-500"
                 />
               </div>
@@ -1915,29 +1923,53 @@ const settings = reactive({
   chrome_enabled: true,
   chrome_path: '',
   kakao_api_key: '',
-  expense_webhook_token: 'local_lifelog_secret_token',
+  expense_webhook_token: '',
   relay_url: '',
   relay_token: '',
   relay_last_synced_at: '',
   relay_last_sync_count: ''
 });
 
+const secretStatus = reactive({
+  kakao_api_key: false,
+  relay_token: false
+});
+
+const envStatus = reactive({
+  kakao_api_key: false,
+  relay_url: false,
+  relay_token: false
+});
+
 // 초기 설정 로드
-const { data: initialSettings } = await useFetch<{ settings: Record<string, string> }>('/api/settings');
+const { data: initialSettings } = await useFetch<{
+  settings: Record<string, string>;
+  secretStatus?: Record<string, boolean>;
+  envStatus?: Record<string, boolean>;
+}>('/api/settings');
 
 if (initialSettings.value?.settings) {
   const s = initialSettings.value.settings;
   settings.chrome_path = s.chrome_path || '';
   settings.chrome_enabled = s.chrome_enabled !== 'false';
-  settings.kakao_api_key = s.kakao_api_key || '';
-  settings.expense_webhook_token = s.expense_webhook_token || 'local_lifelog_secret_token';
+  settings.kakao_api_key = '';
+  settings.expense_webhook_token = s.expense_webhook_token || '';
   settings.relay_url = s.relay_url || '';
-  settings.relay_token = s.relay_token || '';
+  settings.relay_token = '';
   settings.relay_last_synced_at = s.relay_last_synced_at || '';
   settings.relay_last_sync_count = s.relay_last_sync_count || '';
   if (s.activity_color) {
     activityTheme.setColor(s.activity_color, false);
   }
+}
+if (initialSettings.value?.secretStatus) {
+  secretStatus.kakao_api_key = Boolean(initialSettings.value.secretStatus.kakao_api_key);
+  secretStatus.relay_token = Boolean(initialSettings.value.secretStatus.relay_token);
+}
+if (initialSettings.value?.envStatus) {
+  envStatus.kakao_api_key = Boolean(initialSettings.value.envStatus.kakao_api_key);
+  envStatus.relay_url = Boolean(initialSettings.value.envStatus.relay_url);
+  envStatus.relay_token = Boolean(initialSettings.value.envStatus.relay_token);
 }
 
 const webhookEndpointUrl = computed(() => {
@@ -1969,6 +2001,14 @@ const saveSettings = async () => {
         relay_token: settings.relay_token
       }
     });
+    if (settings.relay_token.trim()) {
+      secretStatus.relay_token = true;
+      settings.relay_token = '';
+    }
+    if (settings.kakao_api_key.trim()) {
+      secretStatus.kakao_api_key = true;
+      settings.kakao_api_key = '';
+    }
     alert('설정이 저장되었습니다.');
   } catch (err: any) {
     alert(`설정 저장 실패: ${err.message}`);

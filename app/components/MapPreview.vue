@@ -46,6 +46,16 @@ let leafletMap: LType.Map | null = null;
 let markersLayer: LType.LayerGroup | null = null;
 let polylineLayer: LType.Polyline | null = null;
 
+const escapeHtml = (str?: string | null): string => {
+  if (!str) return '';
+  return String(str)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#039;');
+};
+
 const locationPoints = computed(() => {
   return props.events
     .filter(e => typeof e.lat === 'number' && typeof e.lng === 'number' && !isNaN(e.lat) && !isNaN(e.lng))
@@ -110,22 +120,25 @@ const initOrUpdateMap = async () => {
     const color = colorInfo.color;
 
     const nodeNum = p.activity_node_number || (idx + 1);
+    const safeDescAttr = escapeHtml(colorInfo.desc);
     const customIcon = L.divIcon({
       className: 'custom-map-pin',
-      html: `<div style="background-color: ${color}; width: 20px; height: 20px; border-radius: 50%; border: 2.5px solid white; box-shadow: 0 2px 5px rgba(0,0,0,0.3); display: flex; align-items: center; justify-content: center; color: white; font-size: 10px; font-weight: bold;" title="#${nodeNum} ${colorInfo.desc}">${nodeNum}</div>`,
+      html: `<div style="background-color: ${color}; width: 20px; height: 20px; border-radius: 50%; border: 2.5px solid white; box-shadow: 0 2px 5px rgba(0,0,0,0.3); display: flex; align-items: center; justify-content: center; color: white; font-size: 10px; font-weight: bold;" title="#${nodeNum} ${safeDescAttr}">${nodeNum}</div>`,
       iconSize: [20, 20],
       iconAnchor: [10, 10]
     });
 
-    const time = p.timestamp.includes('T') ? p.timestamp.split('T')[1].substring(0, 5) : p.timestamp;
+    const time = escapeHtml(p.timestamp.includes('T') ? p.timestamp.split('T')[1].substring(0, 5) : p.timestamp);
+    const safeTitle = escapeHtml(p.custom_title || p.title);
+    const safeDescription = p.description ? escapeHtml(p.description) : '';
     const marker = L.marker(pos, { 
       icon: customIcon,
       draggable: true
     }).bindPopup(`
       <div style="font-family: sans-serif; font-size: 12px; line-height: 1.4;">
-        <strong>#${nodeNum}. ${p.title}</strong><br/>
+        <strong>#${nodeNum}. ${safeTitle}</strong><br/>
         <span style="color: #64748b;">${time}</span><br/>
-        ${p.description ? `<span style="font-size: 11px;">${p.description}</span><br/>` : ''}
+        ${safeDescription ? `<span style="font-size: 11px;">${safeDescription}</span><br/>` : ''}
         <span style="font-size: 10px; color: #6366f1; font-weight: 600;">✋ 드래그로 위치 변경</span>
       </div>
     `);

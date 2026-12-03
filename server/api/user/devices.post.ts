@@ -1,35 +1,24 @@
 import { randomUUID } from 'node:crypto';
 import { getDb } from '../../utils/db';
-import { auth } from '../../utils/auth';
+import { isOrgAdminOrOwner, requireAuthSession } from '../../utils/security';
 
 export default defineEventHandler(async (event) => {
+  const session = await requireAuthSession(event);
   const body = await readBody(event).catch(() => ({}));
   const db = getDb();
 
-  let session: any = null;
-  try {
-    session = await auth.api.getSession({ headers: event.headers });
-  } catch {
-    session = null;
-  }
+  const targetOrgId = body.organization_id !== undefined ? body.organization_id : (session?.session?.activeOrganizationId || null);
 
-  let targetUserId = session?.user?.id || body.user_id;
-
-  // 로그인되지 않았고 전달된 user_id도 없는 경우
-  if (!targetUserId) {
-    const existingUser = db.prepare('SELECT id FROM user LIMIT 1').get() as { id: string } | undefined;
-    if (existingUser) {
-      targetUserId = existingUser.id;
-    } else {
-      // 첫 사용자를 임시로 생성
-      const tempId = randomUUID();
-      const now = new Date().toISOString();
-      db.prepare(`
-        INSERT INTO user (id, name, email, emailVerified, createdAt, updatedAt)
-        VALUES (?, '가족 관리자', 'admin@lifelog.local', 1, ?, ?)
-      `).run(tempId, now, now);
-      targetUserId = tempId;
+  // 조직 관리자가 타 구성원 기기를 등록하는 경우가 아니면 항상 로그인 사용자 본인 ID로 강제
+  let targetUserId = session.user.id;
+  if (body.user_id && body.user_id !== session.user.id) {
+    if (!isOrgAdminOrOwner(session.user.id, targetOrgId)) {
+      throw createError({
+        statusCode: 403,
+        statusMessage: '다른 사용자의 기기를 등록하거나 수정할 권한이 없습니다.'
+      });
     }
+    targetUserId = body.user_id;
   }
 
   const deviceId = (body.device_id || '').trim();
@@ -46,7 +35,6 @@ export default defineEventHandler(async (event) => {
   }
 
   const id = body.id || randomUUID();
-  const targetOrgId = body.organization_id !== undefined ? body.organization_id : (session?.session?.activeOrganizationId || null);
 
   // 1. TID 중복 검사 (단, 본인 기기 수정은 허용)
   if (trackerId) {
@@ -97,9 +85,18 @@ export default defineEventHandler(async (event) => {
   }
 
   // 기존 등록 여부 확인
-  const existing = db.prepare('SELECT id FROM user_devices WHERE id = ?').get(id) as { id: string } | undefined;
+  const existing = db.prepare('SELECT id, user_id, organization_id FROM user_devices WHERE id = ?').get(id) as
+    | { id: string; user_id: string; organization_id: string | null }
+    | undefined;
 
   if (existing) {
+    const canEdit = existing.user_id === session.user.id || isOrgAdminOrOwner(session.user.id, existing.organization_id);
+    if (!canEdit) {
+      throw createError({
+        statusCode: 403,
+        statusMessage: '이 기기 정보를 수정할 권한이 없습니다.'
+      });
+    }
     db.prepare(`
       UPDATE user_devices
       SET user_id = ?, organization_id = ?, owntracks_username = ?, device_id = ?, tracker_id = ?, device_name = ?, color = ?, updated_at = CURRENT_TIMESTAMP

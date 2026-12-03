@@ -46,8 +46,9 @@ export async function reverseGeocode(
     `).get(cacheKey) as { title: string; address: string; source: string } | undefined;
 
     if (dbRow && dbRow.title) {
-      // 카카오 키가 있고 기존 캐시가 OSM 임시 변환인 경우, 고품질 카카오 정보로 업그레이드 시도
-      if (dbRow.source === 'kakao' || !effectiveKey || !effectiveKey.trim()) {
+      // 사용자가 임포트/수정한 장소(naver, google, csv, import, custom) 또는 카카오 캐시는 최우선 보존
+      const isUpgradableCache = dbRow.source === 'osm' || dbRow.source === 'fallback';
+      if (!isUpgradableCache || !effectiveKey || !effectiveKey.trim()) {
         memoryCache.set(cacheKey, dbRow);
         return { title: dbRow.title, address: dbRow.address, source: dbRow.source, fromCache: true };
       }
@@ -198,7 +199,7 @@ async function fetchOsmAddress(lat: number, lng: number) {
   const url = `https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}&accept-language=ko`;
   const res = await $fetch<any>(url, {
     headers: {
-      'User-Agent': 'LifelogJournalApp/1.0'
+      'User-Agent': 'WaylogApp/1.0'
     }
   });
 

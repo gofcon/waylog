@@ -1,4 +1,5 @@
 import { getDb } from '../../utils/db';
+import { validateExternalMapUrl } from '../../utils/security';
 
 interface ImportedPlace {
   title: string;
@@ -78,28 +79,27 @@ export default defineEventHandler(async (event) => {
     }
   }
 
-  // 2. URL 파싱 (네이버 지도 & 구글 지도)
+  // 2. URL 파싱 (네이버 지도 & 구글 지도 - SSRF 방지 도메인 화이트리스트 적용)
   if (rawUrl) {
     try {
-      let targetUrl = rawUrl;
+      let validatedUrl = validateExternalMapUrl(rawUrl);
+      let targetUrl = validatedUrl.toString();
 
-      // HTTP(S) 스킴 보정
-      if (!targetUrl.startsWith('http://') && !targetUrl.startsWith('https://')) {
-        targetUrl = 'https://' + targetUrl;
-      }
-
-      // 단축 URL 리다이렉트 추적 (naver.me 또는 maps.app.goo.gl 등)
-      if (targetUrl.includes('naver.me') || targetUrl.includes('goo.gl')) {
+      // 단축 URL 리다이렉트 추적 (naver.me 또는 goo.gl 등, 리다이렉트 대상도 재검증)
+      if (validatedUrl.hostname === 'naver.me' || validatedUrl.hostname.endsWith('goo.gl')) {
         try {
           const redirectRes = await fetch(targetUrl, {
             redirect: 'manual',
+            signal: AbortSignal.timeout(8000),
             headers: {
               'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0.0.0 Safari/537.36'
             }
           });
           const loc = redirectRes.headers.get('location');
           if (loc) {
-            targetUrl = loc.startsWith('/') ? new URL(loc, targetUrl).toString() : loc;
+            const resolved = loc.startsWith('/') ? new URL(loc, targetUrl).toString() : loc;
+            validatedUrl = validateExternalMapUrl(resolved);
+            targetUrl = validatedUrl.toString();
           }
         } catch {
           // 리다이렉트 추적 실패 시 원본 URL 유지
@@ -107,7 +107,7 @@ export default defineEventHandler(async (event) => {
       }
 
       // A. 네이버 지도 (Naver Map)
-      if (targetUrl.includes('naver.com') || targetUrl.includes('naver.me')) {
+      if (validatedUrl.hostname.endsWith('naver.com') || validatedUrl.hostname === 'naver.me') {
         // A-1. 네이버 지도 공유 폴더 (MY플레이스 저장 목록)
         const folderMatch = targetUrl.match(/sharedPlace\/folder\/([a-zA-Z0-9_-]+)/) || targetUrl.match(/shares\/([a-zA-Z0-9_-]+)/);
         if (folderMatch) {
@@ -179,18 +179,28 @@ export default defineEventHandler(async (event) => {
       }
 
       // B. 구글 지도 (Google Maps)
-      else if (targetUrl.includes('google.com/maps') || targetUrl.includes('goo.gl')) {
-        // 단축 URL 2차 팔로우 (최종 목적지 확인)
+      else if (validatedUrl.hostname.endsWith('google.com') || validatedUrl.hostname.endsWith('goo.gl')) {
+        // 단축 URL 2차 팔로우 (최종 목적지 확인 - 리다이렉트 도메인 재검증)
         let finalGoogleUrl = targetUrl;
         if (!finalGoogleUrl.includes('@')) {
           try {
-            const gRes = await fetch(finalGoogleUrl, {
-              headers: {
-                'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0.0.0 Safari/537.36',
-                'Accept-Language': 'ko-KR,ko;q=0.9'
-              }
-            });
-            finalGoogleUrl = gRes.url;
+            let current = validateExternalMapUrl(finalGoogleUrl).toString();
+            for (let hop = 0; hop < 3; hop++) {
+              const gRes = await fetch(current, {
+                redirect: 'manual',
+                signal: AbortSignal.timeout(8000),
+                headers: {
+                  'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0.0.0 Safari/537.36',
+                  'Accept-Language': 'ko-KR,ko;q=0.9'
+                }
+              });
+              const loc = gRes.headers.get('location');
+              if (!loc) break;
+              const nextUrl = loc.startsWith('/') ? new URL(loc, current).toString() : loc;
+              current = validateExternalMapUrl(nextUrl).toString();
+              if (current.includes('@')) break;
+            }
+            finalGoogleUrl = current;
           } catch {}
         }
 

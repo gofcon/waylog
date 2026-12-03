@@ -1,11 +1,12 @@
 import { getDb } from '../../utils/db';
+import { normalizeRelayUrl, SECRET_MASK_PLACEHOLDER } from '../../utils/security';
 
 export default defineEventHandler(async (event) => {
   const body = (await readBody(event).catch(() => ({}))) || {};
   const db = getDb();
 
   let relayUrl = body.url;
-  let relayToken = body.token;
+  let relayToken = body.token && body.token !== SECRET_MASK_PLACEHOLDER ? String(body.token).trim() : '';
 
   if (!relayUrl) {
     const row = db.prepare("SELECT value FROM settings WHERE key = 'relay_url'").get() as { value?: string } | undefined;
@@ -24,7 +25,7 @@ export default defineEventHandler(async (event) => {
     };
   }
 
-  relayUrl = relayUrl.replace(/\/+$/, '');
+  relayUrl = normalizeRelayUrl(relayUrl);
 
   try {
     const healthUrl = `${relayUrl}/health`;

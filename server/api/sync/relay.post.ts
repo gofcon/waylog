@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { getDb } from '../../utils/db';
 import { reverseGeocode } from '../../utils/geocoding';
 import { auth } from '../../utils/auth';
+import { normalizeRelayUrl, SECRET_MASK_PLACEHOLDER } from '../../utils/security';
 
 interface RawLocationPoint {
   id: number;
@@ -81,8 +82,10 @@ export default defineEventHandler(async (event) => {
   const settingsMap: Record<string, string> = {};
   for (const r of rows) settingsMap[r.key] = r.value;
 
-  const relayUrl = (body.url || settingsMap.relay_url || process.env.RELAY_URL || '').replace(/\/+$/, '');
-  const relayToken = body.token || settingsMap.relay_token || process.env.RELAY_TOKEN || '';
+  const rawRelayUrl = body.url || settingsMap.relay_url || process.env.RELAY_URL || '';
+  const relayUrl = rawRelayUrl ? normalizeRelayUrl(rawRelayUrl) : '';
+  const rawBodyToken = body.token && body.token !== SECRET_MASK_PLACEHOLDER ? String(body.token).trim() : '';
+  const relayToken = rawBodyToken || settingsMap.relay_token || process.env.RELAY_TOKEN || '';
 
   if (!relayUrl) {
     throw createError({
