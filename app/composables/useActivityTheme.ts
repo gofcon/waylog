@@ -1,0 +1,60 @@
+export interface ActivityColorOption {
+  id: string;
+  name: string;
+  color: string;
+  badgeBg: string;
+  badgeBorder: string;
+}
+
+export const ACTIVITY_COLOR_PRESETS: ActivityColorOption[] = [
+  { id: 'orange', name: '오렌지 (Orange)', color: '#c2410c', badgeBg: 'bg-orange-700', badgeBorder: 'border-orange-700' },
+  { id: 'emerald', name: '초록 (Emerald)', color: '#059669', badgeBg: 'bg-emerald-600', badgeBorder: 'border-emerald-600' },
+  { id: 'sky', name: '스카이블루 (Sky Blue)', color: '#0284c7', badgeBg: 'bg-sky-600', badgeBorder: 'border-sky-600' },
+  { id: 'violet', name: '바이올렛 (Violet)', color: '#7c3aed', badgeBg: 'bg-violet-600', badgeBorder: 'border-violet-600' },
+  { id: 'rose', name: '로즈 (Rose)', color: '#e11d48', badgeBg: 'bg-rose-600', badgeBorder: 'border-rose-600' },
+  { id: 'amber', name: '앰버 (Amber)', color: '#b45309', badgeBg: 'bg-amber-700', badgeBorder: 'border-amber-700' }
+];
+
+export function useActivityTheme() {
+  const selectedColorId = useState<string>('activity_color_id', () => 'orange');
+
+  // 클라이언트 로컬스토리지에서 이전 설정 복구
+  if (import.meta.client) {
+    try {
+      const saved = localStorage.getItem('activity_color_id');
+      if (saved && ACTIVITY_COLOR_PRESETS.some(p => p.id === saved)) {
+        selectedColorId.value = saved;
+      }
+    } catch {}
+  }
+
+  const currentColor = computed(() => {
+    return ACTIVITY_COLOR_PRESETS.find(p => p.id === selectedColorId.value) || ACTIVITY_COLOR_PRESETS[0];
+  });
+
+  const setColor = async (id: string, saveToDb = true) => {
+    if (!ACTIVITY_COLOR_PRESETS.some(p => p.id === id)) return;
+    selectedColorId.value = id;
+    if (import.meta.client) {
+      try {
+        localStorage.setItem('activity_color_id', id);
+      } catch {}
+    }
+
+    if (saveToDb) {
+      try {
+        await $fetch('/api/settings', {
+          method: 'POST',
+          body: { activity_color: id }
+        });
+      } catch {}
+    }
+  };
+
+  return {
+    selectedColorId,
+    currentColor,
+    setColor,
+    presets: ACTIVITY_COLOR_PRESETS
+  };
+}

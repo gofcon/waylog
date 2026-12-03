@@ -1,0 +1,180 @@
+<template>
+  <div v-if="isOpen" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl w-full max-w-md shadow-xl overflow-hidden animate-in fade-in zoom-in-95 duration-150">
+      <div class="px-5 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+        <h3 class="font-bold text-base flex items-center gap-2">
+          <UIcon name="i-lucide-plus-circle" class="text-primary-500" />
+          타임라인 이벤트 추가
+        </h3>
+        <button @click="close" class="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200">
+          <UIcon name="i-lucide-x" class="text-lg" />
+        </button>
+      </div>
+
+      <form @submit.prevent="submit" class="p-5 space-y-4 text-sm">
+        <!-- 카테고리 선택 -->
+        <div>
+          <label class="block text-xs font-semibold text-slate-500 uppercase mb-1">카테고리</label>
+          <div class="grid grid-cols-4 gap-2">
+            <button
+              v-for="cat in categories"
+              :key="cat.id"
+              type="button"
+              @click="form.category = cat.id"
+              :class="[
+                'flex flex-col items-center justify-center p-2 rounded-xl border text-xs font-medium transition-all',
+                form.category === cat.id
+                  ? 'border-primary-500 bg-primary-50 dark:bg-primary-950/50 text-primary-600 dark:text-primary-400 font-bold'
+                  : 'border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/50 text-slate-600 dark:text-slate-300 hover:border-slate-300'
+              ]"
+            >
+              <UIcon :name="cat.icon" class="text-base mb-1" />
+              {{ cat.label }}
+            </button>
+          </div>
+        </div>
+
+        <!-- 시간 -->
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-500 uppercase mb-1">시간</label>
+            <input
+              type="time"
+              v-model="form.time"
+              required
+              class="w-full bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-primary-500 focus:outline-none"
+            />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-500 uppercase mb-1">출처</label>
+            <select
+              v-model="form.source"
+              class="w-full bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-primary-500 focus:outline-none"
+            >
+              <option value="manual">수동 입력</option>
+              <option value="card">카드 결제</option>
+              <option value="timeline">위치/지도</option>
+              <option value="chrome">웹 기록</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- 제목 / 장소 / 상품명 -->
+        <div>
+          <label class="block text-xs font-semibold text-slate-500 uppercase mb-1">
+            {{ form.category === 'location' ? '방문 장소명' : (form.category === 'expense' || form.category === 'meal' ? '결제처 / 품목' : '내용 제목') }}
+          </label>
+          <input
+            type="text"
+            v-model="form.title"
+            required
+            :placeholder="form.category === 'location' ? '예: 스타벅스 강남역점' : '예: 점심 식사, 책 구매'"
+            class="w-full bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-primary-500 focus:outline-none"
+          />
+        </div>
+
+        <!-- 금액 (지출/식사일 때 표시) -->
+        <div v-if="form.category === 'expense' || form.category === 'meal'">
+          <label class="block text-xs font-semibold text-slate-500 uppercase mb-1">금액 (원)</label>
+          <input
+            type="number"
+            v-model.number="form.amount"
+            placeholder="예: 15000"
+            class="w-full bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-primary-500 focus:outline-none"
+          />
+        </div>
+
+        <!-- 상세 메모 / 설명 -->
+        <div>
+          <label class="block text-xs font-semibold text-slate-500 uppercase mb-1">메모 (선택사항)</label>
+          <textarea
+            v-model="form.description"
+            rows="2"
+            placeholder="상세 설명이나 느낌을 적어보세요."
+            class="w-full bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-primary-500 focus:outline-none resize-none"
+          ></textarea>
+        </div>
+
+        <!-- 버튼 -->
+        <div class="flex items-center justify-end gap-2 pt-2 border-t border-slate-200 dark:border-slate-800">
+          <UButton type="button" color="neutral" variant="ghost" @click="close">취소</UButton>
+          <UButton type="submit" color="primary" :loading="isSubmitting">추가하기</UButton>
+        </div>
+      </form>
+    </div>
+  </div>
+</template>
+
+<script setup lang="ts">
+const props = defineProps<{
+  isOpen: boolean;
+  currentDate: string;
+}>();
+
+const emit = defineEmits<{
+  (e: 'close'): void;
+  (e: 'added'): void;
+}>();
+
+const isSubmitting = ref(false);
+
+const categories = [
+  { id: 'location', label: '장소', icon: 'i-lucide-map-pin' },
+  { id: 'expense', label: '지출', icon: 'i-lucide-credit-card' },
+  { id: 'meal', label: '식사', icon: 'i-lucide-utensils' },
+  { id: 'browse', label: '웹/작업', icon: 'i-lucide-globe' }
+];
+
+const form = reactive({
+  category: 'location',
+  source: 'manual',
+  time: '12:00',
+  title: '',
+  amount: null as number | null,
+  description: ''
+});
+
+watch(() => props.isOpen, (open) => {
+  if (open) {
+    const now = new Date();
+    const hours = String(now.getHours()).padStart(2, '0');
+    const minutes = String(now.getMinutes()).padStart(2, '0');
+    form.time = `${hours}:${minutes}`;
+    form.title = '';
+    form.amount = null;
+    form.description = '';
+  }
+});
+
+const close = () => {
+  emit('close');
+};
+
+const submit = async () => {
+  if (!form.title) return;
+  isSubmitting.value = true;
+
+  try {
+    const timestamp = `${props.currentDate}T${form.time}:00`;
+    await $fetch('/api/events', {
+      method: 'POST',
+      body: {
+        journal_date: props.currentDate,
+        timestamp,
+        source: form.source,
+        category: form.category,
+        title: form.title,
+        amount: form.amount,
+        description: form.description
+      }
+    });
+
+    emit('added');
+    close();
+  } catch (err: any) {
+    alert(`이벤트 추가 실패: ${err.message}`);
+  } finally {
+    isSubmitting.value = false;
+  }
+};
+</script>

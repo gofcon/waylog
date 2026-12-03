@@ -1,0 +1,249 @@
+<template>
+  <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 sm:p-5 shadow-sm flex flex-col h-full">
+    <!-- 헤더 -->
+    <div class="flex items-center justify-between gap-2 pb-3 mb-3 border-b border-slate-100 dark:border-slate-800">
+      <div class="flex items-center gap-2">
+        <div class="w-7 h-7 rounded-lg bg-indigo-50 dark:bg-indigo-950/70 text-indigo-600 dark:text-indigo-400 flex items-center justify-center">
+          <UIcon name="i-lucide-clock" class="text-base" />
+        </div>
+        <div>
+          <h2 class="font-bold text-sm sm:text-base">오늘의 타임라인</h2>
+          <p class="text-xs text-slate-400">시간순 행동 및 결제 기록</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-1.5">
+        <!-- 이벤트 추가 버튼 -->
+        <UButton
+          size="xs"
+          color="primary"
+          icon="i-lucide-plus"
+          @click="$emit('openAddModal')"
+        >
+          추가
+        </UButton>
+      </div>
+    </div>
+
+    <!-- 타임라인 컨텐츠 목록 -->
+    <div class="flex-1 overflow-y-auto pr-1 space-y-3 custom-scrollbar min-h-[300px] max-h-[650px]">
+      <div v-if="events.length === 0" class="flex flex-col items-center justify-center py-12 text-center text-slate-400">
+        <UIcon name="i-lucide-calendar-x" class="text-3xl mb-2 text-slate-300 dark:text-slate-600" />
+        <p class="text-sm font-medium">기록된 이벤트가 없습니다.</p>
+        <p class="text-xs mt-1 text-slate-500 max-w-[200px]">우측 상단 [+ 추가] 버튼으로 이벤트를 등록해보세요.</p>
+      </div>
+
+      <div v-else class="relative pl-6 space-y-4 before:absolute before:left-[11px] before:top-2 before:bottom-2 before:w-0.5 before:bg-slate-200 dark:before:bg-slate-800">
+        <div
+          v-for="(ev, idx) in events"
+          :key="ev.id"
+          class="relative group"
+        >
+          <!-- 타임라인 노드 점 & 노드 번호 (아이콘 대신 노드 번호 표시) -->
+          <div
+            v-if="ev.activity_node_number"
+            class="absolute -left-6 top-1 w-6 h-6 rounded-full flex items-center justify-center text-[9px] font-mono font-bold text-white shadow-sm ring-4 ring-white dark:ring-slate-900"
+            :style="{ backgroundColor: getNodeColor(ev).color }"
+            :title="`활동 노드 #${ev.activity_node_number} (${getNodeColor(ev).desc})`"
+          >
+            {{ ev.activity_node_number }}
+          </div>
+          <div
+            v-else
+            :class="[
+              'absolute -left-6 top-1 w-6 h-6 rounded-full flex items-center justify-center text-xs shadow-sm ring-4 ring-white dark:ring-slate-900',
+              getCategoryBadgeStyle(ev.category)
+            ]"
+            :title="getCategoryLabel(ev.category)"
+          >
+            <UIcon :name="getCategoryIcon(ev.category)" class="text-xs" />
+          </div>
+
+          <!-- 이벤트 본문 카드 -->
+          <div class="bg-slate-50 dark:bg-slate-800/40 hover:bg-slate-100/80 dark:hover:bg-slate-800/70 border border-slate-200/80 dark:border-slate-800 rounded-xl p-3 transition-colors">
+            <div class="flex items-start justify-between gap-2">
+              <div class="flex-1 min-w-0">
+                <div class="flex items-center gap-1.5 flex-wrap">
+                  <!-- activity에서 부여된 노드 번호 및 시간/상태 배지 (#1 · 22분 등) -->
+                  <span
+                    v-if="ev.activity_node_number"
+                    class="text-[10px] font-extrabold px-1.5 py-0.2 rounded border inline-flex items-center gap-1"
+                    :style="{
+                      color: getNodeColor(ev).color,
+                      borderColor: getNodeColor(ev).color + '40',
+                      backgroundColor: getNodeColor(ev).color + '15'
+                    }"
+                    :title="`활동 내역 #${ev.activity_node_number}번 노드 (${getNodeColor(ev).desc})`"
+                  >
+                    <UIcon v-if="getNodeColor(ev).icon" :name="getNodeColor(ev).icon!" class="text-[11px]" />
+                    #{{ ev.activity_node_number }} · {{ getNodeColor(ev).badgeText }}
+                  </span>
+
+                  <span class="text-xs font-mono font-semibold text-slate-500 dark:text-slate-400">
+                    {{ formatTime(ev.timestamp) }}
+                  </span>
+                  <span
+                    :class="[
+                      'text-[10px] font-medium px-1.5 py-0.2 rounded border',
+                      getCategoryTagStyle(ev.category)
+                    ]"
+                  >
+                    {{ getCategoryLabel(ev.category) }}
+                  </span>
+                  <span
+                    v-if="ev.device_name || ev.user_name"
+                    class="text-[10px] font-medium px-1.5 py-0.2 rounded border inline-flex items-center gap-1 opacity-90"
+                    :style="{
+                      borderColor: (ev.device_color || '#6366f1') + '50',
+                      color: ev.device_color || '#6366f1',
+                      backgroundColor: (ev.device_color || '#6366f1') + '15'
+                    }"
+                    :title="ev.user_name ? `${ev.user_name} (${ev.device_name || '기기'})` : ev.device_name"
+                  >
+                    <UIcon name="i-lucide-smartphone" class="text-[10px]" />
+                    <span>{{ ev.device_name || ev.user_name }}</span>
+                  </span>
+                  <span v-if="ev.amount" class="text-xs font-bold text-amber-600 dark:text-amber-400 ml-auto sm:ml-0">
+                    {{ ev.amount.toLocaleString() }}원
+                  </span>
+                </div>
+
+                <p class="text-sm font-semibold text-slate-800 dark:text-slate-100 mt-1 truncate">
+                  {{ ev.custom_title || ev.title }}
+                </p>
+
+                <p v-if="ev.description" class="text-xs text-slate-500 dark:text-slate-400 mt-0.5 break-words line-clamp-2">
+                  {{ ev.description }}
+                </p>
+              </div>
+
+              <!-- 카드 우측 액션 버튼들 (수정 / 삭제) -->
+              <div class="flex items-center gap-0.5 opacity-0 group-hover:opacity-100 transition-opacity">
+                <button
+                  @click="openEditModal(ev)"
+                  class="text-slate-400 hover:text-primary-500 p-1 rounded hover:bg-primary-50 dark:hover:bg-primary-950/50 transition-colors"
+                  title="이벤트 수정"
+                >
+                  <UIcon name="i-lucide-pencil" class="text-xs" />
+                </button>
+
+                <button
+                  @click="deleteEvent(ev.id)"
+                  class="text-slate-400 hover:text-rose-500 p-1 rounded hover:bg-rose-50 dark:hover:bg-rose-950/50 transition-colors"
+                  title="이벤트 삭제"
+                >
+                  <UIcon name="i-lucide-trash-2" class="text-xs" />
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 이벤트 편집 모달 -->
+    <EditEventModal
+      :is-open="isEditModalOpen"
+      :event-data="editingEvent"
+      @close="isEditModalOpen = false"
+      @updated="$emit('refresh')"
+    />
+  </div>
+</template>
+
+<script setup lang="ts">
+import dayjs from 'dayjs';
+import { getNodeColorInfo } from '~/utils/nodeColor';
+
+const props = defineProps<{
+  events: any[];
+  currentDate: string;
+}>();
+
+const { currentColor } = useActivityTheme();
+
+const getNodeColor = (ev: any) => {
+  return getNodeColorInfo(
+    ev.is_start,
+    ev.is_end,
+    ev.duration_minutes,
+    ev.is_activity,
+    ev.activity_type,
+    ev.distance_meters,
+    currentColor.value
+  );
+};
+
+const emit = defineEmits<{
+  (e: 'refresh'): void;
+  (e: 'openAddModal'): void;
+}>();
+
+const isEditModalOpen = ref(false);
+const editingEvent = ref<any | null>(null);
+
+const openEditModal = (ev: any) => {
+  editingEvent.value = { ...ev, journal_date: props.currentDate };
+  isEditModalOpen.value = true;
+};
+
+const formatTime = (ts: string) => {
+  if (!ts) return '';
+  if (ts.includes('T')) {
+    return ts.split('T')[1].substring(0, 5);
+  }
+  return dayjs(ts).format('HH:mm');
+};
+
+const getCategoryIcon = (category: string) => {
+  switch (category) {
+    case 'location': return 'i-lucide-map-pin';
+    case 'expense': return 'i-lucide-credit-card';
+    case 'meal': return 'i-lucide-utensils';
+    case 'browse': return 'i-lucide-globe';
+    case 'media': return 'i-lucide-music';
+    default: return 'i-lucide-check-circle';
+  }
+};
+
+const getCategoryBadgeStyle = (category: string) => {
+  switch (category) {
+    case 'location': return 'bg-emerald-500 text-white';
+    case 'expense': return 'bg-amber-500 text-white';
+    case 'meal': return 'bg-rose-500 text-white';
+    case 'browse': return 'bg-blue-500 text-white';
+    default: return 'bg-indigo-500 text-white';
+  }
+};
+
+const getCategoryTagStyle = (category: string) => {
+  switch (category) {
+    case 'location': return 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 dark:text-emerald-400 border-emerald-200 dark:border-emerald-800';
+    case 'expense': return 'bg-amber-50 dark:bg-amber-950/40 text-amber-600 dark:text-amber-400 border-amber-200 dark:border-amber-800';
+    case 'meal': return 'bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400 border-rose-200 dark:border-rose-800';
+    case 'browse': return 'bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400 border-blue-200 dark:border-blue-800';
+    default: return 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700';
+  }
+};
+
+const getCategoryLabel = (category: string) => {
+  switch (category) {
+    case 'location': return '장소';
+    case 'expense': return '지출';
+    case 'meal': return '식사';
+    case 'browse': return '웹';
+    case 'media': return '미디어';
+    default: return '기타';
+  }
+};
+
+const deleteEvent = async (id: string) => {
+  if (!confirm('이 타임라인 이벤트를 삭제하시겠습니까?')) return;
+  try {
+    await $fetch(`/api/events/${id}`, { method: 'DELETE' });
+    emit('refresh');
+  } catch (err: any) {
+    alert(`삭제 실패: ${err.message}`);
+  }
+};
+</script>

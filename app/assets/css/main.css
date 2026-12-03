@@ -1,0 +1,218 @@
+@import "tailwindcss";
+@import "@nuxt/ui";
+
+/* Custom Scrollbar */
+.custom-scrollbar::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+.custom-scrollbar::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.custom-scrollbar::-webkit-scrollbar-thumb {
+  background-color: rgba(156, 163, 175, 0.4);
+  border-radius: 9999px;
+}
+
+.custom-scrollbar::-webkit-scrollbar-thumb:hover {
+  background-color: rgba(156, 163, 175, 0.7);
+}
+
+/* Leaflet Custom Pin styling */
+.custom-map-pin {
+  background: transparent !important;
+  border: none !important;
+}
+
+/* UI 전반 버튼 및 링크 hover 시 cursor: pointer 적용 */
+button,
+a,
+[role="button"],
+input[type="button"],
+input[type="submit"],
+input[type="reset"],
+input[type="checkbox"],
+input[type="radio"],
+select,
+label[for],
+.cursor-pointer {
+  cursor: pointer !important;
+}
+
+button:disabled,
+[role="button"]:disabled,
+input:disabled,
+select:disabled,
+.disabled,
+button[disabled] {
+  cursor: not-allowed !important;
+}
+
+/* Tech Doc Markdown Typography Styling */
+.doc-markdown h1 {
+  font-size: 1.65rem;
+  font-weight: 800;
+  letter-spacing: -0.025em;
+  margin-top: 1.5rem;
+  margin-bottom: 1rem;
+  color: #0f172a;
+}
+:is(.dark .doc-markdown h1) {
+  color: #f1f5f9;
+}
+
+.doc-markdown h2 {
+  font-size: 1.25rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  margin-top: 2rem;
+  margin-bottom: 0.75rem;
+  padding-bottom: 0.5rem;
+  border-bottom: 1px solid rgba(226, 232, 240, 0.8);
+  color: #0f172a;
+  scroll-margin-top: 6rem;
+}
+:is(.dark .doc-markdown h2) {
+  border-bottom-color: rgba(51, 65, 85, 0.6);
+  color: #f1f5f9;
+}
+
+.doc-markdown h3 {
+  font-size: 1.05rem;
+  font-weight: 700;
+  margin-top: 1.5rem;
+  margin-bottom: 0.5rem;
+  color: #1e293b;
+  scroll-margin-top: 6rem;
+}
+:is(.dark .doc-markdown h3) {
+  color: #e2e8f0;
+}
+
+.doc-markdown p {
+  font-size: 0.925rem;
+  line-height: 1.75;
+  margin-bottom: 1rem;
+  color: #334155;
+}
+:is(.dark .doc-markdown p) {
+  color: #cbd5e1;
+}
+
+.doc-markdown ul {
+  list-style-type: disc;
+  margin-top: 0.5rem;
+  margin-bottom: 1rem;
+  padding-left: 1.5rem;
+  font-size: 0.925rem;
+  line-height: 1.7;
+  color: #334155;
+}
+:is(.dark .doc-markdown ul) {
+  color: #cbd5e1;
+}
+
+.doc-markdown ol {
+  list-style-type: decimal;
+  margin-top: 0.5rem;
+  margin-bottom: 1rem;
+  padding-left: 1.5rem;
+  font-size: 0.925rem;
+  line-height: 1.7;
+  color: #334155;
+}
+:is(.dark .doc-markdown ol) {
+  color: #cbd5e1;
+}
+
+.doc-markdown li {
+  margin-bottom: 0.35rem;
+}
+
+.doc-markdown code:not(pre code) {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 0.825rem;
+  padding: 0.15rem 0.4rem;
+  border-radius: 0.375rem;
+  background-color: rgba(241, 245, 249, 0.9);
+  color: #4f46e5;
+  border: 1px solid rgba(226, 232, 240, 0.9);
+}
+:is(.dark .doc-markdown code:not(pre code)) {
+  background-color: rgba(30, 41, 59, 0.6);
+  color: #818cf8;
+  border-color: rgba(51, 65, 85, 0.8);
+}
+
+.doc-markdown pre {
+  margin-top: 1rem;
+  margin-bottom: 1.25rem;
+  padding: 1rem 1.25rem;
+  border-radius: 1rem;
+  background-color: #0f172a;
+  color: #f8fafc;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 0.825rem;
+  overflow-x: auto;
+  border: 1px solid rgba(51, 65, 85, 0.5);
+  line-height: 1.6;
+}
+:is(.dark .doc-markdown pre) {
+  background-color: #020617;
+  border-color: rgba(30, 41, 59, 0.8);
+}
+
+.doc-markdown table {
+  width: 100%;
+  margin-top: 1rem;
+  margin-bottom: 1.5rem;
+  font-size: 0.825rem;
+  border-collapse: collapse;
+  border-radius: 0.75rem;
+  overflow: hidden;
+  border: 1px solid rgba(226, 232, 240, 0.9);
+}
+:is(.dark .doc-markdown table) {
+  border-color: rgba(51, 65, 85, 0.7);
+}
+
+.doc-markdown th {
+  background-color: rgba(248, 250, 252, 0.9);
+  font-weight: 700;
+  padding: 0.65rem 0.85rem;
+  text-align: left;
+  border-bottom: 1px solid rgba(226, 232, 240, 0.9);
+  color: #1e293b;
+}
+:is(.dark .doc-markdown th) {
+  background-color: rgba(15, 23, 42, 0.8);
+  border-bottom-color: rgba(51, 65, 85, 0.7);
+  color: #f1f5f9;
+}
+
+.doc-markdown td {
+  padding: 0.65rem 0.85rem;
+  border-bottom: 1px solid rgba(241, 245, 249, 0.9);
+  color: #334155;
+}
+:is(.dark .doc-markdown td) {
+  border-bottom-color: rgba(51, 65, 85, 0.5);
+  color: #cbd5e1;
+}
+
+.doc-markdown blockquote {
+  border-left: 4px solid #6366f1;
+  padding: 0.5rem 1rem;
+  margin: 1rem 0;
+  font-style: italic;
+  background-color: rgba(248, 250, 252, 0.7);
+  border-radius: 0 0.5rem 0.5rem 0;
+  color: #475569;
+}
+:is(.dark .doc-markdown blockquote) {
+  background-color: rgba(15, 23, 42, 0.5);
+  color: #94a3b8;
+}
+

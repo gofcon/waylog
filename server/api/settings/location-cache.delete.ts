@@ -1,0 +1,36 @@
+import { getDb } from '../../utils/db';
+
+export default defineEventHandler(async (event) => {
+  const body = await readBody(event);
+  let coordKeys: string[] = [];
+
+  if (Array.isArray(body.coord_keys)) {
+    coordKeys = body.coord_keys.filter((k: any) => typeof k === 'string' && k.trim() !== '');
+  } else if (typeof body.coord_key === 'string' && body.coord_key.trim()) {
+    coordKeys = [body.coord_key.trim()];
+  }
+
+  if (coordKeys.length === 0) {
+    throw createError({
+      statusCode: 400,
+      statusMessage: '삭제할 coord_key 목록이 필요합니다.'
+    });
+  }
+
+  const db = getDb();
+  try {
+    const placeholders = coordKeys.map(() => '?').join(',');
+    const res = db.prepare(`DELETE FROM location_cache WHERE coord_key IN (${placeholders})`).run(...coordKeys);
+
+    return {
+      success: true,
+      deletedCount: res.changes,
+      message: `${res.changes}개의 위치 캐시 항목이 삭제되었습니다.`
+    };
+  } catch (err: any) {
+    throw createError({
+      statusCode: 500,
+      statusMessage: `위치 캐시 삭제 실패: ${err.message}`
+    });
+  }
+});
