@@ -1,34 +1,6 @@
 import { getDb } from '../../../utils/db';
-import { auth } from '../../../utils/auth';
-
-function formatKst(isoStr: string): string {
-  const d = new Date(isoStr);
-  if (isNaN(d.getTime())) return isoStr;
-  return new Intl.DateTimeFormat('ko-KR', {
-    timeZone: 'Asia/Seoul',
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit',
-    second: '2-digit',
-    hour12: false
-  }).format(d);
-}
-
-function getTimeAgo(isoStr: string): string {
-  const d = new Date(isoStr);
-  const now = new Date();
-  const diffSec = Math.floor((now.getTime() - d.getTime()) / 1000);
-  if (diffSec < 0) return '방금 전';
-  if (diffSec < 60) return `${diffSec}초 전`;
-  const diffMin = Math.floor(diffSec / 60);
-  if (diffMin < 60) return `${diffMin}분 전`;
-  const diffHours = Math.floor(diffMin / 60);
-  if (diffHours < 24) return `${diffHours}시간 전`;
-  const diffDays = Math.floor(diffHours / 24);
-  return `${diffDays}일 전`;
-}
+import { formatKstKorean, formatTimeAgo } from '#shared/utils/date';
+import type { DeviceSignal, UserDevice } from '#shared/types/domain';
 
 export default defineEventHandler(async (event) => {
   const query = getQuery(event);
@@ -86,12 +58,12 @@ export default defineEventHandler(async (event) => {
       u.name as user_name
     FROM user_devices d
     LEFT JOIN user u ON d.user_id = u.id
-  `).all() as any[];
+  `).all() as UserDevice[];
 
   // 4. 최근 패킷에서 기기/신호별 최신 상태 집계 (역순 정렬하여 최신순)
   rawLocations.sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime());
 
-  const signalMap = new Map<string, any>();
+  const signalMap = new Map<string, DeviceSignal>();
 
   for (const loc of rawLocations) {
     let tid = '';
@@ -140,8 +112,8 @@ export default defineEventHandler(async (event) => {
         lat: loc.lat,
         lng: loc.lng,
         timestamp: loc.timestamp,
-        timestampKst: formatKst(loc.timestamp),
-        timeAgo: getTimeAgo(loc.timestamp),
+        timestampKst: formatKstKorean(loc.timestamp),
+        timeAgo: formatTimeAgo(loc.timestamp),
         isRegistered: !!matchedDevice,
         matchedDevice: matchedDevice ? {
           id: matchedDevice.id,

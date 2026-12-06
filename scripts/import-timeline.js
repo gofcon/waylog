@@ -2,7 +2,10 @@ import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
 import Database from 'better-sqlite3';
-import { createHash } from 'node:crypto';
+import {
+  generateTimelineEventId,
+  parseGoogleTimelineSegments
+} from '../shared/utils/timelineParser.mjs';
 
 const timelinePath = path.join(os.homedir(), 'Downloads', '타임라인.json');
 
@@ -19,39 +22,6 @@ const dbPath = path.join(process.cwd(), 'data', 'lifelog.db');
 const db = new Database(dbPath);
 db.pragma('journal_mode = WAL');
 
-function parseLatLngStr(str) {
-  if (!str) return null;
-  const parts = str.split(',').map(s => parseFloat(s.replace('°', '').trim()));
-  if (parts.length === 2 && !isNaN(parts[0]) && !isNaN(parts[1])) {
-    return { lat: parts[0], lng: parts[1] };
-  }
-  return null;
-}
-
-function generateEventId(source, timestamp, title, lat, lng) {
-  const raw = `${source}:${timestamp}:${title}:${lat ?? ''}:${lng ?? ''}`;
-  return createHash('md5').update(raw).digest('hex');
-}
-
-const activityMap = {
-  IN_PASSENGER_VEHICLE: '차량 이동',
-  MOTORCYCLING: '오토바이 이동',
-  WALKING: '도보 이동',
-  CYCLING: '자전거 이동',
-  RUNNING: '달리기',
-  IN_BUS: '버스 이동',
-  IN_SUBWAY: '지하철 이동',
-  IN_TRAIN: '기차 이동',
-  FLYING: '비행기 이동',
-  STILL: '정지'
-};
-
-const semanticTypeMap = {
-  HOME: '집',
-  WORK: '직장',
-  UNKNOWN: '방문 장소'
-};
-
 const insertJournal = db.prepare(`
   INSERT INTO journals (date, title, content, weather, mood, tags)
   VALUES (?, ?, ?, ?, ?, ?)
@@ -65,74 +35,30 @@ const insertEvent = db.prepare(`
   VALUES (?, ?, ?, 'timeline', 'location', ?, ?, ?, ?, ?, ?)
 `);
 
+const entries = parseGoogleTimelineSegments(data);
 let importedCount = 0;
 let skippedCount = 0;
 const datesSet = new Set();
 
 const runTx = db.transaction(() => {
-  if (data.semanticSegments && Array.isArray(data.semanticSegments)) {
-    for (const seg of data.semanticSegments) {
-      const startTime = seg.startTime;
-      if (!startTime) continue;
-      const dateStr = startTime.split('T')[0];
-      datesSet.add(dateStr);
+  for (const entry of entries) {
+    datesSet.add(entry.journalDate);
+    insertJournal.run(entry.journalDate, `${entry.journalDate} 활동 기록`, '', 'sunny', 'good', '타임라인');
 
-      insertJournal.run(dateStr, `${dateStr} 활동 기록`, '', 'sunny', 'good', '타임라인');
-
-      if (seg.visit) {
-        const v = seg.visit;
-        const top = v.topCandidate || {};
-        const locStr = top.placeLocation?.latLng;
-        const coords = parseLatLngStr(locStr);
-        const typeLabel = semanticTypeMap[top.semanticType] || '방문 장소';
-        const eventId = generateEventId('timeline', startTime, typeLabel, coords?.lat, coords?.lng);
-
-        const res = insertEvent.run(
-          eventId,
-          dateStr,
-          startTime,
-          typeLabel,
-          top.placeId ? `장소 ID: ${top.placeId}` : '',
-          null,
-          coords?.lat || null,
-          coords?.lng || null,
-          JSON.stringify({
-            probability: v.probability,
-            placeId: top.placeId,
-            semanticType: top.semanticType,
-            endTime: seg.endTime
-          })
-        );
-        if (res.changes > 0) importedCount++;
-        else skippedCount++;
-      } else if (seg.activity) {
-        const act = seg.activity;
-        const top = act.topCandidate || {};
-        const actLabel = activityMap[top.type] || top.type || '이동';
-        const distKm = act.distanceMeters ? (act.distanceMeters / 1000).toFixed(1) + 'km 이동' : '';
-        const startCoords = parseLatLngStr(act.start?.latLng);
-        const eventId = generateEventId('timeline', startTime, actLabel, startCoords?.lat, startCoords?.lng);
-
-        const res = insertEvent.run(
-          eventId,
-          dateStr,
-          startTime,
-          actLabel,
-          distKm,
-          null,
-          startCoords?.lat || null,
-          startCoords?.lng || null,
-          JSON.stringify({
-            activityType: top.type,
-            distanceMeters: act.distanceMeters,
-            endTime: seg.endTime,
-            timelinePath: seg.timelinePath
-          })
-        );
-        if (res.changes > 0) importedCount++;
-        else skippedCount++;
-      }
-    }
+    const eventId = generateTimelineEventId('timeline', entry.timestamp, entry.title, entry.lat, entry.lng);
+    const res = insertEvent.run(
+      eventId,
+      entry.journalDate,
+      entry.timestamp,
+      entry.title,
+      entry.description,
+      null,
+      entry.lat,
+      entry.lng,
+      JSON.stringify(entry.metadata)
+    );
+    if (res.changes > 0) importedCount++;
+    else skippedCount++;
   }
 });
 

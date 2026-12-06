@@ -146,6 +146,8 @@ watch(() => props.isOpen, (open) => {
   }
 });
 
+const { notifySuccess, notifyError } = useAppFeedback();
+
 const close = () => {
   emit('close');
 };
@@ -169,10 +171,12 @@ const submit = async () => {
       }
     });
 
+    notifySuccess('이벤트 추가 완료', `"${form.title}" 항목이 타임라인에 등록되었습니다.`);
     emit('added');
     close();
-  } catch (err: any) {
-    alert(`이벤트 추가 실패: ${err.message}`);
+  } catch (err: unknown) {
+    const msg = err instanceof Error ? err.message : '알 수 없는 오류';
+    notifyError('이벤트 추가 실패', msg);
   } finally {
     isSubmitting.value = false;
   }

@@ -1,36 +1,4 @@
-export interface RefinedTimelineEvent {
-  id: string;
-  journal_date: string;
-  timestamp: string;
-  source: string;
-  category: string;
-  title: string;
-  custom_title?: string | null;
-  display_title: string;
-  description?: string | null;
-  amount?: number | null;
-  lat?: number | null;
-  lng?: number | null;
-  metadata_json?: string | null;
-  is_hidden: number;
-  duration_minutes: number | null;
-  is_activity: boolean;
-  activity_type: string | null;
-  distance_meters: number | null;
-  is_visit: boolean;
-  is_path: boolean;
-  journal_content?: string | null;
-  journal_title?: string | null;
-  isIncludedInJournal?: boolean;
-  hasJournal?: boolean;
-  journalTitle?: string | null;
-  user_id?: string | null;
-  device_id?: string | null;
-  user_name?: string | null;
-  user_image?: string | null;
-  device_name?: string | null;
-  device_color?: string | null;
-}
+import type { RefinedTimelineEvent } from '#shared/types/domain';
 
 /**
  * 타임라인 노드 정제 로직:

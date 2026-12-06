@@ -1,0 +1,77 @@
+export const KST_OFFSET_MS = 9 * 60 * 60 * 1000;
+
+const DATE_STR_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+export function isValidDateStr(value: string): boolean {
+  return DATE_STR_RE.test(value);
+}
+
+/** 현재 시각 기준 한국 표준시(KST, UTC+9) 날짜 (YYYY-MM-DD) */
+export function getTodayKst(): string {
+  return new Date(Date.now() + KST_OFFSET_MS).toISOString().split('T')[0];
+}
+
+/** Unix timestamp(ms)를 KST 로컬 ISO 문자열(YYYY-MM-DDTHH:mm:ss)로 변환 */
+export function toKstLocalIso(unixMs: number): string {
+  const kstDate = new Date(unixMs + KST_OFFSET_MS);
+  const yyyy = kstDate.getUTCFullYear();
+  const mm = String(kstDate.getUTCMonth() + 1).padStart(2, '0');
+  const dd = String(kstDate.getUTCDate()).padStart(2, '0');
+  const hh = String(kstDate.getUTCHours()).padStart(2, '0');
+  const min = String(kstDate.getUTCMinutes()).padStart(2, '0');
+  const ss = String(kstDate.getUTCSeconds()).padStart(2, '0');
+  return `${yyyy}-${mm}-${dd}T${hh}:${min}:${ss}`;
+}
+
+/** ISO 문자열을 KST 로컬 ISO / 날짜 / 표시 문자열로 변환 */
+export function toKstTime(isoStr: string): { localIso: string; dateStr: string; displayStr: string } {
+  const d = new Date(isoStr);
+  if (isNaN(d.getTime())) {
+    const raw = isoStr.replace('Z', '').split('.')[0];
+    return { localIso: raw, dateStr: raw.split('T')[0], displayStr: raw.replace('T', ' ') };
+  }
+  const localIso = toKstLocalIso(d.getTime());
+  const dateStr = localIso.split('T')[0];
+  const displayStr = localIso.replace('T', ' ');
+  return { localIso, dateStr, displayStr };
+}
+
+/** 한국어 로케일 KST 시각 문자열 (예: 2026. 12. 07. 00:30:00) */
+export function formatKstKorean(isoStr?: string | null, fallback = ''): string {
+  if (!isoStr) return fallback;
+  const d = new Date(isoStr);
+  if (isNaN(d.getTime())) return isoStr;
+  return new Intl.DateTimeFormat('ko-KR', {
+    timeZone: 'Asia/Seoul',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+    hour12: false
+  }).format(d);
+}
+
+/** 상대 시각 표시 (예: '방금 전', '5분 전', '3시간 전') */
+export function formatTimeAgo(isoStr: string): string {
+  const d = new Date(isoStr);
+  const diffSec = Math.floor((Date.now() - d.getTime()) / 1000);
+  if (isNaN(diffSec) || diffSec < 0) return '방금 전';
+  if (diffSec < 60) return `${diffSec}초 전`;
+  const diffMin = Math.floor(diffSec / 60);
+  if (diffMin < 60) return `${diffMin}분 전`;
+  const diffHours = Math.floor(diffMin / 60);
+  if (diffHours < 24) return `${diffHours}시간 전`;
+  const diffDays = Math.floor(diffHours / 24);
+  return `${diffDays}일 전`;
+}
+
+/** ISO 또는 로컬 타임스탬프에서 HH:mm 추출 */
+export function extractTimeHHmm(ts?: string | null): string {
+  if (!ts) return '';
+  if (ts.includes('T')) {
+    return ts.split('T')[1].substring(0, 5);
+  }
+  return ts.substring(0, 5);
+}

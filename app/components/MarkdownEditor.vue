@@ -7,6 +7,7 @@
         <input
           type="text"
           v-model="journalData.title"
+          @input="markDirty"
           placeholder="오늘의 일기 제목을 입력하세요..."
           class="w-full font-bold text-base sm:text-lg bg-transparent border-none focus:outline-none placeholder:text-slate-400 text-slate-900 dark:text-slate-50"
         />
@@ -17,6 +18,7 @@
         <!-- 날씨 선택 -->
         <select
           v-model="journalData.weather"
+          @change="markDirty"
           class="text-xs bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg px-2 py-1.5 focus:outline-none cursor-pointer"
         >
           <option value="sunny">☀️ 맑음</option>
@@ -29,6 +31,7 @@
         <!-- 기분 선택 -->
         <select
           v-model="journalData.mood"
+          @change="markDirty"
           class="text-xs bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg px-2 py-1.5 focus:outline-none cursor-pointer"
         >
           <option value="excited">🤩 최고</option>
@@ -44,9 +47,10 @@
           size="sm"
           icon="i-lucide-save"
           :loading="isSaving"
-          @click="saveJournal"
+          @click="saveJournal(false)"
+          :title="isSaved ? '모든 변경사항이 저장되었습니다 (Ctrl+S)' : '2초 후 자동 저장됩니다 (즉시 저장: Ctrl+S)'"
         >
-          {{ isSaved ? '저장됨' : '저장' }}
+          {{ isSaving ? '저장 중...' : isSaved ? '저장됨' : '저장 (자동대기)' }}
         </UButton>
       </div>
     </div>
@@ -116,8 +120,8 @@
           ref="textareaRef"
           v-model="journalData.content"
           placeholder="오늘 어떤 일들이 있었나요? 생각과 감정을 마크다운으로 자유롭게 적어보세요..."
-          @input="onContentChange"
-          @keydown.ctrl.s.prevent="saveJournal"
+          @input="markDirty"
+          @keydown.ctrl.s.prevent="saveJournal(false)"
           class="flex-1 w-full p-3 font-mono text-sm leading-relaxed bg-slate-50/50 dark:bg-slate-800/30 border border-slate-200/80 dark:border-slate-800 rounded-xl focus:ring-2 focus:ring-primary-500 focus:outline-none resize-none overflow-y-auto custom-scrollbar"
         ></textarea>
       </div>
@@ -144,6 +148,7 @@
       <input
         type="text"
         v-model="journalData.tags"
+        @input="markDirty"
         placeholder="태그 입력 (쉼표로 구분, 예: 일상, 독서, 카페)"
         class="flex-1 bg-transparent border-none focus:outline-none text-slate-600 dark:text-slate-300 placeholder:text-slate-400"
       />
@@ -153,6 +158,7 @@
 
 <script setup lang="ts">
 import MarkdownIt from 'markdown-it';
+import type { Journal, TimelineEvent } from '#shared/types/domain';
 
 const md = new MarkdownIt({
   html: false,
@@ -161,8 +167,8 @@ const md = new MarkdownIt({
 });
 
 const props = defineProps<{
-  journal: any;
-  events: any[];
+  journal: Partial<Journal>;
+  events: TimelineEvent[];
   currentDate: string;
 }>();
 
@@ -170,10 +176,14 @@ const emit = defineEmits<{
   (e: 'saved'): void;
 }>();
 
+const { notifySuccess, notifyWarning, notifyError } = useAppFeedback();
+
 const viewMode = ref<'split' | 'editor' | 'preview'>('split');
 const textareaRef = ref<HTMLTextAreaElement | null>(null);
 const isSaving = ref(false);
 const isSaved = ref(true);
+let autoSaveTimer: ReturnType<typeof setTimeout> | null = null;
+let loadedDate = props.currentDate;
 
 const journalData = reactive({
   title: '',
@@ -183,15 +193,78 @@ const journalData = reactive({
   tags: ''
 });
 
+const clearAutoSaveTimer = () => {
+  if (autoSaveTimer) {
+    clearTimeout(autoSaveTimer);
+    autoSaveTimer = null;
+  }
+};
+
+const scheduleAutoSave = () => {
+  clearAutoSaveTimer();
+  autoSaveTimer = setTimeout(() => {
+    if (!isSaved.value && !isSaving.value) {
+      saveJournal(true);
+    }
+  }, 2000);
+};
+
+const markDirty = () => {
+  isSaved.value = false;
+  scheduleAutoSave();
+};
+
+const saveSnapshotForDate = async (targetDate: string, snapshot: typeof journalData, silent: boolean) => {
+  if (!targetDate) return;
+  isSaving.value = true;
+  clearAutoSaveTimer();
+  try {
+    await $fetch(`/api/journal/${targetDate}`, {
+      method: 'POST',
+      body: {
+        title: snapshot.title,
+        content: snapshot.content,
+        weather: snapshot.weather,
+        mood: snapshot.mood,
+        tags: snapshot.tags
+      }
+    });
+    if (targetDate === props.currentDate) {
+      isSaved.value = true;
+    }
+    emit('saved');
+    if (!silent) {
+      notifySuccess('일기 저장 완료', `${targetDate} 일기가 저장되었습니다.`);
+    }
+  } catch (err: unknown) {
+    const msg = err instanceof Error ? err.message : '알 수 없는 오류';
+    notifyError('일기 저장 실패', msg);
+  } finally {
+    isSaving.value = false;
+  }
+};
+
+// 날짜 이동 시 미저장 내용이 있으면 이전 날짜로 즉시 자동 플러시
+watch(() => props.currentDate, (newDate, oldDate) => {
+  if (oldDate && newDate !== oldDate && !isSaved.value) {
+    const snapshot = { ...journalData };
+    clearAutoSaveTimer();
+    void saveSnapshotForDate(oldDate, snapshot, true);
+  }
+  loadedDate = newDate;
+});
+
 // 부모 컴포넌트 데이터 동기화
 watch(() => props.journal, (val) => {
   if (val) {
+    clearAutoSaveTimer();
     journalData.title = val.title || '';
     journalData.content = val.content || '';
     journalData.weather = val.weather || 'sunny';
     journalData.mood = val.mood || 'good';
     journalData.tags = val.tags || '';
     isSaved.value = true;
+    loadedDate = props.currentDate;
   }
 }, { immediate: true, deep: true });
 
@@ -199,10 +272,6 @@ const renderedMarkdown = computed(() => {
   if (!journalData.content) return '';
   return md.render(journalData.content);
 });
-
-const onContentChange = () => {
-  isSaved.value = false;
-};
 
 const insertText = (snippet: string) => {
   if (!textareaRef.value) return;
@@ -212,7 +281,7 @@ const insertText = (snippet: string) => {
   const text = el.value;
   el.value = text.substring(0, start) + snippet + text.substring(end);
   journalData.content = el.value;
-  isSaved.value = false;
+  markDirty();
   nextTick(() => {
     el.focus();
     el.selectionStart = el.selectionEnd = start + snippet.length;
@@ -221,7 +290,7 @@ const insertText = (snippet: string) => {
 
 const insertTimelineSummary = () => {
   if (props.events.length === 0) {
-    alert('오늘 등록된 타임라인 이벤트가 없습니다.');
+    notifyWarning('타임라인 없음', '오늘 등록된 타임라인 이벤트가 없습니다.');
     return;
   }
 
@@ -244,7 +313,7 @@ const insertTimelineSummary = () => {
     summaryMd += `| 시간 | 내용 | 금액 |\n| :--- | :--- | :--- |\n`;
     expenses.forEach(e => {
       const time = e.timestamp.includes('T') ? e.timestamp.split('T')[1].substring(0, 5) : e.timestamp;
-      summaryMd += `| ${time} | ${e.title} | ${e.amount.toLocaleString()}원 |\n`;
+      summaryMd += `| ${time} | ${e.title} | ${(e.amount ?? 0).toLocaleString()}원 |\n`;
     });
   } else {
     summaryMd += `- 지출 기록 없음\n`;
@@ -252,28 +321,32 @@ const insertTimelineSummary = () => {
   summaryMd += `\n`;
 
   journalData.content = (journalData.content || '').trimEnd() + summaryMd;
-  isSaved.value = false;
+  markDirty();
 };
 
-const saveJournal = async () => {
-  isSaving.value = true;
-  try {
-    await $fetch(`/api/journal/${props.currentDate}`, {
-      method: 'POST',
-      body: {
-        title: journalData.title,
-        content: journalData.content,
-        weather: journalData.weather,
-        mood: journalData.mood,
-        tags: journalData.tags
-      }
-    });
-    isSaved.value = true;
-    emit('saved');
-  } catch (err: any) {
-    alert(`일기 저장 실패: ${err.message}`);
-  } finally {
-    isSaving.value = false;
+const saveJournal = async (silent = false) => {
+  await saveSnapshotForDate(loadedDate || props.currentDate, { ...journalData }, silent);
+};
+
+const handleBeforeUnload = (e: BeforeUnloadEvent) => {
+  if (!isSaved.value) {
+    e.preventDefault();
+    e.returnValue = '';
   }
 };
+
+onMounted(() => {
+  window.addEventListener('beforeunload', handleBeforeUnload);
+});
+
+onBeforeUnmount(() => {
+  window.removeEventListener('beforeunload', handleBeforeUnload);
+  if (!isSaved.value && loadedDate) {
+    const snapshot = { ...journalData };
+    clearAutoSaveTimer();
+    void saveSnapshotForDate(loadedDate, snapshot, true);
+  } else {
+    clearAutoSaveTimer();
+  }
+});
 </script>

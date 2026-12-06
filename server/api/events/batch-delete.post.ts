@@ -1,4 +1,7 @@
 import { getDb } from '../../utils/db';
+import { removeEventsFromJournalContent } from '../../utils/journalSync';
+
+const SQLITE_CHUNK_SIZE = 500;
 
 export default defineEventHandler(async (event) => {
   const body = await readBody(event);
@@ -8,15 +11,25 @@ export default defineEventHandler(async (event) => {
     throw createError({ statusCode: 400, statusMessage: '삭제할 이벤트 ID 배열(ids)이 필요합니다.' });
   }
 
-  const db = getDb();
-  const placeholders = ids.map(() => '?').join(',');
+  const uniqueIds = Array.from(new Set(ids.filter((id): id is string => typeof id === 'string' && id.length > 0)));
+  if (uniqueIds.length === 0) {
+    throw createError({ statusCode: 400, statusMessage: '유효한 이벤트 ID가 없습니다.' });
+  }
 
-  // 대상 이벤트들 조회
-  const events = db.prepare(`
-    SELECT id, journal_date, title, custom_title, description 
-    FROM timeline_events 
-    WHERE id IN (${placeholders})
-  `).all(...ids) as any[];
+  const db = getDb();
+
+  // 대상 이벤트들 조회 (500건 단위 청크 처리)
+  const events: any[] = [];
+  for (let i = 0; i < uniqueIds.length; i += SQLITE_CHUNK_SIZE) {
+    const chunk = uniqueIds.slice(i, i + SQLITE_CHUNK_SIZE);
+    const placeholders = chunk.map(() => '?').join(',');
+    const rows = db.prepare(`
+      SELECT id, journal_date, timestamp, title, custom_title, description
+      FROM timeline_events
+      WHERE id IN (${placeholders})
+    `).all(...chunk) as any[];
+    events.push(...rows);
+  }
 
   if (events.length === 0) {
     return { success: true, deletedCount: 0, message: '삭제할 이벤트를 찾지 못했습니다.' };
@@ -35,33 +48,24 @@ export default defineEventHandler(async (event) => {
 
   const runTx = db.transaction(() => {
     // 1. timeline_events 에서 완전 삭제
-    const result = db.prepare(`DELETE FROM timeline_events WHERE id IN (${placeholders})`).run(...ids);
-    deletedCount = result.changes;
+    for (let i = 0; i < uniqueIds.length; i += SQLITE_CHUNK_SIZE) {
+      const chunk = uniqueIds.slice(i, i + SQLITE_CHUNK_SIZE);
+      const placeholders = chunk.map(() => '?').join(',');
+      const result = db.prepare(`DELETE FROM timeline_events WHERE id IN (${placeholders})`).run(...chunk);
+      deletedCount += result.changes;
+    }
 
-    // 2. 해당 날짜 일기 본문에서도 삭제된 항목 내용 제거 (동기화)
+    // 2. 해당 날짜 일기 본문에서 자동 반영된 라인만 안전하게 제거 (사용자 작성 문장 보호)
     const getJournal = db.prepare('SELECT content FROM journals WHERE date = ?');
     const updateJournal = db.prepare('UPDATE journals SET content = ?, updated_at = CURRENT_TIMESTAMP WHERE date = ?');
 
     for (const [date, evList] of eventsByDate.entries()) {
-      const journal = getJournal.get(date) as any;
-      if (journal && journal.content) {
-        let lines = journal.content.split('\n');
-
-        for (const ev of evList) {
-          lines = lines.filter((line: string) => {
-            if (ev.custom_title && line.includes(ev.custom_title)) return false;
-            if (ev.title && line.includes(ev.title)) return false;
-            if (ev.description && ev.description.length > 5 && line.includes(ev.description)) return false;
-            return true;
-          });
+      const journal = getJournal.get(date) as { content?: string } | undefined;
+      if (journal?.content) {
+        const newContent = removeEventsFromJournalContent(journal.content, evList);
+        if (newContent !== journal.content) {
+          updateJournal.run(newContent, date);
         }
-
-        let newContent = lines.join('\n').replace(/\n{3,}/g, '\n\n').trim();
-        if (newContent.endsWith('### 📌 활동 기록에서 반영된 항목')) {
-          newContent = newContent.replace('### 📌 활동 기록에서 반영된 항목', '').trim();
-        }
-
-        updateJournal.run(newContent, date);
       }
     }
   });

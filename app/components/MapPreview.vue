@@ -29,32 +29,23 @@
 
 <script setup lang="ts">
 import type * as LType from 'leaflet';
+import type { TimelineEvent } from '#shared/types/domain';
 import { getNodeColorInfo } from '~/utils/nodeColor';
+import { DEFAULT_MAP_CENTER, escapeMapHtml, useLeafletMap } from '~/composables/useLeafletMap';
 
 const { currentColor } = useActivityTheme();
+const { mapContainerRef, ensureMap, fitPoints } = useLeafletMap(13);
 
 const props = defineProps<{
-  events: any[];
+  events: TimelineEvent[];
 }>();
 
 const emit = defineEmits<{
   (e: 'refresh'): void;
 }>();
 
-const mapContainerRef = ref<HTMLDivElement | null>(null);
-let leafletMap: LType.Map | null = null;
 let markersLayer: LType.LayerGroup | null = null;
 let polylineLayer: LType.Polyline | null = null;
-
-const escapeHtml = (str?: string | null): string => {
-  if (!str) return '';
-  return String(str)
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#039;');
-};
 
 const locationPoints = computed(() => {
   return props.events
@@ -63,37 +54,25 @@ const locationPoints = computed(() => {
 });
 
 const initOrUpdateMap = async () => {
-  if (typeof window === 'undefined' || !mapContainerRef.value) return;
+  const ctx = await ensureMap();
+  if (!ctx) return;
+  const { L, map } = ctx;
 
-  const L = (await import('leaflet')).default;
-
-  // 1. 지도 인스턴스 초기화 (1회)
-  if (!leafletMap) {
-    leafletMap = L.map(mapContainerRef.value, {
-      zoomControl: true,
-      attributionControl: false
-    }).setView([37.5665, 126.9780], 13); // 기본 서울 시청
-
-    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-      maxZoom: 19
-    }).addTo(leafletMap);
-
-    markersLayer = L.layerGroup().addTo(leafletMap);
+  if (!markersLayer) {
+    markersLayer = L.layerGroup().addTo(map);
   }
 
-  // 2. 기존 마커 및 경로선 제거
-  if (markersLayer) {
-    markersLayer.clearLayers();
-  }
-  if (polylineLayer && leafletMap) {
-    leafletMap.removeLayer(polylineLayer);
+  // 기존 마커 및 경로선 제거
+  markersLayer.clearLayers();
+  if (polylineLayer) {
+    map.removeLayer(polylineLayer);
     polylineLayer = null;
   }
 
-  // 3. 새 위치 포인트 렌더링
+  // 새 위치 포인트 렌더링
   const points = locationPoints.value;
   if (points.length === 0) {
-    leafletMap.setView([37.5665, 126.9780], 12);
+    map.setView(DEFAULT_MAP_CENTER, 12);
     return;
   }
 
@@ -120,7 +99,7 @@ const initOrUpdateMap = async () => {
     const color = colorInfo.color;
 
     const nodeNum = p.activity_node_number || (idx + 1);
-    const safeDescAttr = escapeHtml(colorInfo.desc);
+    const safeDescAttr = escapeMapHtml(colorInfo.desc);
     const customIcon = L.divIcon({
       className: 'custom-map-pin',
       html: `<div style="background-color: ${color}; width: 20px; height: 20px; border-radius: 50%; border: 2.5px solid white; box-shadow: 0 2px 5px rgba(0,0,0,0.3); display: flex; align-items: center; justify-content: center; color: white; font-size: 10px; font-weight: bold;" title="#${nodeNum} ${safeDescAttr}">${nodeNum}</div>`,
@@ -128,10 +107,10 @@ const initOrUpdateMap = async () => {
       iconAnchor: [10, 10]
     });
 
-    const time = escapeHtml(p.timestamp.includes('T') ? p.timestamp.split('T')[1].substring(0, 5) : p.timestamp);
-    const safeTitle = escapeHtml(p.custom_title || p.title);
-    const safeDescription = p.description ? escapeHtml(p.description) : '';
-    const marker = L.marker(pos, { 
+    const time = escapeMapHtml(p.timestamp.includes('T') ? p.timestamp.split('T')[1].substring(0, 5) : p.timestamp);
+    const safeTitle = escapeMapHtml(p.custom_title || p.title);
+    const safeDescription = p.description ? escapeMapHtml(p.description) : '';
+    const marker = L.marker(pos, {
       icon: customIcon,
       draggable: true
     }).bindPopup(`
@@ -155,31 +134,26 @@ const initOrUpdateMap = async () => {
           }
         });
         emit('refresh');
-      } catch (err) {
+      } catch {
         marker.setLatLng(pos);
       }
     });
 
-    if (markersLayer) {
-      markersLayer.addLayer(marker);
-    }
+    markersLayer?.addLayer(marker);
   });
 
-  // 4. 경로선(Polyline) 그리기
-  if (latLngs.length > 1 && leafletMap) {
+  // 경로선(Polyline) 그리기
+  if (latLngs.length > 1) {
     polylineLayer = L.polyline(latLngs, {
       color: '#4f46e5',
       weight: 4,
       opacity: 0.8,
       dashArray: '6, 8'
-    }).addTo(leafletMap);
+    }).addTo(map);
   }
 
-  // 5. 모든 마커가 화면에 다 들어오도록 확대/축소
-  if (latLngs.length > 0 && leafletMap) {
-    const bounds = L.latLngBounds(latLngs);
-    leafletMap.fitBounds(bounds, { padding: [30, 30], maxZoom: 15 });
-  }
+  // 모든 마커가 화면에 다 들어오도록 확대/축소
+  fitPoints(latLngs, [30, 30], 15);
 };
 
 onMounted(() => {
@@ -193,11 +167,4 @@ watch(() => props.events, () => {
     initOrUpdateMap();
   });
 }, { deep: true });
-
-onBeforeUnmount(() => {
-  if (leafletMap) {
-    leafletMap.remove();
-    leafletMap = null;
-  }
-});
 </script>

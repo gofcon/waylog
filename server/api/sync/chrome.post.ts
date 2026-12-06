@@ -2,11 +2,28 @@ import Database from 'better-sqlite3';
 import path from 'node:path';
 import fs from 'node:fs';
 import os from 'node:os';
-import { randomUUID } from 'node:crypto';
+import { createHash } from 'node:crypto';
+import { getTodayKst, isValidDateStr, toKstLocalIso } from '#shared/utils/date';
+
+const CHROMIUM_EPOCH_OFFSET_SEC = BigInt('11644473600');
+const MICROSECONDS_PER_SEC = BigInt(1000000);
+const END_OF_SEC_MICROSECONDS = BigInt(999999);
+
+function generateChromeEventId(timestamp: string, url: string): string {
+  return createHash('md5').update(`chrome:${timestamp}:${url}`).digest('hex');
+}
 
 export default defineEventHandler(async (event) => {
-  const body = await readBody(event);
-  const targetDate = body.date || new Date().toISOString().split('T')[0];
+  const body = (await readBody(event).catch(() => ({}))) || {};
+  const targetDate = typeof body.date === 'string' && body.date.trim() ? body.date.trim() : getTodayKst();
+
+  if (!isValidDateStr(targetDate)) {
+    throw createError({
+      statusCode: 400,
+      statusMessage: '날짜 형식이 올바르지 않습니다. (YYYY-MM-DD)'
+    });
+  }
+
   const db = getDb();
 
   // 설정에서 크롬 경로 가져오기
@@ -38,18 +55,18 @@ export default defineEventHandler(async (event) => {
   }
 
   let importedCount = 0;
+  let skippedCount = 0;
   let chromeDb: Database.Database | null = null;
 
   try {
     chromeDb = new Database(tempDbPath, { readonly: true, fileMustExist: true });
 
-    // Chromium 시간 변환 계산 (1601-01-01 기준 마이크로초)
-    const startOfDay = new Date(`${targetDate}T00:00:00`).getTime();
-    const endOfDay = new Date(`${targetDate}T23:59:59.999`).getTime();
+    // KST(+09:00) 기준 일자 범위를 Chromium epoch(1601-01-01 기준 마이크로초)로 변환
+    const startOfDay = new Date(`${targetDate}T00:00:00+09:00`).getTime();
+    const endOfDay = new Date(`${targetDate}T23:59:59.999+09:00`).getTime();
 
-    // unix epoch ms -> chromium microsecond
-    const chromiumStart = (BigInt(Math.floor(startOfDay / 1000)) + 11644473600n) * 1000000n;
-    const chromiumEnd = (BigInt(Math.floor(endOfDay / 1000)) + 11644473600n) * 1000000n;
+    const chromiumStart = (BigInt(Math.floor(startOfDay / 1000)) + CHROMIUM_EPOCH_OFFSET_SEC) * MICROSECONDS_PER_SEC;
+    const chromiumEnd = (BigInt(Math.floor(endOfDay / 1000)) + CHROMIUM_EPOCH_OFFSET_SEC) * MICROSECONDS_PER_SEC + END_OF_SEC_MICROSECONDS;
 
     const query = `
       SELECT u.url, u.title, u.visit_count, u.last_visit_time
@@ -65,40 +82,46 @@ export default defineEventHandler(async (event) => {
 
     const rows = chromeDb.prepare(query).all(chromiumStart.toString(), chromiumEnd.toString()) as any[];
 
-    // 일기 레코드 확보
-    db.prepare('INSERT OR IGNORE INTO journals (date, title, content) VALUES (?, ?, ?)').run(targetDate, '', '');
-
+    const ensureJournal = db.prepare('INSERT OR IGNORE INTO journals (date, title, content) VALUES (?, ?, ?)');
     const insertEvent = db.prepare(`
-      INSERT INTO timeline_events (id, journal_date, timestamp, source, category, title, description, amount, lat, lng, metadata_json)
+      INSERT OR IGNORE INTO timeline_events (id, journal_date, timestamp, source, category, title, description, amount, lat, lng, metadata_json)
       VALUES (?, ?, ?, 'chrome', 'browse', ?, ?, null, null, null, ?)
     `);
 
-    for (const row of rows) {
-      // 마이크로초 -> ISO timestamp 변환
-      const unixSec = Number((BigInt(row.last_visit_time) / 1000000n) - 11644473600n);
-      const isoTime = new Date(unixSec * 1000).toISOString();
+    const importTx = db.transaction(() => {
+      ensureJournal.run(targetDate, '', '');
 
-      let domain = '';
-      try {
-        domain = new URL(row.url).hostname;
-      } catch {
-        domain = row.url;
+      for (const row of rows) {
+        // 마이크로초 -> KST 로컬 ISO timestamp 변환
+        const unixSec = Number((BigInt(row.last_visit_time) / MICROSECONDS_PER_SEC) - CHROMIUM_EPOCH_OFFSET_SEC);
+        const kstTime = toKstLocalIso(unixSec * 1000);
+        const eventId = generateChromeEventId(kstTime, row.url);
+
+        let domain = '';
+        try {
+          domain = new URL(row.url).hostname;
+        } catch {
+          domain = row.url;
+        }
+
+        const res = insertEvent.run(
+          eventId,
+          targetDate,
+          kstTime,
+          row.title || domain,
+          row.url,
+          JSON.stringify({
+            url: row.url,
+            domain,
+            visitCount: row.visit_count
+          })
+        );
+        if (res.changes > 0) importedCount++;
+        else skippedCount++;
       }
+    });
 
-      insertEvent.run(
-        randomUUID(),
-        targetDate,
-        isoTime,
-        row.title || domain,
-        row.url,
-        JSON.stringify({
-          url: row.url,
-          domain,
-          visitCount: row.visit_count
-        })
-      );
-      importedCount++;
-    }
+    importTx();
   } catch (err: any) {
     return {
       success: false,
@@ -120,6 +143,7 @@ export default defineEventHandler(async (event) => {
   return {
     success: true,
     importedCount,
-    message: `${targetDate} 기준 Chrome 방문 기록 ${importedCount}건을 타임라인에 추가했습니다.`
+    skippedCount,
+    message: `${targetDate} 기준 Chrome 방문 기록 신규 ${importedCount}건 추가 (중복 ${skippedCount}건 건너뜀).`
   };
 });

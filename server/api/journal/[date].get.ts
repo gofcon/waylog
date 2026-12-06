@@ -42,7 +42,21 @@ export default defineEventHandler(async (event) => {
       d.color as device_color
     FROM timeline_events e
     LEFT JOIN user u ON e.user_id = u.id
-    LEFT JOIN user_devices d ON (e.device_id = d.device_id OR (e.device_id IS NOT NULL AND LOWER(e.device_id) = LOWER(d.tracker_id)))
+    LEFT JOIN user_devices d ON d.id = (
+      SELECT d2.id
+      FROM user_devices d2
+      WHERE e.device_id IS NOT NULL AND e.device_id != ''
+        AND (e.user_id IS NULL OR d2.user_id = e.user_id)
+        AND (
+          LOWER(d2.device_id) = LOWER(e.device_id)
+          OR (d2.tracker_id IS NOT NULL AND d2.tracker_id != '' AND LOWER(d2.tracker_id) = LOWER(e.device_id))
+        )
+      ORDER BY
+        CASE WHEN e.user_id IS NOT NULL AND d2.user_id = e.user_id THEN 0 ELSE 1 END,
+        CASE WHEN LOWER(d2.device_id) = LOWER(e.device_id) THEN 0 ELSE 1 END,
+        d2.created_at DESC
+      LIMIT 1
+    )
     WHERE e.journal_date = ? AND (e.is_hidden IS NULL OR e.is_hidden = 0)
   `;
   const eventParams: any[] = [date];
@@ -50,8 +64,8 @@ export default defineEventHandler(async (event) => {
     eventsSql += ` AND (
       e.user_id IN (SELECT userId FROM member WHERE organizationId = ?)
       OR e.user_id IS NULL
-      OR e.device_id IN (SELECT device_id FROM user_devices WHERE organization_id = ?)
-      OR LOWER(e.device_id) IN (SELECT LOWER(tracker_id) FROM user_devices WHERE organization_id = ?)
+      OR (e.device_id IS NOT NULL AND e.device_id != '' AND e.device_id IN (SELECT device_id FROM user_devices WHERE organization_id = ?))
+      OR (e.device_id IS NOT NULL AND e.device_id != '' AND LOWER(e.device_id) IN (SELECT LOWER(tracker_id) FROM user_devices WHERE organization_id = ? AND tracker_id IS NOT NULL AND tracker_id != ''))
     )`;
     eventParams.push(activeOrgId, activeOrgId, activeOrgId);
   }

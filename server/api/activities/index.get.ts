@@ -1,3 +1,6 @@
+import { getTodayKst } from '#shared/utils/date';
+import type { FamilyMember } from '#shared/types/domain';
+
 export default defineEventHandler(async (event) => {
   const query = getQuery(event);
   const type = (query.type as string) || 'all'; // 'all' | 'timeline' | 'browse'
@@ -53,7 +56,7 @@ export default defineEventHandler(async (event) => {
   const allDates = allDateRows.map(r => r.journal_date);
 
   // 스마트 날짜 결정: 'auto' 요청 시 오늘 데이터가 있으면 오늘, 없으면 가장 최근 데이터가 있는 날짜로 자동 선택
-  const clientToday = (query.today as string) || new Date(Date.now() + 9 * 3600 * 1000).toISOString().split('T')[0];
+  const clientToday = (query.today as string) || getTodayKst();
   let resolvedDate = dateFilter;
   if (dateFilter === 'auto') {
     if (allDates.includes(clientToday)) {
@@ -79,7 +82,21 @@ export default defineEventHandler(async (event) => {
     FROM timeline_events e
     LEFT JOIN journals j ON e.journal_date = j.date
     LEFT JOIN user u ON e.user_id = u.id
-    LEFT JOIN user_devices d ON (e.device_id = d.device_id OR (e.device_id IS NOT NULL AND LOWER(e.device_id) = LOWER(d.tracker_id)))
+    LEFT JOIN user_devices d ON d.id = (
+      SELECT d2.id
+      FROM user_devices d2
+      WHERE e.device_id IS NOT NULL AND e.device_id != ''
+        AND (e.user_id IS NULL OR d2.user_id = e.user_id)
+        AND (
+          LOWER(d2.device_id) = LOWER(e.device_id)
+          OR (d2.tracker_id IS NOT NULL AND d2.tracker_id != '' AND LOWER(d2.tracker_id) = LOWER(e.device_id))
+        )
+      ORDER BY
+        CASE WHEN e.user_id IS NOT NULL AND d2.user_id = e.user_id THEN 0 ELSE 1 END,
+        CASE WHEN LOWER(d2.device_id) = LOWER(e.device_id) THEN 0 ELSE 1 END,
+        d2.created_at DESC
+      LIMIT 1
+    )
     WHERE 1=1
   `;
   const params: any[] = [];
@@ -89,8 +106,8 @@ export default defineEventHandler(async (event) => {
     sql += ` AND (
       e.user_id IN (SELECT userId FROM member WHERE organizationId = ?)
       OR e.user_id IS NULL
-      OR e.device_id IN (SELECT device_id FROM user_devices WHERE organization_id = ?)
-      OR LOWER(e.device_id) IN (SELECT LOWER(tracker_id) FROM user_devices WHERE organization_id = ?)
+      OR (e.device_id IS NOT NULL AND e.device_id != '' AND e.device_id IN (SELECT device_id FROM user_devices WHERE organization_id = ?))
+      OR (e.device_id IS NOT NULL AND e.device_id != '' AND LOWER(e.device_id) IN (SELECT LOWER(tracker_id) FROM user_devices WHERE organization_id = ? AND tracker_id IS NOT NULL AND tracker_id != ''))
     )`;
     params.push(activeOrgId, activeOrgId, activeOrgId);
   }
@@ -120,7 +137,7 @@ export default defineEventHandler(async (event) => {
   const rows = db.prepare(sql).all(...params) as any[];
 
   // 3. 구성원 목록 조회 (활성 조직이 있으면 조직 멤버, 없으면 전체 사용자)
-  let familyMembers: any[] = [];
+  let familyMembers: FamilyMember[] = [];
   if (activeOrgId) {
     familyMembers = db.prepare(`
       SELECT 

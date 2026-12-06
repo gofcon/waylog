@@ -1,0 +1,264 @@
+export interface Journal {
+  date: string;
+  title: string;
+  content: string;
+  weather: string;
+  mood: string;
+  tags: string;
+  user_id?: string | null;
+  created_at?: string;
+  updated_at?: string;
+  isNew?: boolean;
+}
+
+export interface TimelineEvent {
+  id: string;
+  journal_date: string;
+  timestamp: string;
+  source: string;
+  category: string;
+  title: string;
+  custom_title?: string | null;
+  description?: string | null;
+  amount?: number | null;
+  lat?: number | null;
+  lng?: number | null;
+  metadata_json?: string | null;
+  metadata?: Record<string, unknown>;
+  is_hidden?: number;
+  is_applied?: number;
+  user_id?: string | null;
+  device_id?: string | null;
+  user_name?: string | null;
+  user_email?: string | null;
+  user_image?: string | null;
+  device_name?: string | null;
+  device_color?: string | null;
+  activity_node_number?: number | null;
+  is_start?: boolean;
+  is_end?: boolean;
+  duration_minutes?: number | null;
+  is_activity?: boolean;
+  activity_type?: string | null;
+  distance_meters?: number | null;
+}
+
+export interface RefinedTimelineEvent {
+  id: string;
+  journal_date: string;
+  timestamp: string;
+  source: string;
+  category: string;
+  title: string;
+  custom_title?: string | null;
+  display_title: string;
+  description?: string | null;
+  amount?: number | null;
+  lat?: number | null;
+  lng?: number | null;
+  metadata_json?: string | null;
+  is_hidden: number;
+  is_applied?: number;
+  duration_minutes: number | null;
+  is_activity: boolean;
+  activity_type: string | null;
+  distance_meters: number | null;
+  is_visit: boolean;
+  is_path: boolean;
+  journal_content?: string | null;
+  journal_title?: string | null;
+  isIncludedInJournal?: boolean;
+  hasJournal?: boolean;
+  journalTitle?: string | null;
+  user_id?: string | null;
+  device_id?: string | null;
+  user_name?: string | null;
+  user_image?: string | null;
+  device_name?: string | null;
+  device_color?: string | null;
+}
+
+export interface FamilyMember {
+  id: string;
+  name: string;
+  email?: string;
+  image?: string | null;
+  role?: string;
+  color?: string | null;
+  device_name?: string | null;
+  device_count?: number;
+}
+
+export interface ActivitiesApiResponse {
+  totalCount: number;
+  filteredCount: number;
+  activities: RefinedTimelineEvent[];
+  allDates: string[];
+  selectedDate: string;
+  familyMembers: FamilyMember[];
+  activeOrgId: string | null;
+}
+
+export interface UserDevice {
+  id: string;
+  user_id: string;
+  organization_id?: string | null;
+  owntracks_username: string;
+  device_id: string;
+  tracker_id?: string;
+  device_name: string;
+  color?: string;
+  user_name?: string | null;
+  user_image?: string | null;
+  created_at?: string;
+  updated_at?: string;
+}
+
+export interface DeviceSignal {
+  key: string;
+  tid: string;
+  tidUpper: string;
+  username: string;
+  deviceId: string;
+  battery: number | null;
+  lat: number;
+  lng: number;
+  timestamp: string;
+  timestampKst: string;
+  timeAgo: string;
+  isRegistered: boolean;
+  matchedDevice: {
+    id: string;
+    name: string;
+    userName?: string | null;
+    color?: string | null;
+  } | null;
+}
+
+export interface DevicesApiResponse {
+  currentUser: { id: string; name?: string; email?: string; image?: string | null } | null;
+  myDevices: UserDevice[];
+  allDevices: UserDevice[];
+  familyMembers: FamilyMember[];
+}
+
+export interface DeviceSignalsApiResponse {
+  success: boolean;
+  count?: number;
+  message?: string;
+  signals: DeviceSignal[];
+  queryMatch?: {
+    found: boolean;
+    message: string;
+    signal?: DeviceSignal;
+  } | null;
+}
+
+export interface OrganizationSummary {
+  id: string;
+  name: string;
+  slug: string;
+  role?: string;
+  logo?: string | null;
+}
+
+export interface OrganizationInvitation {
+  id: string;
+  email?: string;
+  role?: string;
+  organization_name?: string;
+  organization_slug?: string;
+  inviter_name?: string;
+  inviter_email?: string;
+}
+
+export interface OrganizationDetails {
+  isLoggedIn: boolean;
+  currentUser: { id: string; name?: string; email?: string; image?: string | null } | null;
+  activeOrgId: string | null;
+  activeOrg: OrganizationSummary | null;
+  myRole: 'owner' | 'admin' | 'member' | string | null;
+  organizations: OrganizationSummary[];
+  createdCount: number;
+  maxLimit: number;
+  members: FamilyMember[];
+  sentInvitations: OrganizationInvitation[];
+  receivedInvitations: OrganizationInvitation[];
+}
+
+export interface LocationCacheItem {
+  coord_key: string;
+  lat: number;
+  lng: number;
+  title: string;
+  address: string;
+  source: string;
+  created_at?: string;
+  updated_at?: string;
+}
+
+export interface LocationCacheStats {
+  totalCount: number;
+  kakaoCount: number;
+  osmCount: number;
+  recentPlaces: LocationCacheItem[];
+}
+
+export interface LocationCachePageResponse {
+  success: boolean;
+  list: LocationCacheItem[];
+  total: number;
+  page: number;
+  limit: number;
+  totalPages: number;
+}
+
+export interface SettingsFormState {
+  chrome_enabled: boolean;
+  chrome_path: string;
+  kakao_api_key: string;
+  expense_webhook_token: string;
+  relay_url: string;
+  relay_token: string;
+  relay_last_synced_at: string;
+  relay_last_sync_count: string;
+}
+
+export interface SecretStatusState {
+  kakao_api_key: boolean;
+  relay_token: boolean;
+}
+
+export interface EnvStatusState {
+  kakao_api_key: boolean;
+  relay_url: boolean;
+  relay_token: boolean;
+}
+
+export interface RelaySyncResponse {
+  success: boolean;
+  totalPoints: number;
+  eventsCreated: number;
+  visitsCount: number;
+  activitiesCount: number;
+  pagesFetched?: number;
+  hasMore?: boolean;
+  latestTimestamp?: string;
+  latestTimestampKst?: string;
+  message: string;
+}
+
+export interface RouteNodeBadgeInfo {
+  index: number;
+  isStart: boolean;
+  isEnd: boolean;
+  totalInDay: number;
+  color: string;
+  badgeBg: string;
+  badgeText: string;
+  label: string;
+  desc: string;
+  durationMinutes: number;
+  isActivity?: boolean;
+  icon?: string;
+}

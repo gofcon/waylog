@@ -31,7 +31,7 @@
             </span>
           </div>
           <span class="font-semibold text-slate-900 dark:text-slate-100 ml-2 shrink-0">
-            {{ item.amount.toLocaleString() }}원
+            {{ (item.amount ?? 0).toLocaleString() }}원
           </span>
         </div>
       </div>
@@ -60,10 +60,11 @@
           class="flex items-center justify-between text-xs py-0.5 truncate"
         >
           <a
-            :href="item.description"
+            :href="item.description || '#'"
             target="_blank"
+            rel="noopener noreferrer"
             class="text-slate-600 dark:text-slate-300 hover:text-primary-500 truncate flex items-center gap-1.5"
-            :title="item.description"
+            :title="item.description || undefined"
           >
             <UIcon name="i-lucide-external-link" class="text-[10px] text-slate-400 shrink-0" />
             <span class="truncate">{{ item.title }}</span>
@@ -78,12 +79,14 @@
 </template>
 
 <script setup lang="ts">
+import type { TimelineEvent } from '#shared/types/domain';
+
 const props = defineProps<{
-  events: any[];
+  events: TimelineEvent[];
 }>();
 
 const expenses = computed(() => {
-  return props.events.filter(e => typeof e.amount === 'number' && e.amount > 0);
+  return props.events.filter((e): e is TimelineEvent & { amount: number } => typeof e.amount === 'number' && e.amount > 0);
 });
 
 const totalExpense = computed(() => {

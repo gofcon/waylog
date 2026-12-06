@@ -188,86 +188,74 @@ function initSchema(db: Database.Database) {
       FOREIGN KEY (organization_id) REFERENCES organization(id) ON DELETE SET NULL
     );
 
+    CREATE TABLE IF NOT EXISTS schema_migrations (
+      id TEXT PRIMARY KEY,
+      applied_at DATETIME DEFAULT CURRENT_TIMESTAMP
+    );
+
     CREATE INDEX IF NOT EXISTS idx_user_devices_user ON user_devices(user_id);
     CREATE INDEX IF NOT EXISTS idx_user_devices_username ON user_devices(owntracks_username);
     CREATE INDEX IF NOT EXISTS idx_user_devices_device ON user_devices(device_id);
   `);
 
-  try {
-    db.exec('ALTER TABLE session ADD COLUMN activeOrganizationId TEXT DEFAULT NULL;');
-  } catch {
-    // 이미 존재하는 컬럼 무시
-  }
+  const ensureColumn = (table: string, column: string, definition: string) => {
+    const cols = db.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[];
+    if (!cols.some(c => c.name === column)) {
+      db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${definition};`);
+    }
+  };
 
-  try {
-    db.exec('ALTER TABLE user_devices ADD COLUMN organization_id TEXT DEFAULT NULL;');
-    db.exec('CREATE INDEX IF NOT EXISTS idx_user_devices_org ON user_devices(organization_id);');
-  } catch {
-    // 이미 존재하는 컬럼 무시
-  }
+  ensureColumn('session', 'activeOrganizationId', 'TEXT DEFAULT NULL');
+  ensureColumn('user_devices', 'organization_id', 'TEXT DEFAULT NULL');
+  ensureColumn('timeline_events', 'is_hidden', 'INTEGER DEFAULT 0');
+  ensureColumn('timeline_events', 'custom_title', 'TEXT DEFAULT NULL');
+  ensureColumn('timeline_events', 'user_id', 'TEXT DEFAULT NULL');
+  ensureColumn('timeline_events', 'device_id', 'TEXT DEFAULT NULL');
+  ensureColumn('timeline_events', 'is_applied', 'INTEGER DEFAULT 0');
+  ensureColumn('journals', 'user_id', 'TEXT DEFAULT NULL');
 
-  try {
-    db.exec('ALTER TABLE timeline_events ADD COLUMN is_hidden INTEGER DEFAULT 0;');
-  } catch {
-    // 이미 존재하는 컬럼 무시
-  }
+  db.exec(`
+    CREATE INDEX IF NOT EXISTS idx_user_devices_org ON user_devices(organization_id);
+    CREATE INDEX IF NOT EXISTS idx_events_user ON timeline_events(user_id);
+    CREATE INDEX IF NOT EXISTS idx_events_device ON timeline_events(device_id);
+    CREATE INDEX IF NOT EXISTS idx_events_applied ON timeline_events(is_applied);
+  `);
 
-  try {
-    db.exec('ALTER TABLE timeline_events ADD COLUMN custom_title TEXT DEFAULT NULL;');
-  } catch {
-    // 이미 존재하는 컬럼 무시
-  }
+  const runMigrationOnce = (migrationId: string, migrateFn: () => void) => {
+    const exists = db.prepare('SELECT 1 FROM schema_migrations WHERE id = ?').get(migrationId);
+    if (exists) return;
 
-  try {
-    db.exec('ALTER TABLE timeline_events ADD COLUMN user_id TEXT DEFAULT NULL;');
-  } catch {
-    // 이미 존재하는 컬럼 무시
-  }
+    const tx = db.transaction(() => {
+      migrateFn();
+      db.prepare('INSERT INTO schema_migrations (id) VALUES (?)').run(migrationId);
+    });
+    tx();
+  };
 
-  try {
-    db.exec('ALTER TABLE timeline_events ADD COLUMN device_id TEXT DEFAULT NULL;');
-  } catch {
-    // 이미 존재하는 컬럼 무시
-  }
-
-  try {
-    db.exec('CREATE INDEX IF NOT EXISTS idx_events_user ON timeline_events(user_id);');
-    db.exec('CREATE INDEX IF NOT EXISTS idx_events_device ON timeline_events(device_id);');
-  } catch {
-    // 무시
-  }
-
-  try {
-    db.exec('ALTER TABLE journals ADD COLUMN user_id TEXT DEFAULT NULL;');
-  } catch {
-    // 이미 존재하는 컬럼 무시
-  }
-
-  try {
-    db.exec('ALTER TABLE timeline_events ADD COLUMN is_applied INTEGER DEFAULT 0;');
-    db.exec('CREATE INDEX IF NOT EXISTS idx_events_applied ON timeline_events(is_applied);');
-  } catch {
-    // 이미 존재하는 컬럼 무시
-  }
-
-  // 기존 일기 본문에 반영되어 있는 이벤트들을 is_applied = 1 로 일괄 마킹 (동기화)
-  try {
+  // 기존 일기 본문에 반영되어 있는 이벤트들을 is_applied = 1 로 1회 일괄 마킹 (500건 단위 청크 처리)
+  runMigrationOnce('20261207_backfill_is_applied_v1', () => {
     const journals = db.prepare("SELECT content FROM journals WHERE content LIKE '%<!-- id:%'").all() as { content: string }[];
-    const regex = /<!-- id:([a-f0-9]+) -->/g;
+    const regex = /<!--\s*id:([^\s>]+)\s*-->/g;
     const appliedIds = new Set<string>();
     for (const j of journals) {
-      let match;
+      if (!j.content) continue;
+      regex.lastIndex = 0;
+      let match: RegExpExecArray | null;
       while ((match = regex.exec(j.content)) !== null) {
         appliedIds.add(match[1]);
       }
     }
-    if (appliedIds.size > 0) {
-      const placeholders = Array.from(appliedIds).map(() => '?').join(',');
-      db.prepare(`UPDATE timeline_events SET is_applied = 1 WHERE id IN (${placeholders})`).run(...Array.from(appliedIds));
+
+    const idList = Array.from(appliedIds);
+    const CHUNK_SIZE = 500;
+    for (let i = 0; i < idList.length; i += CHUNK_SIZE) {
+      const chunk = idList.slice(i, i + CHUNK_SIZE);
+      const placeholders = chunk.map(() => '?').join(',');
+      db.prepare(
+        `UPDATE timeline_events SET is_applied = 1 WHERE id IN (${placeholders}) AND (is_applied IS NULL OR is_applied = 0)`
+      ).run(...chunk);
     }
-  } catch {
-    // 무시
-  }
+  });
 
   // 초기 설정값 주입 (없을 경우)
   const defaultChromePath = process.env.LOCALAPPDATA 

@@ -1,3 +1,4 @@
+use std::io::{Read, Write};
 use std::net::TcpStream;
 use std::path::PathBuf;
 use std::process::{Child, Command};
@@ -9,11 +10,24 @@ use tauri::Manager;
 static SERVER_PROCESS: Mutex<Option<Child>> = Mutex::new(None);
 
 fn is_server_ready() -> bool {
-    if let Ok(addr) = "127.0.0.1:3000".parse() {
-        TcpStream::connect_timeout(&addr, Duration::from_millis(500)).is_ok()
-    } else {
-        false
+    let addr = match "127.0.0.1:3000".parse() {
+        Ok(a) => a,
+        Err(_) => return false,
+    };
+
+    if let Ok(mut stream) = TcpStream::connect_timeout(&addr, Duration::from_millis(500)) {
+        let _ = stream.set_read_timeout(Some(Duration::from_millis(500)));
+        let _ = stream.set_write_timeout(Some(Duration::from_millis(500)));
+        let req = b"GET /api/health HTTP/1.1\r\nHost: 127.0.0.1:3000\r\nConnection: close\r\n\r\n";
+        if stream.write_all(req).is_ok() {
+            let mut buf = [0u8; 512];
+            if let Ok(n) = stream.read(&mut buf) {
+                let resp = String::from_utf8_lossy(&buf[..n]);
+                return resp.contains("200") && resp.contains("\"waylog\"");
+            }
+        }
     }
+    false
 }
 
 fn find_server_script(app: &tauri::App) -> Option<PathBuf> {

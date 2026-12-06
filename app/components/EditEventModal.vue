@@ -125,15 +125,18 @@
 
 <script setup lang="ts">
 import dayjs from 'dayjs';
+import type { RefinedTimelineEvent, TimelineEvent } from '#shared/types/domain';
+
+type EditableEvent = TimelineEvent | RefinedTimelineEvent;
 
 const props = defineProps<{
   isOpen: boolean;
-  eventData: any | null;
+  eventData: EditableEvent | null;
 }>();
 
 const emit = defineEmits<{
   (e: 'close'): void;
-  (e: 'updated', updatedEvent?: any): void;
+  (e: 'updated', updatedEvent?: RefinedTimelineEvent): void;
 }>();
 
 const isSubmitting = ref(false);
@@ -176,6 +179,8 @@ watch(() => props.eventData, (newVal) => {
   }
 }, { immediate: true });
 
+const { notifyError } = useAppFeedback();
+
 const close = () => {
   emit('close');
 };
@@ -187,7 +192,7 @@ const submit = async () => {
     const journalDate = props.eventData.journal_date || dayjs().format('YYYY-MM-DD');
     const newTimestamp = `${journalDate}T${form.time}:00`;
 
-    const res = await $fetch<{ success: boolean; event?: any; message: string }>(`/api/events/${props.eventData.id}`, {
+    const res = await $fetch<{ success: boolean; event?: RefinedTimelineEvent; message: string }>(`/api/events/${props.eventData.id}`, {
       method: 'PUT',
       body: {
         custom_title: form.custom_title,
@@ -201,8 +206,9 @@ const submit = async () => {
 
     emit('updated', res.event);
     close();
-  } catch (err: any) {
-    alert(`이벤트 수정 실패: ${err.message}`);
+  } catch (err: unknown) {
+    const msg = err instanceof Error ? err.message : '알 수 없는 오류';
+    notifyError('이벤트 수정 실패', msg);
   } finally {
     isSubmitting.value = false;
   }

@@ -1,5 +1,6 @@
 import { getDb } from '../../utils/db';
 import { normalizeRelayUrl, SECRET_MASK_PLACEHOLDER } from '../../utils/security';
+import { formatKstKorean } from '#shared/utils/date';
 
 export default defineEventHandler(async (event) => {
   const body = (await readBody(event).catch(() => ({}))) || {};
@@ -41,22 +42,7 @@ export default defineEventHandler(async (event) => {
     const totalPoints = stats.total_points ?? 0;
     const latestTime = stats.latest_timestamp || null;
 
-    let latestTimeKst = '';
-    if (latestTime) {
-      const d = new Date(latestTime);
-      if (!isNaN(d.getTime())) {
-        latestTimeKst = new Intl.DateTimeFormat('ko-KR', {
-          timeZone: 'Asia/Seoul',
-          year: 'numeric',
-          month: '2-digit',
-          day: '2-digit',
-          hour: '2-digit',
-          minute: '2-digit',
-          second: '2-digit',
-          hour12: false
-        }).format(d);
-      }
-    }
+    const latestTimeKst = latestTime ? formatKstKorean(latestTime) : '';
 
     return {
       success: true,

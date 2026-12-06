@@ -1,12 +1,29 @@
-export default defineEventHandler(async () => {
+import { buildZipBuffer } from '../../utils/zipBuilder';
+import { getTodayKst } from '#shared/utils/date';
+
+function escapeYamlString(val: unknown): string {
+  return String(val ?? '')
+    .replace(/\\/g, '\\\\')
+    .replace(/"/g, '\\"')
+    .replace(/\r?\n/g, ' ');
+}
+
+export default defineEventHandler(async (event) => {
+  const query = getQuery(event);
+  const format = String(query.format || 'json').toLowerCase();
   const db = getDb();
 
   const journals = db.prepare('SELECT * FROM journals ORDER BY date DESC').all() as any[];
-  const allEvents = db.prepare('SELECT * FROM timeline_events ORDER BY timestamp ASC').all() as any[];
+  const allEvents = db.prepare(`
+    SELECT * FROM timeline_events
+    WHERE is_hidden IS NULL OR is_hidden = 0
+    ORDER BY timestamp ASC
+  `).all() as any[];
 
   // 날짜별 이벤트 그룹핑
   const eventsByDate = new Map<string, any[]>();
   for (const ev of allEvents) {
+    if (!ev.journal_date) continue;
     if (!eventsByDate.has(ev.journal_date)) {
       eventsByDate.set(ev.journal_date, []);
     }
@@ -17,42 +34,63 @@ export default defineEventHandler(async () => {
 
   for (const j of journals) {
     const events = eventsByDate.get(j.date) || [];
-    const totalExpense = events.reduce((sum, e) => sum + (e.amount || 0), 0);
+    const totalExpense = events.reduce((sum, e) => sum + (Number(e.amount) || 0), 0);
 
     // Frontmatter 생성
     let md = `---\n`;
-    md += `date: "${j.date}"\n`;
-    md += `title: "${j.title.replace(/"/g, '\\"')}"\n`;
-    md += `weather: "${j.weather || 'sunny'}"\n`;
-    md += `mood: "${j.mood || 'good'}"\n`;
-    if (j.tags) {
-      const tagsList = j.tags.split(',').map((t: string) => `"${t.trim()}"`).join(', ');
-      md += `tags: [${tagsList}]\n`;
+    md += `date: "${escapeYamlString(j.date)}"\n`;
+    md += `title: "${escapeYamlString(j.title || '')}"\n`;
+    md += `weather: "${escapeYamlString(j.weather || 'sunny')}"\n`;
+    md += `mood: "${escapeYamlString(j.mood || 'good')}"\n`;
+    if (typeof j.tags === 'string' && j.tags.trim()) {
+      const tagsList = j.tags
+        .split(',')
+        .map((t: string) => t.trim())
+        .filter(Boolean)
+        .map((t: string) => `"${escapeYamlString(t)}"`)
+        .join(', ');
+      if (tagsList) {
+        md += `tags: [${tagsList}]\n`;
+      }
     }
     md += `total_expense: ${totalExpense}\n`;
     md += `timeline:\n`;
     for (const ev of events) {
-      const timeOnly = ev.timestamp.includes('T') ? ev.timestamp.split('T')[1].substring(0, 5) : ev.timestamp;
-      md += `  - time: "${timeOnly}"\n`;
-      md += `    source: "${ev.source}"\n`;
-      md += `    category: "${ev.category}"\n`;
-      md += `    title: "${ev.title.replace(/"/g, '\\"')}"\n`;
+      const ts = String(ev.timestamp || '');
+      const timeOnly = ts.includes('T') ? ts.split('T')[1].substring(0, 5) : ts;
+      const displayTitle = ev.custom_title || ev.title || '';
+      md += `  - time: "${escapeYamlString(timeOnly)}"\n`;
+      md += `    source: "${escapeYamlString(ev.source || '')}"\n`;
+      md += `    category: "${escapeYamlString(ev.category || '')}"\n`;
+      md += `    title: "${escapeYamlString(displayTitle)}"\n`;
       if (ev.amount) {
         md += `    amount: ${ev.amount}\n`;
       }
-      if (ev.lat && ev.lng) {
+      if (ev.lat != null && ev.lng != null) {
         md += `    location: { lat: ${ev.lat}, lng: ${ev.lng} }\n`;
       }
     }
     md += `---\n\n`;
 
     // 본문 추가
-    md += (j.content || '').trim() + '\n';
+    md += String(j.content || '').trim() + '\n';
 
     exportFiles.push({
       filename: `${j.date}.md`,
       content: md
     });
+  }
+
+  if (format === 'zip') {
+    if (exportFiles.length === 0) {
+      throw createError({ statusCode: 404, statusMessage: '내보낼 일기가 없습니다.' });
+    }
+    const zipBuf = buildZipBuffer(exportFiles);
+    const today = getTodayKst();
+    setHeader(event, 'Content-Type', 'application/zip');
+    setHeader(event, 'Content-Disposition', `attachment; filename="waylog-journals-${today}.zip"`);
+    setHeader(event, 'X-Export-Count', String(exportFiles.length));
+    return zipBuf;
   }
 
   return {

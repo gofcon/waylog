@@ -1,27 +1,79 @@
+const MOVEMENT_TITLES = new Set([
+  '차량 이동',
+  '도보 이동',
+  '오토바이 이동',
+  '자전거 이동',
+  '달리기',
+  '버스 이동',
+  '지하철 이동',
+  '기차 이동',
+  '비행기 이동',
+  '정지',
+  '이동',
+  '도보'
+]);
+
 export default defineEventHandler(async () => {
   const db = getDb();
 
   // 카카오 API 키 가져오기 (.env 우선, DB fallback)
   const kakaoApiKey = getKakaoApiKey();
 
-  // 위치 좌표가 있는 타임라인 이벤트 조회
+  // 위치 좌표가 있는 타임라인 및 OwnTracks 이벤트 조회
   const events = db.prepare(`
-    SELECT id, lat, lng, title, description
+    SELECT id, source, category, lat, lng, title, description, metadata_json
     FROM timeline_events
-    WHERE source = 'timeline' AND lat IS NOT NULL AND lng IS NOT NULL
-  `).all() as { id: string; lat: number; lng: number; title: string; description: string }[];
+    WHERE source IN ('timeline', 'owntracks')
+      AND lat IS NOT NULL
+      AND lng IS NOT NULL
+      AND lat != 0
+      AND lng != 0
+  `).all() as {
+    id: string;
+    source: string;
+    category: string;
+    lat: number;
+    lng: number;
+    title: string;
+    description: string;
+    metadata_json: string | null;
+  }[];
 
   if (events.length === 0) {
     return {
       success: true,
       updatedCount: 0,
+      skippedActivitiesCount: 0,
       message: '변환할 위치 이벤트가 없습니다.'
     };
   }
 
-  // 중복 외부 호출 방지를 위해 유니크 좌표 그룹핑 (약 10m 단위)
+  // 이동(Activity) 및 단순 경로(Path) 노드는 제외하고 실제 방문(Visit) 노드만 선별
   const uniqueCoords = new Map<string, { lat: number; lng: number; eventIds: string[] }>();
+  let skippedActivitiesCount = 0;
+
   for (const ev of events) {
+    let meta: Record<string, any> = {};
+    if (ev.metadata_json) {
+      try {
+        meta = JSON.parse(ev.metadata_json);
+      } catch {
+        meta = {};
+      }
+    }
+
+    const isActivity = Boolean(meta.activityType);
+    const isPath = Boolean(meta.pathCount);
+    const isFallbackMovement =
+      !meta.placeId &&
+      !meta.semanticType &&
+      MOVEMENT_TITLES.has((ev.title || '').trim());
+
+    if (ev.category !== 'location' || isActivity || isPath || isFallbackMovement) {
+      skippedActivitiesCount++;
+      continue;
+    }
+
     const key = `${ev.lat.toFixed(4)},${ev.lng.toFixed(4)}`;
     if (!uniqueCoords.has(key)) {
       uniqueCoords.set(key, { lat: ev.lat, lng: ev.lng, eventIds: [] });
@@ -29,18 +81,21 @@ export default defineEventHandler(async () => {
     uniqueCoords.get(key)!.eventIds.push(ev.id);
   }
 
-  const updateStmt = db.prepare(`
-    UPDATE timeline_events
-    SET title = ?, description = ?
-    WHERE id = ?
-  `);
+  if (uniqueCoords.size === 0) {
+    return {
+      success: true,
+      updatedCount: 0,
+      skippedActivitiesCount,
+      message: `변환할 방문 장소 이벤트가 없습니다. (이동/경로 ${skippedActivitiesCount}건 보호됨)`
+    };
+  }
 
-  let updatedCount = 0;
+  const pendingUpdates: { title: string; address: string; eventIds: string[] }[] = [];
   let dbCachedCount = 0;
   let newApiCount = 0;
 
-  // 순차적으로 지오코딩 수행 (DB 캐시 우선 조회)
-  for (const [_, item] of uniqueCoords.entries()) {
+  // 순차적으로 지오코딩 수행 (DB 캐시 우선 조회, 외부 호출 완료 후 일괄 커밋)
+  for (const [, item] of uniqueCoords.entries()) {
     try {
       const geo = await reverseGeocode(item.lat, item.lng, kakaoApiKey);
       if (geo && geo.title) {
@@ -49,11 +104,11 @@ export default defineEventHandler(async () => {
         } else {
           newApiCount++;
         }
-
-        for (const id of item.eventIds) {
-          updateStmt.run(geo.title, geo.address, id);
-          updatedCount++;
-        }
+        pendingUpdates.push({
+          title: geo.title,
+          address: geo.address,
+          eventIds: item.eventIds
+        });
       }
       // 캐시 미적중 & 카카오 키가 없을 때만 OSM 매너 딜레이
       if (!geo?.fromCache && !kakaoApiKey) {
@@ -64,13 +119,31 @@ export default defineEventHandler(async () => {
     }
   }
 
+  const updateStmt = db.prepare(`
+    UPDATE timeline_events
+    SET title = ?, description = ?
+    WHERE id = ?
+  `);
+
+  let updatedCount = 0;
+  const applyUpdatesTx = db.transaction(() => {
+    for (const batch of pendingUpdates) {
+      for (const id of batch.eventIds) {
+        updateStmt.run(batch.title, batch.address, id);
+        updatedCount++;
+      }
+    }
+  });
+  applyUpdatesTx();
+
   return {
     success: true,
     updatedCount,
+    skippedActivitiesCount,
     uniquePlacesCount: uniqueCoords.size,
     dbCachedCount,
     newApiCount,
     usedProvider: kakaoApiKey ? 'Kakao Local API' : 'OpenStreetMap (Nominatim)',
-    message: `장소명 변환 완료 (총 ${uniqueCoords.size}곳): DB 캐시 활용 ${dbCachedCount}곳, 신규 API 호출 ${newApiCount}곳 (총 ${updatedCount}개 이벤트 갱신)`
+    message: `장소명 변환 완료 (방문지 ${uniqueCoords.size}곳, 이동노드 ${skippedActivitiesCount}건 보호): DB 캐시 ${dbCachedCount}곳, 신규 API ${newApiCount}곳 (총 ${updatedCount}개 이벤트 갱신)`
   };
 });

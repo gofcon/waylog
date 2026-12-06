@@ -1,3 +1,5 @@
+import { removeEventsFromJournalContent } from '../../utils/journalSync';
+
 export default defineEventHandler(async (event) => {
   const id = getRouterParam(event, 'id');
   if (!id) {
@@ -15,29 +17,25 @@ export default defineEventHandler(async (event) => {
   const query = getQuery(event);
   const isPermanent = query.permanent === 'true' || ev.source === 'manual';
 
-  // 2. 완전 삭제(permanent) 또는 수동 입력은 DB에서 실제 삭제, 기본 타임라인 제외는 is_hidden = 1 처리
-  if (isPermanent) {
-    db.prepare('DELETE FROM timeline_events WHERE id = ?').run(id);
-  } else {
-    db.prepare('UPDATE timeline_events SET is_hidden = 1, is_applied = 0 WHERE id = ?').run(id);
-  }
-
-  // 3. 해당 날짜 일기 본문에서도 해당 항목 제거 (동기화)
-  const journal = db.prepare('SELECT content FROM journals WHERE date = ?').get(ev.journal_date) as any;
-  if (journal && journal.content) {
-    const lines = journal.content.split('\n');
-    const filteredLines = lines.filter((line: string) => {
-      if (ev.custom_title && line.includes(ev.custom_title)) return false;
-      if (ev.title && line.includes(ev.title)) return false;
-      if (ev.description && ev.description.length > 5 && line.includes(ev.description)) return false;
-      return true;
-    });
-    let newContent = filteredLines.join('\n').replace(/\n{3,}/g, '\n\n').trim();
-    if (newContent.endsWith('### 📌 활동 기록에서 반영된 항목')) {
-      newContent = newContent.replace('### 📌 활동 기록에서 반영된 항목', '').trim();
+  const runTx = db.transaction(() => {
+    // 2. 완전 삭제(permanent) 또는 수동 입력은 DB에서 실제 삭제, 기본 타임라인 제외는 is_hidden = 1 처리
+    if (isPermanent) {
+      db.prepare('DELETE FROM timeline_events WHERE id = ?').run(id);
+    } else {
+      db.prepare('UPDATE timeline_events SET is_hidden = 1, is_applied = 0 WHERE id = ?').run(id);
     }
-    db.prepare('UPDATE journals SET content = ? WHERE date = ?').run(newContent, ev.journal_date);
-  }
+
+    // 3. 해당 날짜 일기 본문에서 자동 반영된 라인만 안전하게 제거 (사용자 작성 문장 보호)
+    const journal = db.prepare('SELECT content FROM journals WHERE date = ?').get(ev.journal_date) as { content?: string } | undefined;
+    if (journal?.content) {
+      const newContent = removeEventsFromJournalContent(journal.content, [ev]);
+      if (newContent !== journal.content) {
+        db.prepare('UPDATE journals SET content = ?, updated_at = CURRENT_TIMESTAMP WHERE date = ?').run(newContent, ev.journal_date);
+      }
+    }
+  });
+
+  runTx();
 
   return {
     success: true,

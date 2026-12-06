@@ -8,6 +8,8 @@
     "generate": "nuxt generate",
     "preview": "nuxt preview",
     "postinstall": "nuxt prepare",
+    "typecheck": "nuxt typecheck",
+    "test": "node --experimental-strip-types --test tests/core.test.mjs",
     "import:timeline": "node scripts/import-timeline.js",
     "tauri": "tauri",
     "tauri:dev": "tauri dev",

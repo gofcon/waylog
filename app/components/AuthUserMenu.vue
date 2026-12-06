@@ -471,6 +471,8 @@ const toggleProfileDropdown = () => {
   }
 };
 
+const { notifyError } = useAppFeedback();
+
 // 조직 전환 핸들러
 const handleSelectOrg = async (orgId: string) => {
   if (orgId === activeOrg.value?.id) {
@@ -489,7 +491,7 @@ const handleSelectOrg = async (orgId: string) => {
     isOrgDropdownOpen.value = false;
     window.location.reload();
   } catch (err: any) {
-    alert(`조직 전환 실패: ${err.data?.message || err.message}`);
+    notifyError('조직 전환 실패', err.data?.message || err.message);
   }
 };
 
@@ -537,7 +539,7 @@ const handleSignOut = async () => {
     await authClient.signOut();
     isDropdownOpen.value = false;
   } catch (err: any) {
-    alert(`로그아웃 실패: ${err.message}`);
+    notifyError('로그아웃 실패', err.message);
   } finally {
     isSigningOut.value = false;
   }

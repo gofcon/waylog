@@ -63,6 +63,7 @@
 
 <script setup lang="ts">
 import dayjs from 'dayjs';
+import type { Journal, TimelineEvent } from '#shared/types/domain';
 
 // 기본 선택 날짜: 쿼리 파라미터 우선 (없으면 오늘 날짜)
 const route = useRoute();
@@ -76,15 +77,16 @@ watch(() => route.query.date, (newDate) => {
 });
 
 // 해당 날짜의 일기 및 타임라인 데이터 패치
-const { data, pending, refresh } = await useFetch(() => `/api/journal/${currentDate.value}`, {
-  watch: [currentDate]
-});
+const { data, pending, refresh } = await useFetch<{ journal: Journal; events: TimelineEvent[] }>(
+  () => `/api/journal/${currentDate.value}`,
+  { watch: [currentDate] }
+);
 
-const journalData = computed(() => data.value?.journal || {});
-const eventsList = computed(() => data.value?.events || []);
+const journalData = computed<Partial<Journal>>(() => data.value?.journal || {});
+const eventsList = computed<TimelineEvent[]>(() => data.value?.events || []);
 
 const totalDailyExpense = computed(() => {
-  return eventsList.value.reduce((acc: number, curr: any) => acc + (curr.amount || 0), 0);
+  return eventsList.value.reduce((acc, curr) => acc + (curr.amount || 0), 0);
 });
 
 const refreshData = async () => {

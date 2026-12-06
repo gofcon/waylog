@@ -98,7 +98,7 @@
                       color: ev.device_color || '#6366f1',
                       backgroundColor: (ev.device_color || '#6366f1') + '15'
                     }"
-                    :title="ev.user_name ? `${ev.user_name} (${ev.device_name || '기기'})` : ev.device_name"
+                    :title="ev.user_name ? `${ev.user_name} (${ev.device_name || '기기'})` : (ev.device_name || undefined)"
                   >
                     <UIcon name="i-lucide-smartphone" class="text-[10px]" />
                     <span>{{ ev.device_name || ev.user_name }}</span>
@@ -153,19 +153,21 @@
 
 <script setup lang="ts">
 import dayjs from 'dayjs';
+import type { TimelineEvent } from '#shared/types/domain';
 import { getNodeColorInfo } from '~/utils/nodeColor';
 
 const props = defineProps<{
-  events: any[];
+  events: TimelineEvent[];
   currentDate: string;
 }>();
 
 const { currentColor } = useActivityTheme();
+const { notifySuccess, notifyError, confirmAction } = useAppFeedback();
 
-const getNodeColor = (ev: any) => {
+const getNodeColor = (ev: TimelineEvent) => {
   return getNodeColorInfo(
-    ev.is_start,
-    ev.is_end,
+    Boolean(ev.is_start),
+    Boolean(ev.is_end),
     ev.duration_minutes,
     ev.is_activity,
     ev.activity_type,
@@ -180,9 +182,9 @@ const emit = defineEmits<{
 }>();
 
 const isEditModalOpen = ref(false);
-const editingEvent = ref<any | null>(null);
+const editingEvent = ref<TimelineEvent | null>(null);
 
-const openEditModal = (ev: any) => {
+const openEditModal = (ev: TimelineEvent) => {
   editingEvent.value = { ...ev, journal_date: props.currentDate };
   isEditModalOpen.value = true;
 };
@@ -238,12 +240,20 @@ const getCategoryLabel = (category: string) => {
 };
 
 const deleteEvent = async (id: string) => {
-  if (!confirm('이 타임라인 이벤트를 삭제하시겠습니까?')) return;
+  const ok = await confirmAction({
+    title: '타임라인 이벤트 삭제',
+    message: '이 타임라인 이벤트를 삭제하시겠습니까?',
+    confirmLabel: '삭제',
+    destructive: true
+  });
+  if (!ok) return;
   try {
     await $fetch(`/api/events/${id}`, { method: 'DELETE' });
+    notifySuccess('삭제 완료', '타임라인에서 이벤트가 제거되었습니다.');
     emit('refresh');
-  } catch (err: any) {
-    alert(`삭제 실패: ${err.message}`);
+  } catch (err: unknown) {
+    const msg = err instanceof Error ? err.message : '알 수 없는 오류';
+    notifyError('삭제 실패', msg);
   }
 };
 </script>

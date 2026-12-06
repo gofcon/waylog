@@ -1,3 +1,11 @@
+import {
+  appendEventLinesToJournalContent,
+  formatJournalEventLine,
+  getEventIdMarker
+} from '../../utils/journalSync';
+
+const SQLITE_CHUNK_SIZE = 500;
+
 export default defineEventHandler(async (event) => {
   const body = await readBody(event);
   const eventIds = body.eventIds as string[];
@@ -6,15 +14,27 @@ export default defineEventHandler(async (event) => {
     throw createError({ statusCode: 400, statusMessage: '적용할 eventIds 배열이 필요합니다.' });
   }
 
+  const uniqueIds = Array.from(new Set(eventIds.filter((id): id is string => typeof id === 'string' && id.length > 0)));
+  if (uniqueIds.length === 0) {
+    throw createError({ statusCode: 400, statusMessage: '유효한 eventIds가 필요합니다.' });
+  }
+
   const db = getDb();
 
-  // 대상 이벤트들 조회
-  const placeholders = eventIds.map(() => '?').join(',');
-  const events = db.prepare(`
-    SELECT * FROM timeline_events
-    WHERE id IN (${placeholders})
-    ORDER BY timestamp ASC
-  `).all(...eventIds) as any[];
+  // 대상 이벤트들 조회 (500건 단위 청크 처리)
+  const events: any[] = [];
+  for (let i = 0; i < uniqueIds.length; i += SQLITE_CHUNK_SIZE) {
+    const chunk = uniqueIds.slice(i, i + SQLITE_CHUNK_SIZE);
+    const placeholders = chunk.map(() => '?').join(',');
+    const rows = db.prepare(`
+      SELECT * FROM timeline_events
+      WHERE id IN (${placeholders})
+      ORDER BY timestamp ASC
+    `).all(...chunk) as any[];
+    events.push(...rows);
+  }
+
+  events.sort((a, b) => String(a.timestamp || '').localeCompare(String(b.timestamp || '')));
 
   if (events.length === 0) {
     return { success: true, appliedCount: 0, message: '적용할 이벤트를 찾지 못했습니다.' };
@@ -43,44 +63,28 @@ export default defineEventHandler(async (event) => {
 
   const runTx = db.transaction(() => {
     // 1. 숨김 복원(is_hidden = 0) 및 반영 상태(is_applied = 1) 기록
-    db.prepare(`UPDATE timeline_events SET is_hidden = 0, is_applied = 1 WHERE id IN (${placeholders})`).run(...eventIds);
+    for (let i = 0; i < uniqueIds.length; i += SQLITE_CHUNK_SIZE) {
+      const chunk = uniqueIds.slice(i, i + SQLITE_CHUNK_SIZE);
+      const placeholders = chunk.map(() => '?').join(',');
+      db.prepare(`UPDATE timeline_events SET is_hidden = 0, is_applied = 1 WHERE id IN (${placeholders})`).run(...chunk);
+    }
 
     // 2. 일기 본문에 내용 반영
     for (const [date, evList] of eventsByDate.entries()) {
-      let currentJournal = getJournal.get(date) as any;
+      const currentJournal = getJournal.get(date) as { content?: string; title?: string } | undefined;
       let content = currentJournal?.content || '';
-      let title = currentJournal?.title || `${date} 하루 기록`;
+      const title = currentJournal?.title || `${date} 하루 기록`;
 
       let addedLines = '';
       for (const ev of evList) {
-        const time = ev.timestamp.includes('T') ? ev.timestamp.split('T')[1].substring(0, 5) : '';
-        const timeBadge = time ? `**[${time}]** ` : '';
-        const displayTitle = (ev.custom_title || ev.title || '').trim();
-
-        let line = '';
-        if (ev.category === 'browse' || ev.source === 'chrome') {
-          line = `- ${timeBadge}🌐 [${displayTitle}](${ev.description}) <!-- id:${ev.id} -->\n`;
-        } else if (ev.category === 'location') {
-          line = `- ${timeBadge}📍 **${displayTitle}**${ev.description ? ` (${ev.description})` : ''} <!-- id:${ev.id} -->\n`;
-        } else if (ev.amount) {
-          line = `- ${timeBadge}💳 **${displayTitle}** (${ev.amount.toLocaleString()}원) <!-- id:${ev.id} -->\n`;
-        } else {
-          line = `- ${timeBadge}• **${displayTitle}**${ev.description ? ` (${ev.description})` : ''} <!-- id:${ev.id} -->\n`;
-        }
-
-        // 이미 본문에 해당 특정 이벤트가 없으면 추가
-        if (!content.includes(ev.id)) {
-          addedLines += line;
+        if (!content.includes(getEventIdMarker(ev.id)) && !content.includes(ev.id)) {
+          addedLines += formatJournalEventLine(ev);
         }
         appliedCount++;
       }
 
       if (addedLines) {
-        if (!content.includes('### 📌 활동 기록에서 반영된 항목')) {
-          content = content.trimEnd() + '\n\n### 📌 활동 기록에서 반영된 항목\n' + addedLines;
-        } else {
-          content = content.trimEnd() + '\n' + addedLines;
-        }
+        content = appendEventLinesToJournalContent(content, addedLines);
       }
 
       upsertJournal.run(date, title, content.trim());

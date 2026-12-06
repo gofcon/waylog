@@ -120,36 +120,9 @@
 
 <script setup lang="ts">
 const colorMode = useColorMode();
-const isExporting = ref(false);
+const { isExporting, exportMarkdownAll: exportMarkdown } = useMarkdownExport();
 
 const toggleColorMode = () => {
   colorMode.preference = colorMode.value === 'dark' ? 'light' : 'dark';
-};
-
-const exportMarkdown = async () => {
-  isExporting.value = true;
-  try {
-    const res = await $fetch<{ count: number; files: { filename: string; content: string }[] }>('/api/export/markdown');
-    if (!res.files || res.files.length === 0) {
-      alert('내보낼 일기가 없습니다.');
-      return;
-    }
-
-    // 파일들을 순회하며 브라우저에서 다운로드 처리
-    for (const f of res.files) {
-      const blob = new Blob([f.content], { type: 'text/markdown;charset=utf-8' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = f.filename;
-      a.click();
-      URL.revokeObjectURL(url);
-    }
-    alert(`총 ${res.count}개의 마크다운(.md) 파일이 다운로드되었습니다! (Obsidian 호환)`);
-  } catch (err: any) {
-    alert(`내보내기 중 오류 발생: ${err.message}`);
-  } finally {
-    isExporting.value = false;
-  }
 };
 </script>

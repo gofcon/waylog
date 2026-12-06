@@ -3,6 +3,12 @@ import { getDb } from '../../utils/db';
 import { reverseGeocode } from '../../utils/geocoding';
 import { auth } from '../../utils/auth';
 import { normalizeRelayUrl, SECRET_MASK_PLACEHOLDER } from '../../utils/security';
+import {
+  appendEventLinesToJournalContent,
+  formatJournalEventLine,
+  getEventIdMarker
+} from '../../utils/journalSync';
+import { isValidDateStr, toKstTime } from '#shared/utils/date';
 
 interface RawLocationPoint {
   id: number;
@@ -39,31 +45,6 @@ function generateEventId(source: string, timestamp: string, title: string, lat?:
   return createHash('md5').update(raw).digest('hex');
 }
 
-// UTC ISO 문자열을 한국 표준시(KST, Asia/Seoul, UTC+9) ISO 포맷 및 날짜로 변환
-function toKstTime(isoStr: string): { localIso: string; dateStr: string; displayStr: string } {
-  const d = new Date(isoStr);
-  if (isNaN(d.getTime())) {
-    const raw = isoStr.replace('Z', '').split('.')[0];
-    return { localIso: raw, dateStr: raw.split('T')[0], displayStr: raw.replace('T', ' ') };
-  }
-  // KST = UTC + 9시간
-  const kstMs = d.getTime() + 9 * 60 * 60 * 1000;
-  const kstDate = new Date(kstMs);
-
-  const yyyy = kstDate.getUTCFullYear();
-  const mm = String(kstDate.getUTCMonth() + 1).padStart(2, '0');
-  const dd = String(kstDate.getUTCDate()).padStart(2, '0');
-  const hh = String(kstDate.getUTCHours()).padStart(2, '0');
-  const min = String(kstDate.getUTCMinutes()).padStart(2, '0');
-  const ss = String(kstDate.getUTCSeconds()).padStart(2, '0');
-
-  const dateStr = `${yyyy}-${mm}-${dd}`;
-  const localIso = `${dateStr}T${hh}:${min}:${ss}`;
-  const displayStr = `${dateStr} ${hh}:${min}:${ss}`;
-
-  return { localIso, dateStr, displayStr };
-}
-
 export default defineEventHandler(async (event) => {
   const body = (await readBody(event).catch(() => ({}))) || {};
   const db = getDb();
@@ -93,43 +74,115 @@ export default defineEventHandler(async (event) => {
       statusMessage: 'OCI 중계기 서버 주소(RELAY_URL)가 설정되지 않았습니다. 환경 설정 또는 .env에서 입력해주세요.'
     });
   }
-  const lastSyncedAt = body.fullSync ? '' : (settingsMap.relay_last_synced_at || '');
+  const isFullSync = Boolean(body.fullSync);
+  const targetDate = typeof body.date === 'string' && body.date.trim() ? body.date.trim() : '';
+  if (targetDate && !isValidDateStr(targetDate)) {
+    throw createError({
+      statusCode: 400,
+      statusMessage: '날짜 형식이 올바르지 않습니다. (YYYY-MM-DD)'
+    });
+  }
+
+  const prevSyncedAt = settingsMap.relay_last_synced_at || '';
+  const initialSince = (isFullSync || targetDate)
+    ? ''
+    : (typeof body.since === 'string' && body.since.trim() ? body.since.trim() : prevSyncedAt);
   const kakaoApiKey = getKakaoApiKey() || settingsMap.kakao_api_key;
 
-  // 2. OCI 중계 서버에서 새 좌표 데이터 가져오기
-  const queryParams = new URLSearchParams({
-    token: relayToken,
-    limit: '5000'
-  });
-  if (lastSyncedAt) {
-    queryParams.set('since', lastSyncedAt);
-  }
-  if (body.date) {
-    queryParams.set('date', body.date);
-  }
+  // 2. OCI 중계 서버에서 새 좌표 데이터 분할(페이지네이션) 가져오기
+  const PAGE_SIZE = 5000;
+  const MAX_PAGES = 20;
+  const rawLocations: RawLocationPoint[] = [];
+  const seenPointKeys = new Set<string>();
 
-  let locationResponse: any;
-  try {
-    locationResponse = await $fetch<any>(`${relayUrl}/api/locations?${queryParams.toString()}`, {
-      timeout: 10000,
-      headers: {
-        'Authorization': `Bearer ${relayToken}`,
-        'X-Limit-Token': relayToken
+  let cursorSince = initialSince;
+  let pagesFetched = 0;
+  let hasMore = false;
+
+  for (let page = 0; page < MAX_PAGES; page++) {
+    const queryParams = new URLSearchParams({
+      token: relayToken,
+      limit: String(PAGE_SIZE)
+    });
+    if (cursorSince) {
+      queryParams.set('since', cursorSince);
+    }
+    if (targetDate) {
+      queryParams.set('date', targetDate);
+    }
+
+    let locationResponse: any;
+    try {
+      locationResponse = await $fetch<any>(`${relayUrl}/api/locations?${queryParams.toString()}`, {
+        timeout: 15000,
+        headers: {
+          'Authorization': `Bearer ${relayToken}`,
+          'X-Limit-Token': relayToken
+        }
+      });
+    } catch (err: any) {
+      throw createError({
+        statusCode: 502,
+        statusMessage: `OCI 중계기 서버 통신 실패 (${page + 1}페이지): ${err.message || '서버 응답 없음'}`
+      });
+    }
+
+    pagesFetched++;
+    const batch: RawLocationPoint[] = Array.isArray(locationResponse?.locations)
+      ? locationResponse.locations
+      : [];
+
+    let newInBatch = 0;
+    let maxTsStr = '';
+    let maxTsMs = -Infinity;
+
+    for (const pt of batch) {
+      const ptKey = pt.id != null
+        ? `id:${pt.id}`
+        : `pt:${pt.timestamp}:${pt.lat}:${pt.lng}:${pt.device_id || ''}`;
+      if (!seenPointKeys.has(ptKey)) {
+        seenPointKeys.add(ptKey);
+        rawLocations.push(pt);
+        newInBatch++;
       }
-    });
-  } catch (err: any) {
-    throw createError({
-      statusCode: 502,
-      statusMessage: `OCI 중계기 서버 통신 실패: ${err.message || '서버 응답 없음'}`
-    });
+      if (pt.timestamp) {
+        const ms = new Date(pt.timestamp).getTime();
+        if (!isNaN(ms) && ms > maxTsMs) {
+          maxTsMs = ms;
+          maxTsStr = pt.timestamp;
+        }
+      }
+    }
+
+    if (batch.length < PAGE_SIZE || newInBatch === 0) {
+      break;
+    }
+
+    if (!maxTsStr || maxTsStr === cursorSince) {
+      break;
+    }
+
+    if (page === MAX_PAGES - 1) {
+      hasMore = true;
+      break;
+    }
+
+    cursorSince = maxTsStr;
   }
 
-  const rawLocations: RawLocationPoint[] = locationResponse.locations || [];
   if (rawLocations.length === 0) {
     return {
       success: true,
       count: 0,
-      message: '새로 가져올 위치 데이터가 없습니다. (이미 최신 상태)'
+      totalPoints: 0,
+      eventsCreated: 0,
+      visitsCount: 0,
+      activitiesCount: 0,
+      pagesFetched,
+      hasMore: false,
+      message: targetDate
+        ? `${targetDate} 날짜에 가져올 위치 데이터가 없습니다.`
+        : '새로 가져올 위치 데이터가 없습니다. (이미 최신 상태)'
     };
   }
 
@@ -250,28 +303,33 @@ export default defineEventHandler(async (event) => {
     groupedPoints.get(groupKey)!.points.push(pt);
   }
 
-  // 6. 세그먼트를 DB timeline_events 형식으로 변환 및 역지오코딩
-  const insertEvent = db.prepare(`
-    INSERT OR IGNORE INTO timeline_events (
-      id, journal_date, timestamp, source, category, title, description, amount, lat, lng, metadata_json, user_id, device_id
-    ) VALUES (?, ?, ?, 'owntracks', 'location', ?, ?, null, ?, ?, ?, ?, ?)
-  `);
-
-  const insertJournal = db.prepare(`
-    INSERT OR IGNORE INTO journals (date, title, content) VALUES (?, '', '')
-  `);
-
+  // 6. 세그먼트 생성 및 역지오코딩 사전 준비 (트랜잭션 외부에서 비동기 API 호출 완료)
   interface Segment {
     type: 'visit' | 'activity';
     points: RawLocationPoint[];
   }
 
+  interface PreparedEvent {
+    type: 'visit' | 'activity';
+    eventId: string;
+    journalDate: string;
+    startTime: string;
+    title: string;
+    description: string;
+    lat: number;
+    lng: number;
+    metaJson: string;
+    assignedUserId: string | null;
+    assignedDeviceId: string | null;
+    durationMin: number;
+  }
+
+  const preparedEvents: PreparedEvent[] = [];
   let visitsCount = 0;
   let activitiesCount = 0;
-  let eventsCreated = 0;
   const userStats = new Map<string, { name: string; count: number }>();
 
-  for (const [groupKey, group] of groupedPoints.entries()) {
+  for (const [, group] of groupedPoints.entries()) {
     const pts = group.points;
     if (pts.length === 0) continue;
 
@@ -313,7 +371,7 @@ export default defineEventHandler(async (event) => {
       segments.push(currentSegment);
     }
 
-    // 각 세그먼트 DB 적재
+    // 각 세그먼트 페이로드 준비 및 역지오코딩
     for (const seg of segments) {
       const segPts = seg.points;
       if (segPts.length === 0) continue;
@@ -327,15 +385,14 @@ export default defineEventHandler(async (event) => {
       const durationMin = Math.max(1, Math.round((endMs - startMs) / 60000));
       const journalDate = startKst.dateStr;
 
-      insertJournal.run(journalDate);
-
       const deviceDiscriminator = matchedDevice ? matchedDevice.id : (assignedDeviceId || 'dev');
 
       if (seg.type === 'visit') {
         const avgLat = segPts.reduce((sum, p) => sum + p.lat, 0) / segPts.length;
         const avgLng = segPts.reduce((sum, p) => sum + p.lng, 0) / segPts.length;
-        const avgBatt = segPts.filter(p => p.battery != null).length > 0
-          ? Math.round(segPts.reduce((sum, p) => sum + (p.battery || 0), 0) / segPts.length)
+        const battPts = segPts.filter(p => p.battery != null);
+        const avgBatt = battPts.length > 0
+          ? Math.round(battPts.reduce((sum, p) => sum + (p.battery || 0), 0) / battPts.length)
           : null;
 
         let placeTitle = '방문 장소';
@@ -369,54 +426,20 @@ export default defineEventHandler(async (event) => {
           }
         });
 
-        const res = insertEvent.run(
+        preparedEvents.push({
+          type: 'visit',
           eventId,
           journalDate,
           startTime,
-          placeTitle,
-          placeAddress,
-          avgLat,
-          avgLng,
+          title: placeTitle,
+          description: placeAddress,
+          lat: avgLat,
+          lng: avgLng,
           metaJson,
           assignedUserId,
-          assignedDeviceId
-        );
-
-        if (res.changes > 0) {
-          eventsCreated++;
-          // 머무르는 시간이 15분 이상인 방문지는 일기 본문에 자동으로 '선택 반영'
-          if (durationMin >= 15) {
-            try {
-              const currentJournal = db.prepare('SELECT content, title FROM journals WHERE date = ?').get(journalDate) as any;
-              let jContent = currentJournal?.content || '';
-              const jTitle = currentJournal?.title || `${journalDate} 하루 기록`;
-
-              if (!jContent.includes(eventId)) {
-                const time = startTime.includes('T') ? startTime.split('T')[1].substring(0, 5) : '';
-                const timeBadge = time ? `**[${time}]** ` : '';
-                const line = `- ${timeBadge}📍 **${placeTitle}**${placeAddress ? ` (${placeAddress})` : ''} <!-- id:${eventId} -->\n`;
-
-                if (!jContent.includes('### 📌 활동 기록에서 반영된 항목')) {
-                  jContent = jContent.trimEnd() + '\n\n### 📌 활동 기록에서 반영된 항목\n' + line;
-                } else {
-                  jContent = jContent.trimEnd() + '\n' + line;
-                }
-
-                db.prepare(`
-                  INSERT INTO journals (date, title, content, updated_at)
-                  VALUES (?, ?, ?, CURRENT_TIMESTAMP)
-                  ON CONFLICT(date) DO UPDATE SET
-                    content = excluded.content,
-                    updated_at = CURRENT_TIMESTAMP
-                `).run(journalDate, jTitle, jContent.trim());
-
-                db.prepare('UPDATE timeline_events SET is_applied = 1 WHERE id = ?').run(eventId);
-              }
-            } catch (jErr: any) {
-              console.warn('15분 이상 방문지 자동 일기 반영 중 오류:', jErr.message);
-            }
-          }
-        }
+          assignedDeviceId,
+          durationMin
+        });
         visitsCount++;
       } else {
         let totalDistMeters = 0;
@@ -459,20 +482,20 @@ export default defineEventHandler(async (event) => {
           }
         });
 
-        const res = insertEvent.run(
+        preparedEvents.push({
+          type: 'activity',
           eventId,
           journalDate,
           startTime,
-          actTitle,
-          desc,
-          startPt.lat,
-          startPt.lng,
+          title: actTitle,
+          description: desc,
+          lat: startPt.lat,
+          lng: startPt.lng,
           metaJson,
           assignedUserId,
-          assignedDeviceId
-        );
-
-        if (res.changes > 0) eventsCreated++;
+          assignedDeviceId,
+          durationMin
+        });
         activitiesCount++;
       }
 
@@ -483,19 +506,96 @@ export default defineEventHandler(async (event) => {
     }
   }
 
-  // 7. 마지막 동기화 일시 및 통계 설정에 기록
-  const latestTimestamp = validPoints[validPoints.length - 1].timestamp;
-  const latestKst = toKstTime(latestTimestamp);
+  // 7. 단일 DB 트랜잭션으로 이벤트 적재, 15분 이상 체류지 자동 반영, 마지막 동기화 시각 갱신 원자적 처리
+  const insertEvent = db.prepare(`
+    INSERT OR IGNORE INTO timeline_events (
+      id, journal_date, timestamp, source, category, title, description, amount, lat, lng, metadata_json, user_id, device_id
+    ) VALUES (?, ?, ?, 'owntracks', 'location', ?, ?, null, ?, ?, ?, ?, ?)
+  `);
+
+  const insertJournal = db.prepare(`
+    INSERT OR IGNORE INTO journals (date, title, content) VALUES (?, '', '')
+  `);
+
+  const getJournal = db.prepare('SELECT content, title FROM journals WHERE date = ?');
+  const upsertJournal = db.prepare(`
+    INSERT INTO journals (date, title, content, updated_at)
+    VALUES (?, ?, ?, CURRENT_TIMESTAMP)
+    ON CONFLICT(date) DO UPDATE SET
+      content = excluded.content,
+      updated_at = CURRENT_TIMESTAMP
+  `);
+  const markApplied = db.prepare('UPDATE timeline_events SET is_applied = 1 WHERE id = ?');
   const updateSettings = db.prepare(`
     INSERT INTO settings (key, value) VALUES (?, ?)
     ON CONFLICT(key) DO UPDATE SET value = excluded.value
   `);
 
-  updateSettings.run('relay_last_synced_at', latestTimestamp);
-  updateSettings.run('relay_last_synced_kst', latestKst.displayStr);
-  updateSettings.run('relay_last_sync_count', String(validPoints.length));
+  const latestTimestamp = validPoints[validPoints.length - 1].timestamp;
+  const latestKst = toKstTime(latestTimestamp);
+  const latestMs = new Date(latestTimestamp).getTime();
+  const prevMs = prevSyncedAt ? new Date(prevSyncedAt).getTime() : NaN;
+  const shouldAdvanceCursor = !targetDate || isNaN(prevMs) || (!isNaN(latestMs) && latestMs > prevMs);
+  const nextSyncedAt = !isNaN(prevMs) && !isNaN(latestMs) && prevMs > latestMs ? prevSyncedAt : latestTimestamp;
+  const nextSyncedKst = toKstTime(nextSyncedAt);
+
+  let eventsCreated = 0;
+
+  const commitSyncTx = db.transaction(() => {
+    for (const item of preparedEvents) {
+      insertJournal.run(item.journalDate);
+
+      const res = insertEvent.run(
+        item.eventId,
+        item.journalDate,
+        item.startTime,
+        item.title,
+        item.description,
+        item.lat,
+        item.lng,
+        item.metaJson,
+        item.assignedUserId,
+        item.assignedDeviceId
+      );
+
+      if (res.changes > 0) {
+        eventsCreated++;
+
+        // 머무르는 시간이 15분 이상인 방문지는 일기 본문에 자동으로 '선택 반영'
+        if (item.type === 'visit' && item.durationMin >= 15) {
+          const currentJournal = getJournal.get(item.journalDate) as { content?: string; title?: string } | undefined;
+          const jContent = currentJournal?.content || '';
+          const jTitle = currentJournal?.title || `${item.journalDate} 하루 기록`;
+
+          if (!jContent.includes(getEventIdMarker(item.eventId)) && !jContent.includes(item.eventId)) {
+            const line = formatJournalEventLine({
+              id: item.eventId,
+              timestamp: item.startTime,
+              source: 'owntracks',
+              category: 'location',
+              title: item.title,
+              description: item.description
+            });
+            const updatedContent = appendEventLinesToJournalContent(jContent, line);
+            upsertJournal.run(item.journalDate, jTitle, updatedContent);
+            markApplied.run(item.eventId);
+          }
+        }
+      }
+    }
+
+    if (shouldAdvanceCursor) {
+      updateSettings.run('relay_last_synced_at', nextSyncedAt);
+      updateSettings.run('relay_last_synced_kst', nextSyncedKst.displayStr);
+    }
+    updateSettings.run('relay_last_sync_count', String(validPoints.length));
+  });
+
+  commitSyncTx();
 
   const statsSummary = Array.from(userStats.values()).map(s => `${s.name}: ${s.count}건`).join(', ');
+  const pageNote = pagesFetched > 1 ? ` (${pagesFetched}회 분할 수집${hasMore ? ', 잔여 데이터 있음' : ''})` : '';
+  const scopePrefix = targetDate ? `[${targetDate}] ` : (isFullSync ? '[전체 재동기화] ' : '');
 
   return {
     success: true,
@@ -503,9 +603,11 @@ export default defineEventHandler(async (event) => {
     eventsCreated,
     visitsCount,
     activitiesCount,
-    latestTimestamp,
-    latestTimestampKst: latestKst.displayStr,
+    pagesFetched,
+    hasMore,
+    latestTimestamp: shouldAdvanceCursor ? nextSyncedAt : prevSyncedAt || latestTimestamp,
+    latestTimestampKst: shouldAdvanceCursor ? nextSyncedKst.displayStr : latestKst.displayStr,
     userStats: Array.from(userStats.values()),
-    message: `위치 데이터 ${validPoints.length}건 동기화 완료 (${statsSummary || '가족'}). 체류 ${visitsCount}곳, 이동 ${activitiesCount}구간 등록됨.`
+    message: `${scopePrefix}위치 데이터 ${validPoints.length}건 동기화 완료${pageNote} (${statsSummary || '가족'}). 체류 ${visitsCount}곳, 이동 ${activitiesCount}구간 처리 (신규 ${eventsCreated}건).`
   };
 });
