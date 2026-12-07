@@ -24,6 +24,9 @@ function resolveAuthSecret(): string {
 }
 
 function resolveBaseUrl(): string {
+  if (process.env.VERCEL_ENV === 'preview' && process.env.VERCEL_URL?.trim()) {
+    return `https://${process.env.VERCEL_URL.trim()}`;
+  }
   if (process.env.BETTER_AUTH_URL?.trim()) {
     return process.env.BETTER_AUTH_URL.trim().replace(/\/+$/, '');
   }
@@ -41,6 +44,7 @@ function resolveTrustedOrigins(): string[] {
   const candidates = [
     process.env.BETTER_AUTH_URL,
     process.env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}` : '',
+    process.env.VERCEL_BRANCH_URL ? `https://${process.env.VERCEL_BRANCH_URL}` : '',
     process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : ''
   ];
   for (const c of candidates) {
@@ -48,6 +52,9 @@ function resolveTrustedOrigins(): string[] {
     try {
       origins.add(new URL(c.trim()).origin);
     } catch {}
+  }
+  if (process.env.VERCEL_ENV === 'preview') {
+    origins.add('https://*.vercel.app');
   }
   return Array.from(origins);
 }

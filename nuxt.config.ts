@@ -3,6 +3,18 @@ export default defineNuxtConfig({
   ssr: false,
   compatibilityDate: '2026-09-06',
   modules: ['@nuxt/ui', '@nuxt/content'],
+  nitro: {
+    alias: process.env.VERCEL
+      ? {
+          '@libsql/client': '@libsql/client/http'
+        }
+      : undefined,
+    externals: process.env.VERCEL
+      ? {
+          inline: ['@libsql/kysely-libsql']
+        }
+      : undefined
+  },
   css: [
     'leaflet/dist/leaflet.css',
     '~/assets/css/main.css'

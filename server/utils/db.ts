@@ -1,8 +1,9 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { createRequire } from 'node:module';
 import { randomBytes } from 'node:crypto';
-import { createClient, type Client, type InValue, type ResultSet, type Transaction } from '@libsql/client';
+import { createClient as createHttpClient, type Client, type InValue, type ResultSet, type Transaction } from '@libsql/client/http';
 
 export type SqlArg = InValue | undefined;
 
@@ -77,8 +78,13 @@ export function getRawLibsqlClient(): Client {
   const isVercel = isVercelEnvironment();
 
   if (tursoUrl) {
-    rawClientInstance = createClient({
-      url: tursoUrl,
+    // Vercel Serverless에서는 WebSocket 대신 순수 HTTP(Hrana v2) 클라이언트 사용 (네이티브 바이너리 불필요)
+    const normalizedUrl = /^libsql:\/\//i.test(tursoUrl)
+      ? tursoUrl.replace(/^libsql:\/\//i, 'https://')
+      : tursoUrl;
+
+    rawClientInstance = createHttpClient({
+      url: normalizedUrl,
       authToken: tursoToken || undefined
     });
     const hostLabel = tursoUrl.replace(/^(libsql|https?):\/\//i, '').split('/')[0] || 'turso';
@@ -101,7 +107,12 @@ export function getRawLibsqlClient(): Client {
     fs.mkdirSync(dataDir, { recursive: true });
   }
   const dbPath = path.join(dataDir, 'lifelog.db');
-  rawClientInstance = createClient({
+  const localRequire = createRequire(import.meta.url);
+  const localLibsqlPkg = '@libsql/' + 'client';
+  const { createClient: createLocalClient } = localRequire(localLibsqlPkg) as {
+    createClient: (cfg: { url: string }) => Client;
+  };
+  rawClientInstance = createLocalClient({
     url: pathToFileURL(dbPath).href
   });
   resolvedMeta = {
