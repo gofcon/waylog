@@ -90,13 +90,15 @@ export default defineEventHandler(async (event) => {
       // 단축 URL 리다이렉트 추적 (naver.me, goo.gl 등 최대 5홉, 각 홉마다 도메인 화이트리스트 재검증)
       const MAX_REDIRECT_HOPS = 5;
       for (let hop = 0; hop < MAX_REDIRECT_HOPS; hop++) {
+        const hasNaverTarget =
+          /\/(?:sharedPlace|myPlace)\/folder\/[a-zA-Z0-9_-]+/.test(targetUrl) ||
+          /\/shares\/[a-zA-Z0-9_-]+/.test(targetUrl) ||
+          /\/place\/\d+/.test(targetUrl);
+
         const shouldFollow =
           validatedUrl.hostname === 'naver.me' ||
           validatedUrl.hostname.endsWith('goo.gl') ||
-          (validatedUrl.hostname.endsWith('naver.com') &&
-            !targetUrl.includes('/sharedPlace/folder/') &&
-            !targetUrl.includes('/shares/') &&
-            !targetUrl.includes('/place/'));
+          (validatedUrl.hostname.endsWith('naver.com') && !hasNaverTarget);
         if (!shouldFollow) break;
 
         try {
@@ -123,28 +125,37 @@ export default defineEventHandler(async (event) => {
         const folderMatch =
           targetUrl.match(/sharedPlace\/folder\/([a-zA-Z0-9_-]+)/) ||
           targetUrl.match(/myPlace\/folder\/([a-zA-Z0-9_-]+)/) ||
+          targetUrl.match(/\/folder\/([a-zA-Z0-9_-]+)/) ||
           targetUrl.match(/shares\/([a-zA-Z0-9_-]+)/);
         if (folderMatch) {
           const shareId = folderMatch[1];
-          const naverApiUrl = `https://pages.map.naver.com/save-pages/api/maps-bookmark/v3/shares/${shareId}/bookmarks?start=0&limit=300`;
-          
-          const apiRes = await fetch(naverApiUrl, {
-            headers: {
-              'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0.0.0 Safari/537.36',
-              'Referer': 'https://pages.map.naver.com/',
-              'Accept-Language': 'ko-KR,ko;q=0.9'
+          const PAGE_SIZE = 300;
+          const MAX_PAGES = 5;
+
+          for (let page = 0; page < MAX_PAGES; page++) {
+            const start = page * PAGE_SIZE;
+            const naverApiUrl = `https://pages.map.naver.com/save-pages/api/maps-bookmark/v3/shares/${shareId}/bookmarks?start=${start}&limit=${PAGE_SIZE}`;
+
+            const apiRes = await fetch(naverApiUrl, {
+              signal: AbortSignal.timeout(8000),
+              headers: {
+                'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0.0.0 Safari/537.36',
+                'Referer': 'https://pages.map.naver.com/',
+                'Accept-Language': 'ko-KR,ko;q=0.9'
+              }
+            });
+
+            if (!apiRes.ok) {
+              throw new Error(`네이버 지도 공유 목록을 불러올 수 없습니다 (상태코드: ${apiRes.status})`);
             }
-          });
 
-          if (!apiRes.ok) {
-            throw new Error(`네이버 지도 공유 목록을 불러올 수 없습니다 (상태코드: ${apiRes.status})`);
-          }
+            const naverData = await apiRes.json();
+            if (!folderName) {
+              folderName = naverData.folder?.name || '네이버 지도 저장 목록';
+            }
 
-          const naverData = await apiRes.json();
-          folderName = naverData.folder?.name || '네이버 지도 저장 목록';
-
-          if (naverData.bookmarkList && Array.isArray(naverData.bookmarkList)) {
-            for (const b of naverData.bookmarkList) {
+            const batchList = Array.isArray(naverData.bookmarkList) ? naverData.bookmarkList : [];
+            for (const b of batchList) {
               const lat = parseFloat(b.py);
               const lng = parseFloat(b.px);
               const title = (b.name || b.displayName || '네이버 장소').trim();
@@ -159,6 +170,11 @@ export default defineEventHandler(async (event) => {
                   source: 'naver'
                 });
               }
+            }
+
+            const totalBookmarks = Number(naverData.folder?.bookmarkCount || 0);
+            if (batchList.length < PAGE_SIZE || (totalBookmarks > 0 && start + batchList.length >= totalBookmarks)) {
+              break;
             }
           }
         } else {
@@ -267,57 +283,83 @@ export default defineEventHandler(async (event) => {
     });
   }
 
-  // 3. DB(location_cache)에 중복 검사 및 지능형 저장
+  // 3. DB(location_cache)에 중복 검사 및 고속 배치 저장 (Vercel/Turso 타임아웃 방지)
   const db = await getDb();
+
+  // 동일 좌표키(소수점 4자리) 중복 제거
+  const uniquePlaceMap = new Map<string, ImportedPlace>();
+  for (const p of places) {
+    const coordKey = `${p.lat.toFixed(4)},${p.lng.toFixed(4)}`;
+    if (!uniquePlaceMap.has(coordKey)) {
+      uniquePlaceMap.set(coordKey, p);
+    }
+  }
+  const uniqueEntries = Array.from(uniquePlaceMap.entries());
+
+  // 기존 등록 항목 청크 일괄 조회 (100건 단위)
+  const existingMap = new Map<string, { title: string; address: string }>();
+  const SELECT_CHUNK = 100;
+  for (let i = 0; i < uniqueEntries.length; i += SELECT_CHUNK) {
+    const keys = uniqueEntries.slice(i, i + SELECT_CHUNK).map(([k]) => k);
+    const placeholders = keys.map(() => '?').join(',');
+    const rows = await db.all<{ coord_key: string; title: string; address: string }>(
+      `SELECT coord_key, title, address FROM location_cache WHERE coord_key IN (${placeholders})`,
+      keys
+    );
+    for (const r of rows) {
+      existingMap.set(r.coord_key, { title: r.title, address: r.address || '' });
+    }
+  }
+
   const savedPlaces: any[] = [];
   let newCount = 0;
   let existingCount = 0;
+  const writeStatements: { sql: string; args: any[] }[] = [];
 
-  await db.transaction(async (tx) => {
-    for (const p of places) {
-      const coordKey = `${p.lat.toFixed(4)},${p.lng.toFixed(4)}`;
-      const existing = await tx.get<any>(
-        'SELECT coord_key, title, address FROM location_cache WHERE coord_key = ?',
-        [coordKey]
-      );
-
-      if (existing) {
-        existingCount++;
-        if (p.address) {
-          await tx.run(
-            `UPDATE location_cache SET address = ?, updated_at = CURRENT_TIMESTAMP WHERE coord_key = ? AND (address IS NULL OR address = '')`,
-            [p.address, coordKey]
-          );
-        }
-        savedPlaces.push({
-          coord_key: coordKey,
-          lat: p.lat,
-          lng: p.lng,
-          title: existing.title,
-          address: existing.address || p.address,
-          source: p.source,
-          is_new: false
-        });
-      } else {
-        newCount++;
-        await tx.run(
-          `INSERT INTO location_cache (coord_key, lat, lng, title, address, source, radius, created_at, updated_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)`,
-          [coordKey, p.lat, p.lng, p.title, p.address || '', p.source, DEFAULT_LOCATION_RADIUS_METERS]
-        );
-        savedPlaces.push({
-          coord_key: coordKey,
-          lat: p.lat,
-          lng: p.lng,
-          title: p.title,
-          address: p.address,
-          source: p.source,
-          radius: DEFAULT_LOCATION_RADIUS_METERS,
-          is_new: true
+  for (const [coordKey, p] of uniqueEntries) {
+    const existing = existingMap.get(coordKey);
+    if (existing) {
+      existingCount++;
+      if (p.address && !existing.address) {
+        writeStatements.push({
+          sql: `UPDATE location_cache SET address = ?, updated_at = CURRENT_TIMESTAMP WHERE coord_key = ? AND (address IS NULL OR address = '')`,
+          args: [p.address, coordKey]
         });
       }
+      savedPlaces.push({
+        coord_key: coordKey,
+        lat: p.lat,
+        lng: p.lng,
+        title: existing.title,
+        address: existing.address || p.address,
+        source: p.source,
+        is_new: false
+      });
+    } else {
+      newCount++;
+      writeStatements.push({
+        sql: `INSERT OR IGNORE INTO location_cache (coord_key, lat, lng, title, address, source, radius, created_at, updated_at)
+              VALUES (?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)`,
+        args: [coordKey, p.lat, p.lng, p.title, p.address || '', p.source, DEFAULT_LOCATION_RADIUS_METERS]
+      });
+      savedPlaces.push({
+        coord_key: coordKey,
+        lat: p.lat,
+        lng: p.lng,
+        title: p.title,
+        address: p.address,
+        source: p.source,
+        radius: DEFAULT_LOCATION_RADIUS_METERS,
+        is_new: true
+      });
     }
-  });
+  }
+
+  // 100건 단위 write batch로 한 번에 커밋 (281건도 3번의 왕복으로 ~200ms 내 완료)
+  const WRITE_CHUNK = 100;
+  for (let i = 0; i < writeStatements.length; i += WRITE_CHUNK) {
+    await db.batch(writeStatements.slice(i, i + WRITE_CHUNK));
+  }
 
   clearMemoryCache();
 
