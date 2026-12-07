@@ -42,12 +42,13 @@ export async function requireAuthSession(event: H3Event): Promise<any> {
 /**
  * 조직 내 소유자/관리자 여부 확인
  */
-export function isOrgAdminOrOwner(userId: string, organizationId?: string | null): boolean {
+export async function isOrgAdminOrOwner(userId: string, organizationId?: string | null): Promise<boolean> {
   if (!userId || !organizationId) return false;
-  const db = getDb();
-  const row = db
-    .prepare('SELECT role FROM member WHERE organizationId = ? AND userId = ?')
-    .get(organizationId, userId) as { role?: string } | undefined;
+  const db = await getDb();
+  const row = await db.get<{ role?: string }>(
+    'SELECT role FROM member WHERE organizationId = ? AND userId = ?',
+    [organizationId, userId]
+  );
   return row?.role === 'owner' || row?.role === 'admin';
 }
 
@@ -60,6 +61,7 @@ export const ALLOWED_SETTING_KEYS = new Set<string>([
   'timeline_enabled',
   'kakao_api_key',
   'expense_webhook_token',
+  'owntracks_ingest_token',
   'activity_color',
   'relay_url',
   'relay_token',

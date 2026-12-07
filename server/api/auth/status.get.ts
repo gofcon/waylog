@@ -6,7 +6,11 @@ export default defineEventHandler(() => {
     process.env.GOOGLE_CLIENT_SECRET.trim().length > 0
   );
 
-  const baseUrl = process.env.BETTER_AUTH_URL || 'http://localhost:3000';
+  const baseUrl =
+    process.env.BETTER_AUTH_URL?.trim() ||
+    (process.env.VERCEL_PROJECT_PRODUCTION_URL?.trim() ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL.trim()}` : '') ||
+    (process.env.VERCEL_URL?.trim() ? `https://${process.env.VERCEL_URL.trim()}` : '') ||
+    'http://localhost:3000';
 
   return {
     isGoogleConfigured,

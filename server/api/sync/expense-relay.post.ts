@@ -4,11 +4,11 @@ import { normalizeRelayUrl } from '../../utils/security';
 
 export default defineEventHandler(async (event) => {
   const body = (await readBody(event).catch(() => ({}))) || {};
-  const db = getDb();
+  const db = await getDb();
 
-  const rows = db
-    .prepare("SELECT key, value FROM settings WHERE key IN ('relay_url', 'relay_token', 'expense_relay_last_synced_at')")
-    .all() as { key: string; value: string }[];
+  const rows = await db.all<{ key: string; value: string }>(
+    "SELECT key, value FROM settings WHERE key IN ('relay_url', 'relay_token', 'expense_relay_last_synced_at')"
+  );
   const map: Record<string, string> = {};
   for (const r of rows) map[r.key] = r.value;
 
@@ -61,15 +61,18 @@ export default defineEventHandler(async (event) => {
     const deviceId = typeof item.device_id === 'string' ? item.device_id.trim() : (typeof item.deviceId === 'string' ? item.deviceId.trim() : undefined);
     let userId: string | undefined;
     if (deviceId) {
-      const dev = db.prepare(`
+      const dev = await db.get<{ user_id?: string }>(
+        `
         SELECT user_id FROM user_devices
         WHERE LOWER(device_id) = LOWER(?) OR LOWER(tracker_id) = LOWER(?)
         LIMIT 1
-      `).get(deviceId, deviceId) as { user_id?: string } | undefined;
+      `,
+        [deviceId, deviceId]
+      );
       userId = dev?.user_id;
     }
 
-    const r = ingestExpenseEvent(db, {
+    const r = await ingestExpenseEvent(db, {
       title: item.title,
       merchant: item.merchant,
       amount: item.amount,
@@ -100,10 +103,13 @@ export default defineEventHandler(async (event) => {
   }
 
   if (latestTimestamp) {
-    db.prepare(`
+    await db.run(
+      `
       INSERT INTO settings (key, value) VALUES ('expense_relay_last_synced_at', ?)
       ON CONFLICT(key) DO UPDATE SET value = excluded.value
-    `).run(latestTimestamp);
+    `,
+      [latestTimestamp]
+    );
   }
 
   return {

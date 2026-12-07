@@ -1,5 +1,5 @@
 export default defineEventHandler(async (event) => {
-  const db = getDb();
+  const db = await getDb();
   let session: any = null;
   try {
     session = await auth.api.getSession({ headers: event.headers });
@@ -29,7 +29,7 @@ export default defineEventHandler(async (event) => {
   }
   eventSql += ` GROUP BY journal_date`;
 
-  const eventStats = db.prepare(eventSql).all(...params) as { date: string; event_count: number; total_expense: number }[];
+  const eventStats = await db.all<{ date: string; event_count: number; total_expense: number }>(eventSql, params);
 
   const eventMap = new Map<string, { event_count: number; total_expense: number }>();
   for (const e of eventStats) {
@@ -37,7 +37,7 @@ export default defineEventHandler(async (event) => {
   }
 
   // 2. 일기 정보 (날짜, 제목, 본문 작성 여부, 기분, 날씨)
-  const journals = db.prepare(`
+  const journals = await db.all<{ date: string; title: string; mood: string; weather: string; has_content: number }>(`
     SELECT 
       date,
       title,
@@ -45,7 +45,7 @@ export default defineEventHandler(async (event) => {
       weather,
       (CASE WHEN LENGTH(TRIM(content)) > 0 THEN 1 ELSE 0 END) as has_content
     FROM journals
-  `).all() as { date: string; title: string; mood: string; weather: string; has_content: number }[];
+  `);
 
   const journalMap = new Map<string, typeof journals[0]>();
   for (const j of journals) {

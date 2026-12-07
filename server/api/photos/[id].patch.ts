@@ -7,9 +7,9 @@ export default defineEventHandler(async (event) => {
   }
 
   const body = (await readBody(event).catch(() => ({}))) || {};
-  const db = getDb();
+  const db = await getDb();
 
-  const existing = db.prepare('SELECT * FROM event_photos WHERE id = ?').get(id) as any;
+  const existing = await db.get<any>('SELECT * FROM event_photos WHERE id = ?', [id]);
   if (!existing) {
     throw createError({ statusCode: 404, statusMessage: '사진을 찾을 수 없습니다.' });
   }
@@ -19,9 +19,10 @@ export default defineEventHandler(async (event) => {
   let nextDate = existing.journal_date;
 
   if (typeof body.eventId === 'string' && body.eventId.trim() && body.eventId.trim() !== existing.event_id) {
-    const targetEv = db
-      .prepare('SELECT id, journal_date FROM timeline_events WHERE id = ?')
-      .get(body.eventId.trim()) as { id: string; journal_date: string } | undefined;
+    const targetEv = await db.get<{ id: string; journal_date: string }>(
+      'SELECT id, journal_date FROM timeline_events WHERE id = ?',
+      [body.eventId.trim()]
+    );
     if (!targetEv) {
       throw createError({ statusCode: 404, statusMessage: '이동할 타임라인 이벤트를 찾을 수 없습니다.' });
     }
@@ -29,11 +30,10 @@ export default defineEventHandler(async (event) => {
     nextDate = targetEv.journal_date;
   }
 
-  db.prepare(`
-    UPDATE event_photos
-    SET caption = ?, event_id = ?, journal_date = ?
-    WHERE id = ?
-  `).run(nextCaption, nextEventId, nextDate, id);
+  await db.run(
+    `UPDATE event_photos SET caption = ?, event_id = ?, journal_date = ? WHERE id = ?`,
+    [nextCaption, nextEventId, nextDate, id]
+  );
 
   return {
     success: true,

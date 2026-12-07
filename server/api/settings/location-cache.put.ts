@@ -21,16 +21,19 @@ export default defineEventHandler(async (event) => {
     });
   }
 
-  const db = getDb();
+  const db = await getDb();
   try {
-    const res = db.prepare(`
+    const res = await db.run(
+      `
       UPDATE location_cache
       SET title = ?,
           radius = COALESCE(?, radius, ?),
           source = 'custom',
           updated_at = CURRENT_TIMESTAMP
       WHERE coord_key = ?
-    `).run(newTitle, normalizedRadius, DEFAULT_LOCATION_RADIUS_METERS, coordKey);
+    `,
+      [newTitle, normalizedRadius, DEFAULT_LOCATION_RADIUS_METERS, coordKey]
+    );
 
     if (res.changes === 0) {
       throw createError({
@@ -41,11 +44,14 @@ export default defineEventHandler(async (event) => {
 
     clearMemoryCache();
 
-    const updated = db.prepare(`
+    const updated = await db.get<{ radius: number; source: string }>(
+      `
       SELECT COALESCE(radius, ?) as radius, source
       FROM location_cache
       WHERE coord_key = ?
-    `).get(DEFAULT_LOCATION_RADIUS_METERS, coordKey) as { radius: number; source: string } | undefined;
+    `,
+      [DEFAULT_LOCATION_RADIUS_METERS, coordKey]
+    );
 
     return {
       success: true,

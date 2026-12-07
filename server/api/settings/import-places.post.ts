@@ -255,47 +255,44 @@ export default defineEventHandler(async (event) => {
     });
   }
 
-  // 3. SQLite DB(location_cache)에 중복 검사 및 지능형 저장
-  const db = getDb();
+  // 3. DB(location_cache)에 중복 검사 및 지능형 저장
+  const db = await getDb();
   const savedPlaces: any[] = [];
   let newCount = 0;
   let existingCount = 0;
 
-  const checkStmt = db.prepare(`SELECT coord_key, title, address FROM location_cache WHERE coord_key = ?`);
-  const insertStmt = db.prepare(`
-    INSERT INTO location_cache (coord_key, lat, lng, title, address, source, radius, created_at, updated_at)
-    VALUES (?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
-  `);
-  const updateAddressStmt = db.prepare(`
-    UPDATE location_cache
-    SET address = ?, updated_at = CURRENT_TIMESTAMP
-    WHERE coord_key = ? AND (address IS NULL OR address = '')
-  `);
-
-  const tx = db.transaction((items: ImportedPlace[]) => {
-    for (const p of items) {
+  await db.transaction(async (tx) => {
+    for (const p of places) {
       const coordKey = `${p.lat.toFixed(4)},${p.lng.toFixed(4)}`;
-      const existing = checkStmt.get(coordKey) as any;
+      const existing = await tx.get<any>(
+        'SELECT coord_key, title, address FROM location_cache WHERE coord_key = ?',
+        [coordKey]
+      );
 
       if (existing) {
-        // 이미 존재하는 장소: 사용자가 수정한 커스텀 표시명을 보존하기 위해 title은 유지하고 주소만 보강
         existingCount++;
         if (p.address) {
-          updateAddressStmt.run(p.address, coordKey);
+          await tx.run(
+            `UPDATE location_cache SET address = ?, updated_at = CURRENT_TIMESTAMP WHERE coord_key = ? AND (address IS NULL OR address = '')`,
+            [p.address, coordKey]
+          );
         }
         savedPlaces.push({
           coord_key: coordKey,
           lat: p.lat,
           lng: p.lng,
-          title: existing.title, // 기존에 저장된(또는 수정한) 표시명 유지
+          title: existing.title,
           address: existing.address || p.address,
           source: p.source,
           is_new: false
         });
       } else {
-        // 신규 장소: 신규 삽입 (기본 최소 반경 30m)
         newCount++;
-        insertStmt.run(coordKey, p.lat, p.lng, p.title, p.address || '', p.source, DEFAULT_LOCATION_RADIUS_METERS);
+        await tx.run(
+          `INSERT INTO location_cache (coord_key, lat, lng, title, address, source, radius, created_at, updated_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)`,
+          [coordKey, p.lat, p.lng, p.title, p.address || '', p.source, DEFAULT_LOCATION_RADIUS_METERS]
+        );
         savedPlaces.push({
           coord_key: coordKey,
           lat: p.lat,
@@ -310,7 +307,6 @@ export default defineEventHandler(async (event) => {
     }
   });
 
-  tx(places);
   clearMemoryCache();
 
   let message = '';

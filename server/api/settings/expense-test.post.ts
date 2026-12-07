@@ -32,8 +32,8 @@ export default defineEventHandler(async (event) => {
     };
   }
 
-  const db = getDb();
-  const result = ingestExpenseEvent(db, {
+  const db = await getDb();
+  const result = await ingestExpenseEvent(db, {
     notificationTitle,
     notificationBody: rawText,
     rawText,

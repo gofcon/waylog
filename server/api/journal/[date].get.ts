@@ -6,10 +6,10 @@ export default defineEventHandler(async (event) => {
     throw createError({ statusCode: 400, statusMessage: 'Date parameter is required' });
   }
 
-  const db = getDb();
+  const db = await getDb();
 
   // 일기 조회
-  let journal = db.prepare('SELECT * FROM journals WHERE date = ?').get(date) as any;
+  let journal = await db.get<any>('SELECT * FROM journals WHERE date = ?', [date]);
 
   if (!journal) {
     // 저장된 일기가 없으면 기본 객체 반환
@@ -73,7 +73,7 @@ export default defineEventHandler(async (event) => {
   }
   eventsSql += ` ORDER BY e.timestamp ASC`;
 
-  const events = db.prepare(eventsSql).all(...eventParams) as any[];
+  const events = await db.all<any>(eventsSql, eventParams);
 
   const journalContent = journal?.content || '';
 
@@ -94,7 +94,7 @@ export default defineEventHandler(async (event) => {
   }
   locSql += ` ORDER BY timestamp ASC`;
 
-  const allDayLocationRows = db.prepare(locSql).all(...locParams) as any[];
+  const allDayLocationRows = await db.all<any>(locSql, locParams);
 
   const refinedDayLocations = refineTimelineEvents(allDayLocationRows);
   const totalLoc = refinedDayLocations.length;
@@ -179,7 +179,7 @@ export default defineEventHandler(async (event) => {
       return false;
     });
 
-  attachPhotosToEvents(db, appliedEvents);
+  await attachPhotosToEvents(db, appliedEvents);
 
   return {
     journal,

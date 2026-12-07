@@ -7,9 +7,9 @@ export default defineEventHandler(async (event) => {
   }
 
   const body = await readBody(event);
-  const db = getDb();
+  const db = await getDb();
 
-  const existing = db.prepare('SELECT * FROM timeline_events WHERE id = ?').get(id) as any;
+  const existing = await db.get<any>('SELECT * FROM timeline_events WHERE id = ?', [id]);
   if (!existing) {
     throw createError({ statusCode: 404, statusMessage: '해당 이벤트를 찾을 수 없습니다.' });
   }
@@ -33,20 +33,25 @@ export default defineEventHandler(async (event) => {
   const newDisplayName = customTitle || title;
 
   // 1. timeline_events 수정
-  db.prepare(`
+  await db.run(
+    `
     UPDATE timeline_events
     SET custom_title = ?, title = ?, description = ?, category = ?, timestamp = ?, amount = ?
     WHERE id = ?
-  `).run(customTitle, title, description, category, timestamp, amount, id);
+  `,
+    [customTitle, title, description, category, timestamp, amount, id]
+  );
 
   // 2. 해당 날짜의 일기 본문에 기존 표시명이 있었다면 새 표시명으로 업데이트 (동기화)
   if (oldDisplayName !== newDisplayName) {
     try {
-      const journal = db.prepare('SELECT content FROM journals WHERE date = ?').get(existing.journal_date) as any;
+      const journal = await db.get<any>('SELECT content FROM journals WHERE date = ?', [existing.journal_date]);
       if (journal && journal.content && journal.content.includes(oldDisplayName)) {
         const newContent = journal.content.split(oldDisplayName).join(newDisplayName);
-        db.prepare('UPDATE journals SET content = ?, updated_at = CURRENT_TIMESTAMP WHERE date = ?')
-          .run(newContent, existing.journal_date);
+        await db.run('UPDATE journals SET content = ?, updated_at = CURRENT_TIMESTAMP WHERE date = ?', [
+          newContent,
+          existing.journal_date
+        ]);
       }
     } catch (jErr: any) {
       console.warn('[events.put] 일기 본문 제목 동기화 오류:', jErr.message);

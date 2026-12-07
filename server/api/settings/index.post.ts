@@ -14,7 +14,7 @@ export default defineEventHandler(async (event) => {
     });
   }
 
-  const db = getDb();
+  const db = await getDb();
   const entriesToSave: [string, string][] = [];
 
   for (const [key, rawVal] of Object.entries(body)) {
@@ -36,7 +36,7 @@ export default defineEventHandler(async (event) => {
       continue;
     }
 
-    if (key === 'expense_webhook_token' && val.length > 0 && val.length < 16) {
+    if ((key === 'expense_webhook_token' || key === 'owntracks_ingest_token') && val.length > 0 && val.length < 16) {
       throw createError({
         statusCode: 400,
         statusMessage: '웹훅 보안 토큰은 최소 16자 이상이어야 합니다.'
@@ -46,18 +46,12 @@ export default defineEventHandler(async (event) => {
     entriesToSave.push([key, val]);
   }
 
-  const upsert = db.prepare(`
-    INSERT INTO settings (key, value) VALUES (?, ?)
-    ON CONFLICT(key) DO UPDATE SET value = excluded.value
-  `);
-
-  const runTx = db.transaction((entries: [string, string][]) => {
-    for (const [k, v] of entries) {
-      upsert.run(k, v);
-    }
-  });
-
-  runTx(entriesToSave);
+  await db.batch(
+    entriesToSave.map(([k, v]) => ({
+      sql: `INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value`,
+      args: [k, v]
+    }))
+  );
 
   return { success: true, updatedKeys: entriesToSave.map(([k]) => k) };
 });

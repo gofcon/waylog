@@ -1,8 +1,10 @@
-import Database from 'better-sqlite3';
 import path from 'node:path';
 import fs from 'node:fs';
 import os from 'node:os';
+import { pathToFileURL } from 'node:url';
 import { createHash } from 'node:crypto';
+import { createClient } from '@libsql/client';
+import { getDb, isVercelEnvironment } from '../../utils/db';
 import { getTodayKst, isValidDateStr, toKstLocalIso } from '#shared/utils/date';
 
 const CHROMIUM_EPOCH_OFFSET_SEC = BigInt('11644473600');
@@ -14,6 +16,13 @@ function generateChromeEventId(timestamp: string, url: string): string {
 }
 
 export default defineEventHandler(async (event) => {
+  if (isVercelEnvironment()) {
+    return {
+      success: false,
+      message: 'Vercel 클라우드 환경에서는 로컬 PC의 Chrome History 파일을 직접 읽을 수 없습니다.'
+    };
+  }
+
   const body = (await readBody(event).catch(() => ({}))) || {};
   const targetDate = typeof body.date === 'string' && body.date.trim() ? body.date.trim() : getTodayKst();
 
@@ -24,10 +33,10 @@ export default defineEventHandler(async (event) => {
     });
   }
 
-  const db = getDb();
+  const db = await getDb();
 
   // 설정에서 크롬 경로 가져오기
-  const settingRow = db.prepare("SELECT value FROM settings WHERE key = 'chrome_path'").get() as { value?: string } | undefined;
+  const settingRow = await db.get<{ value?: string }>("SELECT value FROM settings WHERE key = 'chrome_path'");
   let chromePath = settingRow?.value;
 
   if (!chromePath || !fs.existsSync(chromePath)) {
@@ -56,11 +65,9 @@ export default defineEventHandler(async (event) => {
 
   let importedCount = 0;
   let skippedCount = 0;
-  let chromeDb: Database.Database | null = null;
+  const chromeClient = createClient({ url: pathToFileURL(tempDbPath).href });
 
   try {
-    chromeDb = new Database(tempDbPath, { readonly: true, fileMustExist: true });
-
     // KST(+09:00) 기준 일자 범위를 Chromium epoch(1601-01-01 기준 마이크로초)로 변환
     const startOfDay = new Date(`${targetDate}T00:00:00+09:00`).getTime();
     const endOfDay = new Date(`${targetDate}T23:59:59.999+09:00`).getTime();
@@ -68,75 +75,72 @@ export default defineEventHandler(async (event) => {
     const chromiumStart = (BigInt(Math.floor(startOfDay / 1000)) + CHROMIUM_EPOCH_OFFSET_SEC) * MICROSECONDS_PER_SEC;
     const chromiumEnd = (BigInt(Math.floor(endOfDay / 1000)) + CHROMIUM_EPOCH_OFFSET_SEC) * MICROSECONDS_PER_SEC + END_OF_SEC_MICROSECONDS;
 
-    const query = `
-      SELECT u.url, u.title, u.visit_count, u.last_visit_time
-      FROM urls u
-      WHERE u.last_visit_time BETWEEN ? AND ?
-        AND u.title != ''
-        AND u.url NOT LIKE 'chrome://%'
-        AND u.url NOT LIKE 'chrome-extension://%'
-        AND u.url NOT LIKE 'about:%'
-      ORDER BY u.last_visit_time ASC
-      LIMIT 100
-    `;
+    const rs = await chromeClient.execute({
+      sql: `
+        SELECT u.url, u.title, u.visit_count, u.last_visit_time
+        FROM urls u
+        WHERE u.last_visit_time BETWEEN ? AND ?
+          AND u.title != ''
+          AND u.url NOT LIKE 'chrome://%'
+          AND u.url NOT LIKE 'chrome-extension://%'
+          AND u.url NOT LIKE 'about:%'
+        ORDER BY u.last_visit_time ASC
+        LIMIT 100
+      `,
+      args: [chromiumStart.toString(), chromiumEnd.toString()]
+    });
 
-    const rows = chromeDb.prepare(query).all(chromiumStart.toString(), chromiumEnd.toString()) as any[];
+    await db.transaction(async (tx) => {
+      await tx.run('INSERT OR IGNORE INTO journals (date, title, content) VALUES (?, ?, ?)', [targetDate, '', '']);
 
-    const ensureJournal = db.prepare('INSERT OR IGNORE INTO journals (date, title, content) VALUES (?, ?, ?)');
-    const insertEvent = db.prepare(`
-      INSERT OR IGNORE INTO timeline_events (id, journal_date, timestamp, source, category, title, description, amount, lat, lng, metadata_json)
-      VALUES (?, ?, ?, 'chrome', 'browse', ?, ?, null, null, null, ?)
-    `);
+      for (const row of rs.rows) {
+        const url = String(row.url ?? row[0] ?? '');
+        const title = String(row.title ?? row[1] ?? '');
+        const visitCount = Number(row.visit_count ?? row[2] ?? 1);
+        const lastVisitRaw = row.last_visit_time ?? row[3] ?? 0;
 
-    const importTx = db.transaction(() => {
-      ensureJournal.run(targetDate, '', '');
-
-      for (const row of rows) {
-        // 마이크로초 -> KST 로컬 ISO timestamp 변환
-        const unixSec = Number((BigInt(row.last_visit_time) / MICROSECONDS_PER_SEC) - CHROMIUM_EPOCH_OFFSET_SEC);
+        const unixSec = Number((BigInt(String(lastVisitRaw)) / MICROSECONDS_PER_SEC) - CHROMIUM_EPOCH_OFFSET_SEC);
         const kstTime = toKstLocalIso(unixSec * 1000);
-        const eventId = generateChromeEventId(kstTime, row.url);
+        const eventId = generateChromeEventId(kstTime, url);
 
         let domain = '';
         try {
-          domain = new URL(row.url).hostname;
+          domain = new URL(url).hostname;
         } catch {
-          domain = row.url;
+          domain = url;
         }
 
-        const res = insertEvent.run(
-          eventId,
-          targetDate,
-          kstTime,
-          row.title || domain,
-          row.url,
-          JSON.stringify({
-            url: row.url,
-            domain,
-            visitCount: row.visit_count
-          })
+        const res = await tx.run(
+          `
+          INSERT OR IGNORE INTO timeline_events (id, journal_date, timestamp, source, category, title, description, amount, lat, lng, metadata_json)
+          VALUES (?, ?, ?, 'chrome', 'browse', ?, ?, null, null, null, ?)
+        `,
+          [
+            eventId,
+            targetDate,
+            kstTime,
+            title || domain,
+            url,
+            JSON.stringify({ url, domain, visitCount })
+          ]
         );
         if (res.changes > 0) importedCount++;
         else skippedCount++;
       }
     });
-
-    importTx();
   } catch (err: any) {
     return {
       success: false,
       message: `Chrome 방문 기록 쿼리 중 오류: ${err.message}`
     };
   } finally {
-    if (chromeDb) {
-      chromeDb.close();
-    }
+    try {
+      chromeClient.close();
+    } catch {}
     if (fs.existsSync(tempDbPath)) {
       try {
         fs.unlinkSync(tempDbPath);
-      } catch {
-        // ignore
-      }
+      } catch {}
     }
   }
 

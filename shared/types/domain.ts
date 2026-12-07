@@ -239,11 +239,21 @@ export interface SettingsFormState {
   chrome_path: string;
   kakao_api_key: string;
   expense_webhook_token: string;
+  owntracks_ingest_token: string;
   relay_url: string;
   relay_token: string;
   relay_last_synced_at: string;
   relay_last_sync_count: string;
   photo_library_paths: string;
+}
+
+export interface RuntimeInfoState {
+  isVercel: boolean;
+  isCloudDb: boolean;
+  dbProvider: string;
+  dbTargetLabel: string;
+  s3Configured: boolean;
+  s3Bucket: string;
 }
 
 export interface SecretStatusState {

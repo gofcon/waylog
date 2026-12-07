@@ -12,13 +12,13 @@ export function clearMemoryCache() {
   memoryCache.clear();
 }
 
-export function getKakaoApiKey(): string | undefined {
+export async function getKakaoApiKey(): Promise<string | undefined> {
   if (process.env.KAKAO_REST_API_KEY && process.env.KAKAO_REST_API_KEY.trim()) {
     return process.env.KAKAO_REST_API_KEY.trim();
   }
   try {
-    const db = getDb();
-    const row = db.prepare("SELECT value FROM settings WHERE key = 'kakao_api_key'").get() as { value?: string } | undefined;
+    const db = await getDb();
+    const row = await db.get<{ value?: string }>("SELECT value FROM settings WHERE key = 'kakao_api_key'");
     return row?.value?.trim() || undefined;
   } catch {
     return undefined;
@@ -30,7 +30,7 @@ export async function reverseGeocode(
   lng: number,
   kakaoApiKey?: string
 ): Promise<{ title: string; address: string; source?: string; fromCache?: boolean }> {
-  const effectiveKey = kakaoApiKey || getKakaoApiKey();
+  const effectiveKey = kakaoApiKey || (await getKakaoApiKey());
   const hasKakaoKey = Boolean(effectiveKey && effectiveKey.trim());
 
   // 약 10m 단위(소수점 4자리)로 좌표 키 생성 (중복 외부 API 호출 방지)
@@ -44,27 +44,30 @@ export async function reverseGeocode(
     }
   }
 
-  const db = getDb();
+  const db = await getDb();
 
-  // 2단계: DB(SQLite location_cache)에 저장된 위치 정보 확인 (정확 일치 + 설정된 반경 radius 이내 매칭)
+  // 2단계: DB(location_cache)에 저장된 위치 정보 확인 (정확 일치 + 설정된 반경 radius 이내 매칭)
   try {
     const latDelta = 0.012; // 약 1.3km (최대 반경 1000m 여유 커버)
     const cosLat = Math.max(0.2, Math.cos((lat * Math.PI) / 180));
     const lngDelta = latDelta / cosLat;
 
-    const candidates = db.prepare(`
+    const candidates = await db.all<SavedLocationCandidate>(
+      `
       SELECT coord_key, lat, lng, title, address, source, COALESCE(radius, ?) as radius
       FROM location_cache
       WHERE coord_key = ?
          OR (lat BETWEEN ? AND ? AND lng BETWEEN ? AND ?)
-    `).all(
-      DEFAULT_LOCATION_RADIUS_METERS,
-      cacheKey,
-      lat - latDelta,
-      lat + latDelta,
-      lng - lngDelta,
-      lng + lngDelta
-    ) as SavedLocationCandidate[];
+    `,
+      [
+        DEFAULT_LOCATION_RADIUS_METERS,
+        cacheKey,
+        lat - latDelta,
+        lat + latDelta,
+        lng - lngDelta,
+        lng + lngDelta
+      ]
+    );
 
     const bestMatch = selectBestSavedLocation(candidates, lat, lng, hasKakaoKey);
     if (bestMatch) {
@@ -86,8 +89,7 @@ export async function reverseGeocode(
     try {
       const kakaoResult = await fetchKakaoAddress(lat, lng, effectiveKey.trim());
       if (kakaoResult && kakaoResult.title) {
-        // 신규 호출 성공 시 즉시 DB에 영구 저장 -> 이후부터는 DB에서 위치 제공!
-        saveLocationToDb(db, cacheKey, lat, lng, kakaoResult.title, kakaoResult.address, 'kakao');
+        await saveLocationToDb(db, cacheKey, lat, lng, kakaoResult.title, kakaoResult.address, 'kakao');
         memoryCache.set(cacheKey, { ...kakaoResult, source: 'kakao' });
         return { ...kakaoResult, source: 'kakao', fromCache: false };
       }
@@ -100,8 +102,7 @@ export async function reverseGeocode(
   try {
     const osmResult = await fetchOsmAddress(lat, lng);
     if (osmResult && osmResult.title) {
-      // OSM 결과도 DB에 저장하여 다음번 호출 방지
-      saveLocationToDb(db, cacheKey, lat, lng, osmResult.title, osmResult.address, 'osm');
+      await saveLocationToDb(db, cacheKey, lat, lng, osmResult.title, osmResult.address, 'osm');
       memoryCache.set(cacheKey, { ...osmResult, source: 'osm' });
       return { ...osmResult, source: 'osm', fromCache: false };
     }
@@ -114,8 +115,8 @@ export async function reverseGeocode(
   return { ...fallback, fromCache: false };
 }
 
-function saveLocationToDb(
-  db: any,
+async function saveLocationToDb(
+  db: Awaited<ReturnType<typeof getDb>>,
   coordKey: string,
   lat: number,
   lng: number,
@@ -124,7 +125,8 @@ function saveLocationToDb(
   source: string
 ) {
   try {
-    db.prepare(`
+    await db.run(
+      `
       INSERT INTO location_cache (coord_key, lat, lng, title, address, source, radius, updated_at)
       VALUES (?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
       ON CONFLICT(coord_key) DO UPDATE SET
@@ -133,7 +135,9 @@ function saveLocationToDb(
         source = excluded.source,
         radius = COALESCE(location_cache.radius, excluded.radius),
         updated_at = CURRENT_TIMESTAMP
-    `).run(coordKey, lat, lng, title, address, source, DEFAULT_LOCATION_RADIUS_METERS);
+    `,
+      [coordKey, lat, lng, title, address, source, DEFAULT_LOCATION_RADIUS_METERS]
+    );
   } catch (err: any) {
     console.warn('[SavedLocations] DB 저장 실패:', err.message);
   }

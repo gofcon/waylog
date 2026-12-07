@@ -16,16 +16,16 @@ export default defineEventHandler(async (event) => {
     throw createError({ statusCode: 400, statusMessage: '유효한 위도(lat)와 경도(lng) 좌표가 필요합니다.' });
   }
 
-  const db = getDb();
+  const db = await getDb();
 
   // 1. 기존 이벤트 확인
-  const existing = db.prepare('SELECT * FROM timeline_events WHERE id = ?').get(id) as any;
+  const existing = await db.get<any>('SELECT * FROM timeline_events WHERE id = ?', [id]);
   if (!existing) {
     throw createError({ statusCode: 404, statusMessage: '해당 이벤트를 찾을 수 없습니다.' });
   }
 
   // 2. 카카오 API 키 조회 (.env 우선)
-  const kakaoApiKey = getKakaoApiKey();
+  const kakaoApiKey = await getKakaoApiKey();
 
   // 3. 역지오코딩 수행 (새 좌표의 장소명 및 도로명/지번 주소 변환)
   let geoResult;
@@ -44,20 +44,25 @@ export default defineEventHandler(async (event) => {
   const newAddress = geoResult.address || existing.description || '';
 
   // 4. timeline_events 테이블 좌표 및 장소 정보 갱신
-  db.prepare(`
+  await db.run(
+    `
     UPDATE timeline_events
     SET lat = ?, lng = ?, title = ?, description = ?
     WHERE id = ?
-  `).run(numLat, numLng, newTitle, newAddress, id);
+  `,
+    [numLat, numLng, newTitle, newAddress, id]
+  );
 
   // 5. 해당 날짜 일기 본문에 이전 장소명이 기록되어 있다면 새 장소명으로 동기화 치환
   if (existing.title && existing.title !== newTitle) {
     try {
-      const journal = db.prepare('SELECT content FROM journals WHERE date = ?').get(existing.journal_date) as any;
+      const journal = await db.get<any>('SELECT content FROM journals WHERE date = ?', [existing.journal_date]);
       if (journal && journal.content && journal.content.includes(existing.title)) {
         const updatedContent = journal.content.split(existing.title).join(newTitle);
-        db.prepare('UPDATE journals SET content = ?, updated_at = CURRENT_TIMESTAMP WHERE date = ?')
-          .run(updatedContent, existing.journal_date);
+        await db.run('UPDATE journals SET content = ?, updated_at = CURRENT_TIMESTAMP WHERE date = ?', [
+          updatedContent,
+          existing.journal_date
+        ]);
       }
     } catch (jErr: any) {
       console.warn('[update-location] 일기 본문 장소명 동기화 중 오류:', jErr.message);

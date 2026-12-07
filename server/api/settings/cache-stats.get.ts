@@ -1,21 +1,24 @@
 import { getDb } from '../../utils/db';
 import { DEFAULT_LOCATION_RADIUS_METERS } from '../../utils/locationMatcher';
 
-export default defineEventHandler(() => {
-  const db = getDb();
+export default defineEventHandler(async () => {
+  const db = await getDb();
 
   try {
-    const totalRow = db.prepare('SELECT COUNT(*) as count FROM location_cache').get() as { count: number };
-    const kakaoRow = db.prepare("SELECT COUNT(*) as count FROM location_cache WHERE source = 'kakao'").get() as { count: number };
-    const osmRow = db.prepare("SELECT COUNT(*) as count FROM location_cache WHERE source = 'osm'").get() as { count: number };
-    const customRow = db.prepare("SELECT COUNT(*) as count FROM location_cache WHERE source = 'custom'").get() as { count: number };
+    const totalRow = await db.get<{ count: number }>('SELECT COUNT(*) as count FROM location_cache');
+    const kakaoRow = await db.get<{ count: number }>("SELECT COUNT(*) as count FROM location_cache WHERE source = 'kakao'");
+    const osmRow = await db.get<{ count: number }>("SELECT COUNT(*) as count FROM location_cache WHERE source = 'osm'");
+    const customRow = await db.get<{ count: number }>("SELECT COUNT(*) as count FROM location_cache WHERE source = 'custom'");
 
-    const recentPlaces = db.prepare(`
+    const recentPlaces = await db.all<any>(
+      `
       SELECT coord_key, title, address, source, COALESCE(radius, ?) as radius, updated_at
       FROM location_cache
       ORDER BY updated_at DESC
       LIMIT 10
-    `).all(DEFAULT_LOCATION_RADIUS_METERS) as any[];
+    `,
+      [DEFAULT_LOCATION_RADIUS_METERS]
+    );
 
     return {
       success: true,

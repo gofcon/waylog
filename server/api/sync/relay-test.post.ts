@@ -4,18 +4,18 @@ import { formatKstKorean } from '#shared/utils/date';
 
 export default defineEventHandler(async (event) => {
   const body = (await readBody(event).catch(() => ({}))) || {};
-  const db = getDb();
+  const db = await getDb();
 
   let relayUrl = body.url;
   let relayToken = body.token && body.token !== SECRET_MASK_PLACEHOLDER ? String(body.token).trim() : '';
 
   if (!relayUrl) {
-    const row = db.prepare("SELECT value FROM settings WHERE key = 'relay_url'").get() as { value?: string } | undefined;
+    const row = await db.get<{ value?: string }>("SELECT value FROM settings WHERE key = 'relay_url'");
     relayUrl = row?.value || process.env.RELAY_URL || '';
   }
 
   if (!relayToken) {
-    const row = db.prepare("SELECT value FROM settings WHERE key = 'relay_token'").get() as { value?: string } | undefined;
+    const row = await db.get<{ value?: string }>("SELECT value FROM settings WHERE key = 'relay_token'");
     relayToken = row?.value || process.env.RELAY_TOKEN || '';
   }
 

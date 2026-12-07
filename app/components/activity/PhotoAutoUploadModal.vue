@@ -223,11 +223,20 @@ interface AttachedResult {
 
 interface UnmatchedResult {
   fileName: string;
-  file: File;
+  file?: File;
   previewUrl: string;
   reason: string;
   selectedEventId: string;
   isAssigning: boolean;
+  presignedMeta?: {
+    photoId?: string;
+    objectKey?: string;
+    mimeType?: string;
+    fileSize?: number;
+    lat?: number | null;
+    lng?: number | null;
+    takenAt?: string | null;
+  };
 }
 
 const props = defineProps<{
@@ -242,6 +251,7 @@ const emit = defineEmits<{
 }>();
 
 const { notifySuccess, notifyError } = useAppFeedback();
+const { uploadPhotos, completePresignedPhotoToEvent } = usePhotoUpload();
 
 const fileInputRef = ref<HTMLInputElement | null>(null);
 const isDragging = ref(false);
@@ -337,31 +347,11 @@ const processFiles = async (fileList: FileList | File[]) => {
   uploadErrors.value = [];
 
   try {
-    const formData = new FormData();
-    const lastModifiedMap: Record<string, number> = {};
     const fileMap = new Map<string, File>();
+    for (const f of files) fileMap.set(f.name, f);
 
-    for (const f of files) {
-      formData.append('files', f, f.name);
-      lastModifiedMap[f.name] = f.lastModified;
-      fileMap.set(f.name, f);
-    }
-    if (props.currentDate) {
-      formData.append('date', props.currentDate);
-    }
-    formData.append('lastModifiedMap', JSON.stringify(lastModifiedMap));
-
-    const res = await $fetch<{
-      success: boolean;
-      attachedCount: number;
-      unmatchedCount: number;
-      attached: AttachedResult[];
-      unmatched: { fileName: string; reason: string }[];
-      errors: { fileName: string; message: string }[];
-      message: string;
-    }>('/api/photos/upload', {
-      method: 'POST',
-      body: formData
+    const res = await uploadPhotos(files, {
+      date: props.currentDate || undefined
     });
 
     if (res.attached?.length) {
@@ -373,14 +363,24 @@ const processFiles = async (fileList: FileList | File[]) => {
       const defaultEvId = selectablePlaces.value[0]?.id || '';
       for (const u of res.unmatched) {
         const rawFile = fileMap.get(u.fileName);
-        if (!rawFile) continue;
         unmatchedItems.value.push({
           fileName: u.fileName,
           file: rawFile,
-          previewUrl: URL.createObjectURL(rawFile),
+          previewUrl: rawFile ? URL.createObjectURL(rawFile) : '',
           reason: u.reason,
           selectedEventId: defaultEvId,
-          isAssigning: false
+          isAssigning: false,
+          presignedMeta: u.objectKey
+            ? {
+                photoId: u.photoId,
+                objectKey: u.objectKey,
+                mimeType: u.mimeType,
+                fileSize: u.fileSize,
+                lat: u.lat,
+                lng: u.lng,
+                takenAt: u.takenAt
+              }
+            : undefined
         });
       }
     }
@@ -420,19 +420,25 @@ const assignManualPhoto = async (idx: number) => {
 
   item.isAssigning = true;
   try {
-    const formData = new FormData();
-    formData.append('files', item.file, item.file.name);
-    formData.append('eventId', item.selectedEventId);
-    formData.append('lastModifiedMap', JSON.stringify({ [item.file.name]: item.file.lastModified }));
-
-    const res = await $fetch<{ success: boolean; attached: AttachedResult[]; message: string }>('/api/photos/upload', {
-      method: 'POST',
-      body: formData
-    });
+    let res;
+    if (item.presignedMeta?.objectKey) {
+      res = await completePresignedPhotoToEvent(
+        {
+          fileName: item.fileName,
+          reason: item.reason,
+          ...item.presignedMeta
+        },
+        item.selectedEventId
+      );
+    } else if (item.file) {
+      res = await uploadPhotos([item.file], { eventId: item.selectedEventId });
+    } else {
+      return;
+    }
 
     if (res.attached?.length) {
       attachedItems.value = [...res.attached, ...attachedItems.value];
-      URL.revokeObjectURL(item.previewUrl);
+      if (item.previewUrl) URL.revokeObjectURL(item.previewUrl);
       unmatchedItems.value.splice(idx, 1);
       notifySuccess('사진 첨부 완료', res.message);
       emit('uploaded');

@@ -1,0 +1,127 @@
+import { getDb } from '../../utils/db';
+import { timingSafeTokenEqual } from '../../utils/security';
+
+/**
+ * Vercel/클라우드 직접 수신용 OwnTracks HTTP 모드 엔드포인트
+ * - OwnTracks 앱 설정(HTTP Mode URL): https://<your-domain>/api/owntracks/push?token=<OWNTRACKS_INGEST_TOKEN>
+ * - 또는 헤더: Authorization: Bearer <TOKEN> / X-OwnTracks-Token: <TOKEN> / Basic Auth 비밀번호
+ * - OwnTracks 표준 HTTP 응답 포맷에 맞춰 성공 시 JSON 빈 배열([]) 반환
+ */
+export default defineEventHandler(async (event) => {
+  const query = getQuery(event);
+  const db = await getDb();
+
+  const settingRow = await db.get<{ value?: string }>(
+    "SELECT value FROM settings WHERE key = 'owntracks_ingest_token'"
+  );
+  const configuredToken =
+    process.env.OWNTRACKS_INGEST_TOKEN?.trim() ||
+    process.env.RELAY_TOKEN?.trim() ||
+    settingRow?.value?.trim();
+
+  if (!configuredToken) {
+    throw createError({
+      statusCode: 503,
+      statusMessage: 'OwnTracks 수신 보안 토큰이 설정되지 않았습니다.'
+    });
+  }
+
+  // 토큰 추출: Bearer, X-OwnTracks-Token, Basic Auth 비밀번호, 또는 ?token=
+  const authHeader = getHeader(event, 'authorization') || '';
+  let headerAuthToken = '';
+  if (authHeader.startsWith('Bearer ')) {
+    headerAuthToken = authHeader.slice(7).trim();
+  } else if (authHeader.startsWith('Basic ')) {
+    try {
+      const decoded = Buffer.from(authHeader.slice(6).trim(), 'base64').toString('utf8');
+      const colonIdx = decoded.indexOf(':');
+      if (colonIdx >= 0) {
+        headerAuthToken = decoded.slice(colonIdx + 1).trim();
+      }
+    } catch {}
+  }
+
+  const customHeaderToken = (getHeader(event, 'x-owntracks-token') || getHeader(event, 'x-limit-token') || '').trim();
+  const queryToken = typeof query.token === 'string' ? query.token.trim() : '';
+  const providedToken = headerAuthToken || customHeaderToken || queryToken;
+
+  if (!providedToken || !timingSafeTokenEqual(providedToken, configuredToken)) {
+    throw createError({
+      statusCode: 401,
+      statusMessage: '유효하지 않거나 누락된 OwnTracks 수신 토큰입니다.'
+    });
+  }
+
+  const rawBody = await readBody(event).catch(() => null);
+  if (!rawBody) {
+    return [];
+  }
+
+  const packets: any[] = Array.isArray(rawBody) ? rawBody : [rawBody];
+  const headerUser = (getHeader(event, 'x-limit-u') || '').trim();
+  const headerDevice = (getHeader(event, 'x-limit-d') || '').trim();
+
+  const statements: { sql: string; args: any[] }[] = [];
+
+  for (const pkt of packets) {
+    if (!pkt || typeof pkt !== 'object') continue;
+    // location 패킷만 저장 (status, lwt, transition 등은 200 []로 정상 무시)
+    if (pkt._type && pkt._type !== 'location') continue;
+
+    const lat = Number(pkt.lat);
+    const lng = Number(pkt.lon ?? pkt.lng);
+    if (!Number.isFinite(lat) || !Number.isFinite(lng) || (lat === 0 && lng === 0)) {
+      continue;
+    }
+
+    const tstNum = Number(pkt.tst);
+    const tsIso = Number.isFinite(tstNum) && tstNum > 0
+      ? new Date(tstNum < 1e12 ? tstNum * 1000 : tstNum).toISOString()
+      : (typeof pkt.timestamp === 'string' && pkt.timestamp ? pkt.timestamp : new Date().toISOString());
+
+    const tid = typeof pkt.tid === 'string' ? pkt.tid.trim() : '';
+    let username = headerUser || (typeof pkt.username === 'string' ? pkt.username.trim() : '');
+    let deviceId = headerDevice || (typeof pkt.device === 'string' ? pkt.device.trim() : '');
+
+    if (typeof pkt.topic === 'string' && pkt.topic.includes('/')) {
+      const parts = pkt.topic.split('/');
+      if (!username && parts[1]) username = parts[1].trim();
+      if (!deviceId && parts[2]) deviceId = parts[2].trim();
+    }
+
+    const enrichedRaw = {
+      ...pkt,
+      ...(username ? { username } : {}),
+      ...(deviceId ? { device: deviceId } : {})
+    };
+
+    statements.push({
+      sql: `
+        INSERT INTO owntracks_points (
+          source, timestamp, lat, lng, accuracy, altitude, speed, battery,
+          device_id, tracker_id, username, raw_json
+        ) VALUES ('owntracks', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      `,
+      args: [
+        tsIso,
+        lat,
+        lng,
+        Number.isFinite(Number(pkt.acc)) ? Number(pkt.acc) : null,
+        Number.isFinite(Number(pkt.alt)) ? Number(pkt.alt) : null,
+        Number.isFinite(Number(pkt.vel)) ? Number(pkt.vel) : null,
+        Number.isFinite(Number(pkt.batt)) ? Math.round(Number(pkt.batt)) : null,
+        deviceId || tid || 'owntracks',
+        tid,
+        username,
+        JSON.stringify(enrichedRaw)
+      ]
+    });
+  }
+
+  if (statements.length > 0) {
+    await db.batch(statements);
+  }
+
+  // OwnTracks HTTP 프로토콜 표준: 성공 시 빈 배열 반환
+  return [];
+});

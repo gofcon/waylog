@@ -1,7 +1,7 @@
 import { getDb } from '../../utils/db';
 import { DEFAULT_LOCATION_RADIUS_METERS } from '../../utils/locationMatcher';
 
-export default defineEventHandler((event) => {
+export default defineEventHandler(async (event) => {
   const query = getQuery(event);
   const search = typeof query.search === 'string' ? query.search.trim() : '';
   const source = typeof query.source === 'string' ? query.source.trim() : 'all';
@@ -9,7 +9,7 @@ export default defineEventHandler((event) => {
   const limit = query.limit === 'all' ? 1000 : Math.max(1, Math.min(200, parseInt(query.limit as string, 10) || 25));
   const offset = (page - 1) * limit;
 
-  const db = getDb();
+  const db = await getDb();
 
   try {
     let whereClause = '1=1';
@@ -25,16 +25,22 @@ export default defineEventHandler((event) => {
       params.push(source);
     }
 
-    const countRow = db.prepare(`SELECT COUNT(*) as count FROM location_cache WHERE ${whereClause}`).get(...params) as { count: number };
+    const countRow = await db.get<{ count: number }>(
+      `SELECT COUNT(*) as count FROM location_cache WHERE ${whereClause}`,
+      params
+    );
     const total = countRow?.count || 0;
 
-    const list = db.prepare(`
+    const list = await db.all<any>(
+      `
       SELECT coord_key, lat, lng, title, address, source, COALESCE(radius, ?) as radius, created_at, updated_at
       FROM location_cache
       WHERE ${whereClause}
       ORDER BY updated_at DESC
       LIMIT ? OFFSET ?
-    `).all(DEFAULT_LOCATION_RADIUS_METERS, ...params, limit, offset) as any[];
+    `,
+      [DEFAULT_LOCATION_RADIUS_METERS, ...params, limit, offset]
+    );
 
     return {
       success: true,

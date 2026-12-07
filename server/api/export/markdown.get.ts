@@ -11,14 +11,14 @@ function escapeYamlString(val: unknown): string {
 export default defineEventHandler(async (event) => {
   const query = getQuery(event);
   const format = String(query.format || 'json').toLowerCase();
-  const db = getDb();
+  const db = await getDb();
 
-  const journals = db.prepare('SELECT * FROM journals ORDER BY date DESC').all() as any[];
-  const allEvents = db.prepare(`
+  const journals = await db.all<any>('SELECT * FROM journals ORDER BY date DESC');
+  const allEvents = await db.all<any>(`
     SELECT * FROM timeline_events
     WHERE is_hidden IS NULL OR is_hidden = 0
     ORDER BY timestamp ASC
-  `).all() as any[];
+  `);
 
   // 날짜별 이벤트 그룹핑
   const eventsByDate = new Map<string, any[]>();

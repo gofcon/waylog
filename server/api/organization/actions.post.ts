@@ -19,7 +19,7 @@ export default defineEventHandler(async (event) => {
     });
   }
 
-  const db = getDb();
+  const db = await getDb();
   const userId = session.user.id;
 
   try {
@@ -36,9 +36,10 @@ export default defineEventHandler(async (event) => {
         }
 
         // 내가 소유한 조직 개수 직접 사전 검사
-        const ownerCountRow = db.prepare(`
-          SELECT COUNT(*) as count FROM member WHERE userId = ? AND role = 'owner'
-        `).get(userId) as { count: number };
+        const ownerCountRow = await db.get<{ count: number }>(
+          "SELECT COUNT(*) as count FROM member WHERE userId = ? AND role = 'owner'",
+          [userId]
+        );
         if ((ownerCountRow?.count || 0) >= 3) {
           throw createError({
             statusCode: 400,
@@ -77,9 +78,10 @@ export default defineEventHandler(async (event) => {
         }
 
         // 해당 조직의 멤버인지 검증
-        const isMember = db.prepare(`
-          SELECT id FROM member WHERE organizationId = ? AND userId = ?
-        `).get(organizationId, userId);
+        const isMember = await db.get(
+          'SELECT id FROM member WHERE organizationId = ? AND userId = ?',
+          [organizationId, userId]
+        );
         if (!isMember) {
           throw createError({ statusCode: 403, statusMessage: '해당 조직의 멤버가 아닙니다.' });
         }
@@ -109,20 +111,24 @@ export default defineEventHandler(async (event) => {
         }
 
         // 이미 멤버인지 확인
-        const existingMember = db.prepare(`
+        const existingMember = await db.get(
+          `
           SELECT m.id 
           FROM member m 
           JOIN user u ON m.userId = u.id 
           WHERE m.organizationId = ? AND LOWER(u.email) = ?
-        `).get(organizationId, email);
+        `,
+          [organizationId, email]
+        );
         if (existingMember) {
           throw createError({ statusCode: 400, statusMessage: '해당 이메일의 사용자는 이미 이 조직의 멤버입니다.' });
         }
 
         // 이미 발송된 대기 중인 초대장이 있는지 확인
-        const existingInvite = db.prepare(`
-          SELECT id FROM invitation WHERE organizationId = ? AND LOWER(email) = ? AND status = 'pending'
-        `).get(organizationId, email);
+        const existingInvite = await db.get(
+          "SELECT id FROM invitation WHERE organizationId = ? AND LOWER(email) = ? AND status = 'pending'",
+          [organizationId, email]
+        );
         if (existingInvite) {
           throw createError({ statusCode: 400, statusMessage: '이미 대기 중인 초대장이 발송되어 있습니다.' });
         }
@@ -156,7 +162,10 @@ export default defineEventHandler(async (event) => {
         });
 
         // 수락한 조직의 ID 확인 후 활성 조직으로 설정
-        const invRow = db.prepare('SELECT organizationId FROM invitation WHERE id = ?').get(invitationId) as { organizationId: string } | undefined;
+        const invRow = await db.get<{ organizationId: string }>(
+          'SELECT organizationId FROM invitation WHERE id = ?',
+          [invitationId]
+        );
         if (invRow?.organizationId) {
           try {
             await auth.api.setActiveOrganization({
@@ -223,7 +232,10 @@ export default defineEventHandler(async (event) => {
         }
 
         // 대상 사용자의 member ID 확인
-        const memberRow = db.prepare('SELECT id, role FROM member WHERE organizationId = ? AND userId = ?').get(organizationId, targetUserId) as { id: string; role: string } | undefined;
+        const memberRow = await db.get<{ id: string; role: string }>(
+          'SELECT id, role FROM member WHERE organizationId = ? AND userId = ?',
+          [organizationId, targetUserId]
+        );
         if (!memberRow) {
           throw createError({ statusCode: 404, statusMessage: '해당 멤버를 찾을 수 없습니다.' });
         }

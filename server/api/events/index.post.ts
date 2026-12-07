@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 
 export default defineEventHandler(async (event) => {
   const body = await readBody(event);
-  const db = getDb();
+  const db = await getDb();
 
   const id = body.id || randomUUID();
   const journalDate = body.journal_date;
@@ -21,14 +21,15 @@ export default defineEventHandler(async (event) => {
   }
 
   // 일기 레코드가 없으면 빈 일기 생성
-  db.prepare('INSERT OR IGNORE INTO journals (date, title, content) VALUES (?, ?, ?)').run(journalDate, '', '');
+  await db.run('INSERT OR IGNORE INTO journals (date, title, content) VALUES (?, ?, ?)', [journalDate, '', '']);
 
-  const stmt = db.prepare(`
+  await db.run(
+    `
     INSERT INTO timeline_events (id, journal_date, timestamp, source, category, title, description, amount, lat, lng, metadata_json)
     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-  `);
-
-  stmt.run(id, journalDate, timestamp, source, category, title, description, amount, lat, lng, metadataJson);
+  `,
+    [id, journalDate, timestamp, source, category, title, description, amount, lat, lng, metadataJson]
+  );
 
   return { success: true, id };
 });

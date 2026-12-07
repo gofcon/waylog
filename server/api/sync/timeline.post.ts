@@ -32,7 +32,7 @@ export default defineEventHandler(async (event) => {
   }
 
   // 카카오 API 키 확인 (.env 우선)
-  const kakaoApiKey = getKakaoApiKey();
+  const kakaoApiKey = await getKakaoApiKey();
 
   // 역지오코딩을 트랜잭션 외부에서 선행 처리
   const resolvedEntries = [];
@@ -61,35 +61,34 @@ export default defineEventHandler(async (event) => {
     });
   }
 
-  const db = getDb();
-  const ensureJournal = db.prepare('INSERT OR IGNORE INTO journals (date, title, content) VALUES (?, ?, ?)');
-  const insertEvent = db.prepare(`
-    INSERT OR IGNORE INTO timeline_events (id, journal_date, timestamp, source, category, title, description, amount, lat, lng, metadata_json)
-    VALUES (?, ?, ?, 'timeline', 'location', ?, ?, null, ?, ?, ?)
-  `);
+  const db = await getDb();
 
   let importedCount = 0;
   let skippedCount = 0;
 
-  const commitTx = db.transaction(() => {
+  await db.transaction(async (tx) => {
     for (const item of resolvedEntries) {
-      ensureJournal.run(item.journalDate, '', '');
-      const res = insertEvent.run(
-        item.eventId,
-        item.journalDate,
-        item.timestamp,
-        item.title,
-        item.description,
-        item.lat,
-        item.lng,
-        JSON.stringify(item.metadata)
+      await tx.run('INSERT OR IGNORE INTO journals (date, title, content) VALUES (?, ?, ?)', [item.journalDate, '', '']);
+      const res = await tx.run(
+        `
+        INSERT OR IGNORE INTO timeline_events (id, journal_date, timestamp, source, category, title, description, amount, lat, lng, metadata_json)
+        VALUES (?, ?, ?, 'timeline', 'location', ?, ?, null, ?, ?, ?)
+      `,
+        [
+          item.eventId,
+          item.journalDate,
+          item.timestamp,
+          item.title,
+          item.description,
+          item.lat,
+          item.lng,
+          JSON.stringify(item.metadata)
+        ]
       );
       if (res.changes > 0) importedCount++;
       else skippedCount++;
     }
   });
-
-  commitTx();
 
   return {
     success: true,

@@ -3,21 +3,42 @@
     <div class="pb-3 border-b border-slate-200 dark:border-slate-800">
       <h2 class="text-lg font-bold text-slate-800 dark:text-slate-100 flex items-center gap-2">
         <UIcon name="i-lucide-database" class="text-purple-500" />
-        <span>로컬 SQLite 데이터베이스 & 백업</span>
+        <span>데이터베이스 · 스토리지 & 백업</span>
       </h2>
       <p class="text-xs text-slate-500 mt-0.5">
-        모든 일기와 타임라인 메타데이터는 로컬 PC 내 단일 SQLite 파일에 안전하게 보관됩니다.
+        Turso(libSQL) 클라우드 DB 또는 로컬 SQLite, 그리고 S3/R2 클라우드 사진 스토리지 연결 상태를 확인합니다.
       </p>
     </div>
 
     <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 shadow-xs space-y-4 text-xs">
       <div class="flex items-center justify-between p-3.5 rounded-xl bg-slate-50 dark:bg-slate-850 border border-slate-200/70 dark:border-slate-800">
         <div>
-          <p class="font-semibold text-slate-700 dark:text-slate-200">SQLite DB 파일 경로</p>
-          <p class="font-mono text-slate-400 text-[11px] mt-0.5">./data/lifelog.db</p>
+          <p class="font-semibold text-slate-700 dark:text-slate-200">데이터베이스 연결 대상</p>
+          <p class="font-mono text-slate-400 text-[11px] mt-0.5">
+            {{ runtimeInfo?.dbTargetLabel || './data/lifelog.db (Local libSQL)' }}
+          </p>
         </div>
         <span class="px-2.5 py-1 text-[10px] font-bold rounded-lg bg-emerald-100 dark:bg-emerald-900/60 text-emerald-700 dark:text-emerald-300">
-          정상 연결됨 (WAL Mode)
+          {{ runtimeInfo?.isCloudDb ? 'Turso Cloud 연결됨' : '로컬 libSQL 연결됨' }}
+        </span>
+      </div>
+
+      <div class="flex items-center justify-between p-3.5 rounded-xl bg-slate-50 dark:bg-slate-850 border border-slate-200/70 dark:border-slate-800">
+        <div>
+          <p class="font-semibold text-slate-700 dark:text-slate-200">클라우드 사진 스토리지 (S3 / R2 / OCI Object Storage)</p>
+          <p class="font-mono text-slate-400 text-[11px] mt-0.5">
+            {{ runtimeInfo?.s3Configured ? `버킷: ${runtimeInfo.s3Bucket} (Pre-signed 직접 업로드 활성화)` : '미설정 (로컬 디스크 ./data/uploads/photos 사용)' }}
+          </p>
+        </div>
+        <span
+          :class="[
+            'px-2.5 py-1 text-[10px] font-bold rounded-lg',
+            runtimeInfo?.s3Configured
+              ? 'bg-teal-100 dark:bg-teal-900/60 text-teal-700 dark:text-teal-300'
+              : 'bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
+          ]"
+        >
+          {{ runtimeInfo?.s3Configured ? 'S3/R2 활성' : '로컬 저장 모드' }}
         </span>
       </div>
 
@@ -42,5 +63,11 @@
 </template>
 
 <script setup lang="ts">
+import type { RuntimeInfoState } from '#shared/types/domain';
+
+defineProps<{
+  runtimeInfo?: RuntimeInfoState;
+}>();
+
 const { isExporting, exportMarkdownAll } = useMarkdownExport();
 </script>

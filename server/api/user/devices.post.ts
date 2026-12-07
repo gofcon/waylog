@@ -5,14 +5,14 @@ import { isOrgAdminOrOwner, requireAuthSession } from '../../utils/security';
 export default defineEventHandler(async (event) => {
   const session = await requireAuthSession(event);
   const body = await readBody(event).catch(() => ({}));
-  const db = getDb();
+  const db = await getDb();
 
   const targetOrgId = body.organization_id !== undefined ? body.organization_id : (session?.session?.activeOrganizationId || null);
 
   // 조직 관리자가 타 구성원 기기를 등록하는 경우가 아니면 항상 로그인 사용자 본인 ID로 강제
   let targetUserId = session.user.id;
   if (body.user_id && body.user_id !== session.user.id) {
-    if (!isOrgAdminOrOwner(session.user.id, targetOrgId)) {
+    if (!(await isOrgAdminOrOwner(session.user.id, targetOrgId))) {
       throw createError({
         statusCode: 403,
         statusMessage: '다른 사용자의 기기를 등록하거나 수정할 권한이 없습니다.'
@@ -51,7 +51,7 @@ export default defineEventHandler(async (event) => {
       params.push(targetOrgId, targetOrgId);
     }
 
-    const duplicate = db.prepare(duplicateQuery).get(...params) as any;
+    const duplicate = await db.get<any>(duplicateQuery, params);
     if (duplicate) {
       throw createError({
         statusCode: 409,
@@ -75,7 +75,7 @@ export default defineEventHandler(async (event) => {
       devParams.push(targetOrgId, targetOrgId);
     }
 
-    const dupDevice = db.prepare(duplicateDeviceQuery).get(...devParams) as any;
+    const dupDevice = await db.get<any>(duplicateDeviceQuery, devParams);
     if (dupDevice) {
       throw createError({
         statusCode: 409,
@@ -85,28 +85,35 @@ export default defineEventHandler(async (event) => {
   }
 
   // 기존 등록 여부 확인
-  const existing = db.prepare('SELECT id, user_id, organization_id FROM user_devices WHERE id = ?').get(id) as
-    | { id: string; user_id: string; organization_id: string | null }
-    | undefined;
+  const existing = await db.get<{ id: string; user_id: string; organization_id: string | null }>(
+    'SELECT id, user_id, organization_id FROM user_devices WHERE id = ?',
+    [id]
+  );
 
   if (existing) {
-    const canEdit = existing.user_id === session.user.id || isOrgAdminOrOwner(session.user.id, existing.organization_id);
+    const canEdit = existing.user_id === session.user.id || (await isOrgAdminOrOwner(session.user.id, existing.organization_id));
     if (!canEdit) {
       throw createError({
         statusCode: 403,
         statusMessage: '이 기기 정보를 수정할 권한이 없습니다.'
       });
     }
-    db.prepare(`
+    await db.run(
+      `
       UPDATE user_devices
       SET user_id = ?, organization_id = ?, owntracks_username = ?, device_id = ?, tracker_id = ?, device_name = ?, color = ?, updated_at = CURRENT_TIMESTAMP
       WHERE id = ?
-    `).run(targetUserId, targetOrgId, owntracksUsername, deviceId, trackerId, deviceName, color, id);
+    `,
+      [targetUserId, targetOrgId, owntracksUsername, deviceId, trackerId, deviceName, color, id]
+    );
   } else {
-    db.prepare(`
+    await db.run(
+      `
       INSERT INTO user_devices (id, user_id, organization_id, owntracks_username, device_id, tracker_id, device_name, color)
       VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-    `).run(id, targetUserId, targetOrgId, owntracksUsername, deviceId, trackerId, deviceName, color);
+    `,
+      [id, targetUserId, targetOrgId, owntracksUsername, deviceId, trackerId, deviceName, color]
+    );
   }
 
   return {

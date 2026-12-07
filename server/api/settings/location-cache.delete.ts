@@ -18,10 +18,10 @@ export default defineEventHandler(async (event) => {
     });
   }
 
-  const db = getDb();
+  const db = await getDb();
   try {
     const placeholders = coordKeys.map(() => '?').join(',');
-    const res = db.prepare(`DELETE FROM location_cache WHERE coord_key IN (${placeholders})`).run(...coordKeys);
+    const res = await db.run(`DELETE FROM location_cache WHERE coord_key IN (${placeholders})`, coordKeys);
     clearMemoryCache();
 
     return {

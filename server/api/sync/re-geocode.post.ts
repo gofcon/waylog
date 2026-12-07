@@ -14,21 +14,13 @@ const MOVEMENT_TITLES = new Set([
 ]);
 
 export default defineEventHandler(async () => {
-  const db = getDb();
+  const db = await getDb();
 
   // 카카오 API 키 가져오기 (.env 우선, DB fallback)
-  const kakaoApiKey = getKakaoApiKey();
+  const kakaoApiKey = await getKakaoApiKey();
 
   // 위치 좌표가 있는 타임라인 및 OwnTracks 이벤트 조회
-  const events = db.prepare(`
-    SELECT id, source, category, lat, lng, title, description, metadata_json
-    FROM timeline_events
-    WHERE source IN ('timeline', 'owntracks')
-      AND lat IS NOT NULL
-      AND lng IS NOT NULL
-      AND lat != 0
-      AND lng != 0
-  `).all() as {
+  const events = await db.all<{
     id: string;
     source: string;
     category: string;
@@ -37,7 +29,15 @@ export default defineEventHandler(async () => {
     title: string;
     description: string;
     metadata_json: string | null;
-  }[];
+  }>(`
+    SELECT id, source, category, lat, lng, title, description, metadata_json
+    FROM timeline_events
+    WHERE source IN ('timeline', 'owntracks')
+      AND lat IS NOT NULL
+      AND lng IS NOT NULL
+      AND lat != 0
+      AND lng != 0
+  `);
 
   if (events.length === 0) {
     return {
@@ -119,22 +119,19 @@ export default defineEventHandler(async () => {
     }
   }
 
-  const updateStmt = db.prepare(`
-    UPDATE timeline_events
-    SET title = ?, description = ?
-    WHERE id = ?
-  `);
-
   let updatedCount = 0;
-  const applyUpdatesTx = db.transaction(() => {
+  await db.transaction(async (tx) => {
     for (const batch of pendingUpdates) {
       for (const id of batch.eventIds) {
-        updateStmt.run(batch.title, batch.address, id);
+        await tx.run('UPDATE timeline_events SET title = ?, description = ? WHERE id = ?', [
+          batch.title,
+          batch.address,
+          id
+        ]);
         updatedCount++;
       }
     }
   });
-  applyUpdatesTx();
 
   return {
     success: true,

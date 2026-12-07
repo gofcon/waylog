@@ -1,4 +1,4 @@
-import { getDb } from './db';
+import type { WaylogDb } from './db';
 import { parseExpensePayload, type ExpensePayloadInput, type ParsedExpenseResult } from './expenseParser';
 
 export interface IngestExpenseResult {
@@ -20,11 +20,8 @@ function toEpochMs(ts: string): number {
   return Date.parse(normalized);
 }
 
-/**
- * 같은 날짜 내 ±45분 이내의 가장 가까운 방문(GPS) 이벤트 좌표를 찾아 결제 내역과 자동 연결
- */
-function findNearestVisitLocation(
-  db: ReturnType<typeof getDb>,
+async function findNearestVisitLocation(
+  db: WaylogDb,
   dateStr: string,
   timestamp: string,
   deviceId?: string | null,
@@ -33,16 +30,7 @@ function findNearestVisitLocation(
   const targetMs = toEpochMs(timestamp);
   if (!Number.isFinite(targetMs)) return null;
 
-  const rows = db.prepare(`
-    SELECT id, title, custom_title, timestamp, lat, lng, user_id, device_id, metadata_json
-    FROM timeline_events
-    WHERE journal_date = ?
-      AND source IN ('owntracks', 'timeline')
-      AND category = 'location'
-      AND lat IS NOT NULL AND lng IS NOT NULL
-      AND lat != 0 AND lng != 0
-      AND (is_hidden IS NULL OR is_hidden = 0)
-  `).all(dateStr) as {
+  const rows = await db.all<{
     id: string;
     title: string;
     custom_title?: string | null;
@@ -52,7 +40,19 @@ function findNearestVisitLocation(
     user_id?: string | null;
     device_id?: string | null;
     metadata_json?: string | null;
-  }[];
+  }>(
+    `
+    SELECT id, title, custom_title, timestamp, lat, lng, user_id, device_id, metadata_json
+    FROM timeline_events
+    WHERE journal_date = ?
+      AND source IN ('owntracks', 'timeline')
+      AND category = 'location'
+      AND lat IS NOT NULL AND lng IS NOT NULL
+      AND lat != 0 AND lng != 0
+      AND (is_hidden IS NULL OR is_hidden = 0)
+  `,
+    [dateStr]
+  );
 
   const MAX_DIFF_MS = 45 * 60 * 1000;
   let best: { eventId: string; title: string; lat: number; lng: number; score: number } | null = null;
@@ -74,7 +74,7 @@ function findNearestVisitLocation(
 
     let diffMs: number;
     if (Number.isFinite(endMs) && targetMs >= startMs && targetMs <= endMs) {
-      diffMs = 0; // 체류 시간 내부에서 결제 발생!
+      diffMs = 0;
     } else {
       diffMs = Math.min(
         Math.abs(targetMs - startMs),
@@ -84,9 +84,9 @@ function findNearestVisitLocation(
 
     if (diffMs > MAX_DIFF_MS) continue;
 
-    // 동일 사용자/기기 일치 시 가산점
     const ownerBonus =
-      (userId && r.user_id === userId) || (deviceId && r.device_id && r.device_id.toLowerCase() === deviceId.toLowerCase())
+      (userId && r.user_id === userId) ||
+      (deviceId && r.device_id && r.device_id.toLowerCase() === deviceId.toLowerCase())
         ? -10 * 60 * 1000
         : 0;
     const score = diffMs + ownerBonus;
@@ -107,10 +107,10 @@ function findNearestVisitLocation(
     : null;
 }
 
-export function ingestExpenseEvent(
-  db: ReturnType<typeof getDb>,
+export async function ingestExpenseEvent(
+  db: WaylogDb,
   input: ExpensePayloadInput
-): IngestExpenseResult {
+): Promise<IngestExpenseResult> {
   const parsed = parseExpensePayload(input);
 
   const explicitLat = typeof input.lat === 'number' && Number.isFinite(input.lat) ? input.lat : null;
@@ -119,16 +119,16 @@ export function ingestExpenseEvent(
   const matchedLocation =
     explicitLat !== null && explicitLng !== null
       ? null
-      : findNearestVisitLocation(db, parsed.dateStr, parsed.timestamp, input.deviceId, input.userId);
+      : await findNearestVisitLocation(db, parsed.dateStr, parsed.timestamp, input.deviceId, input.userId);
 
   const finalLat = explicitLat ?? matchedLocation?.lat ?? null;
   const finalLng = explicitLng ?? matchedLocation?.lng ?? null;
 
-  db.prepare('INSERT OR IGNORE INTO journals (date, title, content) VALUES (?, ?, ?)').run(
+  await db.run('INSERT OR IGNORE INTO journals (date, title, content) VALUES (?, ?, ?)', [
     parsed.dateStr,
     '',
     ''
-  );
+  ]);
 
   const metadata = {
     merchant: parsed.merchant,
@@ -141,25 +141,28 @@ export function ingestExpenseEvent(
       : undefined
   };
 
-  const res = db.prepare(`
+  const res = await db.run(
+    `
     INSERT OR IGNORE INTO timeline_events (
       id, journal_date, timestamp, source, category, title, description,
       amount, lat, lng, metadata_json, user_id, device_id
     )
     VALUES (?, ?, ?, 'card', ?, ?, ?, ?, ?, ?, ?, ?, ?)
-  `).run(
-    parsed.dedupId,
-    parsed.dateStr,
-    parsed.timestamp,
-    parsed.category,
-    parsed.title,
-    parsed.description,
-    parsed.amount,
-    finalLat,
-    finalLng,
-    JSON.stringify(metadata),
-    input.userId || null,
-    input.deviceId || null
+  `,
+    [
+      parsed.dedupId,
+      parsed.dateStr,
+      parsed.timestamp,
+      parsed.category,
+      parsed.title,
+      parsed.description,
+      parsed.amount,
+      finalLat,
+      finalLng,
+      JSON.stringify(metadata),
+      input.userId || null,
+      input.deviceId || null
+    ]
   );
 
   const inserted = res.changes > 0;

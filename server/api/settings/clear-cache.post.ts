@@ -1,12 +1,12 @@
 import { getDb } from '../../utils/db';
 import { clearMemoryCache } from '../../utils/geocoding';
 
-export default defineEventHandler(() => {
-  const db = getDb();
+export default defineEventHandler(async () => {
+  const db = await getDb();
   clearMemoryCache();
 
   try {
-    const res = db.prepare('DELETE FROM location_cache').run();
+    const res = await db.run('DELETE FROM location_cache');
     return {
       success: true,
       clearedCount: res.changes,

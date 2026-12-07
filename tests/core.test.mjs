@@ -19,6 +19,8 @@ import { parseExpensePayload } from '../server/utils/expenseParser.ts';
 import { detectImageMimeFromMagicBytes, extractExifFromJpeg } from '../server/utils/exifParser.ts';
 import { matchPhotoToEvent } from '../server/utils/photoMatcher.ts';
 import { isPathInsideRoots, parsePhotoLibraryPaths } from '../server/utils/photoFolderScanner.ts';
+import { getS3ObjectReadUrl, presignS3Url } from '../server/utils/s3Client.ts';
+import { extractExifFromJpegBytes } from '../shared/utils/exifParser.ts';
 import {
   extractTimeHHmm,
   formatKstKorean,
@@ -456,4 +458,38 @@ test('photoFolderScanner parses paths cleanly and guards root boundaries', () =>
   assert.equal(isPathInsideRoots('D:\\Photos2\\secret.jpg', roots), false);
   // Must NOT allow path traversal outside root
   assert.equal(isPathInsideRoots('D:\\Photos\\..\\secret.txt', roots), false);
+});
+
+test('s3Client generates valid AWS SigV4 pre-signed URLs for R2 and OCI S3', () => {
+  const cfg = {
+    endpoint: 'https://abc123.r2.cloudflarestorage.com',
+    bucket: 'waylog-photos',
+    region: 'auto',
+    accessKeyId: 'AKIAEXAMPLE',
+    secretAccessKey: 'super-secret-key'
+  };
+
+  const fixedDate = new Date('2026-12-07T02:00:00.000Z');
+  const putUrl = presignS3Url(cfg, 'PUT', 'photos/2026-12/test-photo.jpg', { expiresIn: 600, now: fixedDate });
+  const parsed = new URL(putUrl);
+
+  assert.equal(parsed.origin, 'https://abc123.r2.cloudflarestorage.com');
+  assert.equal(parsed.pathname, '/waylog-photos/photos/2026-12/test-photo.jpg');
+  assert.equal(parsed.searchParams.get('X-Amz-Algorithm'), 'AWS4-HMAC-SHA256');
+  assert.equal(parsed.searchParams.get('X-Amz-Credential'), 'AKIAEXAMPLE/20261207/auto/s3/aws4_request');
+  assert.equal(parsed.searchParams.get('X-Amz-Date'), '20261207T020000Z');
+  assert.equal(parsed.searchParams.get('X-Amz-Expires'), '600');
+  assert.equal(parsed.searchParams.get('X-Amz-SignedHeaders'), 'host');
+  assert.match(parsed.searchParams.get('X-Amz-Signature') || '', /^[0-9a-f]{64}$/);
+
+  const publicUrl = getS3ObjectReadUrl(
+    { ...cfg, publicBaseUrl: 'https://cdn.waylog.app' },
+    'photos/2026-12/test-photo.jpg'
+  );
+  assert.equal(publicUrl, 'https://cdn.waylog.app/photos/2026-12/test-photo.jpg');
+});
+
+test('shared Uint8Array exifParser runs identically without Node Buffer', () => {
+  const empty = extractExifFromJpegBytes(new Uint8Array([0x89, 0x50, 0x4e, 0x47]));
+  assert.deepEqual(empty, { lat: null, lng: null, takenAt: null });
 });

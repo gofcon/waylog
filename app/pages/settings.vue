@@ -121,7 +121,10 @@
           :settings="settings"
         />
 
-        <SettingsDatabaseTab v-else-if="activeTab === 'database'" />
+        <SettingsDatabaseTab
+          v-else-if="activeTab === 'database'"
+          :runtime-info="runtimeInfo"
+        />
       </main>
     </div>
   </div>
@@ -132,6 +135,7 @@ import type {
   DevicesApiResponse,
   EnvStatusState,
   OrganizationDetails,
+  RuntimeInfoState,
   SecretStatusState,
   SettingsFormState,
   UserDevice
@@ -261,11 +265,21 @@ const settings = reactive<SettingsFormState>({
   chrome_path: '',
   kakao_api_key: '',
   expense_webhook_token: '',
+  owntracks_ingest_token: '',
   relay_url: '',
   relay_token: '',
   relay_last_synced_at: '',
   relay_last_sync_count: '',
   photo_library_paths: ''
+});
+
+const runtimeInfo = reactive<RuntimeInfoState>({
+  isVercel: false,
+  isCloudDb: false,
+  dbProvider: 'local-libsql',
+  dbTargetLabel: './data/lifelog.db',
+  s3Configured: false,
+  s3Bucket: ''
 });
 
 const secretStatus = reactive<SecretStatusState>({
@@ -283,6 +297,7 @@ const { data: initialSettings } = await useFetch<{
   settings: Record<string, string>;
   secretStatus?: Partial<SecretStatusState>;
   envStatus?: Partial<EnvStatusState>;
+  runtimeInfo?: Partial<RuntimeInfoState>;
 }>('/api/settings');
 
 if (initialSettings.value?.settings) {
@@ -291,6 +306,7 @@ if (initialSettings.value?.settings) {
   settings.chrome_enabled = s.chrome_enabled !== 'false';
   settings.kakao_api_key = '';
   settings.expense_webhook_token = s.expense_webhook_token || '';
+  settings.owntracks_ingest_token = s.owntracks_ingest_token || '';
   settings.relay_url = s.relay_url || '';
   settings.relay_token = '';
   settings.relay_last_synced_at = s.relay_last_synced_at || '';
@@ -299,6 +315,9 @@ if (initialSettings.value?.settings) {
   if (s.activity_color) {
     activityTheme.setColor(s.activity_color, false);
   }
+}
+if (initialSettings.value?.runtimeInfo) {
+  Object.assign(runtimeInfo, initialSettings.value.runtimeInfo);
 }
 if (initialSettings.value?.secretStatus) {
   secretStatus.kakao_api_key = Boolean(initialSettings.value.secretStatus.kakao_api_key);
@@ -320,6 +339,7 @@ const saveSettings = async () => {
         chrome_enabled: String(settings.chrome_enabled),
         kakao_api_key: settings.kakao_api_key,
         expense_webhook_token: settings.expense_webhook_token,
+        owntracks_ingest_token: settings.owntracks_ingest_token,
         activity_color: activityTheme.selectedColorId.value,
         relay_url: settings.relay_url,
         relay_token: settings.relay_token,

@@ -328,6 +328,8 @@ const triggerPhotoAttach = (ev: TimelineEvent) => {
   photoFileInputRef.value?.click();
 };
 
+const { uploadPhotos } = usePhotoUpload();
+
 const handlePhotoFilesSelected = async (event: Event) => {
   const input = event.target as HTMLInputElement;
   const files = input.files ? Array.from(input.files) : [];
@@ -336,18 +338,9 @@ const handlePhotoFilesSelected = async (event: Event) => {
 
   uploadingPhotoEventId.value = target.id;
   try {
-    const formData = new FormData();
-    const lastModifiedMap: Record<string, number> = {};
-    for (const f of files) {
-      formData.append('files', f, f.name);
-      lastModifiedMap[f.name] = f.lastModified;
-    }
-    formData.append('eventId', target.id);
-    formData.append('lastModifiedMap', JSON.stringify(lastModifiedMap));
-
-    const res = await $fetch<{ success: boolean; message: string }>('/api/photos/upload', {
-      method: 'POST',
-      body: formData
+    const res = await uploadPhotos(files, {
+      eventId: target.id,
+      date: target.journal_date || props.currentDate
     });
     notifySuccess('사진 첨부 완료', res.message);
     emit('refresh');

@@ -1,16 +1,23 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import type { EventPhoto } from '#shared/types/domain';
-import type { getDb } from './db';
+import type { WaylogDb } from './db';
 import { parsePhotoLibraryPaths } from './photoFolderScanner';
+import { deleteS3Object, getS3Config, getS3ObjectReadUrl } from './s3Client';
 
 export const PHOTOS_ROOT_DIR = path.resolve(process.cwd(), 'data', 'uploads', 'photos');
 
-export function getConfiguredPhotoLibraryRoots(db: ReturnType<typeof getDb>): string[] {
-  const row = db
-    .prepare("SELECT value FROM settings WHERE key = 'photo_library_paths'")
-    .get() as { value?: string } | undefined;
+export async function getConfiguredPhotoLibraryRoots(db: WaylogDb): Promise<string[]> {
+  const row = await db.get<{ value?: string }>(
+    "SELECT value FROM settings WHERE key = 'photo_library_paths'"
+  );
   return parsePhotoLibraryPaths(row?.value || '');
+}
+
+export function buildPhotoObjectKey(id: string, dateStr: string, ext: string): string {
+  const monthDir = /^\d{4}-\d{2}/.test(dateStr) ? dateStr.slice(0, 7) : 'misc';
+  const safeExt = ext.replace(/[^a-z0-9]/gi, '').toLowerCase() || 'jpg';
+  return `photos/${monthDir}/${id}.${safeExt}`;
 }
 
 export function savePhotoBuffer(id: string, dateStr: string, ext: string, buffer: Buffer): string {
@@ -49,28 +56,55 @@ export function deletePhotoFileQuietly(relPath: string) {
   }
 }
 
-export function deletePhotosForEventIds(db: ReturnType<typeof getDb>, eventIds: string[]) {
+export async function deleteStoredPhotoBacking(storageType: string, filePath: string) {
+  if (storageType === 'external_ref' || !filePath) {
+    // 외부 폴더 참조 사진은 원본 파일을 절대 삭제하지 않음
+    return;
+  }
+  if (storageType === 's3') {
+    const s3 = getS3Config();
+    if (s3) {
+      try {
+        await deleteS3Object(s3, filePath);
+      } catch (err: any) {
+        console.warn('[PhotoStorage] S3 객체 삭제 실패:', err?.message);
+      }
+    }
+    return;
+  }
+  deletePhotoFileQuietly(filePath);
+}
+
+export async function deletePhotosForEventIds(db: WaylogDb, eventIds: string[]) {
   if (!eventIds || eventIds.length === 0) return;
   const placeholders = eventIds.map(() => '?').join(',');
-  const rows = db
-    .prepare(`
-      SELECT file_path, COALESCE(storage_type, 'local_upload') as storage_type
-      FROM event_photos
-      WHERE event_id IN (${placeholders})
-    `)
-    .all(...eventIds) as { file_path: string; storage_type: string }[];
+  const rows = await db.all<{ file_path: string; storage_type: string }>(
+    `
+    SELECT file_path, COALESCE(storage_type, 'local_upload') as storage_type
+    FROM event_photos
+    WHERE event_id IN (${placeholders})
+  `,
+    eventIds
+  );
   for (const r of rows) {
-    // 외부 폴더 참조(external_ref) 사진은 원본 파일을 절대 삭제하지 않음
-    if (r.storage_type === 'local_upload' && r.file_path) {
-      deletePhotoFileQuietly(r.file_path);
-    }
+    await deleteStoredPhotoBacking(r.storage_type, r.file_path);
   }
 }
 
-export function attachPhotosToEvents<T extends { id: string; photos?: EventPhoto[] }>(
-  db: ReturnType<typeof getDb>,
+export function resolvePhotoClientUrl(row: { id: string; storage_type?: string | null; file_path?: string | null }): string {
+  if (row.storage_type === 's3' && row.file_path) {
+    const s3 = getS3Config();
+    if (s3) {
+      return getS3ObjectReadUrl(s3, row.file_path, 3600);
+    }
+  }
+  return `/api/photos/${row.id}`;
+}
+
+export async function attachPhotosToEvents<T extends { id: string; photos?: EventPhoto[] }>(
+  db: WaylogDb,
   events: T[]
-): T[] {
+): Promise<T[]> {
   if (!events || events.length === 0) return events;
 
   const ids = events.map(e => e.id).filter(Boolean);
@@ -82,19 +116,23 @@ export function attachPhotosToEvents<T extends { id: string; photos?: EventPhoto
   for (let i = 0; i < ids.length; i += CHUNK_SIZE) {
     const chunk = ids.slice(i, i + CHUNK_SIZE);
     const placeholders = chunk.map(() => '?').join(',');
-    const rows = db.prepare(`
-      SELECT id, event_id, journal_date, original_name, mime_type, file_size, lat, lng, taken_at, caption,
+    const rows = await db.all<Omit<EventPhoto, 'url'> & { file_path?: string }>(
+      `
+      SELECT id, event_id, journal_date, file_path, original_name, mime_type, file_size, lat, lng, taken_at, caption,
              COALESCE(storage_type, 'local_upload') as storage_type, external_path, created_at
       FROM event_photos
       WHERE event_id IN (${placeholders})
       ORDER BY COALESCE(taken_at, created_at) ASC
-    `).all(...chunk) as Omit<EventPhoto, 'url'>[];
+    `,
+      chunk
+    );
 
     for (const row of rows) {
+      const { file_path, ...rest } = row;
       const list = photoMap.get(row.event_id) || [];
       list.push({
-        ...row,
-        url: `/api/photos/${row.id}`
+        ...rest,
+        url: resolvePhotoClientUrl({ id: row.id, storage_type: row.storage_type, file_path })
       });
       photoMap.set(row.event_id, list);
     }

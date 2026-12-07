@@ -47,7 +47,7 @@ function generateEventId(source: string, timestamp: string, title: string, lat?:
 
 export default defineEventHandler(async (event) => {
   const body = (await readBody(event).catch(() => ({}))) || {};
-  const db = getDb();
+  const db = await getDb();
 
   let session: any = null;
   try {
@@ -59,7 +59,9 @@ export default defineEventHandler(async (event) => {
   const currentUserId = session?.user?.id || null;
 
   // 1. 설정값 조회 (중계기 URL, 토큰, 마지막 동기화 시각, 카카오 키)
-  const rows = db.prepare("SELECT key, value FROM settings WHERE key IN ('relay_url', 'relay_token', 'relay_last_synced_at', 'kakao_api_key')").all() as { key: string; value: string }[];
+  const rows = await db.all<{ key: string; value: string }>(
+    "SELECT key, value FROM settings WHERE key IN ('relay_url', 'relay_token', 'relay_last_synced_at', 'kakao_api_key')"
+  );
   const settingsMap: Record<string, string> = {};
   for (const r of rows) settingsMap[r.key] = r.value;
 
@@ -68,12 +70,6 @@ export default defineEventHandler(async (event) => {
   const rawBodyToken = body.token && body.token !== SECRET_MASK_PLACEHOLDER ? String(body.token).trim() : '';
   const relayToken = rawBodyToken || settingsMap.relay_token || process.env.RELAY_TOKEN || '';
 
-  if (!relayUrl) {
-    throw createError({
-      statusCode: 400,
-      statusMessage: 'OCI 중계기 서버 주소(RELAY_URL)가 설정되지 않았습니다. 환경 설정 또는 .env에서 입력해주세요.'
-    });
-  }
   const isFullSync = Boolean(body.fullSync);
   const targetDate = typeof body.date === 'string' && body.date.trim() ? body.date.trim() : '';
   if (targetDate && !isValidDateStr(targetDate)) {
@@ -87,19 +83,66 @@ export default defineEventHandler(async (event) => {
   const initialSince = (isFullSync || targetDate)
     ? ''
     : (typeof body.since === 'string' && body.since.trim() ? body.since.trim() : prevSyncedAt);
-  const kakaoApiKey = getKakaoApiKey() || settingsMap.kakao_api_key;
+  const kakaoApiKey = (await getKakaoApiKey()) || settingsMap.kakao_api_key;
 
-  // 2. OCI 중계 서버에서 새 좌표 데이터 분할(페이지네이션) 가져오기
+  // 2. GPS 원시 좌표 수집 (직접 수신 DB owntracks_points + OCI 중계기 병합 지원)
   const PAGE_SIZE = 5000;
   const MAX_PAGES = 20;
   const rawLocations: RawLocationPoint[] = [];
   const seenPointKeys = new Set<string>();
 
+  // 2-A. Vercel 직접 수신(POST /api/owntracks/push)으로 저장된 자체 owntracks_points 조회
+  try {
+    let directSql = `
+      SELECT id, source, timestamp, lat, lng, accuracy, altitude, speed, battery, device_id, raw_json
+      FROM owntracks_points
+      WHERE 1=1
+    `;
+    const directParams: any[] = [];
+    if (targetDate) {
+      const startUtc = new Date(`${targetDate}T00:00:00+09:00`).toISOString();
+      const endUtc = new Date(`${targetDate}T23:59:59.999+09:00`).toISOString();
+      directSql += ` AND timestamp >= ? AND timestamp <= ?`;
+      directParams.push(startUtc, endUtc);
+    } else if (initialSince) {
+      directSql += ` AND timestamp > ?`;
+      directParams.push(initialSince);
+    }
+    directSql += ` ORDER BY timestamp ASC LIMIT 20000`;
+    const directPoints = await db.all<RawLocationPoint>(directSql, directParams);
+    for (const pt of directPoints) {
+      const key = `${pt.timestamp}|${pt.device_id || ''}|${pt.lat}|${pt.lng}`;
+      if (!seenPointKeys.has(key)) {
+        seenPointKeys.add(key);
+        rawLocations.push(pt);
+      }
+    }
+  } catch (err: any) {
+    console.warn('[GPS Sync] 자체 owntracks_points 조회 실패:', err?.message);
+  }
+
   let cursorSince = initialSince;
   let pagesFetched = 0;
   let hasMore = false;
 
-  for (let page = 0; page < MAX_PAGES; page++) {
+  if (!relayUrl && rawLocations.length === 0) {
+    return {
+      success: true,
+      count: 0,
+      totalPoints: 0,
+      eventsCreated: 0,
+      visitsCount: 0,
+      activitiesCount: 0,
+      pagesFetched: 0,
+      hasMore: false,
+      message: targetDate
+        ? `${targetDate} 날짜에 가져올 GPS 위치 데이터가 없습니다.`
+        : '새로 수신된 GPS 위치 데이터가 없습니다. (OCI 중계기 URL이 설정되지 않았거나 자체 직접 수신 데이터가 없습니다.)'
+    };
+  }
+
+  // 2-B. OCI 중계 서버가 설정되어 있는 경우 중계기에서도 분할 수집
+  for (let page = 0; relayUrl && page < MAX_PAGES; page++) {
     const queryParams = new URLSearchParams({
       token: relayToken,
       limit: String(PAGE_SIZE)
@@ -199,7 +242,8 @@ export default defineEventHandler(async (event) => {
   }
 
   // 4. 등록된 가족 기기 목록 조회 (활성 조직의 기기 우선 매칭)
-  const registeredDevices = db.prepare(`
+  const registeredDevices = await db.all<any>(
+    `
     SELECT 
       d.id,
       d.user_id,
@@ -216,7 +260,9 @@ export default defineEventHandler(async (event) => {
     ORDER BY 
       CASE WHEN ? IS NOT NULL AND d.organization_id = ? THEN 0 ELSE 1 END,
       d.created_at DESC
-  `).all(activeOrgId, activeOrgId) as any[];
+  `,
+    [activeOrgId, activeOrgId]
+  );
 
   function extractPointIdentity(pt: RawLocationPoint): {
     username: string;
@@ -507,31 +553,7 @@ export default defineEventHandler(async (event) => {
   }
 
   // 7. 단일 DB 트랜잭션으로 이벤트 적재, 15분 이상 체류지 자동 반영, 마지막 동기화 시각 갱신 원자적 처리
-  const insertEvent = db.prepare(`
-    INSERT OR IGNORE INTO timeline_events (
-      id, journal_date, timestamp, source, category, title, description, amount, lat, lng, metadata_json, user_id, device_id
-    ) VALUES (?, ?, ?, 'owntracks', 'location', ?, ?, null, ?, ?, ?, ?, ?)
-  `);
-
-  const insertJournal = db.prepare(`
-    INSERT OR IGNORE INTO journals (date, title, content) VALUES (?, '', '')
-  `);
-
-  const getJournal = db.prepare('SELECT content, title FROM journals WHERE date = ?');
-  const upsertJournal = db.prepare(`
-    INSERT INTO journals (date, title, content, updated_at)
-    VALUES (?, ?, ?, CURRENT_TIMESTAMP)
-    ON CONFLICT(date) DO UPDATE SET
-      content = excluded.content,
-      updated_at = CURRENT_TIMESTAMP
-  `);
-  const markApplied = db.prepare('UPDATE timeline_events SET is_applied = 1 WHERE id = ?');
-  const updateSettings = db.prepare(`
-    INSERT INTO settings (key, value) VALUES (?, ?)
-    ON CONFLICT(key) DO UPDATE SET value = excluded.value
-  `);
-
-  const latestTimestamp = validPoints[validPoints.length - 1].timestamp;
+  const latestTimestamp = validPoints[validPoints.length - 1]!.timestamp;
   const latestKst = toKstTime(latestTimestamp);
   const latestMs = new Date(latestTimestamp).getTime();
   const prevMs = prevSyncedAt ? new Date(prevSyncedAt).getTime() : NaN;
@@ -541,21 +563,28 @@ export default defineEventHandler(async (event) => {
 
   let eventsCreated = 0;
 
-  const commitSyncTx = db.transaction(() => {
+  await db.transaction(async (tx) => {
     for (const item of preparedEvents) {
-      insertJournal.run(item.journalDate);
+      await tx.run("INSERT OR IGNORE INTO journals (date, title, content) VALUES (?, '', '')", [item.journalDate]);
 
-      const res = insertEvent.run(
-        item.eventId,
-        item.journalDate,
-        item.startTime,
-        item.title,
-        item.description,
-        item.lat,
-        item.lng,
-        item.metaJson,
-        item.assignedUserId,
-        item.assignedDeviceId
+      const res = await tx.run(
+        `
+        INSERT OR IGNORE INTO timeline_events (
+          id, journal_date, timestamp, source, category, title, description, amount, lat, lng, metadata_json, user_id, device_id
+        ) VALUES (?, ?, ?, 'owntracks', 'location', ?, ?, null, ?, ?, ?, ?, ?)
+      `,
+        [
+          item.eventId,
+          item.journalDate,
+          item.startTime,
+          item.title,
+          item.description,
+          item.lat,
+          item.lng,
+          item.metaJson,
+          item.assignedUserId,
+          item.assignedDeviceId
+        ]
       );
 
       if (res.changes > 0) {
@@ -563,7 +592,10 @@ export default defineEventHandler(async (event) => {
 
         // 머무르는 시간이 15분 이상인 방문지는 일기 본문에 자동으로 '선택 반영'
         if (item.type === 'visit' && item.durationMin >= 15) {
-          const currentJournal = getJournal.get(item.journalDate) as { content?: string; title?: string } | undefined;
+          const currentJournal = await tx.get<{ content?: string; title?: string }>(
+            'SELECT content, title FROM journals WHERE date = ?',
+            [item.journalDate]
+          );
           const jContent = currentJournal?.content || '';
           const jTitle = currentJournal?.title || `${item.journalDate} 하루 기록`;
 
@@ -577,21 +609,37 @@ export default defineEventHandler(async (event) => {
               description: item.description
             });
             const updatedContent = appendEventLinesToJournalContent(jContent, line);
-            upsertJournal.run(item.journalDate, jTitle, updatedContent);
-            markApplied.run(item.eventId);
+            await tx.run(
+              `
+              INSERT INTO journals (date, title, content, updated_at)
+              VALUES (?, ?, ?, CURRENT_TIMESTAMP)
+              ON CONFLICT(date) DO UPDATE SET
+                content = excluded.content,
+                updated_at = CURRENT_TIMESTAMP
+            `,
+              [item.journalDate, jTitle, updatedContent]
+            );
+            await tx.run('UPDATE timeline_events SET is_applied = 1 WHERE id = ?', [item.eventId]);
           }
         }
       }
     }
 
     if (shouldAdvanceCursor) {
-      updateSettings.run('relay_last_synced_at', nextSyncedAt);
-      updateSettings.run('relay_last_synced_kst', nextSyncedKst.displayStr);
+      await tx.run(
+        `INSERT INTO settings (key, value) VALUES ('relay_last_synced_at', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value`,
+        [nextSyncedAt]
+      );
+      await tx.run(
+        `INSERT INTO settings (key, value) VALUES ('relay_last_synced_kst', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value`,
+        [nextSyncedKst.displayStr]
+      );
     }
-    updateSettings.run('relay_last_sync_count', String(validPoints.length));
+    await tx.run(
+      `INSERT INTO settings (key, value) VALUES ('relay_last_sync_count', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value`,
+      [String(validPoints.length)]
+    );
   });
-
-  commitSyncTx();
 
   const statsSummary = Array.from(userStats.values()).map(s => `${s.name}: ${s.count}건`).join(', ');
   const pageNote = pagesFetched > 1 ? ` (${pagesFetched}회 분할 수집${hasMore ? ', 잔여 데이터 있음' : ''})` : '';

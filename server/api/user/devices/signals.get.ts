@@ -4,48 +4,66 @@ import type { DeviceSignal, UserDevice } from '#shared/types/domain';
 
 export default defineEventHandler(async (event) => {
   const query = getQuery(event);
-  const db = getDb();
+  const db = await getDb();
 
   // 1. OCI 중계 서버 설정 조회
-  const rows = db.prepare("SELECT key, value FROM settings WHERE key IN ('relay_url', 'relay_token')").all() as { key: string; value: string }[];
+  const rows = await db.all<{ key: string; value: string }>(
+    "SELECT key, value FROM settings WHERE key IN ('relay_url', 'relay_token')"
+  );
   const settingsMap: Record<string, string> = {};
   for (const r of rows) settingsMap[r.key] = r.value;
 
   const relayUrl = (settingsMap.relay_url || process.env.RELAY_URL || '').replace(/\/+$/, '');
   const relayToken = settingsMap.relay_token || process.env.RELAY_TOKEN || '';
 
-  if (!relayUrl) {
-    return {
-      success: false,
-      message: 'OCI 중계 서버 주소가 설정되지 않았습니다.',
-      signals: []
-    };
-  }
-
-  // 2. 최근 48시간 데이터 요청
+  // 2. 최근 48시간 데이터 수집 (직접 수신 DB owntracks_points + OCI 중계기 병합)
   const since = new Date(Date.now() - 48 * 60 * 60 * 1000).toISOString();
-  let rawLocations: any[] = [];
+  const rawLocations: any[] = [];
 
   try {
-    const res = await $fetch<any>(`${relayUrl}/api/locations?since=${encodeURIComponent(since)}&limit=500`, {
-      timeout: 6000,
-      headers: {
-        'Authorization': `Bearer ${relayToken}`,
-        'X-Limit-Token': relayToken
+    const directRows = await db.all<any>(
+      `SELECT timestamp, lat, lng, battery, device_id, tracker_id, username, raw_json
+       FROM owntracks_points
+       WHERE timestamp >= ?
+       ORDER BY timestamp DESC
+       LIMIT 300`,
+      [since]
+    );
+    rawLocations.push(...directRows);
+  } catch {}
+
+  if (relayUrl) {
+    try {
+      const res = await $fetch<any>(`${relayUrl}/api/locations?since=${encodeURIComponent(since)}&limit=500`, {
+        timeout: 6000,
+        headers: {
+          'Authorization': `Bearer ${relayToken}`,
+          'X-Limit-Token': relayToken
+        }
+      });
+      if (Array.isArray(res.locations)) {
+        rawLocations.push(...res.locations);
       }
-    });
-    rawLocations = res.locations || [];
-  } catch (err: any) {
-    // 중계기 통신 실패 시 오류 반환
+    } catch (err: any) {
+      if (rawLocations.length === 0) {
+        return {
+          success: false,
+          message: `중계 서버 통신 실패: ${err.message || '응답 없음'}`,
+          signals: []
+        };
+      }
+    }
+  } else if (rawLocations.length === 0) {
     return {
-      success: false,
-      message: `중계 서버 통신 실패: ${err.message || '응답 없음'}`,
+      success: true,
+      count: 0,
+      message: '최근 48시간 내 수신된 GPS 신호가 없습니다.',
       signals: []
     };
   }
 
   // 3. 등록된 기기 목록 조회 (매칭 정보 확인용)
-  const registeredDevices = db.prepare(`
+  const registeredDevices = await db.all<UserDevice>(`
     SELECT 
       d.id,
       d.user_id,
@@ -58,7 +76,7 @@ export default defineEventHandler(async (event) => {
       u.name as user_name
     FROM user_devices d
     LEFT JOIN user u ON d.user_id = u.id
-  `).all() as UserDevice[];
+  `);
 
   // 4. 최근 패킷에서 기기/신호별 최신 상태 집계 (역순 정렬하여 최신순)
   rawLocations.sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime());

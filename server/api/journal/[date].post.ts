@@ -5,7 +5,7 @@ export default defineEventHandler(async (event) => {
   }
 
   const body = await readBody(event);
-  const db = getDb();
+  const db = await getDb();
 
   const title = body.title ?? '';
   const content = body.content ?? '';
@@ -13,7 +13,8 @@ export default defineEventHandler(async (event) => {
   const mood = body.mood ?? 'good';
   const tags = body.tags ?? '';
 
-  const upsert = db.prepare(`
+  await db.run(
+    `
     INSERT INTO journals (date, title, content, weather, mood, tags, updated_at)
     VALUES (?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
     ON CONFLICT(date) DO UPDATE SET
@@ -23,9 +24,9 @@ export default defineEventHandler(async (event) => {
       mood = excluded.mood,
       tags = excluded.tags,
       updated_at = CURRENT_TIMESTAMP
-  `);
-
-  upsert.run(date, title, content, weather, mood, tags);
+  `,
+    [date, title, content, weather, mood, tags]
+  );
 
   return { success: true, date };
 });

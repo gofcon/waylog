@@ -8,17 +8,17 @@ export default defineEventHandler(async (event) => {
     throw createError({ statusCode: 400, statusMessage: '기기 식별자(ID)가 필요합니다.' });
   }
 
-  const db = getDb();
+  const db = await getDb();
 
   // 기기 정보 확인
-  const device = db.prepare('SELECT * FROM user_devices WHERE id = ?').get(id) as any;
+  const device = await db.get<any>('SELECT * FROM user_devices WHERE id = ?', [id]);
   if (!device) {
     throw createError({ statusCode: 404, statusMessage: '해당 기기를 찾을 수 없습니다.' });
   }
 
   // 소유자 본인 또는 소속 조직의 owner/admin만 삭제 허용
   const isOwner = device.user_id === session.user.id;
-  const isAdmin = isOrgAdminOrOwner(session.user.id, device.organization_id);
+  const isAdmin = await isOrgAdminOrOwner(session.user.id, device.organization_id);
   if (!isOwner && !isAdmin) {
     throw createError({
       statusCode: 403,
@@ -27,7 +27,7 @@ export default defineEventHandler(async (event) => {
   }
 
   // 기기 연동 해제 (삭제)
-  const res = db.prepare('DELETE FROM user_devices WHERE id = ?').run(id);
+  const res = await db.run('DELETE FROM user_devices WHERE id = ?', [id]);
 
   return {
     success: res.changes > 0,

@@ -19,18 +19,21 @@ export default defineEventHandler(async (event) => {
     throw createError({ statusCode: 400, statusMessage: '유효한 eventIds가 필요합니다.' });
   }
 
-  const db = getDb();
+  const db = await getDb();
 
   // 대상 이벤트들 조회 (500건 단위 청크 처리)
   const events: any[] = [];
   for (let i = 0; i < uniqueIds.length; i += SQLITE_CHUNK_SIZE) {
     const chunk = uniqueIds.slice(i, i + SQLITE_CHUNK_SIZE);
     const placeholders = chunk.map(() => '?').join(',');
-    const rows = db.prepare(`
+    const rows = await db.all<any>(
+      `
       SELECT * FROM timeline_events
       WHERE id IN (${placeholders})
       ORDER BY timestamp ASC
-    `).all(...chunk) as any[];
+    `,
+      chunk
+    );
     events.push(...rows);
   }
 
@@ -49,29 +52,23 @@ export default defineEventHandler(async (event) => {
     eventsByDate.get(ev.journal_date)!.push(ev);
   }
 
-  const getJournal = db.prepare('SELECT * FROM journals WHERE date = ?');
-  const upsertJournal = db.prepare(`
-    INSERT INTO journals (date, title, content, updated_at)
-    VALUES (?, ?, ?, CURRENT_TIMESTAMP)
-    ON CONFLICT(date) DO UPDATE SET
-      content = excluded.content,
-      updated_at = CURRENT_TIMESTAMP
-  `);
-
   let appliedCount = 0;
   const updatedDates: string[] = [];
 
-  const runTx = db.transaction(() => {
+  await db.transaction(async (tx) => {
     // 1. 숨김 복원(is_hidden = 0) 및 반영 상태(is_applied = 1) 기록
     for (let i = 0; i < uniqueIds.length; i += SQLITE_CHUNK_SIZE) {
       const chunk = uniqueIds.slice(i, i + SQLITE_CHUNK_SIZE);
       const placeholders = chunk.map(() => '?').join(',');
-      db.prepare(`UPDATE timeline_events SET is_hidden = 0, is_applied = 1 WHERE id IN (${placeholders})`).run(...chunk);
+      await tx.run(`UPDATE timeline_events SET is_hidden = 0, is_applied = 1 WHERE id IN (${placeholders})`, chunk);
     }
 
     // 2. 일기 본문에 내용 반영
     for (const [date, evList] of eventsByDate.entries()) {
-      const currentJournal = getJournal.get(date) as { content?: string; title?: string } | undefined;
+      const currentJournal = await tx.get<{ content?: string; title?: string }>(
+        'SELECT * FROM journals WHERE date = ?',
+        [date]
+      );
       let content = currentJournal?.content || '';
       const title = currentJournal?.title || `${date} 하루 기록`;
 
@@ -87,12 +84,19 @@ export default defineEventHandler(async (event) => {
         content = appendEventLinesToJournalContent(content, addedLines);
       }
 
-      upsertJournal.run(date, title, content.trim());
+      await tx.run(
+        `
+        INSERT INTO journals (date, title, content, updated_at)
+        VALUES (?, ?, ?, CURRENT_TIMESTAMP)
+        ON CONFLICT(date) DO UPDATE SET
+          content = excluded.content,
+          updated_at = CURRENT_TIMESTAMP
+      `,
+        [date, title, content.trim()]
+      );
       updatedDates.push(date);
     }
   });
-
-  runTx();
 
   return {
     success: true,

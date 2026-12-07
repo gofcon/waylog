@@ -2,7 +2,7 @@ import { getDb } from '../../utils/db';
 import { auth } from '../../utils/auth';
 
 export default defineEventHandler(async (event) => {
-  const db = getDb();
+  const db = await getDb();
   let session: any = null;
   try {
     session = await auth.api.getSession({ headers: event.headers });
@@ -31,7 +31,8 @@ export default defineEventHandler(async (event) => {
   const userEmail = (currentUser.email || '').toLowerCase().trim();
 
   // 1. 내가 소속된 조직 목록 조회
-  const organizations = db.prepare(`
+  const organizations = await db.all<any>(
+    `
     SELECT 
       o.id,
       o.name,
@@ -44,14 +45,15 @@ export default defineEventHandler(async (event) => {
     JOIN member m ON o.id = m.organizationId
     WHERE m.userId = ?
     ORDER BY o.createdAt ASC
-  `).all(userId) as any[];
+  `,
+    [userId]
+  );
 
   // 2. 내가 생성한(소유한) 조직 개수 (최대 3개 제한 확인용)
-  const createdCountRow = db.prepare(`
-    SELECT COUNT(*) as count 
-    FROM member 
-    WHERE userId = ? AND role = 'owner'
-  `).get(userId) as { count: number };
+  const createdCountRow = await db.get<{ count: number }>(
+    "SELECT COUNT(*) as count FROM member WHERE userId = ? AND role = 'owner'",
+    [userId]
+  );
   const createdCount = createdCountRow?.count || 0;
 
   // 3. 현재 세션의 활성 조직 식별자
@@ -61,7 +63,7 @@ export default defineEventHandler(async (event) => {
   if (!activeOrgId && organizations.length > 0) {
     activeOrgId = organizations[0].id;
     try {
-      db.prepare('UPDATE session SET activeOrganizationId = ? WHERE id = ?').run(activeOrgId, session.session.id);
+      await db.run('UPDATE session SET activeOrganizationId = ? WHERE id = ?', [activeOrgId, session.session.id]);
     } catch {
       // 무시
     }
@@ -76,7 +78,8 @@ export default defineEventHandler(async (event) => {
   let sentInvitations: any[] = [];
 
   if (activeOrgId) {
-    members = db.prepare(`
+    members = await db.all<any>(
+      `
       SELECT 
         u.id,
         u.name,
@@ -99,9 +102,12 @@ export default defineEventHandler(async (event) => {
           ELSE 3 
         END,
         m.createdAt ASC
-    `).all(activeOrgId, activeOrgId) as any[];
+    `,
+      [activeOrgId, activeOrgId]
+    );
 
-    sentInvitations = db.prepare(`
+    sentInvitations = await db.all<any>(
+      `
       SELECT 
         i.id,
         i.email,
@@ -115,11 +121,14 @@ export default defineEventHandler(async (event) => {
       LEFT JOIN user u ON i.inviterId = u.id
       WHERE i.organizationId = ? AND i.status = 'pending'
       ORDER BY i.createdAt DESC
-    `).all(activeOrgId) as any[];
+    `,
+      [activeOrgId]
+    );
   }
 
   // 5. 나에게 도착한 초대장 목록 (내 이메일 주소로 수신된 대기 중인 초대)
-  const receivedInvitations = db.prepare(`
+  const receivedInvitations = await db.all<any>(
+    `
     SELECT 
       i.id,
       i.organizationId,
@@ -136,7 +145,9 @@ export default defineEventHandler(async (event) => {
     LEFT JOIN user u ON i.inviterId = u.id
     WHERE LOWER(i.email) = ? AND i.status = 'pending'
     ORDER BY i.createdAt DESC
-  `).all(userEmail) as any[];
+  `,
+    [userEmail]
+  );
 
   return {
     isLoggedIn: true,

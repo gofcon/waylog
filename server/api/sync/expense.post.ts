@@ -4,13 +4,13 @@ import { ingestExpenseEvent } from '../../utils/expenseIngest';
 export default defineEventHandler(async (event) => {
   const query = getQuery(event);
   const body = (await readBody(event).catch(() => ({}))) || {};
-  const db = getDb();
+  const db = await getDb();
 
-  // 웹훅 토큰 필수 검증 (헤더 우선, 쿼리스트링 폴백)
-  const settingRow = db
-    .prepare("SELECT value FROM settings WHERE key = 'expense_webhook_token'")
-    .get() as { value?: string } | undefined;
-  const configuredToken = settingRow?.value?.trim();
+  // 웹훅 토큰 필수 검증 (환경변수 우선, DB settings 폴백)
+  const settingRow = await db.get<{ value?: string }>(
+    "SELECT value FROM settings WHERE key = 'expense_webhook_token'"
+  );
+  const configuredToken = process.env.EXPENSE_WEBHOOK_TOKEN?.trim() || settingRow?.value?.trim();
 
   if (!configuredToken) {
     throw createError({
@@ -48,15 +48,18 @@ export default defineEventHandler(async (event) => {
     : (typeof body.trackerId === 'string' ? body.trackerId.trim() : undefined);
 
   if (!resolvedUserId && deviceId) {
-    const dev = db.prepare(`
+    const dev = await db.get<{ user_id?: string }>(
+      `
       SELECT user_id FROM user_devices
       WHERE LOWER(device_id) = LOWER(?) OR LOWER(tracker_id) = LOWER(?)
       LIMIT 1
-    `).get(deviceId, deviceId) as { user_id?: string } | undefined;
+    `,
+      [deviceId, deviceId]
+    );
     if (dev?.user_id) resolvedUserId = dev.user_id;
   }
 
-  const result = ingestExpenseEvent(db, {
+  const result = await ingestExpenseEvent(db, {
     title: body.title,
     merchant: body.merchant,
     amount: body.amount,

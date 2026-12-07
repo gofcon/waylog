@@ -125,6 +125,49 @@
         </button>
       </div>
     </div>
+
+    <!-- Vercel / 클라우드 직접 OwnTracks HTTP 수신 설정 -->
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 shadow-xs space-y-3 text-xs">
+      <div class="flex items-center gap-2.5">
+        <div class="w-8 h-8 rounded-xl bg-teal-50 dark:bg-teal-950/60 text-teal-500 flex items-center justify-center">
+          <UIcon name="i-lucide-radio" class="text-lg" />
+        </div>
+        <div>
+          <h3 class="font-bold text-sm">Vercel / 클라우드 직접 OwnTracks HTTP 수신</h3>
+          <p class="text-xs text-slate-400">
+            별도 OCI 중계기 없이 스마트폰 OwnTracks 앱(HTTP 모드)에서 이 Waylog 서버로 GPS 좌표를 직접 전송할 수 있습니다.
+          </p>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-3 pt-2 border-t border-slate-100 dark:border-slate-800">
+        <div>
+          <label class="block font-semibold text-slate-600 dark:text-slate-300 mb-1">OwnTracks HTTP 모드 URL</label>
+          <div class="flex items-center gap-1.5">
+            <input
+              type="text"
+              readonly
+              :value="owntracksDirectUrl"
+              class="flex-1 bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2 font-mono text-[11px] text-slate-600 dark:text-slate-300 select-all"
+            />
+            <UButton size="xs" color="neutral" variant="subtle" icon="i-lucide-copy" @click="copyOwntracksUrl">
+              복사
+            </UButton>
+          </div>
+        </div>
+        <div>
+          <label class="block font-semibold text-slate-600 dark:text-slate-300 mb-1">직접 수신 보안 토큰 (OWNTRACKS_INGEST_TOKEN)</label>
+          <input
+            type="text"
+            v-model="settings.owntracks_ingest_token"
+            class="w-full bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 text-[11px] font-mono focus:outline-none focus:ring-1 focus:ring-primary-500"
+          />
+        </div>
+      </div>
+      <p class="text-[11px] text-slate-400">
+        * OwnTracks 앱 → <strong>[Connection &gt; Mode: HTTP]</strong>에 위 URL을 붙여넣으면 실시간 좌표가 DB에 쌓이며, 위의 <strong>[지금 GPS 동기화]</strong> 버튼으로 체류지·이동 구간이 자동 생성됩니다.
+      </p>
+    </div>
   </div>
 </template>
 
@@ -145,6 +188,22 @@ const isSyncingRelay = ref(false);
 const relaySyncDate = ref('');
 const relayMsg = ref('');
 const relayMsgSuccess = ref(true);
+
+const owntracksDirectUrl = computed(() => {
+  const token = props.settings.owntracks_ingest_token || '';
+  const suffix = token ? `/api/owntracks/push?token=${token}` : '/api/owntracks/push';
+  if (typeof window !== 'undefined') {
+    return `${window.location.origin}${suffix}`;
+  }
+  return suffix;
+});
+
+const copyOwntracksUrl = () => {
+  if (navigator.clipboard) {
+    navigator.clipboard.writeText(owntracksDirectUrl.value);
+    notifySuccess('복사 완료', 'OwnTracks 직접 수신 URL이 클립보드에 복사되었습니다.');
+  }
+};
 
 const formatLastSynced = (ts?: string) => {
   if (!ts) return '동기화 기록 없음';

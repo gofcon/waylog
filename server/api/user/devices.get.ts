@@ -2,7 +2,7 @@ import { getDb } from '../../utils/db';
 import { auth } from '../../utils/auth';
 
 export default defineEventHandler(async (event) => {
-  const db = getDb();
+  const db = await getDb();
   let session: any = null;
   try {
     session = await auth.api.getSession({ headers: event.headers });
@@ -40,12 +40,12 @@ export default defineEventHandler(async (event) => {
   }
 
   devicesQuery += ` ORDER BY d.created_at ASC`;
-  const allDevices = db.prepare(devicesQuery).all(...queryParams) as any[];
+  const allDevices = await db.all<any>(devicesQuery, queryParams);
 
   // 2. 멤버 목록 조회 (활성 조직이 있으면 조직 멤버, 없으면 전체 로컬 사용자)
   let familyMembers: any[] = [];
   if (activeOrgId) {
-    familyMembers = db.prepare(`
+    familyMembers = await db.all<any>(`
       SELECT 
         u.id,
         u.name,
@@ -66,9 +66,9 @@ export default defineEventHandler(async (event) => {
           ELSE 3 
         END,
         u.createdAt ASC
-    `).all(activeOrgId, activeOrgId) as any[];
+    `, [activeOrgId, activeOrgId]);
   } else {
-    familyMembers = db.prepare(`
+    familyMembers = await db.all<any>(`
       SELECT 
         u.id,
         u.name,
@@ -80,7 +80,7 @@ export default defineEventHandler(async (event) => {
       LEFT JOIN user_devices d ON u.id = d.user_id
       GROUP BY u.id
       ORDER BY u.createdAt ASC
-    `).all() as any[];
+    `);
   }
 
   const myUserId = session?.user?.id;
@@ -88,7 +88,7 @@ export default defineEventHandler(async (event) => {
 
   let activeOrg: any = null;
   if (activeOrgId) {
-    activeOrg = db.prepare('SELECT * FROM organization WHERE id = ?').get(activeOrgId);
+    activeOrg = await db.get('SELECT * FROM organization WHERE id = ?', [activeOrgId]);
   }
 
   return {

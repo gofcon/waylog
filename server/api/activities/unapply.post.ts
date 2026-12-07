@@ -16,17 +16,20 @@ export default defineEventHandler(async (event) => {
     throw createError({ statusCode: 400, statusMessage: '유효한 eventIds가 필요합니다.' });
   }
 
-  const db = getDb();
+  const db = await getDb();
 
   // 대상 이벤트들 조회 (500건 단위 청크 처리)
   const events: any[] = [];
   for (let i = 0; i < uniqueIds.length; i += SQLITE_CHUNK_SIZE) {
     const chunk = uniqueIds.slice(i, i + SQLITE_CHUNK_SIZE);
     const placeholders = chunk.map(() => '?').join(',');
-    const rows = db.prepare(`
+    const rows = await db.all<any>(
+      `
       SELECT * FROM timeline_events
       WHERE id IN (${placeholders})
-    `).all(...chunk) as any[];
+    `,
+      chunk
+    );
     events.push(...rows);
   }
 
@@ -46,36 +49,30 @@ export default defineEventHandler(async (event) => {
   let unappliedCount = 0;
   const updatedDates: string[] = [];
 
-  const runTx = db.transaction(() => {
+  await db.transaction(async (tx) => {
     // 1. 타임라인 이벤트 숨김 처리 (is_hidden = 1) 및 반영 상태 해제 (is_applied = 0)
     for (let i = 0; i < uniqueIds.length; i += SQLITE_CHUNK_SIZE) {
       const chunk = uniqueIds.slice(i, i + SQLITE_CHUNK_SIZE);
       const placeholders = chunk.map(() => '?').join(',');
-      db.prepare(`UPDATE timeline_events SET is_hidden = 1, is_applied = 0 WHERE id IN (${placeholders})`).run(...chunk);
+      await tx.run(`UPDATE timeline_events SET is_hidden = 1, is_applied = 0 WHERE id IN (${placeholders})`, chunk);
     }
 
     // 2. 각 날짜의 일기 본문에서 자동 반영된 라인만 안전하게 제거 (사용자 작성 문장 보호)
-    const getJournal = db.prepare('SELECT * FROM journals WHERE date = ?');
-    const updateJournal = db.prepare(`
-      UPDATE journals
-      SET content = ?, updated_at = CURRENT_TIMESTAMP
-      WHERE date = ?
-    `);
-
     for (const [date, evList] of eventsByDate.entries()) {
-      const journal = getJournal.get(date) as { content?: string } | undefined;
+      const journal = await tx.get<{ content?: string }>('SELECT * FROM journals WHERE date = ?', [date]);
       if (journal?.content) {
         const newContent = removeEventsFromJournalContent(journal.content, evList);
         if (newContent !== journal.content) {
-          updateJournal.run(newContent, date);
+          await tx.run(
+            `UPDATE journals SET content = ?, updated_at = CURRENT_TIMESTAMP WHERE date = ?`,
+            [newContent, date]
+          );
         }
         updatedDates.push(date);
       }
       unappliedCount += evList.length;
     }
   });
-
-  runTx();
 
   return {
     success: true,

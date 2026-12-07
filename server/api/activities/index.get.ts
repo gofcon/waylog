@@ -11,7 +11,7 @@ export default defineEventHandler(async (event) => {
   const sortParam = (query.sort as string) || 'asc';
   const sortDirection = sortParam.toLowerCase() === 'desc' ? 'DESC' : 'ASC';
 
-  const db = getDb();
+  const db = await getDb();
 
   let session: any = null;
   try {
@@ -53,7 +53,7 @@ export default defineEventHandler(async (event) => {
     }
   }
   dateQuerySql += ` ORDER BY journal_date DESC`;
-  const allDateRows = db.prepare(dateQuerySql).all(...dateParams) as { journal_date: string }[];
+  const allDateRows = await db.all<{ journal_date: string }>(dateQuerySql, dateParams);
   const allDates = allDateRows.map(r => r.journal_date);
 
   // 스마트 날짜 결정: 'auto' 요청 시 오늘 데이터가 있으면 오늘, 없으면 가장 최근 데이터가 있는 날짜로 자동 선택
@@ -135,12 +135,12 @@ export default defineEventHandler(async (event) => {
 
   sql += ` ORDER BY e.timestamp ASC LIMIT 1000`;
 
-  const rows = db.prepare(sql).all(...params) as any[];
+  const rows = await db.all<any>(sql, params);
 
   // 3. 구성원 목록 조회 (활성 조직이 있으면 조직 멤버, 없으면 전체 사용자)
   let familyMembers: FamilyMember[] = [];
   if (activeOrgId) {
-    familyMembers = db.prepare(`
+    familyMembers = await db.all<any>(`
       SELECT 
         u.id, 
         u.name, 
@@ -161,9 +161,9 @@ export default defineEventHandler(async (event) => {
           ELSE 3 
         END,
         u.createdAt ASC
-    `).all(activeOrgId, activeOrgId) as any[];
+    `, [activeOrgId, activeOrgId]);
   } else {
-    familyMembers = db.prepare(`
+    familyMembers = await db.all<any>(`
       SELECT 
         u.id, 
         u.name, 
@@ -176,7 +176,7 @@ export default defineEventHandler(async (event) => {
       LEFT JOIN user_devices d ON u.id = d.user_id
       GROUP BY u.id
       ORDER BY u.createdAt ASC
-    `).all() as any[];
+    `);
   }
 
   // 4. 노드 정교화 (중복 제거, 이동/체류 구간 내 단순 경로 브레드크럼 흡수, 정확한 소요/체류시간 산출)
@@ -191,7 +191,7 @@ export default defineEventHandler(async (event) => {
     ? activities.filter(a => !a.isIncludedInJournal)
     : activities;
 
-  attachPhotosToEvents(db, filtered);
+  await attachPhotosToEvents(db, filtered);
 
   return {
     totalCount: activities.length,

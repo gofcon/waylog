@@ -1,9 +1,8 @@
-import { randomBytes } from 'node:crypto';
+import { createHash } from 'node:crypto';
 import { betterAuth } from 'better-auth';
 import { organization } from 'better-auth/plugins';
-import { getDb } from './db';
-
-const db = getDb();
+import { LibsqlDialect } from '@libsql/kysely-libsql';
+import { getRawLibsqlClient, isVercelEnvironment } from './db';
 
 function resolveAuthSecret(): string {
   const envSecret = process.env.BETTER_AUTH_SECRET?.trim();
@@ -11,47 +10,91 @@ function resolveAuthSecret(): string {
     return envSecret;
   }
 
-  // .env에 시크릿이 없으면 로컬 SQLite에 암호학적 난수 시크릿을 1회 생성·보관하여 재시작 후에도 세션 유지
-  const existing = db
-    .prepare("SELECT value FROM settings WHERE key = 'internal_auth_secret'")
-    .get() as { value?: string } | undefined;
-
-  if (existing?.value && existing.value.length >= 32) {
-    return existing.value;
+  if (isVercelEnvironment()) {
+    // Vercel에서는 반드시 BETTER_AUTH_SECRET(32자 이상) 설정 권장; 미설정 시 결정적 해시 폴백으로 크래시 방지
+    const fallbackSeed = process.env.TURSO_AUTH_TOKEN || process.env.VERCEL_PROJECT_ID || 'waylog-vercel-fallback';
+    console.warn('[Auth] BETTER_AUTH_SECRET 환경변수가 32자 미만입니다. 운영 배포 전 반드시 설정하세요.');
+    return createHash('sha256').update(`waylog-auth:${fallbackSeed}`).digest('hex');
   }
 
-  const generated = randomBytes(32).toString('hex');
-  db.prepare(`
-    INSERT INTO settings (key, value) VALUES ('internal_auth_secret', ?)
-    ON CONFLICT(key) DO UPDATE SET value = excluded.value
-  `).run(generated);
-
-  return generated;
+  // 로컬 개발 환경에서 .env 미설정 시 프로세스 재시작 후에도 세션이 유지되는 결정적 개발용 시크릿
+  return createHash('sha256')
+    .update(`waylog-local-dev:${process.cwd()}`)
+    .digest('hex');
 }
 
-// Google OAuth 자격증명이 있는 경우에만 소셜 로그인 프로바이더 활성화
-const socialProviders: Record<string, any> = {};
+function resolveBaseUrl(): string {
+  if (process.env.BETTER_AUTH_URL?.trim()) {
+    return process.env.BETTER_AUTH_URL.trim().replace(/\/+$/, '');
+  }
+  if (process.env.VERCEL_PROJECT_PRODUCTION_URL?.trim()) {
+    return `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL.trim()}`;
+  }
+  if (process.env.VERCEL_URL?.trim()) {
+    return `https://${process.env.VERCEL_URL.trim()}`;
+  }
+  return 'http://localhost:3000';
+}
 
+function resolveTrustedOrigins(): string[] {
+  const origins = new Set<string>(['http://localhost:3000', 'http://127.0.0.1:3000']);
+  const candidates = [
+    process.env.BETTER_AUTH_URL,
+    process.env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}` : '',
+    process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : ''
+  ];
+  for (const c of candidates) {
+    if (!c) continue;
+    try {
+      origins.add(new URL(c.trim()).origin);
+    } catch {}
+  }
+  return Array.from(origins);
+}
+
+const socialProviders: Record<string, any> = {};
 if (process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET) {
   socialProviders.google = {
     clientId: process.env.GOOGLE_CLIENT_ID,
-    clientSecret: process.env.GOOGLE_CLIENT_SECRET,
+    clientSecret: process.env.GOOGLE_CLIENT_SECRET
   };
 }
 
-export const auth = betterAuth({
-  database: db,
-  baseURL: process.env.BETTER_AUTH_URL || 'http://localhost:3000',
-  secret: resolveAuthSecret(),
-  // 이메일 및 비밀번호 인증
-  emailAndPassword: {
-    enabled: true,
+let authInstance: ReturnType<typeof betterAuth> | null = null;
+
+export function getAuth() {
+  if (authInstance) return authInstance;
+
+  const client = getRawLibsqlClient();
+  const dialect = new LibsqlDialect({ client });
+
+  authInstance = betterAuth({
+    database: {
+      dialect,
+      type: 'sqlite'
+    },
+    baseURL: resolveBaseUrl(),
+    trustedOrigins: resolveTrustedOrigins(),
+    secret: resolveAuthSecret(),
+    emailAndPassword: {
+      enabled: true
+    },
+    socialProviders: Object.keys(socialProviders).length > 0 ? socialProviders : undefined,
+    plugins: [
+      organization({
+        organizationLimit: 3
+      })
+    ]
+  });
+
+  return authInstance;
+}
+
+export const auth = {
+  get api() {
+    return getAuth().api;
   },
-  socialProviders: Object.keys(socialProviders).length > 0 ? socialProviders : undefined,
-  plugins: [
-    organization({
-      // 사용자당 조직 생성 최대 3개 제한
-      organizationLimit: 3,
-    }),
-  ],
-});
+  handler(request: Request) {
+    return getAuth().handler(request);
+  }
+};

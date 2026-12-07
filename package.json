@@ -17,6 +17,8 @@
   },
   "dependencies": {
     "@iconify-json/lucide": "^1.2.27",
+    "@libsql/client": "^0.18.0",
+    "@libsql/kysely-libsql": "^0.4.1",
     "@nuxt/ui": "^4.11.0",
     "@tauri-apps/api": "^2.11.1",
     "better-auth": "^1.7.3",
