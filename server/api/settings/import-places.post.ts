@@ -87,8 +87,18 @@ export default defineEventHandler(async (event) => {
       let validatedUrl = validateExternalMapUrl(rawUrl);
       let targetUrl = validatedUrl.toString();
 
-      // 단축 URL 리다이렉트 추적 (naver.me 또는 goo.gl 등, 리다이렉트 대상도 재검증)
-      if (validatedUrl.hostname === 'naver.me' || validatedUrl.hostname.endsWith('goo.gl')) {
+      // 단축 URL 리다이렉트 추적 (naver.me, goo.gl 등 최대 5홉, 각 홉마다 도메인 화이트리스트 재검증)
+      const MAX_REDIRECT_HOPS = 5;
+      for (let hop = 0; hop < MAX_REDIRECT_HOPS; hop++) {
+        const shouldFollow =
+          validatedUrl.hostname === 'naver.me' ||
+          validatedUrl.hostname.endsWith('goo.gl') ||
+          (validatedUrl.hostname.endsWith('naver.com') &&
+            !targetUrl.includes('/sharedPlace/folder/') &&
+            !targetUrl.includes('/shares/') &&
+            !targetUrl.includes('/place/'));
+        if (!shouldFollow) break;
+
         try {
           const redirectRes = await fetch(targetUrl, {
             redirect: 'manual',
@@ -98,20 +108,22 @@ export default defineEventHandler(async (event) => {
             }
           });
           const loc = redirectRes.headers.get('location');
-          if (loc) {
-            const resolved = loc.startsWith('/') ? new URL(loc, targetUrl).toString() : loc;
-            validatedUrl = validateExternalMapUrl(resolved);
-            targetUrl = validatedUrl.toString();
-          }
+          if (!loc) break;
+          const resolved = loc.startsWith('/') ? new URL(loc, targetUrl).toString() : loc;
+          validatedUrl = validateExternalMapUrl(resolved);
+          targetUrl = validatedUrl.toString();
         } catch {
-          // 리다이렉트 추적 실패 시 원본 URL 유지
+          break;
         }
       }
 
       // A. 네이버 지도 (Naver Map)
       if (validatedUrl.hostname.endsWith('naver.com') || validatedUrl.hostname === 'naver.me') {
         // A-1. 네이버 지도 공유 폴더 (MY플레이스 저장 목록)
-        const folderMatch = targetUrl.match(/sharedPlace\/folder\/([a-zA-Z0-9_-]+)/) || targetUrl.match(/shares\/([a-zA-Z0-9_-]+)/);
+        const folderMatch =
+          targetUrl.match(/sharedPlace\/folder\/([a-zA-Z0-9_-]+)/) ||
+          targetUrl.match(/myPlace\/folder\/([a-zA-Z0-9_-]+)/) ||
+          targetUrl.match(/shares\/([a-zA-Z0-9_-]+)/);
         if (folderMatch) {
           const shareId = folderMatch[1];
           const naverApiUrl = `https://pages.map.naver.com/save-pages/api/maps-bookmark/v3/shares/${shareId}/bookmarks?start=0&limit=300`;

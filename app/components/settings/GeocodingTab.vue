@@ -56,8 +56,9 @@
               <input
                 type="text"
                 v-model="importUrlInput"
+                @paste="handleImportUrlPaste"
                 @keyup.enter="importPlacesFromUrl"
-                placeholder="네이버 지도 공유 링크(naver.me) 또는 구글 지도 링크를 붙여넣으세요..."
+                placeholder="네이버 지도 공유 문구/링크(naver.me) 또는 구글 지도 링크를 붙여넣으세요..."
                 class="w-full bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-lg pl-8 pr-3 py-1.5 text-xs focus:outline-none focus:ring-1 focus:ring-primary-500"
               />
             </div>
@@ -510,6 +511,16 @@ const handleFileUpload = async (event: Event) => {
   } finally {
     isImportingFile.value = false;
     if (target) target.value = '';
+  }
+};
+
+const handleImportUrlPaste = (event: ClipboardEvent) => {
+  const pasted = event.clipboardData?.getData('text') || '';
+  if (!pasted) return;
+  const match = pasted.match(/https?:\/\/[^\s<>"'\]})]+/i);
+  if (match && pasted.trim() !== match[0]) {
+    event.preventDefault();
+    importUrlInput.value = match[0].replace(/[.,;:!?)\]]+$/, '');
   }
 };
 

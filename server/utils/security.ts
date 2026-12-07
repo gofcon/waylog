@@ -96,8 +96,29 @@ const ALLOWED_MAP_HOST_PATTERNS = [
   /^(?:[a-z0-9-]+\.)*google\.com$/i
 ];
 
+export function extractMapUrlFromText(rawInput: string): string {
+  const trimmed = String(rawInput || '').trim();
+  if (!trimmed) return '';
+
+  // 네이버 지도 / 구글 지도 앱의 "공유 -> 복사" 문구(예: "[네이버지도]\n제주도\nhttps://naver.me/...")에서 URL만 추출
+  const httpMatch = trimmed.match(/https?:\/\/[^\s<>"'\]})]+/i);
+  if (httpMatch) {
+    return httpMatch[0].replace(/[.,;:!?)\]]+$/, '');
+  }
+
+  // 프로토콜 없이 도메인만 붙여넣은 경우 (예: naver.me/F6QZ72Bl)
+  const bareDomainMatch = trimmed.match(
+    /(?:naver\.me|(?:[a-z0-9-]+\.)*naver\.com|maps\.app\.goo\.gl|goo\.gl|(?:[a-z0-9-]+\.)*google\.com)\/[^\s<>"'\]})]+/i
+  );
+  if (bareDomainMatch) {
+    return 'https://' + bareDomainMatch[0].replace(/[.,;:!?)\]]+$/, '');
+  }
+
+  return trimmed;
+}
+
 export function validateExternalMapUrl(rawUrl: string): URL {
-  let normalized = rawUrl.trim();
+  let normalized = extractMapUrlFromText(rawUrl);
   if (!normalized.startsWith('http://') && !normalized.startsWith('https://')) {
     normalized = 'https://' + normalized;
   }
