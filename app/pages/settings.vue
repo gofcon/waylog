@@ -229,7 +229,7 @@ const navGroups = computed<{ title: string; items: NavItem[] }[]>(() => [
       },
       {
         id: 'geocoding',
-        label: '위치 주소 & 역지오코딩',
+        label: '저장된 위치 & 지오펜스',
         icon: 'i-lucide-navigation'
       },
       {
@@ -264,7 +264,8 @@ const settings = reactive<SettingsFormState>({
   relay_url: '',
   relay_token: '',
   relay_last_synced_at: '',
-  relay_last_sync_count: ''
+  relay_last_sync_count: '',
+  photo_library_paths: ''
 });
 
 const secretStatus = reactive<SecretStatusState>({
@@ -294,6 +295,7 @@ if (initialSettings.value?.settings) {
   settings.relay_token = '';
   settings.relay_last_synced_at = s.relay_last_synced_at || '';
   settings.relay_last_sync_count = s.relay_last_sync_count || '';
+  settings.photo_library_paths = s.photo_library_paths || '';
   if (s.activity_color) {
     activityTheme.setColor(s.activity_color, false);
   }
@@ -320,7 +322,8 @@ const saveSettings = async () => {
         expense_webhook_token: settings.expense_webhook_token,
         activity_color: activityTheme.selectedColorId.value,
         relay_url: settings.relay_url,
-        relay_token: settings.relay_token
+        relay_token: settings.relay_token,
+        photo_library_paths: settings.photo_library_paths
       }
     });
     if (settings.relay_token.trim()) {

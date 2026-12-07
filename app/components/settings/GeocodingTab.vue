@@ -3,38 +3,16 @@
     <div class="pb-3 border-b border-slate-200 dark:border-slate-800">
       <h2 class="text-lg font-bold text-slate-800 dark:text-slate-100 flex items-center gap-2">
         <UIcon name="i-lucide-navigation" class="text-teal-500" />
-        <span>위치 주소 & 가게명 매핑 (역지오코딩)</span>
+        <span>저장된 위치 & 지오펜스</span>
       </h2>
       <p class="text-xs text-slate-500 mt-0.5">
-        GPS 좌표를 실제 도로명 주소 및 국내 상호명(가게/건물 이름)으로 자동 변환합니다.
+        GPS 위도·경도 기준으로 저장된 위치명과 반경(지오펜스)을 관리합니다. 표시명이나 반경을 수정해 저장하면 출처가 <strong>커스텀</strong>으로 고정됩니다.
       </p>
     </div>
 
     <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 shadow-xs space-y-4 text-xs">
-      <!-- 일괄 변환 실행 -->
-      <div class="flex items-center justify-between p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200/70 dark:border-slate-800">
-        <div>
-          <p class="font-semibold text-slate-700 dark:text-slate-200">기존 타임라인 장소명 일괄 변환</p>
-          <p class="text-slate-400 text-[11px] mt-0.5">DB에 저장된 모든 '방문 장소' 좌표를 주소 및 상호명으로 일괄 변환합니다.</p>
-        </div>
-        <UButton
-          size="sm"
-          color="primary"
-          variant="outline"
-          icon="i-lucide-map-pinned"
-          :loading="isReGeocoding"
-          @click="runReGeocode"
-        >
-          장소명 일괄 변환 실행
-        </UButton>
-      </div>
-
-      <div v-if="reGeocodeMsg" class="p-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 dark:text-emerald-400 text-xs font-medium">
-        {{ reGeocodeMsg }}
-      </div>
-
-      <!-- 로컬 DB 위치 캐시 및 외부 장소 가져오기 -->
-      <div class="pt-4 border-t border-slate-100 dark:border-slate-800 space-y-3.5">
+      <!-- 로컬 DB 저장된 위치 및 외부 장소 가져오기 -->
+      <div class="space-y-3.5">
         <!-- 외부 장소 가져오기 (네이버 / 구글 지도 링크 & 파일) -->
         <div class="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-800 space-y-3">
           <div class="flex flex-wrap items-center justify-between gap-2">
@@ -107,43 +85,72 @@
         <div class="flex flex-wrap items-center justify-between gap-2.5 p-3 rounded-xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200/70 dark:border-slate-800 text-xs">
           <div class="flex flex-wrap items-center gap-2 flex-1 min-w-[240px]">
             <div class="relative flex-1 max-w-sm">
-              <UIcon name="i-lucide-search" class="absolute left-3 top-2.5 text-slate-400 text-xs" />
+              <UIcon name="i-lucide-search" class="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400 text-xs pointer-events-none" />
               <input
                 type="text"
                 v-model="cacheSearchQuery"
                 placeholder="장소명 또는 주소 검색..."
-                class="w-full bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-lg pl-8 pr-3 py-1.5 text-xs focus:outline-none focus:ring-1 focus:ring-primary-500"
+                class="w-full h-7 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-lg pl-8 pr-3 text-xs focus:outline-none focus:ring-1 focus:ring-primary-500"
               />
             </div>
 
-            <div class="flex items-center gap-1 bg-white dark:bg-slate-900 p-0.5 rounded-lg border border-slate-200 dark:border-slate-700 text-[11px]">
-              <button
-                type="button"
-                v-for="src in sourceFilterOptions"
-                :key="src.id"
-                @click="cacheSourceFilter = src.id; cacheCurrentPage = 1"
-                :class="[
-                  'px-2.5 py-1 rounded-md font-medium transition-colors',
-                  cacheSourceFilter === src.id
-                    ? 'bg-primary-500 text-white shadow-xs'
-                    : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
-                ]"
+            <div class="relative group/sourcefilter">
+              <select
+                v-model="cacheSourceFilter"
+                @change="cacheCurrentPage = 1"
+                aria-label="출처 필터"
+                class="h-7 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-lg px-2 text-[11px] font-medium text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-1 focus:ring-primary-500 cursor-pointer"
               >
-                {{ src.label }}
-              </button>
+                <option v-for="src in sourceFilterOptions" :key="src.id" :value="src.id">
+                  {{ src.label }}
+                </option>
+              </select>
+              <div
+                role="tooltip"
+                class="pointer-events-none absolute bottom-full left-0 mb-2 w-56 rounded-xl bg-slate-900 dark:bg-slate-800 text-white px-3 py-2 text-[11px] leading-relaxed shadow-lg border border-slate-700/80 opacity-0 invisible group-hover/sourcefilter:opacity-100 group-hover/sourcefilter:visible transition-all duration-150 z-30"
+              >
+                <p class="font-bold text-teal-300 mb-0.5">저장된 위치 출처 필터</p>
+                <p class="text-slate-200">
+                  커스텀·네이버·카카오·구글·OSM 등 위치 출처별로 목록을 필터링합니다.
+                </p>
+              </div>
             </div>
           </div>
 
-          <div class="flex items-center gap-2 shrink-0">
+          <div class="flex flex-wrap items-center gap-2 shrink-0">
+            <div class="relative group/regeocode">
+              <UButton
+                size="xs"
+                color="primary"
+                variant="outline"
+                icon="i-lucide-map-pinned"
+                class="h-7"
+                :loading="isReGeocoding"
+                @click="runReGeocode"
+              >
+                <span>장소명 일괄 반영</span>
+              </UButton>
+              <div
+                role="tooltip"
+                class="pointer-events-none absolute bottom-full right-0 sm:left-1/2 sm:-translate-x-1/2 mb-2 w-72 rounded-xl bg-slate-900 dark:bg-slate-800 text-white px-3 py-2.5 text-[11px] leading-relaxed shadow-lg border border-slate-700/80 opacity-0 invisible group-hover/regeocode:opacity-100 group-hover/regeocode:visible group-focus-within/regeocode:opacity-100 group-focus-within/regeocode:visible transition-all duration-150 z-30"
+              >
+                <p class="font-bold text-teal-300 mb-1">기존 타임라인 장소명 일괄 반영</p>
+                <p class="text-slate-200">
+                  과거 타임라인의 방문 기록들을 현재 <strong>저장된 위치</strong>(커스텀·반경 포함) 기준으로 한꺼번에 갱신합니다. 이동/경로 노드와 개별 수정 제목은 보호됩니다.
+                </p>
+              </div>
+            </div>
+
             <UButton
               size="xs"
               color="error"
               variant="outline"
               icon="i-lucide-trash-2"
+              class="h-7"
               :disabled="selectedCacheKeys.length === 0"
               :loading="isDeletingSelectedCache"
               @click="deleteSelectedCacheRows"
-              title="선택한 장소들을 위치 캐시에서 삭제"
+              title="선택한 장소들을 저장된 위치에서 삭제"
             >
               <span>선택 {{ selectedCacheKeys.length > 0 ? selectedCacheKeys.length + '개 ' : '' }}삭제</span>
             </UButton>
@@ -153,6 +160,7 @@
               color="primary"
               variant="solid"
               icon="i-lucide-download"
+              class="h-7"
               :disabled="selectedCacheKeys.length === 0"
               @click="exportSelectedCacheToOwnTracks"
               title="선택한 장소들을 스마트폰 OwnTracks 지오펜스(Regions) 가져오기 파일(.otrw)로 다운로드"
@@ -162,7 +170,7 @@
 
             <select
               v-model.number="cachePageLimit"
-              class="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-lg px-2 py-1 text-[11px] text-slate-700 dark:text-slate-200 focus:outline-none"
+              class="h-7 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-lg px-2 text-[11px] text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-1 focus:ring-primary-500 cursor-pointer"
             >
               <option :value="10">10개씩</option>
               <option :value="25">25개씩</option>
@@ -172,7 +180,22 @@
           </div>
         </div>
 
-        <!-- 위치 캐시 테이블 -->
+        <div
+          v-if="reGeocodeMsg"
+          class="flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200/70 dark:border-emerald-900 text-xs font-medium"
+        >
+          <span>{{ reGeocodeMsg }}</span>
+          <button
+            type="button"
+            @click="reGeocodeMsg = ''"
+            class="text-emerald-500 hover:text-emerald-700 dark:hover:text-emerald-200 shrink-0 cursor-pointer"
+            aria-label="결과 메시지 닫기"
+          >
+            <UIcon name="i-lucide-x" class="text-sm" />
+          </button>
+        </div>
+
+        <!-- 저장된 위치 테이블 -->
         <div class="overflow-x-auto border border-slate-200 dark:border-slate-800 rounded-xl">
           <table class="w-full text-left text-xs divide-y divide-slate-200 dark:divide-slate-800">
             <thead class="bg-slate-50 dark:bg-slate-800/70 text-slate-600 dark:text-slate-300 font-semibold">
@@ -197,13 +220,13 @@
               <tr v-if="isCacheLoading">
                 <td colspan="7" class="p-8 text-center text-slate-400">
                   <UIcon name="i-lucide-loader" class="animate-spin text-xl inline-block mb-1" />
-                  <p>위치 캐시 목록을 불러오는 중...</p>
+                  <p>저장된 위치 목록을 불러오는 중...</p>
                 </td>
               </tr>
               <tr v-else-if="!cacheTableData?.list || cacheTableData.list.length === 0">
                 <td colspan="7" class="p-8 text-center text-slate-400">
                   <UIcon name="i-lucide-map-pin-off" class="text-2xl inline-block mb-1 text-slate-300 dark:text-slate-600" />
-                  <p>검색 조건에 일치하는 위치 캐시가 없습니다.</p>
+                  <p>검색 조건에 일치하는 저장된 위치가 없습니다.</p>
                 </td>
               </tr>
               <tr
@@ -252,19 +275,25 @@
                 <td class="p-3 text-center">
                   <input
                     type="number"
-                    min="30"
+                    min="10"
                     max="1000"
                     step="10"
-                    :value="getRowRadius(row.coord_key)"
-                    @input="setRowRadius(row.coord_key, parseInt(($event.target as HTMLInputElement).value, 10) || 100)"
+                    :value="getRowRadius(row.coord_key, row.radius)"
+                    @input="setRowRadius(row.coord_key, parseInt(($event.target as HTMLInputElement).value, 10) || DEFAULT_RADIUS_METERS)"
                     class="w-16 text-center bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg px-1.5 py-1 text-xs font-mono focus:outline-none focus:ring-1 focus:ring-primary-500"
-                    title="OwnTracks 지오펜스 반경 (m 단위)"
+                    title="지오펜스 매칭 및 OwnTracks 내보내기 반경 (10~1000m, 기본 30m)"
                   />
                 </td>
 
                 <td class="p-3 text-center whitespace-nowrap">
                   <span
-                    v-if="row.source === 'naver'"
+                    v-if="row.source === 'custom'"
+                    class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-violet-50 dark:bg-violet-950/60 text-violet-700 dark:text-violet-300 border border-violet-200 dark:border-violet-800"
+                  >
+                    커스텀
+                  </span>
+                  <span
+                    v-else-if="row.source === 'naver'"
                     class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800"
                   >
                     네이버
@@ -298,7 +327,7 @@
                       icon="i-lucide-save"
                       :loading="cacheSavingKey === row.coord_key"
                       @click="saveCacheTitle(row)"
-                      title="변경된 표시명을 DB 위치 캐시에 영구 저장"
+                      title="변경된 표시명과 반경을 저장된 위치(커스텀)로 영구 저장"
                     />
                     <UButton
                       size="xs"
@@ -306,7 +335,7 @@
                       variant="ghost"
                       icon="i-lucide-trash"
                       @click="deleteSingleCacheRow(row)"
-                      title="이 항목을 위치 캐시에서 삭제"
+                      title="이 항목을 저장된 위치에서 삭제"
                     />
                   </div>
                 </td>
@@ -358,8 +387,11 @@ import { getTodayKst } from '#shared/utils/date';
 
 const { notifySuccess, notifyError, notifyWarning, confirmAction } = useAppFeedback();
 
+const DEFAULT_RADIUS_METERS = 30;
+
 const sourceFilterOptions = [
   { id: 'all', label: '전체' },
+  { id: 'custom', label: '커스텀' },
   { id: 'naver', label: '네이버' },
   { id: 'kakao', label: '카카오' },
   { id: 'google', label: '구글' },
@@ -407,7 +439,7 @@ watch(() => cacheTableData.value?.list, (newList) => {
       if (!editableCacheRows.value.has(item.coord_key)) {
         editableCacheRows.value.set(item.coord_key, {
           editTitle: item.title || '',
-          radius: 100
+          radius: item.radius ?? DEFAULT_RADIUS_METERS
         });
       }
     }
@@ -424,17 +456,17 @@ const getRowEditTitle = (key: string, fallback: string) => {
 };
 
 const setRowEditTitle = (key: string, val: string) => {
-  const current = editableCacheRows.value.get(key) || { editTitle: '', radius: 100 };
+  const current = editableCacheRows.value.get(key) || { editTitle: '', radius: DEFAULT_RADIUS_METERS };
   current.editTitle = val;
   editableCacheRows.value.set(key, current);
 };
 
-const getRowRadius = (key: string) => {
-  return editableCacheRows.value.get(key)?.radius ?? 100;
+const getRowRadius = (key: string, fallback?: number) => {
+  return editableCacheRows.value.get(key)?.radius ?? fallback ?? DEFAULT_RADIUS_METERS;
 };
 
 const setRowRadius = (key: string, val: number) => {
-  const current = editableCacheRows.value.get(key) || { editTitle: '', radius: 100 };
+  const current = editableCacheRows.value.get(key) || { editTitle: '', radius: DEFAULT_RADIUS_METERS };
   current.radius = val;
   editableCacheRows.value.set(key, current);
 };
@@ -522,17 +554,36 @@ const saveCacheTitle = async (row: LocationCacheItem) => {
     notifyWarning('표시명 입력 필요', '표시명을 입력해주세요.');
     return;
   }
+  const rawRadius = getRowRadius(row.coord_key, row.radius);
+  const clampedRadius = Math.max(10, Math.min(1000, Math.round(Number(rawRadius) || DEFAULT_RADIUS_METERS)));
+
   cacheSavingKey.value = row.coord_key;
   try {
-    await $fetch('/api/settings/location-cache', {
+    const res = await $fetch<{
+      success: boolean;
+      title: string;
+      radius: number;
+      source: string;
+      message?: string;
+    }>('/api/settings/location-cache', {
       method: 'PUT',
       body: {
         coord_key: row.coord_key,
-        title: newTitle
+        title: newTitle,
+        radius: clampedRadius
       }
     });
-    row.title = newTitle;
-    notifySuccess('표시명 저장 완료', `"${newTitle}" 표시명이 DB 위치 캐시에 저장되었습니다.`);
+    row.title = res.title || newTitle;
+    row.radius = res.radius ?? clampedRadius;
+    row.source = res.source || 'custom';
+    editableCacheRows.value.set(row.coord_key, {
+      editTitle: row.title,
+      radius: row.radius
+    });
+    notifySuccess(
+      '저장된 위치 수정 완료',
+      `"${row.title}" (반경 ${row.radius}m) 항목이 커스텀으로 저장되었습니다.`
+    );
     await refreshCacheStats();
   } catch (err) {
     notifyError('저장 실패', getErrorMessage(err));
@@ -545,8 +596,8 @@ const deleteSelectedCacheRows = async () => {
   if (selectedCacheKeys.value.length === 0) return;
   const count = selectedCacheKeys.value.length;
   const ok = await confirmAction({
-    title: '위치 캐시 일괄 삭제',
-    message: `선택하신 ${count}개의 위치 캐시 항목을 정말 삭제하시겠습니까?`,
+    title: '저장된 위치 일괄 삭제',
+    message: `선택하신 ${count}개의 저장된 위치 항목을 정말 삭제하시겠습니까?`,
     confirmLabel: '삭제',
     destructive: true
   });
@@ -558,7 +609,7 @@ const deleteSelectedCacheRows = async () => {
       method: 'DELETE',
       body: { coord_keys: selectedCacheKeys.value }
     });
-    notifySuccess('위치 캐시 삭제 완료', res.message);
+    notifySuccess('저장된 위치 삭제 완료', res.message);
     selectedCacheKeys.value = [];
     await refreshCacheStats();
     await refreshCacheTable();
@@ -572,8 +623,8 @@ const deleteSelectedCacheRows = async () => {
 const deleteSingleCacheRow = async (row: LocationCacheItem) => {
   const title = getRowEditTitle(row.coord_key, row.title);
   const ok = await confirmAction({
-    title: '위치 캐시 삭제',
-    message: `"${title}" 항목을 위치 캐시에서 삭제하시겠습니까?`,
+    title: '저장된 위치 삭제',
+    message: `"${title}" 항목을 저장된 위치에서 삭제하시겠습니까?`,
     confirmLabel: '삭제',
     destructive: true
   });
@@ -584,7 +635,7 @@ const deleteSingleCacheRow = async (row: LocationCacheItem) => {
       method: 'DELETE',
       body: { coord_key: row.coord_key }
     });
-    notifySuccess('위치 캐시 삭제 완료', res.message);
+    notifySuccess('저장된 위치 삭제 완료', res.message);
     selectedCacheKeys.value = selectedCacheKeys.value.filter(k => k !== row.coord_key);
     await refreshCacheStats();
     await refreshCacheTable();
@@ -645,7 +696,7 @@ const exportSelectedCacheToOwnTracks = () => {
     const tsSource = item.updated_at || item.created_at;
     const tst = (tsSource ? Math.floor(new Date(tsSource).getTime() / 1000) : 0) || Math.floor(Date.now() / 1000);
     const title = getRowEditTitle(item.coord_key, item.title).trim() || item.title || '지오펜스 장소';
-    const rad = getRowRadius(item.coord_key) || 100;
+    const rad = getRowRadius(item.coord_key, item.radius) || DEFAULT_RADIUS_METERS;
 
     return {
       _type: 'waypoint',
@@ -682,16 +733,17 @@ const exportSelectedCacheToOwnTracks = () => {
 
 const runReGeocode = async () => {
   isReGeocoding.value = true;
-  reGeocodeMsg.value = '좌표 역지오코딩 변환을 진행 중입니다...';
+  reGeocodeMsg.value = '저장된 위치 기준으로 타임라인 장소명을 일괄 반영 중입니다...';
   try {
     const res = await $fetch<{ success: boolean; message: string }>('/api/sync/re-geocode', {
       method: 'POST'
     });
     reGeocodeMsg.value = res.message;
     await refreshCacheStats();
-    notifySuccess('장소명 일괄 변환 완료', res.message);
+    await refreshCacheTable();
+    notifySuccess('장소명 일괄 반영 완료', res.message);
   } catch (err) {
-    notifyError('장소명 변환 오류', getErrorMessage(err));
+    notifyError('장소명 반영 오류', getErrorMessage(err));
   } finally {
     isReGeocoding.value = false;
   }

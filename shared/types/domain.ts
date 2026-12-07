@@ -11,6 +11,23 @@ export interface Journal {
   isNew?: boolean;
 }
 
+export interface EventPhoto {
+  id: string;
+  event_id: string;
+  journal_date: string;
+  url: string;
+  original_name: string;
+  mime_type: string;
+  file_size?: number;
+  lat?: number | null;
+  lng?: number | null;
+  taken_at?: string | null;
+  caption?: string;
+  storage_type?: 'local_upload' | 'external_ref' | string;
+  external_path?: string | null;
+  created_at?: string;
+}
+
 export interface TimelineEvent {
   id: string;
   journal_date: string;
@@ -41,6 +58,7 @@ export interface TimelineEvent {
   is_activity?: boolean;
   activity_type?: string | null;
   distance_meters?: number | null;
+  photos?: EventPhoto[];
 }
 
 export interface RefinedTimelineEvent {
@@ -76,6 +94,7 @@ export interface RefinedTimelineEvent {
   user_image?: string | null;
   device_name?: string | null;
   device_color?: string | null;
+  photos?: EventPhoto[];
 }
 
 export interface FamilyMember {
@@ -193,6 +212,7 @@ export interface LocationCacheItem {
   title: string;
   address: string;
   source: string;
+  radius?: number;
   created_at?: string;
   updated_at?: string;
 }
@@ -201,6 +221,7 @@ export interface LocationCacheStats {
   totalCount: number;
   kakaoCount: number;
   osmCount: number;
+  customCount?: number;
   recentPlaces: LocationCacheItem[];
 }
 
@@ -222,6 +243,7 @@ export interface SettingsFormState {
   relay_token: string;
   relay_last_synced_at: string;
   relay_last_sync_count: string;
+  photo_library_paths: string;
 }
 
 export interface SecretStatusState {

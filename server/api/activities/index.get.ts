@@ -1,5 +1,6 @@
 import { getTodayKst } from '#shared/utils/date';
 import type { FamilyMember } from '#shared/types/domain';
+import { attachPhotosToEvents } from '../../utils/photoStorage';
 
 export default defineEventHandler(async (event) => {
   const query = getQuery(event);
@@ -189,6 +190,8 @@ export default defineEventHandler(async (event) => {
   const filtered = onlyUnreflected
     ? activities.filter(a => !a.isIncludedInJournal)
     : activities;
+
+  attachPhotosToEvents(db, filtered);
 
   return {
     totalCount: activities.length,

@@ -11,6 +11,15 @@ import {
 import { refineTimelineEvents } from '../server/utils/timelineRefiner.ts';
 import { buildZipBuffer } from '../server/utils/zipBuilder.ts';
 import {
+  DEFAULT_LOCATION_RADIUS_METERS,
+  normalizeLocationRadius,
+  selectBestSavedLocation
+} from '../server/utils/locationMatcher.ts';
+import { parseExpensePayload } from '../server/utils/expenseParser.ts';
+import { detectImageMimeFromMagicBytes, extractExifFromJpeg } from '../server/utils/exifParser.ts';
+import { matchPhotoToEvent } from '../server/utils/photoMatcher.ts';
+import { isPathInsideRoots, parsePhotoLibraryPaths } from '../server/utils/photoFolderScanner.ts';
+import {
   extractTimeHHmm,
   formatKstKorean,
   getTodayKst,
@@ -183,4 +192,268 @@ test('zipBuilder creates valid PKZIP archive with UTF-8 markdown contents', () =
   assert.equal(name, '2026-12-07.md');
   const compressed = zip.subarray(30 + nameLen, 30 + nameLen + compressedSize);
   assert.equal(inflateRawSync(compressed).toString('utf8'), sampleMd);
+});
+
+test('locationMatcher matches saved locations by radius and prioritizes custom source', () => {
+  assert.equal(DEFAULT_LOCATION_RADIUS_METERS, 30);
+  assert.equal(normalizeLocationRadius(undefined), 30);
+  assert.equal(normalizeLocationRadius(5), 10);
+  assert.equal(normalizeLocationRadius(2500), 1000);
+  assert.equal(normalizeLocationRadius(45.6), 46);
+
+  const savedPlaces = [
+    {
+      coord_key: '37.5000,127.0000',
+      lat: 37.5,
+      lng: 127.0,
+      title: '카카오 건물명',
+      address: '서울시 강남구',
+      source: 'kakao',
+      radius: 30
+    },
+    {
+      coord_key: '37.5001,127.0000',
+      lat: 37.5001,
+      lng: 127.0,
+      title: '우리 집',
+      address: '서울시 강남구',
+      source: 'custom',
+      radius: 30
+    },
+    {
+      coord_key: '37.5100,127.0000',
+      lat: 37.51,
+      lng: 127.0,
+      title: 'OSM 도로명',
+      address: '서울시 강남구',
+      source: 'osm',
+      radius: 30
+    },
+    {
+      coord_key: '37.5200,127.0000',
+      lat: 37.52,
+      lng: 127.0,
+      title: '대형 캠퍼스',
+      address: '서울시 서초구',
+      source: 'naver',
+      radius: 150
+    }
+  ];
+
+  // 1) Overlapping 30m radii: custom wins over closer kakao entry
+  const customWin = selectBestSavedLocation(savedPlaces, 37.5, 127.0, true);
+  assert.equal(customWin?.title, '우리 집');
+  assert.equal(customWin?.source, 'custom');
+
+  // 2) Within 30m default radius (~22m north of custom pin) still matches custom
+  const nearbyCustom = selectBestSavedLocation(savedPlaces, 37.5003, 127.0, true);
+  assert.equal(nearbyCustom?.title, '우리 집');
+
+  // 3) Outside 30m radius (~55m north) does not match
+  const tooFar = selectBestSavedLocation(savedPlaces, 37.5006, 127.0, true);
+  assert.equal(tooFar, null);
+
+  // 4) Extended 150m radius matches ~111m away
+  const campusMatch = selectBestSavedLocation(savedPlaces, 37.521, 127.0, true);
+  assert.equal(campusMatch?.title, '대형 캠퍼스');
+
+  // 5) OSM is skipped when Kakao key exists (upgradable), but matched when Kakao key is absent
+  assert.equal(selectBestSavedLocation(savedPlaces, 37.51, 127.0, true), null);
+  assert.equal(selectBestSavedLocation(savedPlaces, 37.51, 127.0, false)?.title, 'OSM 도로명');
+});
+
+test('expenseParser parses Korean Pay and card push notifications accurately', () => {
+  const samsung = parseExpensePayload({
+    appName: 'Samsung Wallet',
+    rawText: '[삼성페이] 신한카드 5,500원 결제 완료 스타벅스 강남역점',
+    timestamp: '2026-12-07T09:15:00'
+  });
+  assert.equal(samsung.merchant, '스타벅스 강남역점');
+  assert.equal(samsung.amount, 5500);
+  assert.equal(samsung.payMethod, '삼성페이 · 신한카드');
+  assert.equal(samsung.category, 'cafe');
+  assert.equal(samsung.isCancel, false);
+
+  const naver = parseExpensePayload({
+    appName: '네이버페이',
+    rawText: '[네이버페이] 15,000원 현장결제(을지면옥 평양냉면)',
+    timestamp: '2026-12-07T12:30:00'
+  });
+  assert.equal(naver.merchant, '을지면옥 평양냉면');
+  assert.equal(naver.amount, 15000);
+  assert.equal(naver.payMethod, '네이버페이');
+  assert.equal(naver.category, 'meal');
+
+  const toss = parseExpensePayload({
+    appName: '토스',
+    rawText: '토스뱅크 체크카드 8,900원 결제 | GS25 강남역점',
+    timestamp: '2026-12-07T15:00:00'
+  });
+  assert.equal(toss.merchant, 'GS25 강남역점');
+  assert.equal(toss.amount, 8900);
+  assert.equal(toss.category, 'shopping');
+
+  const cancel = parseExpensePayload({
+    rawText: '신한카드 승인취소 5,500원 스타벅스 강남역점',
+    timestamp: '2026-12-07T09:20:00'
+  });
+  assert.equal(cancel.isCancel, true);
+  assert.ok(cancel.title.startsWith('[취소] '));
+
+  // Deterministic dedupId for identical Apple Pay payload
+  const apple1 = parseExpensePayload({
+    merchant: '교보문고 강남점',
+    amount: 28000,
+    payMethod: '애플페이 · 현대카드',
+    timestamp: '2026-12-07T16:10:00'
+  });
+  const apple2 = parseExpensePayload({
+    merchant: '교보문고 강남점',
+    amount: 28000,
+    payMethod: '애플페이 · 현대카드',
+    timestamp: '2026-12-07T16:10:42'
+  });
+  assert.equal(apple1.category, 'shopping');
+  assert.equal(apple1.dedupId, apple2.dedupId);
+});
+
+test('exifParser extracts GPS coordinates and DateTimeOriginal from JPEG APP1', () => {
+  // Build minimal valid Little-Endian JPEG + EXIF APP1 buffer
+  const tiff = Buffer.alloc(256, 0);
+  tiff.write('II', 0, 'ascii');
+  tiff.writeUInt16LE(0x002a, 2);
+  tiff.writeUInt32LE(8, 4); // IFD0 at offset 8
+
+  // IFD0: 2 entries (ExifIFDPointer 0x8769 -> 40, GPSInfoIFDPointer 0x8825 -> 80)
+  tiff.writeUInt16LE(2, 8);
+  tiff.writeUInt16LE(0x8769, 10);
+  tiff.writeUInt16LE(4, 12);
+  tiff.writeUInt32LE(1, 14);
+  tiff.writeUInt32LE(40, 18);
+
+  tiff.writeUInt16LE(0x8825, 22);
+  tiff.writeUInt16LE(4, 24);
+  tiff.writeUInt32LE(1, 26);
+  tiff.writeUInt32LE(80, 30);
+
+  // ExifIFD at 40: 1 entry (DateTimeOriginal 0x9003 -> offset 60, 20 bytes)
+  tiff.writeUInt16LE(1, 40);
+  tiff.writeUInt16LE(0x9003, 42);
+  tiff.writeUInt16LE(2, 44);
+  tiff.writeUInt32LE(20, 46);
+  tiff.writeUInt32LE(60, 50);
+  tiff.write('2026:12:07 14:30:15\0', 60, 'ascii');
+
+  // GPS IFD at 80: 4 entries (LatRef N, Lat 37°30'0", LngRef E, Lng 127°1'30")
+  tiff.writeUInt16LE(4, 80);
+  // 0x0001 LatRef 'N\0'
+  tiff.writeUInt16LE(0x0001, 82);
+  tiff.writeUInt16LE(2, 84);
+  tiff.writeUInt32LE(2, 86);
+  tiff.write('N\0', 90, 'ascii');
+  // 0x0002 Lat rationals at 140
+  tiff.writeUInt16LE(0x0002, 94);
+  tiff.writeUInt16LE(5, 96);
+  tiff.writeUInt32LE(3, 98);
+  tiff.writeUInt32LE(140, 102);
+  // 0x0003 LngRef 'E\0'
+  tiff.writeUInt16LE(0x0003, 106);
+  tiff.writeUInt16LE(2, 108);
+  tiff.writeUInt32LE(2, 110);
+  tiff.write('E\0', 114, 'ascii');
+  // 0x0004 Lng rationals at 164
+  tiff.writeUInt16LE(0x0004, 118);
+  tiff.writeUInt16LE(5, 120);
+  tiff.writeUInt32LE(3, 122);
+  tiff.writeUInt32LE(164, 126);
+
+  // Write Lat = 37 deg, 30 min, 0 sec => 37.5
+  tiff.writeUInt32LE(37, 140); tiff.writeUInt32LE(1, 144);
+  tiff.writeUInt32LE(30, 148); tiff.writeUInt32LE(1, 152);
+  tiff.writeUInt32LE(0, 156); tiff.writeUInt32LE(1, 160);
+
+  // Write Lng = 127 deg, 1 min, 30 sec => 127.025
+  tiff.writeUInt32LE(127, 164); tiff.writeUInt32LE(1, 168);
+  tiff.writeUInt32LE(1, 172); tiff.writeUInt32LE(1, 176);
+  tiff.writeUInt32LE(30, 180); tiff.writeUInt32LE(1, 184);
+
+  const app1Payload = Buffer.concat([Buffer.from('Exif\0\0', 'ascii'), tiff]);
+  const app1Header = Buffer.alloc(4);
+  app1Header[0] = 0xff;
+  app1Header[1] = 0xe1;
+  app1Header.writeUInt16BE(app1Payload.length + 2, 2);
+
+  const jpeg = Buffer.concat([
+    Buffer.from([0xff, 0xd8]),
+    app1Header,
+    app1Payload,
+    Buffer.from([0xff, 0xd9])
+  ]);
+
+  assert.deepEqual(detectImageMimeFromMagicBytes(jpeg), { mime: 'image/jpeg', ext: 'jpg' });
+  const exif = extractExifFromJpeg(jpeg);
+  assert.equal(exif.lat, 37.5);
+  assert.equal(exif.lng, 127.025);
+  assert.equal(exif.takenAt, '2026-12-07T14:30:15');
+});
+
+test('photoMatcher matches photos to timeline visit locations by GPS and time', () => {
+  const events = [
+    {
+      id: 'ev-cafe',
+      journal_date: '2026-12-07',
+      timestamp: '2026-12-07T14:00:00',
+      title: '스타벅스 강남역점',
+      lat: 37.5,
+      lng: 127.025,
+      metadata_json: JSON.stringify({ endTime: '2026-12-07T15:00:00' })
+    },
+    {
+      id: 'ev-dinner',
+      journal_date: '2026-12-07',
+      timestamp: '2026-12-07T18:30:00',
+      title: '을지면옥',
+      lat: 37.5665,
+      lng: 126.992,
+      metadata_json: JSON.stringify({ endTime: '2026-12-07T19:40:00' })
+    }
+  ];
+
+  // 1) GPS + stay time match
+  const m1 = matchPhotoToEvent(events, {
+    lat: 37.5002,
+    lng: 127.0251,
+    takenAt: '2026-12-07T14:30:00'
+  });
+  assert.equal(m1?.event.id, 'ev-cafe');
+  assert.equal(m1?.matchReason, 'gps_and_time');
+
+  // 2) No GPS -> time-only fallback match
+  const m2 = matchPhotoToEvent(events, {
+    lat: null,
+    lng: null,
+    takenAt: '2026-12-07T19:00:00'
+  });
+  assert.equal(m2?.event.id, 'ev-dinner');
+  assert.equal(m2?.matchReason, 'time_only');
+
+  // 3) Far away and unrelated time -> null
+  const m3 = matchPhotoToEvent(events, {
+    lat: 35.1,
+    lng: 129.0,
+    takenAt: '2026-12-07T08:00:00'
+  });
+  assert.equal(m3, null);
+});
+
+test('photoFolderScanner parses paths cleanly and guards root boundaries', () => {
+  const roots = parsePhotoLibraryPaths('"D:\\Photos"\n  D:\\Photos  \nG:\\My Drive\\Waylog\n');
+  assert.equal(roots.length, 2);
+
+  assert.equal(isPathInsideRoots('D:\\Photos\\2026\\img1.jpg', roots), true);
+  assert.equal(isPathInsideRoots('d:\\photos\\sub\\img2.jpg', roots), true);
+  // Must NOT match sibling directory sharing prefix ("Photos2")
+  assert.equal(isPathInsideRoots('D:\\Photos2\\secret.jpg', roots), false);
+  // Must NOT allow path traversal outside root
+  assert.equal(isPathInsideRoots('D:\\Photos\\..\\secret.txt', roots), false);
 });

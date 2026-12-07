@@ -1,4 +1,5 @@
 import { getDb } from '../../utils/db';
+import { DEFAULT_LOCATION_RADIUS_METERS } from '../../utils/locationMatcher';
 
 export default defineEventHandler((event) => {
   const query = getQuery(event);
@@ -28,12 +29,12 @@ export default defineEventHandler((event) => {
     const total = countRow?.count || 0;
 
     const list = db.prepare(`
-      SELECT coord_key, lat, lng, title, address, source, created_at, updated_at
+      SELECT coord_key, lat, lng, title, address, source, COALESCE(radius, ?) as radius, created_at, updated_at
       FROM location_cache
       WHERE ${whereClause}
       ORDER BY updated_at DESC
       LIMIT ? OFFSET ?
-    `).all(...params, limit, offset) as any[];
+    `).all(DEFAULT_LOCATION_RADIUS_METERS, ...params, limit, offset) as any[];
 
     return {
       success: true,
@@ -46,7 +47,7 @@ export default defineEventHandler((event) => {
   } catch (err: any) {
     throw createError({
       statusCode: 500,
-      statusMessage: `위치 캐시 조회 실패: ${err.message}`
+      statusMessage: `저장된 위치 조회 실패: ${err.message}`
     });
   }
 });

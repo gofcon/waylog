@@ -144,6 +144,6 @@ export default defineEventHandler(async () => {
     dbCachedCount,
     newApiCount,
     usedProvider: kakaoApiKey ? 'Kakao Local API' : 'OpenStreetMap (Nominatim)',
-    message: `장소명 변환 완료 (방문지 ${uniqueCoords.size}곳, 이동노드 ${skippedActivitiesCount}건 보호): DB 캐시 ${dbCachedCount}곳, 신규 API ${newApiCount}곳 (총 ${updatedCount}개 이벤트 갱신)`
+    message: `장소명 일괄 반영 완료 (방문지 ${uniqueCoords.size}곳, 이동노드 ${skippedActivitiesCount}건 보호): 저장된 위치 ${dbCachedCount}곳, 신규 API ${newApiCount}곳 (총 ${updatedCount}개 이벤트 갱신)`
   };
 });

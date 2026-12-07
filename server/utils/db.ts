@@ -79,6 +79,7 @@ function initSchema(db: Database.Database) {
       title TEXT NOT NULL,
       address TEXT NOT NULL,
       source TEXT NOT NULL,
+      radius INTEGER NOT NULL DEFAULT 30,
       created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
       updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
     );
@@ -193,6 +194,26 @@ function initSchema(db: Database.Database) {
       applied_at DATETIME DEFAULT CURRENT_TIMESTAMP
     );
 
+    CREATE TABLE IF NOT EXISTS event_photos (
+      id TEXT PRIMARY KEY,
+      event_id TEXT NOT NULL,
+      journal_date TEXT NOT NULL,
+      file_path TEXT NOT NULL,
+      original_name TEXT NOT NULL,
+      mime_type TEXT NOT NULL,
+      file_size INTEGER DEFAULT 0,
+      lat REAL,
+      lng REAL,
+      taken_at TEXT,
+      caption TEXT DEFAULT '',
+      storage_type TEXT DEFAULT 'local_upload',
+      external_path TEXT DEFAULT NULL,
+      created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+      FOREIGN KEY (event_id) REFERENCES timeline_events(id) ON DELETE CASCADE
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_event_photos_event ON event_photos(event_id);
+    CREATE INDEX IF NOT EXISTS idx_event_photos_date ON event_photos(journal_date);
     CREATE INDEX IF NOT EXISTS idx_user_devices_user ON user_devices(user_id);
     CREATE INDEX IF NOT EXISTS idx_user_devices_username ON user_devices(owntracks_username);
     CREATE INDEX IF NOT EXISTS idx_user_devices_device ON user_devices(device_id);
@@ -213,12 +234,16 @@ function initSchema(db: Database.Database) {
   ensureColumn('timeline_events', 'device_id', 'TEXT DEFAULT NULL');
   ensureColumn('timeline_events', 'is_applied', 'INTEGER DEFAULT 0');
   ensureColumn('journals', 'user_id', 'TEXT DEFAULT NULL');
+  ensureColumn('location_cache', 'radius', 'INTEGER DEFAULT 30');
+  ensureColumn('event_photos', 'storage_type', "TEXT DEFAULT 'local_upload'");
+  ensureColumn('event_photos', 'external_path', 'TEXT DEFAULT NULL');
 
   db.exec(`
     CREATE INDEX IF NOT EXISTS idx_user_devices_org ON user_devices(organization_id);
     CREATE INDEX IF NOT EXISTS idx_events_user ON timeline_events(user_id);
     CREATE INDEX IF NOT EXISTS idx_events_device ON timeline_events(device_id);
     CREATE INDEX IF NOT EXISTS idx_events_applied ON timeline_events(is_applied);
+    CREATE INDEX IF NOT EXISTS idx_event_photos_external ON event_photos(external_path);
   `);
 
   const runMigrationOnce = (migrationId: string, migrateFn: () => void) => {
@@ -255,6 +280,11 @@ function initSchema(db: Database.Database) {
         `UPDATE timeline_events SET is_applied = 1 WHERE id IN (${placeholders}) AND (is_applied IS NULL OR is_applied = 0)`
       ).run(...chunk);
     }
+  });
+
+  // 기존 저장된 위치(location_cache) 행에 최소 기본 반경(30m) 채우기
+  runMigrationOnce('20261207_location_cache_radius_v1', () => {
+    db.exec('UPDATE location_cache SET radius = 30 WHERE radius IS NULL OR radius < 10;');
   });
 
   // 초기 설정값 주입 (없을 경우)

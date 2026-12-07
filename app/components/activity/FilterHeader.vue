@@ -76,6 +76,19 @@
           {{ sortOrder === 'asc' ? '시간순 (오름차순)' : '최신순 (내림차순)' }}
         </UButton>
 
+        <!-- EXIF 사진 자동 첨부 -->
+        <UButton
+          v-if="activeTab === 'timeline'"
+          color="neutral"
+          variant="outline"
+          size="sm"
+          icon="i-lucide-images"
+          @click="emit('openPhotoUpload')"
+          title="사진 EXIF(GPS·촬영시각)를 분석해 동일 위치의 타임라인 장소에 자동 첨부합니다"
+        >
+          사진 자동 첨부
+        </UButton>
+
         <!-- OCI GPS 중계기 실시간 동기화 -->
         <UButton
           color="primary"
@@ -144,6 +157,7 @@ const emit = defineEmits<{
   (e: 'clearDate'): void;
   (e: 'toggleSort'): void;
   (e: 'syncRelay'): void;
+  (e: 'openPhotoUpload'): void;
   (e: 'changeTab', tab: 'timeline' | 'browse'): void;
 }>();
 </script>

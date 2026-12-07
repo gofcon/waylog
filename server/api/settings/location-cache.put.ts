@@ -1,9 +1,18 @@
 import { getDb } from '../../utils/db';
+import { clearMemoryCache } from '../../utils/geocoding';
+import {
+  DEFAULT_LOCATION_RADIUS_METERS,
+  normalizeLocationRadius
+} from '../../utils/locationMatcher';
 
 export default defineEventHandler(async (event) => {
   const body = await readBody(event);
-  const coordKey = body.coord_key as string;
-  const newTitle = (body.title || '').trim();
+  const coordKey = typeof body.coord_key === 'string' ? body.coord_key.trim() : '';
+  const newTitle = typeof body.title === 'string' ? body.title.trim() : '';
+  const hasRadius = body.radius !== undefined && body.radius !== null && body.radius !== '';
+  const normalizedRadius = hasRadius
+    ? normalizeLocationRadius(body.radius, DEFAULT_LOCATION_RADIUS_METERS)
+    : null;
 
   if (!coordKey || !newTitle) {
     throw createError({
@@ -16,27 +25,41 @@ export default defineEventHandler(async (event) => {
   try {
     const res = db.prepare(`
       UPDATE location_cache
-      SET title = ?, updated_at = CURRENT_TIMESTAMP
+      SET title = ?,
+          radius = COALESCE(?, radius, ?),
+          source = 'custom',
+          updated_at = CURRENT_TIMESTAMP
       WHERE coord_key = ?
-    `).run(newTitle, coordKey);
+    `).run(newTitle, normalizedRadius, DEFAULT_LOCATION_RADIUS_METERS, coordKey);
 
     if (res.changes === 0) {
       throw createError({
         statusCode: 404,
-        statusMessage: '해당 위치 캐시 항목을 찾을 수 없습니다.'
+        statusMessage: '해당 저장된 위치 항목을 찾을 수 없습니다.'
       });
     }
 
+    clearMemoryCache();
+
+    const updated = db.prepare(`
+      SELECT COALESCE(radius, ?) as radius, source
+      FROM location_cache
+      WHERE coord_key = ?
+    `).get(DEFAULT_LOCATION_RADIUS_METERS, coordKey) as { radius: number; source: string } | undefined;
+
     return {
       success: true,
-      message: '표시명이 저장되었습니다.',
+      message: '저장된 위치가 커스텀으로 저장되었습니다.',
       coord_key: coordKey,
-      title: newTitle
+      title: newTitle,
+      radius: updated?.radius ?? normalizedRadius ?? DEFAULT_LOCATION_RADIUS_METERS,
+      source: updated?.source ?? 'custom'
     };
   } catch (err: any) {
+    if (err?.statusCode) throw err;
     throw createError({
       statusCode: 500,
-      statusMessage: `위치 캐시 수정 실패: ${err.message}`
+      statusMessage: `저장된 위치 수정 실패: ${err.message}`
     });
   }
 });

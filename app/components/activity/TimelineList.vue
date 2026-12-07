@@ -110,6 +110,30 @@
           {{ item.description }}
         </p>
 
+        <!-- 첨부 사진 썸네일 스트립 -->
+        <div
+          v-if="item.photos && item.photos.length > 0"
+          class="flex items-center gap-1.5 mt-2 overflow-x-auto pb-0.5"
+          @click.stop
+        >
+          <button
+            v-for="(photo, pIdx) in item.photos.slice(0, 6)"
+            :key="photo.id"
+            type="button"
+            @click="emit('openPhoto', item, pIdx)"
+            class="relative w-12 h-12 rounded-lg overflow-hidden border border-slate-200 dark:border-slate-700 hover:ring-2 hover:ring-teal-500 shrink-0 transition-all cursor-pointer"
+            :title="photo.caption || photo.original_name"
+          >
+            <img :src="photo.url" :alt="photo.original_name" class="w-full h-full object-cover" loading="lazy" />
+            <span
+              v-if="pIdx === 5 && item.photos.length > 6"
+              class="absolute inset-0 bg-slate-950/60 text-white text-[10px] font-bold flex items-center justify-center"
+            >
+              +{{ item.photos.length - 5 }}
+            </span>
+          </button>
+        </div>
+
         <!-- 카드 하단 버튼들 -->
         <div class="flex items-center justify-between gap-1.5 mt-2.5 pt-2 border-t border-slate-100 dark:border-slate-800/80">
           <div class="flex items-center gap-1">
@@ -138,6 +162,16 @@
             >
               반영 취소
             </UButton>
+
+            <UButton
+              size="xs"
+              color="neutral"
+              variant="ghost"
+              icon="i-lucide-camera"
+              :loading="uploadingPhotoItemId === item.id"
+              @click.stop="emit('attachPhoto', item)"
+              title="이 위치에 사진 직접 첨부"
+            />
 
             <UButton
               size="xs"
@@ -189,6 +223,7 @@ const props = defineProps<{
   applyingItemId: string | null;
   unapplyingItemId: string | null;
   deletingItemId: string | null;
+  uploadingPhotoItemId?: string | null;
 }>();
 
 const emit = defineEmits<{
@@ -198,6 +233,8 @@ const emit = defineEmits<{
   (e: 'unapply', item: RefinedTimelineEvent): void;
   (e: 'edit', item: RefinedTimelineEvent): void;
   (e: 'delete', item: RefinedTimelineEvent): void;
+  (e: 'attachPhoto', item: RefinedTimelineEvent): void;
+  (e: 'openPhoto', item: RefinedTimelineEvent, photoIndex: number): void;
   (e: 'goToJournal', dateStr: string): void;
 }>();
 

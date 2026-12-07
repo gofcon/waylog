@@ -1,3 +1,5 @@
+import { attachPhotosToEvents } from '../../utils/photoStorage';
+
 export default defineEventHandler(async (event) => {
   const date = getRouterParam(event, 'date');
   if (!date) {
@@ -176,6 +178,8 @@ export default defineEventHandler(async (event) => {
 
       return false;
     });
+
+  attachPhotosToEvents(db, appliedEvents);
 
   return {
     journal,

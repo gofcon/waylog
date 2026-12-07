@@ -1,4 +1,6 @@
 import { getDb } from '../../utils/db';
+import { clearMemoryCache } from '../../utils/geocoding';
+import { DEFAULT_LOCATION_RADIUS_METERS } from '../../utils/locationMatcher';
 import { validateExternalMapUrl } from '../../utils/security';
 
 interface ImportedPlace {
@@ -261,8 +263,8 @@ export default defineEventHandler(async (event) => {
 
   const checkStmt = db.prepare(`SELECT coord_key, title, address FROM location_cache WHERE coord_key = ?`);
   const insertStmt = db.prepare(`
-    INSERT INTO location_cache (coord_key, lat, lng, title, address, source, created_at, updated_at)
-    VALUES (?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+    INSERT INTO location_cache (coord_key, lat, lng, title, address, source, radius, created_at, updated_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
   `);
   const updateAddressStmt = db.prepare(`
     UPDATE location_cache
@@ -291,9 +293,9 @@ export default defineEventHandler(async (event) => {
           is_new: false
         });
       } else {
-        // 신규 장소: 신규 삽입
+        // 신규 장소: 신규 삽입 (기본 최소 반경 30m)
         newCount++;
-        insertStmt.run(coordKey, p.lat, p.lng, p.title, p.address || '', p.source);
+        insertStmt.run(coordKey, p.lat, p.lng, p.title, p.address || '', p.source, DEFAULT_LOCATION_RADIUS_METERS);
         savedPlaces.push({
           coord_key: coordKey,
           lat: p.lat,
@@ -301,6 +303,7 @@ export default defineEventHandler(async (event) => {
           title: p.title,
           address: p.address,
           source: p.source,
+          radius: DEFAULT_LOCATION_RADIUS_METERS,
           is_new: true
         });
       }
@@ -308,6 +311,7 @@ export default defineEventHandler(async (event) => {
   });
 
   tx(places);
+  clearMemoryCache();
 
   let message = '';
   if (newCount === 0) {

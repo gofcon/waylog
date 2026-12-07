@@ -1,5 +1,6 @@
 import { getDb } from '../../utils/db';
 import { removeEventsFromJournalContent } from '../../utils/journalSync';
+import { deletePhotosForEventIds } from '../../utils/photoStorage';
 
 const SQLITE_CHUNK_SIZE = 500;
 
@@ -47,9 +48,10 @@ export default defineEventHandler(async (event) => {
   let deletedCount = 0;
 
   const runTx = db.transaction(() => {
-    // 1. timeline_events 에서 완전 삭제
+    // 1. 연결된 사진 파일 디스크 정리 및 timeline_events 완전 삭제
     for (let i = 0; i < uniqueIds.length; i += SQLITE_CHUNK_SIZE) {
       const chunk = uniqueIds.slice(i, i + SQLITE_CHUNK_SIZE);
+      deletePhotosForEventIds(db, chunk);
       const placeholders = chunk.map(() => '?').join(',');
       const result = db.prepare(`DELETE FROM timeline_events WHERE id IN (${placeholders})`).run(...chunk);
       deletedCount += result.changes;

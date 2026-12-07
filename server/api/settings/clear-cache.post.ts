@@ -10,9 +10,9 @@ export default defineEventHandler(() => {
     return {
       success: true,
       clearedCount: res.changes,
-      message: `${res.changes}개의 위치 캐시 데이터가 삭제되었습니다.`
+      message: `${res.changes}개의 저장된 위치 데이터가 삭제되었습니다.`
     };
   } catch (err: any) {
-    throw createError({ statusCode: 500, statusMessage: `캐시 삭제 실패: ${err.message}` });
+    throw createError({ statusCode: 500, statusMessage: `저장된 위치 삭제 실패: ${err.message}` });
   }
 });

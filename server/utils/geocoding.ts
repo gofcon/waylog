@@ -1,4 +1,10 @@
 import { getDb } from './db';
+import {
+  DEFAULT_LOCATION_RADIUS_METERS,
+  isUpgradableLocationSource,
+  selectBestSavedLocation,
+  type SavedLocationCandidate
+} from './locationMatcher';
 
 const memoryCache = new Map<string, { title: string; address: string; source: string }>();
 
@@ -25,41 +31,58 @@ export async function reverseGeocode(
   kakaoApiKey?: string
 ): Promise<{ title: string; address: string; source?: string; fromCache?: boolean }> {
   const effectiveKey = kakaoApiKey || getKakaoApiKey();
+  const hasKakaoKey = Boolean(effectiveKey && effectiveKey.trim());
 
-  // 약 10m 단위(소수점 4자리)로 좌표 캐시 키 생성 (중복 외부 API 호출 방지)
+  // 약 10m 단위(소수점 4자리)로 좌표 키 생성 (중복 외부 API 호출 방지)
   const cacheKey = `${lat.toFixed(4)},${lng.toFixed(4)}`;
 
   // 1단계: 메모리 캐시 확인 (프로세스 내 초고속 조회)
   if (memoryCache.has(cacheKey)) {
     const mem = memoryCache.get(cacheKey)!;
-    if (mem.source === 'kakao' || !effectiveKey || !effectiveKey.trim()) {
+    if (!isUpgradableLocationSource(mem.source) || !hasKakaoKey) {
       return { title: mem.title, address: mem.address, source: mem.source, fromCache: true };
     }
   }
 
   const db = getDb();
 
-  // 2단계: DB(SQLite location_cache)에 저장된 위치 정보가 있는지 먼저 확인!
+  // 2단계: DB(SQLite location_cache)에 저장된 위치 정보 확인 (정확 일치 + 설정된 반경 radius 이내 매칭)
   try {
-    const dbRow = db.prepare(`
-      SELECT title, address, source FROM location_cache WHERE coord_key = ?
-    `).get(cacheKey) as { title: string; address: string; source: string } | undefined;
+    const latDelta = 0.012; // 약 1.3km (최대 반경 1000m 여유 커버)
+    const cosLat = Math.max(0.2, Math.cos((lat * Math.PI) / 180));
+    const lngDelta = latDelta / cosLat;
 
-    if (dbRow && dbRow.title) {
-      // 사용자가 임포트/수정한 장소(naver, google, csv, import, custom) 또는 카카오 캐시는 최우선 보존
-      const isUpgradableCache = dbRow.source === 'osm' || dbRow.source === 'fallback';
-      if (!isUpgradableCache || !effectiveKey || !effectiveKey.trim()) {
-        memoryCache.set(cacheKey, dbRow);
-        return { title: dbRow.title, address: dbRow.address, source: dbRow.source, fromCache: true };
-      }
+    const candidates = db.prepare(`
+      SELECT coord_key, lat, lng, title, address, source, COALESCE(radius, ?) as radius
+      FROM location_cache
+      WHERE coord_key = ?
+         OR (lat BETWEEN ? AND ? AND lng BETWEEN ? AND ?)
+    `).all(
+      DEFAULT_LOCATION_RADIUS_METERS,
+      cacheKey,
+      lat - latDelta,
+      lat + latDelta,
+      lng - lngDelta,
+      lng + lngDelta
+    ) as SavedLocationCandidate[];
+
+    const bestMatch = selectBestSavedLocation(candidates, lat, lng, hasKakaoKey);
+    if (bestMatch) {
+      const matchedResult = {
+        title: bestMatch.title,
+        address: bestMatch.address,
+        source: bestMatch.source
+      };
+      memoryCache.set(cacheKey, matchedResult);
+      return { ...matchedResult, fromCache: true };
     }
   } catch (err: any) {
-    console.warn('[LocationCache] DB 조회 실패:', err.message);
+    console.warn('[SavedLocations] DB 조회 실패:', err.message);
   }
 
   // 3단계: DB에 없는 경우에만 외부 API 호출 진행
   // 3-1. 카카오 로컬 API 시도 (API 키가 등록되어 있는 경우)
-  if (effectiveKey && effectiveKey.trim()) {
+  if (hasKakaoKey && effectiveKey) {
     try {
       const kakaoResult = await fetchKakaoAddress(lat, lng, effectiveKey.trim());
       if (kakaoResult && kakaoResult.title) {
@@ -102,16 +125,17 @@ function saveLocationToDb(
 ) {
   try {
     db.prepare(`
-      INSERT INTO location_cache (coord_key, lat, lng, title, address, source, updated_at)
-      VALUES (?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
+      INSERT INTO location_cache (coord_key, lat, lng, title, address, source, radius, updated_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
       ON CONFLICT(coord_key) DO UPDATE SET
         title = excluded.title,
         address = excluded.address,
         source = excluded.source,
+        radius = COALESCE(location_cache.radius, excluded.radius),
         updated_at = CURRENT_TIMESTAMP
-    `).run(coordKey, lat, lng, title, address, source);
+    `).run(coordKey, lat, lng, title, address, source, DEFAULT_LOCATION_RADIUS_METERS);
   } catch (err: any) {
-    console.warn('[LocationCache] DB 저장 실패:', err.message);
+    console.warn('[SavedLocations] DB 저장 실패:', err.message);
   }
 }
 

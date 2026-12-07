@@ -13,6 +13,7 @@
       @clear-date="clearDateFilter"
       @toggle-sort="toggleSortOrder"
       @sync-relay="triggerRelaySync"
+      @open-photo-upload="isPhotoUploadModalOpen = true"
       @change-tab="changeTab"
     />
 
@@ -50,11 +51,14 @@
           :applying-item-id="applyingItemId"
           :unapplying-item-id="unapplyingItemId"
           :deleting-item-id="deletingItemId"
+          :uploading-photo-item-id="uploadingPhotoItemId"
           @focus="selectItem"
           @apply="applySingleItem"
           @unapply="unapplySingleItem"
           @edit="openEditModal"
           @delete="deleteSingleItem"
+          @attach-photo="triggerDirectPhotoUpload"
+          @open-photo="openPhotoLightbox"
           @go-to-journal="goToJournal"
         />
       </div>
@@ -117,6 +121,36 @@
       @close="isEditModalOpen = false"
       @updated="onItemUpdated"
     />
+
+    <!-- 직접 사진 첨부용 숨겨진 파일 입력 -->
+    <input
+      ref="directPhotoInputRef"
+      type="file"
+      multiple
+      accept="image/jpeg,image/png,image/webp,image/gif"
+      class="hidden"
+      @change="handleDirectPhotoSelected"
+    />
+
+    <!-- EXIF 기반 사진 자동 매칭 업로드 모달 -->
+    <ActivityPhotoAutoUploadModal
+      :is-open="isPhotoUploadModalOpen"
+      :current-date="effectiveDate"
+      :events="currentList"
+      @close="isPhotoUploadModalOpen = false"
+      @uploaded="refresh"
+    />
+
+    <!-- 사진 라이트박스 뷰어 모달 -->
+    <PhotoLightboxModal
+      :is-open="lightboxState.isOpen"
+      :photos="lightboxState.photos"
+      :initial-index="lightboxState.index"
+      :place-title="lightboxState.placeTitle"
+      @close="lightboxState.isOpen = false"
+      @deleted="onPhotoDeleted"
+      @updated="onPhotoCaptionUpdated"
+    />
   </div>
 </template>
 
@@ -124,6 +158,7 @@
 import dayjs from 'dayjs';
 import type {
   ActivitiesApiResponse,
+  EventPhoto,
   RefinedTimelineEvent,
   RelaySyncResponse,
   RouteNodeBadgeInfo
@@ -494,5 +529,79 @@ const deleteSelectedItems = async () => {
   } finally {
     isDeleting.value = false;
   }
+};
+
+// 사진 직접 첨부 / EXIF 자동 매칭 / 라이트박스
+const isPhotoUploadModalOpen = ref(false);
+const directPhotoInputRef = ref<HTMLInputElement | null>(null);
+const directPhotoTargetItem = ref<RefinedTimelineEvent | null>(null);
+const uploadingPhotoItemId = ref<string | null>(null);
+
+const lightboxState = reactive<{
+  isOpen: boolean;
+  photos: EventPhoto[];
+  index: number;
+  placeTitle: string;
+}>({
+  isOpen: false,
+  photos: [],
+  index: 0,
+  placeTitle: ''
+});
+
+const triggerDirectPhotoUpload = (item: RefinedTimelineEvent) => {
+  directPhotoTargetItem.value = item;
+  directPhotoInputRef.value?.click();
+};
+
+const handleDirectPhotoSelected = async (event: Event) => {
+  const input = event.target as HTMLInputElement;
+  const files = input.files ? Array.from(input.files) : [];
+  const target = directPhotoTargetItem.value;
+  if (!files.length || !target) return;
+
+  uploadingPhotoItemId.value = target.id;
+  try {
+    const formData = new FormData();
+    const lastModifiedMap: Record<string, number> = {};
+    for (const f of files) {
+      formData.append('files', f, f.name);
+      lastModifiedMap[f.name] = f.lastModified;
+    }
+    formData.append('eventId', target.id);
+    formData.append('lastModifiedMap', JSON.stringify(lastModifiedMap));
+
+    const res = await $fetch<{ success: boolean; message: string }>('/api/photos/upload', {
+      method: 'POST',
+      body: formData
+    });
+    notifySuccess('사진 첨부 완료', res.message);
+    await refresh();
+  } catch (err) {
+    notifyError('사진 첨부 실패', getErrorMessage(err));
+  } finally {
+    uploadingPhotoItemId.value = null;
+    directPhotoTargetItem.value = null;
+    input.value = '';
+  }
+};
+
+const openPhotoLightbox = (item: RefinedTimelineEvent, photoIndex: number) => {
+  if (!item.photos || item.photos.length === 0) return;
+  lightboxState.photos = [...item.photos];
+  lightboxState.index = photoIndex;
+  lightboxState.placeTitle = item.custom_title || item.title;
+  lightboxState.isOpen = true;
+};
+
+const onPhotoDeleted = async (photoId: string) => {
+  lightboxState.photos = lightboxState.photos.filter(p => p.id !== photoId);
+  await refresh();
+};
+
+const onPhotoCaptionUpdated = async ({ id, caption }: { id: string; caption: string }) => {
+  const target = lightboxState.photos.find(p => p.id === id);
+  if (target) target.caption = caption;
+  await refresh();
 };
 </script>

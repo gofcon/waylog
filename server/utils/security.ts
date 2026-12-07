@@ -62,7 +62,8 @@ export const ALLOWED_SETTING_KEYS = new Set<string>([
   'expense_webhook_token',
   'activity_color',
   'relay_url',
-  'relay_token'
+  'relay_token',
+  'photo_library_paths'
 ]);
 
 /**

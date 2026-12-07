@@ -1,5 +1,5 @@
-import { randomUUID } from 'node:crypto';
 import { timingSafeTokenEqual } from '../../utils/security';
+import { ingestExpenseEvent } from '../../utils/expenseIngest';
 
 export default defineEventHandler(async (event) => {
   const query = getQuery(event);
@@ -32,54 +32,69 @@ export default defineEventHandler(async (event) => {
     });
   }
 
-  const title = String(body.title || body.merchant || '카드 결제').trim().slice(0, 200);
-  const parsedAmount = Number(body.amount);
-  const amount = Number.isFinite(parsedAmount) && parsedAmount >= 0 ? Math.round(parsedAmount) : 0;
-  const timestamp = typeof body.timestamp === 'string' && body.timestamp.trim()
-    ? body.timestamp.trim()
-    : new Date().toISOString();
-  const dateStr = timestamp.split('T')[0];
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) {
+  const hasRaw = Boolean(body.rawText || body.rawSms || body.notificationBody || body.notificationTitle);
+  const hasStructured = Boolean(body.merchant || body.title || body.amount);
+  if (!hasRaw && !hasStructured) {
     throw createError({
       statusCode: 400,
-      statusMessage: '유효하지 않은 timestamp 형식입니다. (ISO 8601 필요)'
+      statusMessage: '결제 정보(merchant/amount) 또는 푸시 원문(rawText/notificationBody)이 필요합니다.'
     });
   }
 
-  const allowedCategories = new Set(['expense', 'meal', 'shopping', 'transport', 'cafe', 'etc']);
-  const rawCategory = typeof body.category === 'string' ? body.category.trim() : '';
-  const category = allowedCategories.has(rawCategory)
-    ? rawCategory
-    : (amount > 10000 && title.includes('식당') ? 'meal' : 'expense');
-  const payMethod = String(body.payMethod || body.card || '카드').trim().slice(0, 80);
-  const description = String(body.description || `${payMethod} ${amount.toLocaleString()}원 결제`).trim().slice(0, 500);
+  // 기기 식별자(tracker_id / device_id)로 가족 사용자 자동 매핑 (선택)
+  let resolvedUserId: string | undefined = typeof body.userId === 'string' ? body.userId.trim() : undefined;
+  const deviceId = typeof body.deviceId === 'string'
+    ? body.deviceId.trim()
+    : (typeof body.trackerId === 'string' ? body.trackerId.trim() : undefined);
 
-  db.prepare('INSERT OR IGNORE INTO journals (date, title, content) VALUES (?, ?, ?)').run(dateStr, '', '');
+  if (!resolvedUserId && deviceId) {
+    const dev = db.prepare(`
+      SELECT user_id FROM user_devices
+      WHERE LOWER(device_id) = LOWER(?) OR LOWER(tracker_id) = LOWER(?)
+      LIMIT 1
+    `).get(deviceId, deviceId) as { user_id?: string } | undefined;
+    if (dev?.user_id) resolvedUserId = dev.user_id;
+  }
 
-  const insertEvent = db.prepare(`
-    INSERT INTO timeline_events (id, journal_date, timestamp, source, category, title, description, amount, lat, lng, metadata_json)
-    VALUES (?, ?, ?, 'card', ?, ?, ?, ?, null, null, ?)
-  `);
+  const result = ingestExpenseEvent(db, {
+    title: body.title,
+    merchant: body.merchant,
+    amount: body.amount,
+    payMethod: body.payMethod,
+    card: body.card,
+    category: body.category,
+    description: body.description,
+    timestamp: body.timestamp,
+    rawText: body.rawText,
+    rawSms: body.rawSms,
+    notificationTitle: body.notificationTitle,
+    notificationBody: body.notificationBody,
+    appName: body.appName,
+    isCancel: body.isCancel,
+    userId: resolvedUserId,
+    deviceId,
+    lat: typeof body.lat === 'number' ? body.lat : null,
+    lng: typeof body.lng === 'number' ? body.lng : null
+  });
 
-  const eventId = randomUUID();
-  insertEvent.run(
-    eventId,
-    dateStr,
-    timestamp,
-    category,
-    title,
-    description,
-    amount,
-    JSON.stringify({
-      merchant: String(body.merchant || title).trim().slice(0, 200),
-      payMethod,
-      rawSms: typeof body.rawSms === 'string' ? body.rawSms.slice(0, 1000) : undefined
-    })
-  );
-
+  const { parsed, matchedLocation, duplicate } = result;
   return {
     success: true,
-    id: eventId,
-    message: `${title} (${amount.toLocaleString()}원) 결제 내역이 등록되었습니다.`
+    duplicate,
+    id: result.id,
+    parsed: {
+      title: parsed.title,
+      merchant: parsed.merchant,
+      amount: parsed.amount,
+      payMethod: parsed.payMethod,
+      category: parsed.category,
+      dateStr: parsed.dateStr,
+      timestamp: parsed.timestamp,
+      isCancel: parsed.isCancel
+    },
+    matchedLocation: matchedLocation ? matchedLocation.title : null,
+    message: duplicate
+      ? `${parsed.title} (${parsed.amount.toLocaleString()}원) 내역은 이미 등록되어 있습니다.`
+      : `${parsed.title} (${parsed.amount.toLocaleString()}원) 결제 내역이 등록되었습니다.${matchedLocation ? ` (위치 연결: ${matchedLocation.title})` : ''}`
   };
 });

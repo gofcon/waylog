@@ -1,4 +1,5 @@
 import { getDb } from '../../utils/db';
+import { clearMemoryCache } from '../../utils/geocoding';
 
 export default defineEventHandler(async (event) => {
   const body = await readBody(event);
@@ -21,16 +22,17 @@ export default defineEventHandler(async (event) => {
   try {
     const placeholders = coordKeys.map(() => '?').join(',');
     const res = db.prepare(`DELETE FROM location_cache WHERE coord_key IN (${placeholders})`).run(...coordKeys);
+    clearMemoryCache();
 
     return {
       success: true,
       deletedCount: res.changes,
-      message: `${res.changes}개의 위치 캐시 항목이 삭제되었습니다.`
+      message: `${res.changes}개의 저장된 위치 항목이 삭제되었습니다.`
     };
   } catch (err: any) {
     throw createError({
       statusCode: 500,
-      statusMessage: `위치 캐시 삭제 실패: ${err.message}`
+      statusMessage: `저장된 위치 삭제 실패: ${err.message}`
     });
   }
 });

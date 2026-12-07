@@ -1,4 +1,5 @@
 import { removeEventsFromJournalContent } from '../../utils/journalSync';
+import { deletePhotosForEventIds } from '../../utils/photoStorage';
 
 export default defineEventHandler(async (event) => {
   const id = getRouterParam(event, 'id');
@@ -20,6 +21,7 @@ export default defineEventHandler(async (event) => {
   const runTx = db.transaction(() => {
     // 2. 완전 삭제(permanent) 또는 수동 입력은 DB에서 실제 삭제, 기본 타임라인 제외는 is_hidden = 1 처리
     if (isPermanent) {
+      deletePhotosForEventIds(db, [id]);
       db.prepare('DELETE FROM timeline_events WHERE id = ?').run(id);
     } else {
       db.prepare('UPDATE timeline_events SET is_hidden = 1, is_applied = 0 WHERE id = ?').run(id);
