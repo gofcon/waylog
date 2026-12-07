@@ -3,18 +3,27 @@ export default defineNuxtConfig({
   ssr: false,
   compatibilityDate: '2026-09-06',
   modules: ['@nuxt/ui', '@nuxt/content'],
-  nitro: {
-    alias: process.env.VERCEL
-      ? {
-          '@libsql/client': '@libsql/client/http'
-        }
-      : undefined,
-    externals: process.env.VERCEL
-      ? {
+  nitro: process.env.VERCEL
+    ? {
+        externals: {
           inline: ['@libsql/kysely-libsql']
+        },
+        rollupConfig: {
+          plugins: [
+            {
+              name: 'vercel-libsql-http-only',
+              async resolveId(id: string, importer?: string) {
+                // Exact match only (prevents recursive prefix rewriting of @libsql/client/http)
+                if (id === '@libsql/client') {
+                  return this.resolve('@libsql/client/http', importer, { skipSelf: true });
+                }
+                return null;
+              }
+            }
+          ]
         }
-      : undefined
-  },
+      }
+    : undefined,
   css: [
     'leaflet/dist/leaflet.css',
     '~/assets/css/main.css'

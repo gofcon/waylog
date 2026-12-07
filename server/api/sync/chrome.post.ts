@@ -2,8 +2,9 @@ import path from 'node:path';
 import fs from 'node:fs';
 import os from 'node:os';
 import { pathToFileURL } from 'node:url';
+import { createRequire } from 'node:module';
 import { createHash } from 'node:crypto';
-import { createClient } from '@libsql/client';
+import type { Client } from '@libsql/client/http';
 import { getDb, isVercelEnvironment } from '../../utils/db';
 import { getTodayKst, isValidDateStr, toKstLocalIso } from '#shared/utils/date';
 
@@ -65,6 +66,11 @@ export default defineEventHandler(async (event) => {
 
   let importedCount = 0;
   let skippedCount = 0;
+  const localRequire = createRequire(import.meta.url);
+  const localLibsqlPkg = '@libsql/' + 'client';
+  const { createClient } = localRequire(localLibsqlPkg) as {
+    createClient: (cfg: { url: string }) => Client;
+  };
   const chromeClient = createClient({ url: pathToFileURL(tempDbPath).href });
 
   try {
