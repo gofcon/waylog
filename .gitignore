@@ -8,6 +8,7 @@ node_modules/
 .nitro/
 .cache/
 .data/
+.vercel/
 dist/
 
 # Environment variables (secrets)

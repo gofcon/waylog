@@ -12,9 +12,9 @@ export default defineEventHandler(async () => {
 
     const recentPlaces = await db.all<any>(
       `
-      SELECT coord_key, title, address, source, COALESCE(radius, ?) as radius, updated_at
+      SELECT id, coord_key, title, address, source, COALESCE(radius, ?) as radius, updated_at
       FROM location_cache
-      ORDER BY updated_at DESC
+      ORDER BY updated_at DESC, id DESC
       LIMIT 10
     `,
       [DEFAULT_LOCATION_RADIUS_METERS]

@@ -119,6 +119,18 @@
           </div>
 
           <div class="flex flex-wrap items-center gap-2 shrink-0">
+            <UButton
+              size="xs"
+              color="neutral"
+              variant="outline"
+              icon="i-lucide-plus"
+              class="h-7"
+              @click="showManualAddForm = !showManualAddForm"
+              title="세부 위도·경도·반경으로 저장된 위치를 직접 추가합니다 (ID 자동 채번)"
+            >
+              <span>위치 추가</span>
+            </UButton>
+
             <div class="relative group/regeocode">
               <UButton
                 size="xs"
@@ -148,12 +160,12 @@
               variant="outline"
               icon="i-lucide-trash-2"
               class="h-7"
-              :disabled="selectedCacheKeys.length === 0"
+              :disabled="selectedCacheIds.length === 0"
               :loading="isDeletingSelectedCache"
               @click="deleteSelectedCacheRows"
               title="선택한 장소들을 저장된 위치에서 삭제"
             >
-              <span>선택 {{ selectedCacheKeys.length > 0 ? selectedCacheKeys.length + '개 ' : '' }}삭제</span>
+              <span>선택 {{ selectedCacheIds.length > 0 ? selectedCacheIds.length + '개 ' : '' }}삭제</span>
             </UButton>
 
             <UButton
@@ -162,7 +174,7 @@
               variant="solid"
               icon="i-lucide-download"
               class="h-7"
-              :disabled="selectedCacheKeys.length === 0"
+              :disabled="selectedCacheIds.length === 0"
               @click="exportSelectedCacheToOwnTracks"
               title="선택한 장소들을 스마트폰 OwnTracks 지오펜스(Regions) 가져오기 파일(.otrw)로 다운로드"
             >
@@ -196,6 +208,81 @@
           </button>
         </div>
 
+        <!-- 저장된 위치 직접 추가 폼 (순번 ID 자동 채번) -->
+        <div
+          v-if="showManualAddForm"
+          class="p-3.5 rounded-xl bg-teal-50/50 dark:bg-teal-950/20 border border-teal-200/80 dark:border-teal-900 space-y-2.5 text-xs"
+        >
+          <div class="flex items-center justify-between gap-2">
+            <span class="font-bold text-teal-800 dark:text-teal-200 flex items-center gap-1.5">
+              <UIcon name="i-lucide-map-pin-plus" class="text-sm" />
+              저장된 위치 직접 추가 (커스텀)
+            </span>
+            <span class="text-[11px] text-teal-700/80 dark:text-teal-300/80">
+              순번 ID는 자동 채번 · 같은 좌표라도 상호명이 다르면 별도 저장
+            </span>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-2">
+            <input
+              type="text"
+              v-model="manualForm.title"
+              placeholder="표시명 (예: 1층 스타벅스) *"
+              class="lg:col-span-2 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-lg px-2.5 py-1.5 text-xs focus:outline-none focus:ring-1 focus:ring-teal-500"
+            />
+            <input
+              type="text"
+              v-model="manualForm.address"
+              placeholder="상세 주소 (선택)"
+              class="lg:col-span-2 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-lg px-2.5 py-1.5 text-xs focus:outline-none focus:ring-1 focus:ring-teal-500"
+            />
+            <input
+              type="number"
+              step="0.00001"
+              v-model="manualForm.lat"
+              placeholder="위도 (예: 37.56654) *"
+              class="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-lg px-2.5 py-1.5 text-xs font-mono focus:outline-none focus:ring-1 focus:ring-teal-500"
+            />
+            <input
+              type="number"
+              step="0.00001"
+              v-model="manualForm.lng"
+              placeholder="경도 (예: 126.97801) *"
+              class="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-lg px-2.5 py-1.5 text-xs font-mono focus:outline-none focus:ring-1 focus:ring-teal-500"
+            />
+          </div>
+
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+              <label class="text-[11px] font-semibold text-slate-600 dark:text-slate-300">반경 (m):</label>
+              <input
+                type="number"
+                min="10"
+                max="1000"
+                step="10"
+                v-model.number="manualForm.radius"
+                class="w-20 text-center bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-lg px-2 py-1 text-xs font-mono focus:outline-none focus:ring-1 focus:ring-teal-500"
+              />
+              <span class="text-[11px] text-slate-400">(10~1000m, 기본 30m)</span>
+            </div>
+
+            <div class="flex items-center gap-1.5">
+              <UButton size="xs" color="neutral" variant="ghost" @click="showManualAddForm = false">
+                취소
+              </UButton>
+              <UButton
+                size="xs"
+                color="primary"
+                icon="i-lucide-check"
+                :loading="isAddingManualLocation"
+                @click="createManualLocation"
+              >
+                커스텀 위치 등록
+              </UButton>
+            </div>
+          </div>
+        </div>
+
         <!-- 저장된 위치 테이블 -->
         <div class="overflow-x-auto border border-slate-200 dark:border-slate-800 rounded-xl">
           <table class="w-full text-left text-xs divide-y divide-slate-200 dark:divide-slate-800">
@@ -209,23 +296,24 @@
                     class="w-4 h-4 rounded text-primary-600 focus:ring-primary-500 cursor-pointer"
                   />
                 </th>
-                <th class="p-3 min-w-[220px]">표시명 (지오펜스 이름 / 수정 가능)</th>
-                <th class="p-3 min-w-[260px]">상세 도로명 주소</th>
-                <th class="p-3 w-32">좌표 (위도, 경도)</th>
+                <th class="p-3 w-14 text-center">ID</th>
+                <th class="p-3 min-w-[210px]">표시명 (지오펜스 이름 / 수정 가능)</th>
+                <th class="p-3 min-w-[240px]">상세 도로명 주소</th>
+                <th class="p-3 w-36">좌표 (위도, 경도)</th>
                 <th class="p-3 w-24 text-center">반경 (m)</th>
                 <th class="p-3 w-20 text-center">출처</th>
-                <th class="p-3 w-20 text-center">관리</th>
+                <th class="p-3 w-24 text-center">관리</th>
               </tr>
             </thead>
             <tbody class="divide-y divide-slate-100 dark:divide-slate-800/60 bg-white dark:bg-slate-900">
               <tr v-if="isCacheLoading">
-                <td colspan="7" class="p-8 text-center text-slate-400">
+                <td colspan="8" class="p-8 text-center text-slate-400">
                   <UIcon name="i-lucide-loader" class="animate-spin text-xl inline-block mb-1" />
                   <p>저장된 위치 목록을 불러오는 중...</p>
                 </td>
               </tr>
               <tr v-else-if="!cacheTableData?.list || cacheTableData.list.length === 0">
-                <td colspan="7" class="p-8 text-center text-slate-400">
+                <td colspan="8" class="p-8 text-center text-slate-400">
                   <UIcon name="i-lucide-map-pin-off" class="text-2xl inline-block mb-1 text-slate-300 dark:text-slate-600" />
                   <p>검색 조건에 일치하는 저장된 위치가 없습니다.</p>
                 </td>
@@ -233,27 +321,31 @@
               <tr
                 v-else
                 v-for="row in cacheTableData.list"
-                :key="row.coord_key"
+                :key="row.id"
                 :class="[
                   'hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition-colors',
-                  selectedCacheKeys.includes(row.coord_key) ? 'bg-teal-50/40 dark:bg-teal-950/20' : ''
+                  selectedCacheIds.includes(row.id) ? 'bg-teal-50/40 dark:bg-teal-950/20' : ''
                 ]"
               >
                 <td class="p-3 text-center">
                   <input
                     type="checkbox"
-                    :checked="selectedCacheKeys.includes(row.coord_key)"
-                    @change="toggleSelectCacheRow(row.coord_key)"
+                    :checked="selectedCacheIds.includes(row.id)"
+                    @change="toggleSelectCacheRow(row.id)"
                     class="w-4 h-4 rounded text-primary-600 focus:ring-primary-500 cursor-pointer"
                   />
+                </td>
+
+                <td class="p-3 text-center font-mono text-[11px] text-slate-400 whitespace-nowrap">
+                  #{{ row.id }}
                 </td>
 
                 <td class="p-3">
                   <div class="flex items-center gap-1.5">
                     <input
                       type="text"
-                      :value="getRowEditTitle(row.coord_key, row.title)"
-                      @input="setRowEditTitle(row.coord_key, ($event.target as HTMLInputElement).value)"
+                      :value="getRowEditTitle(row.id, row.title)"
+                      @input="setRowEditTitle(row.id, ($event.target as HTMLInputElement).value)"
                       placeholder="지오펜스 표시명 입력..."
                       class="w-full bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg px-2.5 py-1 text-xs font-semibold text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-1 focus:ring-teal-500 focus:bg-white dark:focus:bg-slate-900 transition-all"
                     />
@@ -261,7 +353,7 @@
                 </td>
 
                 <td class="p-3">
-                  <p class="text-xs text-slate-600 dark:text-slate-300 truncate max-w-[280px]" :title="row.address">
+                  <p class="text-xs text-slate-600 dark:text-slate-300 truncate max-w-[260px]" :title="row.address">
                     {{ row.address || '주소 정보 없음' }}
                   </p>
                 </td>
@@ -269,7 +361,7 @@
                 <td class="p-3 font-mono text-[11px] text-slate-500 dark:text-slate-400 whitespace-nowrap">
                   <span class="inline-flex items-center gap-1" :title="`위도: ${row.lat}, 경도: ${row.lng}`">
                     <UIcon name="i-lucide-navigation" class="text-[10px] text-slate-400" />
-                    {{ row.lat.toFixed(4) }}, {{ row.lng.toFixed(4) }}
+                    {{ row.lat.toFixed(5) }}, {{ row.lng.toFixed(5) }}
                   </span>
                 </td>
 
@@ -279,8 +371,8 @@
                     min="10"
                     max="1000"
                     step="10"
-                    :value="getRowRadius(row.coord_key, row.radius)"
-                    @input="setRowRadius(row.coord_key, parseInt(($event.target as HTMLInputElement).value, 10) || DEFAULT_RADIUS_METERS)"
+                    :value="getRowRadius(row.id, row.radius)"
+                    @input="setRowRadius(row.id, parseInt(($event.target as HTMLInputElement).value, 10) || DEFAULT_RADIUS_METERS)"
                     class="w-16 text-center bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg px-1.5 py-1 text-xs font-mono focus:outline-none focus:ring-1 focus:ring-primary-500"
                     title="지오펜스 매칭 및 OwnTracks 내보내기 반경 (10~1000m, 기본 30m)"
                   />
@@ -320,15 +412,23 @@
                 </td>
 
                 <td class="p-3 text-center whitespace-nowrap">
-                  <div class="flex items-center justify-center gap-1">
+                  <div class="flex items-center justify-center gap-0.5">
                     <UButton
                       size="xs"
                       color="neutral"
                       variant="ghost"
                       icon="i-lucide-save"
-                      :loading="cacheSavingKey === row.coord_key"
+                      :loading="cacheSavingId === row.id"
                       @click="saveCacheTitle(row)"
                       title="변경된 표시명과 반경을 저장된 위치(커스텀)로 영구 저장"
+                    />
+                    <UButton
+                      size="xs"
+                      color="neutral"
+                      variant="ghost"
+                      icon="i-lucide-copy-plus"
+                      @click="prefillManualFromRow(row)"
+                      title="이 좌표를 복사해 같은 위치/인접 장소 신규 추가"
                     />
                     <UButton
                       size="xs"
@@ -408,8 +508,18 @@ const cacheSearchQuery = ref('');
 const cacheSourceFilter = ref('all');
 const cacheCurrentPage = ref(1);
 const cachePageLimit = ref(25);
-const selectedCacheKeys = ref<string[]>([]);
-const cacheSavingKey = ref<string | null>(null);
+const selectedCacheIds = ref<number[]>([]);
+const cacheSavingId = ref<number | null>(null);
+
+const showManualAddForm = ref(false);
+const isAddingManualLocation = ref(false);
+const manualForm = reactive({
+  title: '',
+  address: '',
+  lat: '' as string | number,
+  lng: '' as string | number,
+  radius: DEFAULT_RADIUS_METERS
+});
 
 const importUrlInput = ref('');
 const isImportingUrl = ref(false);
@@ -430,15 +540,15 @@ const { data: cacheTableData, pending: isCacheLoading, refresh: refreshCacheTabl
   }
 );
 
-const cachedItemMap = new Map<string, LocationCacheItem>();
-const editableCacheRows = ref<Map<string, { editTitle: string; radius: number }>>(new Map());
+const cachedItemMap = new Map<number, LocationCacheItem>();
+const editableCacheRows = ref<Map<number, { editTitle: string; radius: number }>>(new Map());
 
 watch(() => cacheTableData.value?.list, (newList) => {
   if (newList) {
     for (const item of newList) {
-      cachedItemMap.set(item.coord_key, item);
-      if (!editableCacheRows.value.has(item.coord_key)) {
-        editableCacheRows.value.set(item.coord_key, {
+      cachedItemMap.set(item.id, item);
+      if (!editableCacheRows.value.has(item.id)) {
+        editableCacheRows.value.set(item.id, {
           editTitle: item.title || '',
           radius: item.radius ?? DEFAULT_RADIUS_METERS
         });
@@ -452,24 +562,75 @@ const getErrorMessage = (err: unknown): string => {
   return e?.data?.statusMessage || e?.data?.message || e?.message || '알 수 없는 오류';
 };
 
-const getRowEditTitle = (key: string, fallback: string) => {
-  return editableCacheRows.value.get(key)?.editTitle ?? fallback;
+const getRowEditTitle = (id: number, fallback: string) => {
+  return editableCacheRows.value.get(id)?.editTitle ?? fallback;
 };
 
-const setRowEditTitle = (key: string, val: string) => {
-  const current = editableCacheRows.value.get(key) || { editTitle: '', radius: DEFAULT_RADIUS_METERS };
+const setRowEditTitle = (id: number, val: string) => {
+  const current = editableCacheRows.value.get(id) || { editTitle: '', radius: DEFAULT_RADIUS_METERS };
   current.editTitle = val;
-  editableCacheRows.value.set(key, current);
+  editableCacheRows.value.set(id, current);
 };
 
-const getRowRadius = (key: string, fallback?: number) => {
-  return editableCacheRows.value.get(key)?.radius ?? fallback ?? DEFAULT_RADIUS_METERS;
+const getRowRadius = (id: number, fallback?: number) => {
+  return editableCacheRows.value.get(id)?.radius ?? fallback ?? DEFAULT_RADIUS_METERS;
 };
 
-const setRowRadius = (key: string, val: number) => {
-  const current = editableCacheRows.value.get(key) || { editTitle: '', radius: DEFAULT_RADIUS_METERS };
+const setRowRadius = (id: number, val: number) => {
+  const current = editableCacheRows.value.get(id) || { editTitle: '', radius: DEFAULT_RADIUS_METERS };
   current.radius = val;
-  editableCacheRows.value.set(key, current);
+  editableCacheRows.value.set(id, current);
+};
+
+const prefillManualFromRow = (row: LocationCacheItem) => {
+  manualForm.title = '';
+  manualForm.address = row.address || '';
+  manualForm.lat = Number(row.lat.toFixed(6));
+  manualForm.lng = Number(row.lng.toFixed(6));
+  manualForm.radius = row.radius ?? DEFAULT_RADIUS_METERS;
+  showManualAddForm.value = true;
+};
+
+const createManualLocation = async () => {
+  const title = manualForm.title.trim();
+  const lat = Number(manualForm.lat);
+  const lng = Number(manualForm.lng);
+  if (!title) {
+    notifyWarning('표시명 입력 필요', '장소 표시명을 입력해주세요.');
+    return;
+  }
+  if (!Number.isFinite(lat) || !Number.isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180) {
+    notifyWarning('좌표 확인 필요', '유효한 위도와 경도 숫자를 입력해주세요.');
+    return;
+  }
+
+  isAddingManualLocation.value = true;
+  try {
+    const res = await $fetch<{ success: boolean; message: string; item?: LocationCacheItem }>('/api/settings/location-cache', {
+      method: 'POST',
+      body: {
+        title,
+        address: manualForm.address.trim(),
+        lat,
+        lng,
+        radius: manualForm.radius
+      }
+    });
+    notifySuccess('저장된 위치 등록 완료', res.message);
+    manualForm.title = '';
+    manualForm.address = '';
+    manualForm.lat = '';
+    manualForm.lng = '';
+    manualForm.radius = DEFAULT_RADIUS_METERS;
+    showManualAddForm.value = false;
+    cacheCurrentPage.value = 1;
+    await refreshCacheStats();
+    await refreshCacheTable();
+  } catch (err) {
+    notifyError('위치 등록 실패', getErrorMessage(err));
+  } finally {
+    isAddingManualLocation.value = false;
+  }
 };
 
 const triggerFileInput = () => {
@@ -501,11 +662,6 @@ const handleFileUpload = async (event: Event) => {
     notifySuccess(`[${res.folderName}] 가져오기 완료`, res.message);
     await refreshCacheStats();
     await refreshCacheTable();
-
-    if (res.places && res.places.length > 0) {
-      const newKeys = res.places.map(p => p.coord_key);
-      selectedCacheKeys.value = Array.from(new Set([...selectedCacheKeys.value, ...newKeys]));
-    }
   } catch (err) {
     notifyError('파일 가져오기 실패', getErrorMessage(err));
   } finally {
@@ -547,11 +703,6 @@ const importPlacesFromUrl = async () => {
     importUrlInput.value = '';
     await refreshCacheStats();
     await refreshCacheTable();
-
-    if (res.places && res.places.length > 0) {
-      const newKeys = res.places.map(p => p.coord_key);
-      selectedCacheKeys.value = Array.from(new Set([...selectedCacheKeys.value, ...newKeys]));
-    }
   } catch (err) {
     notifyError('장소 가져오기 실패', getErrorMessage(err));
   } finally {
@@ -560,18 +711,19 @@ const importPlacesFromUrl = async () => {
 };
 
 const saveCacheTitle = async (row: LocationCacheItem) => {
-  const newTitle = getRowEditTitle(row.coord_key, row.title).trim();
+  const newTitle = getRowEditTitle(row.id, row.title).trim();
   if (!newTitle) {
     notifyWarning('표시명 입력 필요', '표시명을 입력해주세요.');
     return;
   }
-  const rawRadius = getRowRadius(row.coord_key, row.radius);
+  const rawRadius = getRowRadius(row.id, row.radius);
   const clampedRadius = Math.max(10, Math.min(1000, Math.round(Number(rawRadius) || DEFAULT_RADIUS_METERS)));
 
-  cacheSavingKey.value = row.coord_key;
+  cacheSavingId.value = row.id;
   try {
     const res = await $fetch<{
       success: boolean;
+      id: number;
       title: string;
       radius: number;
       source: string;
@@ -579,7 +731,7 @@ const saveCacheTitle = async (row: LocationCacheItem) => {
     }>('/api/settings/location-cache', {
       method: 'PUT',
       body: {
-        coord_key: row.coord_key,
+        id: row.id,
         title: newTitle,
         radius: clampedRadius
       }
@@ -587,25 +739,25 @@ const saveCacheTitle = async (row: LocationCacheItem) => {
     row.title = res.title || newTitle;
     row.radius = res.radius ?? clampedRadius;
     row.source = res.source || 'custom';
-    editableCacheRows.value.set(row.coord_key, {
+    editableCacheRows.value.set(row.id, {
       editTitle: row.title,
       radius: row.radius
     });
     notifySuccess(
       '저장된 위치 수정 완료',
-      `"${row.title}" (반경 ${row.radius}m) 항목이 커스텀으로 저장되었습니다.`
+      `#${row.id} "${row.title}" (반경 ${row.radius}m) 항목이 커스텀으로 저장되었습니다.`
     );
     await refreshCacheStats();
   } catch (err) {
     notifyError('저장 실패', getErrorMessage(err));
   } finally {
-    cacheSavingKey.value = null;
+    cacheSavingId.value = null;
   }
 };
 
 const deleteSelectedCacheRows = async () => {
-  if (selectedCacheKeys.value.length === 0) return;
-  const count = selectedCacheKeys.value.length;
+  if (selectedCacheIds.value.length === 0) return;
+  const count = selectedCacheIds.value.length;
   const ok = await confirmAction({
     title: '저장된 위치 일괄 삭제',
     message: `선택하신 ${count}개의 저장된 위치 항목을 정말 삭제하시겠습니까?`,
@@ -618,10 +770,10 @@ const deleteSelectedCacheRows = async () => {
   try {
     const res = await $fetch<{ success: boolean; deletedCount: number; message: string }>('/api/settings/location-cache', {
       method: 'DELETE',
-      body: { coord_keys: selectedCacheKeys.value }
+      body: { ids: selectedCacheIds.value }
     });
     notifySuccess('저장된 위치 삭제 완료', res.message);
-    selectedCacheKeys.value = [];
+    selectedCacheIds.value = [];
     await refreshCacheStats();
     await refreshCacheTable();
   } catch (err) {
@@ -632,10 +784,10 @@ const deleteSelectedCacheRows = async () => {
 };
 
 const deleteSingleCacheRow = async (row: LocationCacheItem) => {
-  const title = getRowEditTitle(row.coord_key, row.title);
+  const title = getRowEditTitle(row.id, row.title);
   const ok = await confirmAction({
     title: '저장된 위치 삭제',
-    message: `"${title}" 항목을 저장된 위치에서 삭제하시겠습니까?`,
+    message: `#${row.id} "${title}" 항목을 저장된 위치에서 삭제하시겠습니까?`,
     confirmLabel: '삭제',
     destructive: true
   });
@@ -644,10 +796,10 @@ const deleteSingleCacheRow = async (row: LocationCacheItem) => {
   try {
     const res = await $fetch<{ success: boolean; deletedCount: number; message: string }>('/api/settings/location-cache', {
       method: 'DELETE',
-      body: { coord_key: row.coord_key }
+      body: { id: row.id }
     });
     notifySuccess('저장된 위치 삭제 완료', res.message);
-    selectedCacheKeys.value = selectedCacheKeys.value.filter(k => k !== row.coord_key);
+    selectedCacheIds.value = selectedCacheIds.value.filter(id => id !== row.id);
     await refreshCacheStats();
     await refreshCacheTable();
   } catch (err) {
@@ -658,39 +810,39 @@ const deleteSingleCacheRow = async (row: LocationCacheItem) => {
 const isAllCacheSelected = computed(() => {
   const list = cacheTableData.value?.list || [];
   if (list.length === 0) return false;
-  return list.every(item => selectedCacheKeys.value.includes(item.coord_key));
+  return list.every(item => selectedCacheIds.value.includes(item.id));
 });
 
 const toggleAllCacheSelection = () => {
   const list = cacheTableData.value?.list || [];
   if (isAllCacheSelected.value) {
-    selectedCacheKeys.value = selectedCacheKeys.value.filter(
-      k => !list.some(item => item.coord_key === k)
+    selectedCacheIds.value = selectedCacheIds.value.filter(
+      id => !list.some(item => item.id === id)
     );
   } else {
-    const keysToAdd = list.map(item => item.coord_key);
-    selectedCacheKeys.value = Array.from(new Set([...selectedCacheKeys.value, ...keysToAdd]));
+    const idsToAdd = list.map(item => item.id);
+    selectedCacheIds.value = Array.from(new Set([...selectedCacheIds.value, ...idsToAdd]));
   }
 };
 
-const toggleSelectCacheRow = (key: string) => {
-  const idx = selectedCacheKeys.value.indexOf(key);
+const toggleSelectCacheRow = (id: number) => {
+  const idx = selectedCacheIds.value.indexOf(id);
   if (idx > -1) {
-    selectedCacheKeys.value.splice(idx, 1);
+    selectedCacheIds.value.splice(idx, 1);
   } else {
-    selectedCacheKeys.value.push(key);
+    selectedCacheIds.value.push(id);
   }
 };
 
 const exportSelectedCacheToOwnTracks = () => {
-  if (selectedCacheKeys.value.length === 0) {
+  if (selectedCacheIds.value.length === 0) {
     notifyWarning('선택 항목 없음', '내보낼 장소를 1개 이상 선택해주세요.');
     return;
   }
 
   const selectedItems: LocationCacheItem[] = [];
-  for (const key of selectedCacheKeys.value) {
-    const item = cachedItemMap.get(key) || cacheTableData.value?.list?.find(r => r.coord_key === key);
+  for (const id of selectedCacheIds.value) {
+    const item = cachedItemMap.get(id) || cacheTableData.value?.list?.find(r => r.id === id);
     if (item && item.lat && item.lng) {
       selectedItems.push(item);
     }
@@ -706,8 +858,8 @@ const exportSelectedCacheToOwnTracks = () => {
     const lng = Number(item.lng);
     const tsSource = item.updated_at || item.created_at;
     const tst = (tsSource ? Math.floor(new Date(tsSource).getTime() / 1000) : 0) || Math.floor(Date.now() / 1000);
-    const title = getRowEditTitle(item.coord_key, item.title).trim() || item.title || '지오펜스 장소';
-    const rad = getRowRadius(item.coord_key, item.radius) || DEFAULT_RADIUS_METERS;
+    const title = getRowEditTitle(item.id, item.title).trim() || item.title || '지오펜스 장소';
+    const rad = getRowRadius(item.id, item.radius) || DEFAULT_RADIUS_METERS;
 
     return {
       _type: 'waypoint',

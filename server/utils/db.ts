@@ -232,7 +232,8 @@ async function initializeSchema(db: WaylogDb) {
     );
 
     CREATE TABLE IF NOT EXISTS location_cache (
-      coord_key TEXT PRIMARY KEY,
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      coord_key TEXT NOT NULL,
       lat REAL NOT NULL,
       lng REAL NOT NULL,
       title TEXT NOT NULL,
@@ -244,6 +245,7 @@ async function initializeSchema(db: WaylogDb) {
     );
 
     CREATE INDEX IF NOT EXISTS idx_location_cache_coords ON location_cache(lat, lng);
+    CREATE INDEX IF NOT EXISTS idx_location_cache_coord_key ON location_cache(coord_key);
 
     CREATE TABLE IF NOT EXISTS user (
       id TEXT PRIMARY KEY NOT NULL,
@@ -459,6 +461,45 @@ async function initializeSchema(db: WaylogDb) {
 
   await runMigrationOnce('20261207_location_cache_radius_v1', async () => {
     await db.run('UPDATE location_cache SET radius = 30 WHERE radius IS NULL OR radius < 10');
+  });
+
+  // 기존 coord_key PK 구조를 순번(id INTEGER PRIMARY KEY AUTOINCREMENT) 구조로 1회 안전 마이그레이션
+  await runMigrationOnce('20261211_location_cache_seq_pk_v1', async () => {
+    const lcCols = await db.all<{ name: string; pk: number }>('PRAGMA table_info(location_cache)');
+    const hasSeqIdPk = lcCols.some(c => c.name === 'id' && Number(c.pk) === 1);
+    if (hasSeqIdPk) return;
+
+    await db.batch([
+      { sql: 'DROP TABLE IF EXISTS location_cache_new' },
+      {
+        sql: `
+          CREATE TABLE location_cache_new (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            coord_key TEXT NOT NULL,
+            lat REAL NOT NULL,
+            lng REAL NOT NULL,
+            title TEXT NOT NULL,
+            address TEXT NOT NULL,
+            source TEXT NOT NULL,
+            radius INTEGER NOT NULL DEFAULT 30,
+            created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+            updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+          )
+        `
+      },
+      {
+        sql: `
+          INSERT INTO location_cache_new (coord_key, lat, lng, title, address, source, radius, created_at, updated_at)
+          SELECT coord_key, lat, lng, title, address, source, COALESCE(radius, 30), created_at, updated_at
+          FROM location_cache
+          ORDER BY created_at ASC, coord_key ASC
+        `
+      },
+      { sql: 'DROP TABLE location_cache' },
+      { sql: 'ALTER TABLE location_cache_new RENAME TO location_cache' },
+      { sql: 'CREATE INDEX IF NOT EXISTS idx_location_cache_coords ON location_cache(lat, lng)' },
+      { sql: 'CREATE INDEX IF NOT EXISTS idx_location_cache_coord_key ON location_cache(coord_key)' }
+    ]);
   });
 
   const defaultChromePath = !db.isVercel && process.env.LOCALAPPDATA

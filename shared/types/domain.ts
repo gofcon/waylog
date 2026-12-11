@@ -206,6 +206,7 @@ export interface OrganizationDetails {
 }
 
 export interface LocationCacheItem {
+  id: number;
   coord_key: string;
   lat: number;
   lng: number;

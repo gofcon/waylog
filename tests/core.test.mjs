@@ -12,6 +12,8 @@ import { refineTimelineEvents } from '../server/utils/timelineRefiner.ts';
 import { buildZipBuffer } from '../server/utils/zipBuilder.ts';
 import {
   DEFAULT_LOCATION_RADIUS_METERS,
+  findRadiusDuplicate,
+  formatCoordKey,
   normalizeLocationRadius,
   selectBestSavedLocation
 } from '../server/utils/locationMatcher.ts';
@@ -262,6 +264,25 @@ test('locationMatcher matches saved locations by radius and prioritizes custom s
   // 5) OSM is skipped when Kakao key exists (upgradable), but matched when Kakao key is absent
   assert.equal(selectBestSavedLocation(savedPlaces, 37.51, 127.0, true), null);
   assert.equal(selectBestSavedLocation(savedPlaces, 37.51, 127.0, false)?.title, 'OSM 도로명');
+
+  // 6) Radius deduplication with seq id PK
+  assert.equal(formatCoordKey(37.5665432, 126.9780123), '37.56654,126.97801');
+  const seqRows = [
+    { id: 1, coord_key: '37.50000,127.00000', lat: 37.5, lng: 127.0, title: '1층 스타벅스', address: '서울시 강남구', source: 'custom', radius: 30 },
+    { id: 2, coord_key: '37.50005,127.00000', lat: 37.50005, lng: 127.0, title: '카카오 건물명', address: '서울시 강남구', source: 'kakao', radius: 30 }
+  ];
+
+  // Auto-geocode dedup targets kakao/osm row (#2) without overwriting custom (#1)
+  const autoDup = findRadiusDuplicate(seqRows, 37.50006, 127.0, { mode: 'autoGeocode', radiusMeters: 30 });
+  assert.equal(autoDup?.id, 2);
+
+  // Named place dedup: same title within radius is detected as duplicate
+  const sameNameDup = findRadiusDuplicate(seqRows, 37.50002, 127.0, { mode: 'namedPlace', title: '1층 스타벅스', radiusMeters: 30 });
+  assert.equal(sameNameDup?.id, 1);
+
+  // Named place dedup: different title in same building is allowed (null = not duplicate)
+  const diffFloorPlace = findRadiusDuplicate(seqRows, 37.5, 127.0, { mode: 'namedPlace', title: '3층 치과', radiusMeters: 30 });
+  assert.equal(diffFloorPlace, null);
 });
 
 test('expenseParser parses Korean Pay and card push notifications accurately', () => {

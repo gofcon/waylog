@@ -16,8 +16,14 @@ export default defineEventHandler(async (event) => {
     const params: any[] = [];
 
     if (search) {
-      whereClause += ' AND (title LIKE ? OR address LIKE ?)';
-      params.push(`%${search}%`, `%${search}%`);
+      const numericId = search.replace(/^#/, '');
+      if (/^\d+$/.test(numericId)) {
+        whereClause += ' AND (id = ? OR title LIKE ? OR address LIKE ?)';
+        params.push(Number(numericId), `%${search}%`, `%${search}%`);
+      } else {
+        whereClause += ' AND (title LIKE ? OR address LIKE ?)';
+        params.push(`%${search}%`, `%${search}%`);
+      }
     }
 
     if (source && source !== 'all') {
@@ -33,10 +39,10 @@ export default defineEventHandler(async (event) => {
 
     const list = await db.all<any>(
       `
-      SELECT coord_key, lat, lng, title, address, source, COALESCE(radius, ?) as radius, created_at, updated_at
+      SELECT id, coord_key, lat, lng, title, address, source, COALESCE(radius, ?) as radius, created_at, updated_at
       FROM location_cache
       WHERE ${whereClause}
-      ORDER BY updated_at DESC
+      ORDER BY updated_at DESC, id DESC
       LIMIT ? OFFSET ?
     `,
       [DEFAULT_LOCATION_RADIUS_METERS, ...params, limit, offset]

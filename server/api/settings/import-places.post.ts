@@ -1,6 +1,11 @@
 import { getDb } from '../../utils/db';
 import { clearMemoryCache } from '../../utils/geocoding';
-import { DEFAULT_LOCATION_RADIUS_METERS } from '../../utils/locationMatcher';
+import {
+  DEFAULT_LOCATION_RADIUS_METERS,
+  findRadiusDuplicate,
+  formatCoordKey,
+  type SavedLocationCandidate
+} from '../../utils/locationMatcher';
 import { validateExternalMapUrl } from '../../utils/security';
 
 interface ImportedPlace {
@@ -283,64 +288,82 @@ export default defineEventHandler(async (event) => {
     });
   }
 
-  // 3. DB(location_cache)에 중복 검사 및 고속 배치 저장 (Vercel/Turso 타임아웃 방지)
+  // 3. DB(location_cache)에 반경(radius) 기반 중복 검사 및 고속 배치 저장 (Vercel/Turso 타임아웃 방지)
   const db = await getDb();
 
-  // 동일 좌표키(소수점 4자리) 중복 제거
-  const uniquePlaceMap = new Map<string, ImportedPlace>();
+  // 임포트 대상 좌표의 바운딩 박스로 기존 저장 위치를 한 번에 조회
+  let minLat = Infinity;
+  let maxLat = -Infinity;
+  let minLng = Infinity;
+  let maxLng = -Infinity;
   for (const p of places) {
-    const coordKey = `${p.lat.toFixed(4)},${p.lng.toFixed(4)}`;
-    if (!uniquePlaceMap.has(coordKey)) {
-      uniquePlaceMap.set(coordKey, p);
-    }
+    if (p.lat < minLat) minLat = p.lat;
+    if (p.lat > maxLat) maxLat = p.lat;
+    if (p.lng < minLng) minLng = p.lng;
+    if (p.lng > maxLng) maxLng = p.lng;
   }
-  const uniqueEntries = Array.from(uniquePlaceMap.entries());
 
-  // 기존 등록 항목 청크 일괄 조회 (100건 단위)
-  const existingMap = new Map<string, { title: string; address: string }>();
-  const SELECT_CHUNK = 100;
-  for (let i = 0; i < uniqueEntries.length; i += SELECT_CHUNK) {
-    const keys = uniqueEntries.slice(i, i + SELECT_CHUNK).map(([k]) => k);
-    const placeholders = keys.map(() => '?').join(',');
-    const rows = await db.all<{ coord_key: string; title: string; address: string }>(
-      `SELECT coord_key, title, address FROM location_cache WHERE coord_key IN (${placeholders})`,
-      keys
-    );
-    for (const r of rows) {
-      existingMap.set(r.coord_key, { title: r.title, address: r.address || '' });
-    }
-  }
+  const pad = 0.012;
+  const existingPool: SavedLocationCandidate[] = Number.isFinite(minLat)
+    ? await db.all<SavedLocationCandidate>(
+        `
+        SELECT id, coord_key, lat, lng, title, address, source, COALESCE(radius, ?) as radius
+        FROM location_cache
+        WHERE lat BETWEEN ? AND ? AND lng BETWEEN ? AND ?
+      `,
+        [DEFAULT_LOCATION_RADIUS_METERS, minLat - pad, maxLat + pad, minLng - pad, maxLng + pad]
+      )
+    : [];
 
   const savedPlaces: any[] = [];
   let newCount = 0;
   let existingCount = 0;
   const writeStatements: { sql: string; args: any[] }[] = [];
 
-  for (const [coordKey, p] of uniqueEntries) {
-    const existing = existingMap.get(coordKey);
-    if (existing) {
+  for (const p of places) {
+    const coordKey = formatCoordKey(p.lat, p.lng, 5);
+    // 반경 내에 동일 명칭이 이미 존재하면 중복 스킵 (서로 다른 상호명은 인접/동일 건물이라도 각각 순번 id로 별도 저장!)
+    const dup = findRadiusDuplicate(existingPool, p.lat, p.lng, {
+      mode: 'namedPlace',
+      title: p.title,
+      radiusMeters: DEFAULT_LOCATION_RADIUS_METERS
+    });
+
+    if (dup) {
       existingCount++;
-      if (p.address && !existing.address) {
+      if (p.address && !dup.address && dup.id !== undefined) {
         writeStatements.push({
-          sql: `UPDATE location_cache SET address = ?, updated_at = CURRENT_TIMESTAMP WHERE coord_key = ? AND (address IS NULL OR address = '')`,
-          args: [p.address, coordKey]
+          sql: `UPDATE location_cache SET address = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ? AND (address IS NULL OR address = '')`,
+          args: [p.address, dup.id]
         });
+        dup.address = p.address;
       }
       savedPlaces.push({
-        coord_key: coordKey,
+        id: dup.id,
+        coord_key: dup.coord_key || coordKey,
         lat: p.lat,
         lng: p.lng,
-        title: existing.title,
-        address: existing.address || p.address,
+        title: dup.title,
+        address: dup.address || p.address,
         source: p.source,
         is_new: false
       });
     } else {
       newCount++;
       writeStatements.push({
-        sql: `INSERT OR IGNORE INTO location_cache (coord_key, lat, lng, title, address, source, radius, created_at, updated_at)
+        sql: `INSERT INTO location_cache (coord_key, lat, lng, title, address, source, radius, created_at, updated_at)
               VALUES (?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)`,
         args: [coordKey, p.lat, p.lng, p.title, p.address || '', p.source, DEFAULT_LOCATION_RADIUS_METERS]
+      });
+      // 같은 임포트 묶음 내부 중복 방지를 위해 풀에도 즉시 추가
+      existingPool.push({
+        coord_key: coordKey,
+        lat: p.lat,
+        lng: p.lng,
+        title: p.title,
+        address: p.address || '',
+        source: p.source,
+        radius: DEFAULT_LOCATION_RADIUS_METERS
       });
       savedPlaces.push({
         coord_key: coordKey,

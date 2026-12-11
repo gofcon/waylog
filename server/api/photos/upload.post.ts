@@ -88,7 +88,9 @@ export default defineEventHandler(async (event) => {
           SELECT COALESCE(lc.radius, 30)
           FROM location_cache lc
           WHERE e.lat IS NOT NULL AND e.lng IS NOT NULL
-            AND lc.coord_key = (printf('%.4f', e.lat) || ',' || printf('%.4f', e.lng))
+            AND ABS(lc.lat - e.lat) <= 0.0005
+            AND ABS(lc.lng - e.lng) <= 0.0005
+          ORDER BY ((lc.lat - e.lat) * (lc.lat - e.lat) + (lc.lng - e.lng) * (lc.lng - e.lng)) ASC
           LIMIT 1
         ) as radius
       FROM timeline_events e

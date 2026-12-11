@@ -1,6 +1,8 @@
 import { getDb } from './db';
 import {
   DEFAULT_LOCATION_RADIUS_METERS,
+  findRadiusDuplicate,
+  formatCoordKey,
   isUpgradableLocationSource,
   selectBestSavedLocation,
   type SavedLocationCandidate
@@ -33,8 +35,8 @@ export async function reverseGeocode(
   const effectiveKey = kakaoApiKey || (await getKakaoApiKey());
   const hasKakaoKey = Boolean(effectiveKey && effectiveKey.trim());
 
-  // 약 10m 단위(소수점 4자리)로 좌표 키 생성 (중복 외부 API 호출 방지)
-  const cacheKey = `${lat.toFixed(4)},${lng.toFixed(4)}`;
+  // 약 1m 단위(소수점 5자리)로 메모리 캐시 키 생성 (인접 상가 충돌 방지)
+  const cacheKey = formatCoordKey(lat, lng, 5);
 
   // 1단계: 메모리 캐시 확인 (프로세스 내 초고속 조회)
   if (memoryCache.has(cacheKey)) {
@@ -46,22 +48,21 @@ export async function reverseGeocode(
 
   const db = await getDb();
 
-  // 2단계: DB(location_cache)에 저장된 위치 정보 확인 (정확 일치 + 설정된 반경 radius 이내 매칭)
+  // 2단계: DB(location_cache)에 저장된 위치 정보 확인 (설정된 반경 radius 이내 매칭)
+  let nearbyCandidates: SavedLocationCandidate[] = [];
   try {
     const latDelta = 0.012; // 약 1.3km (최대 반경 1000m 여유 커버)
     const cosLat = Math.max(0.2, Math.cos((lat * Math.PI) / 180));
     const lngDelta = latDelta / cosLat;
 
-    const candidates = await db.all<SavedLocationCandidate>(
+    nearbyCandidates = await db.all<SavedLocationCandidate>(
       `
-      SELECT coord_key, lat, lng, title, address, source, COALESCE(radius, ?) as radius
+      SELECT id, coord_key, lat, lng, title, address, source, COALESCE(radius, ?) as radius
       FROM location_cache
-      WHERE coord_key = ?
-         OR (lat BETWEEN ? AND ? AND lng BETWEEN ? AND ?)
+      WHERE lat BETWEEN ? AND ? AND lng BETWEEN ? AND ?
     `,
       [
         DEFAULT_LOCATION_RADIUS_METERS,
-        cacheKey,
         lat - latDelta,
         lat + latDelta,
         lng - lngDelta,
@@ -69,7 +70,7 @@ export async function reverseGeocode(
       ]
     );
 
-    const bestMatch = selectBestSavedLocation(candidates, lat, lng, hasKakaoKey);
+    const bestMatch = selectBestSavedLocation(nearbyCandidates, lat, lng, hasKakaoKey);
     if (bestMatch) {
       const matchedResult = {
         title: bestMatch.title,
@@ -89,7 +90,7 @@ export async function reverseGeocode(
     try {
       const kakaoResult = await fetchKakaoAddress(lat, lng, effectiveKey.trim());
       if (kakaoResult && kakaoResult.title) {
-        await saveLocationToDb(db, cacheKey, lat, lng, kakaoResult.title, kakaoResult.address, 'kakao');
+        await saveLocationToDb(db, nearbyCandidates, cacheKey, lat, lng, kakaoResult.title, kakaoResult.address, 'kakao');
         memoryCache.set(cacheKey, { ...kakaoResult, source: 'kakao' });
         return { ...kakaoResult, source: 'kakao', fromCache: false };
       }
@@ -102,7 +103,7 @@ export async function reverseGeocode(
   try {
     const osmResult = await fetchOsmAddress(lat, lng);
     if (osmResult && osmResult.title) {
-      await saveLocationToDb(db, cacheKey, lat, lng, osmResult.title, osmResult.address, 'osm');
+      await saveLocationToDb(db, nearbyCandidates, cacheKey, lat, lng, osmResult.title, osmResult.address, 'osm');
       memoryCache.set(cacheKey, { ...osmResult, source: 'osm' });
       return { ...osmResult, source: 'osm', fromCache: false };
     }
@@ -110,13 +111,14 @@ export async function reverseGeocode(
     console.warn('OpenStreetMap 지오코딩 실패:', err.message);
   }
 
-  const fallback = { title: '방문 장소', address: `좌표 (${lat.toFixed(4)}, ${lng.toFixed(4)})`, source: 'fallback' };
+  const fallback = { title: '방문 장소', address: `좌표 (${lat.toFixed(5)}, ${lng.toFixed(5)})`, source: 'fallback' };
   memoryCache.set(cacheKey, fallback);
   return { ...fallback, fromCache: false };
 }
 
 async function saveLocationToDb(
   db: Awaited<ReturnType<typeof getDb>>,
+  nearbyCandidates: SavedLocationCandidate[],
   coordKey: string,
   lat: number,
   lng: number,
@@ -125,16 +127,34 @@ async function saveLocationToDb(
   source: string
 ) {
   try {
+    // 반경 내 기존 자동 수집(kakao/osm) 항목이 있으면 새로 쌓지 않고 해당 id를 갱신 (반경 기반 중복 방지)
+    const dup = findRadiusDuplicate(nearbyCandidates, lat, lng, {
+      mode: 'autoGeocode',
+      radiusMeters: DEFAULT_LOCATION_RADIUS_METERS
+    });
+
+    if (dup && dup.id !== undefined) {
+      await db.run(
+        `
+        UPDATE location_cache
+        SET coord_key = ?,
+            lat = ?,
+            lng = ?,
+            title = ?,
+            address = ?,
+            source = ?,
+            updated_at = CURRENT_TIMESTAMP
+        WHERE id = ?
+      `,
+        [coordKey, lat, lng, title, address, source, dup.id]
+      );
+      return;
+    }
+
     await db.run(
       `
       INSERT INTO location_cache (coord_key, lat, lng, title, address, source, radius, updated_at)
       VALUES (?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
-      ON CONFLICT(coord_key) DO UPDATE SET
-        title = excluded.title,
-        address = excluded.address,
-        source = excluded.source,
-        radius = COALESCE(location_cache.radius, excluded.radius),
-        updated_at = CURRENT_TIMESTAMP
     `,
       [coordKey, lat, lng, title, address, source, DEFAULT_LOCATION_RADIUS_METERS]
     );
