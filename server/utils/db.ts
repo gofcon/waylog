@@ -240,7 +240,7 @@ async function initializeSchema(db: WaylogDb) {
       address TEXT NOT NULL,
       source TEXT NOT NULL,
       radius INTEGER NOT NULL DEFAULT 30,
-      user_id TEXT DEFAULT NULL,
+      user_id TEXT NOT NULL DEFAULT 'system',
       created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
       updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
     );
@@ -254,6 +254,7 @@ async function initializeSchema(db: WaylogDb) {
       email TEXT NOT NULL UNIQUE,
       emailVerified INTEGER NOT NULL DEFAULT 0,
       image TEXT,
+      admin_yn TEXT NOT NULL DEFAULT 'N',
       createdAt DATETIME NOT NULL,
       updatedAt DATETIME NOT NULL
     );
@@ -405,6 +406,7 @@ async function initializeSchema(db: WaylogDb) {
     }
   };
 
+  await ensureColumn('user', 'admin_yn', "TEXT NOT NULL DEFAULT 'N'");
   await ensureColumn('session', 'activeOrganizationId', 'TEXT DEFAULT NULL');
   await ensureColumn('user_devices', 'organization_id', 'TEXT DEFAULT NULL');
   await ensureColumn('timeline_events', 'is_hidden', 'INTEGER DEFAULT 0');
@@ -414,7 +416,7 @@ async function initializeSchema(db: WaylogDb) {
   await ensureColumn('timeline_events', 'is_applied', 'INTEGER DEFAULT 0');
   await ensureColumn('journals', 'user_id', 'TEXT DEFAULT NULL');
   await ensureColumn('location_cache', 'radius', 'INTEGER DEFAULT 30');
-  await ensureColumn('location_cache', 'user_id', 'TEXT DEFAULT NULL');
+  await ensureColumn('location_cache', 'user_id', "TEXT NOT NULL DEFAULT 'system'");
   await ensureColumn('event_photos', 'storage_type', "TEXT DEFAULT 'local_upload'");
   await ensureColumn('event_photos', 'external_path', 'TEXT DEFAULT NULL');
 
@@ -485,7 +487,7 @@ async function initializeSchema(db: WaylogDb) {
             address TEXT NOT NULL,
             source TEXT NOT NULL,
             radius INTEGER NOT NULL DEFAULT 30,
-            user_id TEXT DEFAULT NULL,
+            user_id TEXT NOT NULL DEFAULT 'system',
             created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
             updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
           )
@@ -494,7 +496,7 @@ async function initializeSchema(db: WaylogDb) {
       {
         sql: `
           INSERT INTO location_cache_new (coord_key, lat, lng, title, address, source, radius, user_id, created_at, updated_at)
-          SELECT coord_key, lat, lng, title, address, source, COALESCE(radius, 30), user_id, created_at, updated_at
+          SELECT coord_key, lat, lng, title, address, source, COALESCE(radius, 30), COALESCE(NULLIF(TRIM(user_id), ''), 'system'), created_at, updated_at
           FROM location_cache
           ORDER BY created_at ASC, coord_key ASC
         `
@@ -505,6 +507,20 @@ async function initializeSchema(db: WaylogDb) {
       { sql: 'CREATE INDEX IF NOT EXISTS idx_location_cache_coord_key ON location_cache(coord_key)' },
       { sql: 'CREATE INDEX IF NOT EXISTS idx_location_cache_user ON location_cache(user_id)' }
     ]);
+  });
+
+  // location_cache.user_id의 NULL/빈값을 비-NULL 소유자 ID(지정된 admin_yn='Y' 관리자 또는 'system')로 백필
+  // (보안상 user.admin_yn 자동 승격은 수행하지 않으며, 모든 사용자는 기본값 'N'으로 시작 후 DB에서 직접 'Y' 부여)
+  await runMigrationOnce('20261211_user_admin_yn_and_location_owner_v1', async () => {
+    const primaryAdmin = await db.get<{ id: string }>(
+      "SELECT id FROM user WHERE UPPER(COALESCE(admin_yn, 'N')) = 'Y' ORDER BY createdAt ASC LIMIT 1"
+    );
+    const systemOwnerId = primaryAdmin?.id || 'system';
+
+    await db.run(
+      "UPDATE location_cache SET user_id = ? WHERE user_id IS NULL OR TRIM(user_id) = ''",
+      [systemOwnerId]
+    );
   });
 
   // 기존 저장된 위치 중 완전 중복(동일 스코프 + 동일 좌표 + 동일 표시명) 행 자동 정리 (우선순위 높은 출처 1건만 보존)

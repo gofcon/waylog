@@ -1,10 +1,26 @@
 <template>
   <div class="space-y-5">
     <div class="pb-3 border-b border-slate-200 dark:border-slate-800">
-      <h2 class="text-lg font-bold text-slate-800 dark:text-slate-100 flex items-center gap-2">
-        <UIcon name="i-lucide-navigation" class="text-teal-500" />
-        <span>저장된 위치 & 지오펜스</span>
-      </h2>
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <h2 class="text-lg font-bold text-slate-800 dark:text-slate-100 flex items-center gap-2">
+          <UIcon name="i-lucide-navigation" class="text-teal-500" />
+          <span>저장된 위치 & 지오펜스</span>
+        </h2>
+        <span
+          v-if="isAdmin"
+          class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-teal-50 dark:bg-teal-950/60 text-teal-700 dark:text-teal-300 border border-teal-200 dark:border-teal-800"
+          title="user.admin_yn = 'Y' 관리자 계정으로 시스템 공용 위치를 관리합니다"
+        >
+          관리자 · 시스템 공용 관리
+        </span>
+        <span
+          v-else-if="isAuthenticated"
+          class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-violet-50 dark:bg-violet-950/60 text-violet-700 dark:text-violet-300 border border-violet-200 dark:border-violet-800"
+          title="시스템 공용 위치와 반경이 겹칠 때 본인의 개인 커스텀 위치가 최우선으로 적용됩니다"
+        >
+          개인 커스텀 우선 적용
+        </span>
+      </div>
       <p class="text-xs text-slate-500 mt-0.5">
         GPS 위도·경도 기준으로 저장된 위치명과 반경(지오펜스)을 관리합니다. 시스템 공용 위치와 반경이 겹치면 <strong>내 커스텀</strong> 위치가 최우선으로 적용됩니다.
       </p>
@@ -29,16 +45,6 @@
             </div>
 
             <div class="flex items-center gap-2">
-              <select
-                v-if="canManageSystemScope"
-                v-model="writeScope"
-                aria-label="가져오기 저장 범위"
-                title="관리자 옵션: 가져온 장소를 개인 커스텀으로 저장할지 시스템 공용으로 저장할지 선택합니다"
-                class="h-7 bg-white dark:bg-slate-900 border border-teal-300 dark:border-teal-700 rounded-lg px-2 text-[11px] font-semibold text-teal-700 dark:text-teal-300 focus:outline-none focus:ring-1 focus:ring-teal-500 cursor-pointer"
-              >
-                <option value="personal">저장 대상: 내 커스텀</option>
-                <option value="system">저장 대상: 시스템 공용</option>
-              </select>
               <input
                 ref="fileInputRef"
                 type="file"
@@ -105,7 +111,7 @@
               />
             </div>
 
-            <div v-if="currentUserId" class="relative group/scopefilter">
+            <div v-if="isAuthenticated && !isAdmin" class="relative group/scopefilter">
               <select
                 v-model="cacheScopeFilter"
                 @change="cacheCurrentPage = 1"
@@ -151,26 +157,6 @@
           </div>
 
           <div class="flex flex-wrap items-center gap-2 shrink-0">
-            <div v-if="canManageSystemScope" class="relative group/adminscope">
-              <select
-                v-model="writeScope"
-                aria-label="관리자 저장 범위"
-                class="h-7 bg-teal-50 dark:bg-teal-950/60 border border-teal-300 dark:border-teal-700 rounded-lg px-2 text-[11px] font-semibold text-teal-700 dark:text-teal-300 focus:outline-none focus:ring-1 focus:ring-teal-500 cursor-pointer"
-              >
-                <option value="personal">편집: 내 커스텀</option>
-                <option value="system">편집: 시스템 공용</option>
-              </select>
-              <div
-                role="tooltip"
-                class="pointer-events-none absolute bottom-full right-0 mb-2 w-64 rounded-xl bg-slate-900 dark:bg-slate-800 text-white px-3 py-2 text-[11px] leading-relaxed shadow-lg border border-slate-700/80 opacity-0 invisible group-hover/adminscope:opacity-100 group-hover/adminscope:visible transition-all duration-150 z-30"
-              >
-                <p class="font-bold text-teal-300 mb-0.5">관리자 저장 범위 설정</p>
-                <p class="text-slate-200">
-                  <strong>내 커스텀</strong> 선택 시 시스템 원본을 유지하고 내 계정 우선 오버라이드로 저장됩니다. <strong>시스템 공용</strong> 선택 시 전체 사용자 기본 위치를 직접 추가·수정합니다.
-                </p>
-              </div>
-            </div>
-
             <UButton
               v-if="hasAnyGroupedRows"
               size="xs"
@@ -329,15 +315,6 @@
                 class="w-20 text-center bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-lg px-2 py-1 text-xs font-mono focus:outline-none focus:ring-1 focus:ring-teal-500"
               />
               <span class="text-[11px] text-slate-400">(10~1000m, 기본 30m)</span>
-              <select
-                v-if="canManageSystemScope"
-                v-model="writeScope"
-                aria-label="신규 등록 범위"
-                class="h-7 bg-white dark:bg-slate-900 border border-teal-300 dark:border-teal-700 rounded-lg px-2 text-[11px] font-semibold text-teal-700 dark:text-teal-300 focus:outline-none focus:ring-1 focus:ring-teal-500 cursor-pointer"
-              >
-                <option value="personal">내 커스텀 (나만 우선 적용)</option>
-                <option value="system">시스템 공용 (전체 사용자 적용)</option>
-              </select>
             </div>
 
             <div class="flex items-center gap-1.5">
@@ -351,7 +328,7 @@
                 :loading="isAddingManualLocation"
                 @click="createManualLocation"
               >
-                {{ canManageSystemScope && writeScope === 'system' ? '시스템 공용 등록' : '내 커스텀 등록' }}
+                {{ isAdmin ? '시스템 공용 등록' : '내 커스텀 등록' }}
               </UButton>
             </div>
           </div>
@@ -764,7 +741,6 @@ const { refresh: refreshCacheStats } = await useFetch<LocationCacheStats>('/api/
 const cacheSearchQuery = ref('');
 const cacheSourceFilter = ref('all');
 const cacheScopeFilter = ref<'all' | 'personal' | 'system'>('all');
-const writeScope = ref<'personal' | 'system'>('personal');
 const cacheCurrentPage = ref(1);
 const cachePageLimit = ref(25);
 const selectedCacheIds = ref<number[]>([]);
@@ -801,10 +777,13 @@ const { data: cacheTableData, pending: isCacheLoading, refresh: refreshCacheTabl
 );
 
 const isAdmin = computed(() => Boolean(cacheTableData.value?.isAdmin));
-const currentUserId = computed(() => cacheTableData.value?.currentUserId || null);
-const canManageSystemScope = computed(() => Boolean(isAdmin.value && currentUserId.value));
+const isAuthenticated = computed(() => Boolean(cacheTableData.value?.isAuthenticated));
 
-const isPersonalRow = (row: LocationCacheItem) => row.scope === 'personal' || Boolean(row.user_id);
+const isPersonalRow = (row: LocationCacheItem) => {
+  if (row.scope === 'personal') return true;
+  if (row.scope === 'system') return false;
+  return row.owner_admin_yn === 'N';
+};
 
 const getPersonalBadgeLabel = (row: LocationCacheItem) => {
   if (!row.source || row.source === 'custom') return '내 커스텀';
@@ -820,18 +799,15 @@ const getPersonalBadgeLabel = (row: LocationCacheItem) => {
 };
 
 const canDeleteRow = (row: LocationCacheItem) => {
-  return isPersonalRow(row) || isAdmin.value || !currentUserId.value;
+  return isPersonalRow(row) || isAdmin.value;
 };
 
 const getSaveButtonTooltip = (row: LocationCacheItem) => {
   if (isPersonalRow(row)) return '내 개인 커스텀 위치 변경사항 저장';
-  if (canManageSystemScope.value && writeScope.value === 'system') {
+  if (isAdmin.value) {
     return '관리자 권한으로 시스템 공용 원본을 직접 수정';
   }
-  if (currentUserId.value) {
-    return '시스템 원본은 유지하고 내 개인 커스텀으로 최우선 저장';
-  }
-  return '변경된 표시명과 반경을 저장된 위치(커스텀)로 영구 저장';
+  return '시스템 원본은 유지하고 내 개인 커스텀으로 최우선 저장';
 };
 
 const cachedItemMap = new Map<number, LocationCacheItem>();
@@ -948,8 +924,7 @@ const createManualLocation = async () => {
         address: manualForm.address.trim(),
         lat,
         lng,
-        radius: manualForm.radius,
-        scope: canManageSystemScope.value ? writeScope.value : 'personal'
+        radius: manualForm.radius
       }
     });
     notifySuccess('저장된 위치 등록 완료', res.message);
@@ -991,8 +966,7 @@ const handleFileUpload = async (event: Event) => {
       method: 'POST',
       body: {
         fileContent: text,
-        fileName: file.name,
-        scope: canManageSystemScope.value ? writeScope.value : 'personal'
+        fileName: file.name
       }
     });
 
@@ -1034,8 +1008,7 @@ const importPlacesFromUrl = async () => {
     }>('/api/settings/import-places', {
       method: 'POST',
       body: {
-        url,
-        scope: canManageSystemScope.value ? writeScope.value : 'personal'
+        url
       }
     });
 
@@ -1061,10 +1034,6 @@ const saveCacheTitle = async (row: LocationCacheItem) => {
 
   cacheSavingId.value = row.id;
   try {
-    const scopePayload = !isPersonalRow(row) && canManageSystemScope.value
-      ? writeScope.value
-      : undefined;
-
     const res = await $fetch<{
       success: boolean;
       overridden?: boolean;
@@ -1079,8 +1048,7 @@ const saveCacheTitle = async (row: LocationCacheItem) => {
       body: {
         id: row.id,
         title: newTitle,
-        radius: clampedRadius,
-        ...(scopePayload ? { scope: scopePayload } : {})
+        radius: clampedRadius
       }
     });
 

@@ -52,49 +52,63 @@ export async function isOrgAdminOrOwner(userId: string, organizationId?: string 
   return row?.role === 'owner' || row?.role === 'admin';
 }
 
+export const SYSTEM_FALLBACK_USER_ID = 'system';
+
 /**
- * 저장된 위치(시스템 공용 vs 개인 커스텀) 권한 판별
- * - 비로그인(단일 로컬 모드): isAdmin = true, userId = null
- * - 활성 조직이 있으면 해당 조직의 owner/admin 여부
- * - 조직 미소속 상태면 어느 조직의 owner/admin이거나 최초 가입자(단독 사용자)인 경우 isAdmin = true
+ * location_cache(lc) LEFT JOIN user(u) 조인 시 시스템 공용(admin 소유) 행 판별 SQL 조건
+ */
+export const SYSTEM_LOCATION_SQL_EXPR =
+  "(UPPER(COALESCE(u.admin_yn, 'N')) = 'Y' OR lc.user_id = 'system' OR lc.user_id IS NULL OR TRIM(lc.user_id) = '')";
+
+/**
+ * 대표 관리자 user.id 조회 (location_cache.user_id에 NULL을 두지 않기 위해 사용)
+ * - user.admin_yn = 'Y' 인 최초 관리자 반환, 등록된 사용자가 아직 없을 때만 'system' 폴백
+ */
+export async function getPrimaryAdminUserId(dbArg?: Awaited<ReturnType<typeof getDb>>): Promise<string> {
+  const db = dbArg || (await getDb());
+  const row = await db.get<{ id: string }>(
+    "SELECT id FROM user WHERE UPPER(COALESCE(admin_yn, 'N')) = 'Y' ORDER BY createdAt ASC LIMIT 1"
+  );
+  return row?.id || SYSTEM_FALLBACK_USER_ID;
+}
+
+/**
+ * 저장된 위치(시스템 공용 vs 개인 커스텀) 권한 판별 (user.admin_yn 기준)
+ * - 로그인 사용자: user.admin_yn === 'Y' → 관리자(시스템 공용 관리), 'N' → 일반 사용자(개인 커스텀 우선 적용)
+ * - 비로그인(단일 로컬 모드): 대표 관리자 ID로 동작 (isAdmin = true, isAuthenticated = false)
  */
 export async function resolveLocationActor(event: H3Event): Promise<{
-  userId: string | null;
+  userId: string;
   activeOrgId: string | null;
   isAdmin: boolean;
+  adminYn: 'Y' | 'N';
+  isAuthenticated: boolean;
 }> {
   const session = await getOptionalSession(event);
-  const userId: string | null = session?.user?.id || null;
+  const sessionUserId: string | null = session?.user?.id || null;
   const activeOrgId: string | null = session?.session?.activeOrganizationId || null;
-
-  if (!userId) {
-    return { userId: null, activeOrgId: null, isAdmin: true };
-  }
-
-  if (activeOrgId) {
-    const admin = await isOrgAdminOrOwner(userId, activeOrgId);
-    return { userId, activeOrgId, isAdmin: admin };
-  }
-
   const db = await getDb();
-  const anyAdminRole = await db.get<{ id: string }>(
-    "SELECT id FROM member WHERE userId = ? AND role IN ('owner', 'admin') LIMIT 1",
-    [userId]
-  );
-  if (anyAdminRole) {
-    return { userId, activeOrgId: null, isAdmin: true };
+
+  if (!sessionUserId) {
+    const primaryAdminId = await getPrimaryAdminUserId(db);
+    return {
+      userId: primaryAdminId,
+      activeOrgId: null,
+      isAdmin: true,
+      adminYn: 'Y',
+      isAuthenticated: false
+    };
   }
 
-  const anyMember = await db.get<{ id: string }>('SELECT id FROM member WHERE userId = ? LIMIT 1', [userId]);
-  if (anyMember) {
-    return { userId, activeOrgId: null, isAdmin: false };
-  }
+  const userRow = await db.get<{ admin_yn?: string }>('SELECT admin_yn FROM user WHERE id = ?', [sessionUserId]);
+  const adminYn: 'Y' | 'N' = (userRow?.admin_yn || 'N').toUpperCase() === 'Y' ? 'Y' : 'N';
 
-  const firstUser = await db.get<{ id: string }>('SELECT id FROM user ORDER BY createdAt ASC LIMIT 1');
   return {
-    userId,
-    activeOrgId: null,
-    isAdmin: !firstUser || firstUser.id === userId
+    userId: sessionUserId,
+    activeOrgId,
+    isAdmin: adminYn === 'Y',
+    adminYn,
+    isAuthenticated: true
   };
 }
 

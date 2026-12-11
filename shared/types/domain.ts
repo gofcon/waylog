@@ -103,6 +103,7 @@ export interface FamilyMember {
   email?: string;
   image?: string | null;
   role?: string;
+  admin_yn?: 'Y' | 'N';
   color?: string | null;
   device_name?: string | null;
   device_count?: number;
@@ -214,7 +215,8 @@ export interface LocationCacheItem {
   address: string;
   source: string;
   radius?: number;
-  user_id?: string | null;
+  user_id?: string;
+  owner_admin_yn?: 'Y' | 'N';
   scope?: 'personal' | 'system';
   created_at?: string;
   updated_at?: string;
@@ -242,6 +244,8 @@ export interface LocationCachePageResponse {
   totalPages: number;
   currentUserId?: string | null;
   isAdmin?: boolean;
+  adminYn?: 'Y' | 'N';
+  isAuthenticated?: boolean;
 }
 
 export interface SettingsFormState {

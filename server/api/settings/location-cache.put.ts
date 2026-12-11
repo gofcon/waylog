@@ -4,6 +4,7 @@ import {
   calculateDistanceMeters,
   DEFAULT_LOCATION_RADIUS_METERS,
   formatCoordKey,
+  isSystemLocationCandidate,
   normalizeLocationRadius
 } from '../../utils/locationMatcher';
 import { resolveLocationActor } from '../../utils/security';
@@ -45,14 +46,32 @@ export default defineEventHandler(async (event) => {
     });
   }
 
-  const requestedScope = body.scope === 'system' ? 'system' : body.scope === 'personal' ? 'personal' : null;
   const actor = await resolveLocationActor(event);
-
   const db = await getDb();
+
   try {
     const targetRow = hasValidId
-      ? await db.get<any>('SELECT id, coord_key, lat, lng, title, address, radius, source, user_id FROM location_cache WHERE id = ?', [rawId])
-      : await db.get<any>('SELECT id, coord_key, lat, lng, title, address, radius, source, user_id FROM location_cache WHERE coord_key = ? ORDER BY id ASC LIMIT 1', [coordKey]);
+      ? await db.get<any>(
+          `
+          SELECT lc.id, lc.coord_key, lc.lat, lc.lng, lc.title, lc.address, lc.radius, lc.source, lc.user_id,
+                 UPPER(COALESCE(u.admin_yn, 'N')) as owner_admin_yn
+          FROM location_cache lc
+          LEFT JOIN user u ON lc.user_id = u.id
+          WHERE lc.id = ?
+        `,
+          [rawId]
+        )
+      : await db.get<any>(
+          `
+          SELECT lc.id, lc.coord_key, lc.lat, lc.lng, lc.title, lc.address, lc.radius, lc.source, lc.user_id,
+                 UPPER(COALESCE(u.admin_yn, 'N')) as owner_admin_yn
+          FROM location_cache lc
+          LEFT JOIN user u ON lc.user_id = u.id
+          WHERE lc.coord_key = ?
+          ORDER BY lc.id ASC LIMIT 1
+        `,
+          [coordKey]
+        );
 
     if (!targetRow) {
       throw createError({
@@ -61,8 +80,10 @@ export default defineEventHandler(async (event) => {
       });
     }
 
-    // 다른 사용자의 개인 커스텀 위치 수정 차단
-    if (targetRow.user_id && targetRow.user_id !== actor.userId) {
+    const isTargetSystem = isSystemLocationCandidate(targetRow);
+
+    // 타인(다른 일반 사용자)의 개인 커스텀 위치 수정 차단
+    if (!isTargetSystem && targetRow.user_id !== actor.userId) {
       throw createError({
         statusCode: 403,
         statusMessage: '다른 사용자의 개인 커스텀 위치는 수정할 수 없습니다.'
@@ -77,21 +98,9 @@ export default defineEventHandler(async (event) => {
     const finalAddress = newAddress !== null ? newAddress : (targetRow.address || '');
     const finalRadius = normalizedRadius ?? Number(targetRow.radius || DEFAULT_LOCATION_RADIUS_METERS);
 
-    const isTargetSystem = !targetRow.user_id;
-
-    if (isTargetSystem && requestedScope === 'system' && !actor.isAdmin) {
-      throw createError({
-        statusCode: 403,
-        statusMessage: '시스템 공용 위치는 관리자만 직접 수정할 수 있습니다.'
-      });
-    }
-
-    // 로그인 사용자가 시스템 공용 행을 개인 범위로 수정하는 경우:
-    // 시스템 원본을 보존하고 본인만의 개인 커스텀 오버라이드 행을 생성(또는 기존 개인 오버라이드 갱신)
-    const shouldCreatePersonalOverride =
-      isTargetSystem && Boolean(actor.userId) && !(requestedScope === 'system' && actor.isAdmin);
-
-    if (shouldCreatePersonalOverride && actor.userId) {
+    // 일반 사용자(admin_yn = 'N')가 시스템 공용(관리자 소유) 행을 수정할 때:
+    // 관리자 원본 행을 그대로 보존하고 본인 user_id로 개인 커스텀 오버라이드 행을 생성/갱신
+    if (isTargetSystem && !actor.isAdmin) {
       const existingPersonalCandidates = await db.all<any>(
         `
         SELECT id, coord_key, lat, lng, title, address, COALESCE(radius, ?) as radius
@@ -152,7 +161,7 @@ export default defineEventHandler(async (event) => {
       return {
         success: true,
         overridden: true,
-        message: '내 개인 커스텀 위치로 우선 저장되었습니다. (시스템 원본 유지)',
+        message: '내 개인 커스텀 위치로 최우선 저장되었습니다. (시스템 원본 유지)',
         id: saved?.id ?? resultId,
         coord_key: saved?.coord_key ?? finalCoordKey,
         lat: saved?.lat ?? finalLat,
@@ -162,11 +171,14 @@ export default defineEventHandler(async (event) => {
         radius: saved?.radius ?? finalRadius,
         source: saved?.source ?? 'custom',
         user_id: saved?.user_id ?? actor.userId,
+        owner_admin_yn: 'N' as const,
         scope: 'personal' as const
       };
     }
 
-    // 본인 개인 커스텀 행 직접 수정 또는 관리자의 시스템 공용 행 직접 수정
+    // 관리자(admin_yn = 'Y')의 시스템 공용 행 직접 수정 또는 일반 사용자의 본인 개인 행 직접 수정
+    // (기존 user_id가 'system' 등 폴백 값이었다면 실제 관리자 ID로 정규화)
+    const nextOwnerId = actor.isAdmin ? actor.userId : targetRow.user_id;
     await db.run(
       `
       UPDATE location_cache
@@ -177,10 +189,11 @@ export default defineEventHandler(async (event) => {
           address = ?,
           radius = COALESCE(?, radius, ?),
           source = 'custom',
+          user_id = ?,
           updated_at = CURRENT_TIMESTAMP
       WHERE id = ?
     `,
-      [finalCoordKey, finalLat, finalLng, newTitle, finalAddress, normalizedRadius, DEFAULT_LOCATION_RADIUS_METERS, targetRow.id]
+      [finalCoordKey, finalLat, finalLng, newTitle, finalAddress, normalizedRadius, DEFAULT_LOCATION_RADIUS_METERS, nextOwnerId, targetRow.id]
     );
 
     clearMemoryCache();
@@ -194,7 +207,7 @@ export default defineEventHandler(async (event) => {
       [DEFAULT_LOCATION_RADIUS_METERS, targetRow.id]
     );
 
-    const updatedScope = updated?.user_id ? 'personal' : 'system';
+    const updatedScope = actor.isAdmin ? 'system' : 'personal';
     return {
       success: true,
       overridden: false,
@@ -209,7 +222,8 @@ export default defineEventHandler(async (event) => {
       address: updated?.address ?? finalAddress,
       radius: updated?.radius ?? finalRadius,
       source: updated?.source ?? 'custom',
-      user_id: updated?.user_id ?? null,
+      user_id: updated?.user_id ?? nextOwnerId,
+      owner_admin_yn: actor.adminYn,
       scope: updatedScope
     };
   } catch (err: any) {

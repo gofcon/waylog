@@ -6,7 +6,7 @@ import {
   formatCoordKey,
   type SavedLocationCandidate
 } from '../../utils/locationMatcher';
-import { resolveLocationActor, validateExternalMapUrl } from '../../utils/security';
+import { getPrimaryAdminUserId, resolveLocationActor, SYSTEM_LOCATION_SQL_EXPR, validateExternalMapUrl } from '../../utils/security';
 
 interface ImportedPlace {
   title: string;
@@ -21,17 +21,11 @@ export default defineEventHandler(async (event) => {
   const rawUrl = (body.url || '').trim();
   const fileContent = body.fileContent;
   const fileName = body.fileName || '';
-  const requestedScope = body.scope === 'system' ? 'system' : 'personal';
 
   const actor = await resolveLocationActor(event);
-  if (requestedScope === 'system' && !actor.isAdmin) {
-    throw createError({
-      statusCode: 403,
-      statusMessage: '시스템 공용 위치 가져오기는 관리자만 실행할 수 있습니다.'
-    });
-  }
-  const targetUserId = requestedScope === 'system' ? null : (actor.userId || null);
-  const scopeLabel = targetUserId ? '내 커스텀' : '시스템 공용';
+  // 네이버·구글 등 외부 지도 서비스에서 가져오는 공식 장소명은 모두 관리자(시스템 공용) 연동 데이터로 저장
+  // (사용자가 UI에서 직접 수정·추가한 커스텀 항목만 개별 user_id로 분리 저장)
+  const scopeLabel = '시스템 공용';
 
   const places: ImportedPlace[] = [];
   let folderName = '';
@@ -301,6 +295,7 @@ export default defineEventHandler(async (event) => {
 
   // 3. DB(location_cache)에 반경(radius) 기반 중복 검사 및 고속 배치 저장 (Vercel/Turso 타임아웃 방지)
   const db = await getDb();
+  const targetUserId = actor.isAdmin ? actor.userId : await getPrimaryAdminUserId(db);
 
   // 임포트 대상 좌표의 바운딩 박스로 기존 저장 위치를 한 번에 조회
   let minLat = Infinity;
@@ -315,7 +310,6 @@ export default defineEventHandler(async (event) => {
   }
 
   const pad = 0.012;
-  const scopeSql = targetUserId ? 'AND user_id = ?' : 'AND user_id IS NULL';
   const poolArgs: any[] = [
     DEFAULT_LOCATION_RADIUS_METERS,
     minLat - pad,
@@ -323,17 +317,17 @@ export default defineEventHandler(async (event) => {
     minLng - pad,
     maxLng + pad
   ];
-  if (targetUserId) {
-    poolArgs.push(targetUserId);
-  }
 
   const existingPool: SavedLocationCandidate[] = Number.isFinite(minLat)
     ? await db.all<SavedLocationCandidate>(
         `
-        SELECT id, coord_key, lat, lng, title, address, source, COALESCE(radius, ?) as radius, user_id
-        FROM location_cache
-        WHERE lat BETWEEN ? AND ? AND lng BETWEEN ? AND ?
-          ${scopeSql}
+        SELECT lc.id, lc.coord_key, lc.lat, lc.lng, lc.title, lc.address, lc.source,
+               COALESCE(lc.radius, ?) as radius, lc.user_id,
+               UPPER(COALESCE(u.admin_yn, 'N')) as owner_admin_yn
+        FROM location_cache lc
+        LEFT JOIN user u ON lc.user_id = u.id
+        WHERE lc.lat BETWEEN ? AND ? AND lc.lng BETWEEN ? AND ?
+          AND ${SYSTEM_LOCATION_SQL_EXPR}
       `,
         poolArgs
       )

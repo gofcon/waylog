@@ -1,32 +1,34 @@
 import { getDb } from '../../utils/db';
 import { DEFAULT_LOCATION_RADIUS_METERS } from '../../utils/locationMatcher';
-import { resolveLocationActor } from '../../utils/security';
+import { resolveLocationActor, SYSTEM_LOCATION_SQL_EXPR } from '../../utils/security';
 
 export default defineEventHandler(async (event) => {
   const actor = await resolveLocationActor(event);
   const db = await getDb();
 
-  const scopeSql = actor.userId ? '(user_id IS NULL OR user_id = ?)' : 'user_id IS NULL';
-  const scopeParams = actor.userId ? [actor.userId] : [];
+  const scopeSql = actor.isAdmin
+    ? SYSTEM_LOCATION_SQL_EXPR
+    : `(${SYSTEM_LOCATION_SQL_EXPR} OR lc.user_id = ?)`;
+  const scopeParams = actor.isAdmin ? [] : [actor.userId];
 
   try {
     const totalRow = await db.get<{ count: number }>(
-      `SELECT COUNT(*) as count FROM location_cache WHERE ${scopeSql}`,
+      `SELECT COUNT(*) as count FROM location_cache lc LEFT JOIN user u ON lc.user_id = u.id WHERE ${scopeSql}`,
       scopeParams
     );
     const kakaoRow = await db.get<{ count: number }>(
-      `SELECT COUNT(*) as count FROM location_cache WHERE ${scopeSql} AND source = 'kakao'`,
+      `SELECT COUNT(*) as count FROM location_cache lc LEFT JOIN user u ON lc.user_id = u.id WHERE ${scopeSql} AND lc.source = 'kakao'`,
       scopeParams
     );
     const osmRow = await db.get<{ count: number }>(
-      `SELECT COUNT(*) as count FROM location_cache WHERE ${scopeSql} AND source = 'osm'`,
+      `SELECT COUNT(*) as count FROM location_cache lc LEFT JOIN user u ON lc.user_id = u.id WHERE ${scopeSql} AND lc.source = 'osm'`,
       scopeParams
     );
     const customRow = await db.get<{ count: number }>(
-      `SELECT COUNT(*) as count FROM location_cache WHERE ${scopeSql} AND source = 'custom'`,
+      `SELECT COUNT(*) as count FROM location_cache lc LEFT JOIN user u ON lc.user_id = u.id WHERE ${scopeSql} AND lc.source = 'custom'`,
       scopeParams
     );
-    const personalRow = actor.userId
+    const personalRow = !actor.isAdmin
       ? await db.get<{ count: number }>(
           'SELECT COUNT(*) as count FROM location_cache WHERE user_id = ?',
           [actor.userId]
@@ -35,10 +37,14 @@ export default defineEventHandler(async (event) => {
 
     const recentPlaces = await db.all<any>(
       `
-      SELECT id, coord_key, title, address, source, COALESCE(radius, ?) as radius, user_id, updated_at
-      FROM location_cache
+      SELECT lc.id, lc.coord_key, lc.title, lc.address, lc.source,
+             COALESCE(lc.radius, ?) as radius, lc.user_id,
+             UPPER(COALESCE(u.admin_yn, 'N')) as owner_admin_yn,
+             lc.updated_at
+      FROM location_cache lc
+      LEFT JOIN user u ON lc.user_id = u.id
       WHERE ${scopeSql}
-      ORDER BY updated_at DESC, id DESC
+      ORDER BY lc.updated_at DESC, lc.id DESC
       LIMIT 10
     `,
       [DEFAULT_LOCATION_RADIUS_METERS, ...scopeParams]

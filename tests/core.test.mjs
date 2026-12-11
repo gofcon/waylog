@@ -318,7 +318,7 @@ test('locationMatcher matches saved locations by radius and prioritizes custom s
   assert.deepEqual(cluster.children.map(c => c.id).sort((a, b) => a - b), [10, 12]);
 });
 
-test('locationMatcher prioritizes per-user personal overrides over system locations and isolates users', () => {
+test('locationMatcher prioritizes per-user personal overrides over admin system locations and isolates users', () => {
   const candidates = [
     {
       id: 1,
@@ -329,7 +329,8 @@ test('locationMatcher prioritizes per-user personal overrides over system locati
       address: '서울시 강남구 테헤란로 1',
       source: 'custom',
       radius: 30,
-      user_id: null,
+      user_id: 'admin-1',
+      owner_admin_yn: 'Y',
       updated_at: '2026-12-11 09:00:00'
     },
     {
@@ -342,6 +343,7 @@ test('locationMatcher prioritizes per-user personal overrides over system locati
       source: 'custom',
       radius: 30,
       user_id: 'user-a',
+      owner_admin_yn: 'N',
       updated_at: '2026-12-11 09:05:00'
     },
     {
@@ -354,31 +356,32 @@ test('locationMatcher prioritizes per-user personal overrides over system locati
       source: 'custom',
       radius: 30,
       user_id: 'user-b',
+      owner_admin_yn: 'N',
       updated_at: '2026-12-11 09:10:00'
     }
   ];
 
-  // User A gets their own personal override even though system custom is slightly closer
+  // User A (admin_yn='N') gets their own personal override even though Admin's system custom is slightly closer
   const matchA = selectBestSavedLocation(candidates, 37.5, 127.0, true, 'user-a');
   assert.equal(matchA?.id, 2);
   assert.equal(matchA?.title, '민수의 회사');
 
-  // User B gets their own personal override and never sees User A's
+  // User B (admin_yn='N') gets their own personal override and never sees User A's
   const matchB = selectBestSavedLocation(candidates, 37.5, 127.0, true, 'user-b');
   assert.equal(matchB?.id, 3);
   assert.equal(matchB?.title, '영희의 작업실');
 
-  // User C (no personal override) falls back to system location and never sees User A or User B
+  // User C (no personal override) falls back to Admin's system location (non-null user_id='admin-1', owner_admin_yn='Y')
   const matchC = selectBestSavedLocation(candidates, 37.5, 127.0, true, 'user-c');
   assert.equal(matchC?.id, 1);
   assert.equal(matchC?.title, '시스템 공용 본사');
 
-  // Unauthenticated / system lookup only sees system rows
-  const matchSys = selectBestSavedLocation(candidates, 37.5, 127.0, true, null);
-  assert.equal(matchSys?.id, 1);
+  // Admin ('admin-1') sees system location and never leaks User A or User B's personal rows
+  const matchAdmin = selectBestSavedLocation(candidates, 37.5, 127.0, true, 'admin-1');
+  assert.equal(matchAdmin?.id, 1);
 
-  // Tree grouping for User A promotes User A's personal override (#2) above system custom (#1)
-  const visibleToA = candidates.filter(c => c.user_id === null || c.user_id === 'user-a');
+  // Tree grouping for User A promotes User A's personal override (#2) above Admin's system custom (#1)
+  const visibleToA = candidates.filter(c => c.owner_admin_yn === 'Y' || c.user_id === 'user-a');
   const groupsForA = groupLocationsByRadius(visibleToA, 'user-a');
   assert.equal(groupsForA.length, 1);
   assert.equal(groupsForA[0].parent.id, 2);

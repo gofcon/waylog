@@ -67,15 +67,11 @@ if (process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET) {
   };
 }
 
-let authInstance: ReturnType<typeof betterAuth> | null = null;
-
-export function getAuth() {
-  if (authInstance) return authInstance;
-
+function createAuthInstance() {
   const client = getRawLibsqlClient();
-  const dialect = new LibsqlDialect({ client });
+  const dialect = new LibsqlDialect({ client: client as any });
 
-  authInstance = betterAuth({
+  return betterAuth({
     database: {
       dialect,
       type: 'sqlite'
@@ -87,13 +83,31 @@ export function getAuth() {
       enabled: true
     },
     socialProviders: Object.keys(socialProviders).length > 0 ? socialProviders : undefined,
+    user: {
+      additionalFields: {
+        admin_yn: {
+          type: 'string',
+          required: false,
+          defaultValue: 'N',
+          input: false
+        }
+      }
+    },
     plugins: [
       organization({
         organizationLimit: 3
       })
     ]
   });
+}
 
+type AuthInstance = ReturnType<typeof createAuthInstance>;
+let authInstance: AuthInstance | null = null;
+
+export function getAuth(): AuthInstance {
+  if (!authInstance) {
+    authInstance = createAuthInstance();
+  }
   return authInstance;
 }
 

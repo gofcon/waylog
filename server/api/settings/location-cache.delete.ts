@@ -34,21 +34,13 @@ export default defineEventHandler(async (event) => {
   try {
     let deletedCount = 0;
 
-    // 권한 범위 조건:
-    // - 로그인 일반 사용자: 본인 개인 커스텀(user_id = actor.userId)만 삭제 가능
-    // - 로그인 관리자: 시스템 공용(user_id IS NULL) + 본인 개인 커스텀 삭제 가능 (타인 개인 커스텀 보호)
-    // - 미인증 로컬 단독 모드: 시스템 공용(user_id IS NULL) 삭제 가능
-    let scopeSql = 'user_id IS NULL';
-    const scopeParams: any[] = [];
-    if (actor.userId) {
-      if (actor.isAdmin) {
-        scopeSql = '(user_id IS NULL OR user_id = ?)';
-        scopeParams.push(actor.userId);
-      } else {
-        scopeSql = 'user_id = ?';
-        scopeParams.push(actor.userId);
-      }
-    }
+    // 권한 범위 조건 (user.admin_yn 기준):
+    // - 관리자(admin_yn = 'Y'): 시스템 공용(관리자 소유 또는 'system') 행 삭제 가능 (일반 사용자 개인 커스텀 보호)
+    // - 일반 사용자(admin_yn = 'N'): 본인(user_id = actor.userId)이 등록한 개인 커스텀 행만 삭제 가능
+    const scopeSql = actor.isAdmin
+      ? "(user_id IN (SELECT id FROM user WHERE UPPER(COALESCE(admin_yn, 'N')) = 'Y') OR user_id = 'system' OR user_id IS NULL OR TRIM(user_id) = '')"
+      : 'user_id = ?';
+    const scopeParams: any[] = actor.isAdmin ? [] : [actor.userId];
 
     if (ids.length > 0) {
       const placeholders = ids.map(() => '?').join(',');
@@ -66,7 +58,7 @@ export default defineEventHandler(async (event) => {
       deletedCount = res.changes;
     }
 
-    if (deletedCount === 0 && actor.userId && !actor.isAdmin) {
+    if (deletedCount === 0 && !actor.isAdmin) {
       throw createError({
         statusCode: 403,
         statusMessage: '시스템 공용 위치는 관리자만 삭제할 수 있습니다. 본인이 등록한 개인 커스텀 위치만 삭제할 수 있습니다.'

@@ -8,6 +8,7 @@ import {
   selectBestSavedLocation,
   type SavedLocationCandidate
 } from './locationMatcher';
+import { getPrimaryAdminUserId, SYSTEM_LOCATION_SQL_EXPR } from './security';
 
 const memoryCache = new Map<string, { title: string; address: string; source: string }>();
 
@@ -59,7 +60,9 @@ export async function reverseGeocode(
     const cosLat = Math.max(0.2, Math.cos((lat * Math.PI) / 180));
     const lngDelta = latDelta / cosLat;
 
-    const scopeClause = normalizedUserId ? '(user_id IS NULL OR user_id = ?)' : 'user_id IS NULL';
+    const scopeClause = normalizedUserId
+      ? `(${SYSTEM_LOCATION_SQL_EXPR} OR lc.user_id = ?)`
+      : SYSTEM_LOCATION_SQL_EXPR;
     const queryParams: any[] = [
       DEFAULT_LOCATION_RADIUS_METERS,
       lat - latDelta,
@@ -73,9 +76,12 @@ export async function reverseGeocode(
 
     nearbyCandidates = await db.all<SavedLocationCandidate>(
       `
-      SELECT id, coord_key, lat, lng, title, address, source, COALESCE(radius, ?) as radius, user_id
-      FROM location_cache
-      WHERE lat BETWEEN ? AND ? AND lng BETWEEN ? AND ?
+      SELECT lc.id, lc.coord_key, lc.lat, lc.lng, lc.title, lc.address, lc.source,
+             COALESCE(lc.radius, ?) as radius, lc.user_id,
+             UPPER(COALESCE(u.admin_yn, 'N')) as owner_admin_yn
+      FROM location_cache lc
+      LEFT JOIN user u ON lc.user_id = u.id
+      WHERE lc.lat BETWEEN ? AND ? AND lc.lng BETWEEN ? AND ?
         AND ${scopeClause}
     `,
       queryParams
@@ -143,13 +149,17 @@ async function saveLocationToDb(
     const cosLat = Math.max(0.2, Math.cos((lat * Math.PI) / 180));
     const lngDelta = latDelta / cosLat;
 
-    // 저장 직전 시스템 공용(user_id IS NULL) 최신 근접 행만 재조회 (개인 커스텀은 건드리지 않음)
+    // 저장 직전 시스템 공용(admin_yn = 'Y' 소유) 최신 근접 행만 재조회 (일반 사용자 개인 커스텀은 건드리지 않음)
+    const systemOwnerId = await getPrimaryAdminUserId(db);
     const latestNearby = await db.all<SavedLocationCandidate>(
       `
-      SELECT id, coord_key, lat, lng, title, address, source, COALESCE(radius, ?) as radius, user_id
-      FROM location_cache
-      WHERE lat BETWEEN ? AND ? AND lng BETWEEN ? AND ?
-        AND user_id IS NULL
+      SELECT lc.id, lc.coord_key, lc.lat, lc.lng, lc.title, lc.address, lc.source,
+             COALESCE(lc.radius, ?) as radius, lc.user_id,
+             UPPER(COALESCE(u.admin_yn, 'N')) as owner_admin_yn
+      FROM location_cache lc
+      LEFT JOIN user u ON lc.user_id = u.id
+      WHERE lc.lat BETWEEN ? AND ? AND lc.lng BETWEEN ? AND ?
+        AND ${SYSTEM_LOCATION_SQL_EXPR}
     `,
       [DEFAULT_LOCATION_RADIUS_METERS, lat - latDelta, lat + latDelta, lng - lngDelta, lng + lngDelta]
     );
@@ -178,10 +188,11 @@ async function saveLocationToDb(
             title = ?,
             address = ?,
             source = ?,
+            user_id = ?,
             updated_at = CURRENT_TIMESTAMP
-        WHERE id = ? AND user_id IS NULL
+        WHERE id = ?
       `,
-        [coordKey, lat, lng, title, address, source, dup.id]
+        [coordKey, lat, lng, title, address, source, systemOwnerId, dup.id]
       );
       return;
     }
@@ -189,9 +200,9 @@ async function saveLocationToDb(
     await db.run(
       `
       INSERT INTO location_cache (coord_key, lat, lng, title, address, source, radius, user_id, updated_at)
-      VALUES (?, ?, ?, ?, ?, ?, ?, NULL, CURRENT_TIMESTAMP)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
     `,
-      [coordKey, lat, lng, title, address, source, DEFAULT_LOCATION_RADIUS_METERS]
+      [coordKey, lat, lng, title, address, source, DEFAULT_LOCATION_RADIUS_METERS, systemOwnerId]
     );
   } catch (err: any) {
     console.warn('[SavedLocations] DB 저장 실패:', err.message);

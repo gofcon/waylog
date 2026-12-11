@@ -12,6 +12,20 @@ export interface SavedLocationCandidate {
   source: string;
   radius?: number | null;
   user_id?: string | null;
+  owner_admin_yn?: 'Y' | 'N' | string | null;
+  scope?: 'personal' | 'system';
+}
+
+/**
+ * 저장된 위치 후보가 시스템 공용(관리자 admin_yn = 'Y' 소유 또는 system)인지 판별
+ */
+export function isSystemLocationCandidate(row: SavedLocationCandidate): boolean {
+  if (row.scope === 'system') return true;
+  if (row.scope === 'personal') return false;
+  if (typeof row.owner_admin_yn === 'string' && row.owner_admin_yn.trim() !== '') {
+    return row.owner_admin_yn.trim().toUpperCase() === 'Y';
+  }
+  return !row.user_id || row.user_id === 'system';
 }
 
 export interface MatchedSavedLocation extends SavedLocationCandidate {
@@ -96,10 +110,11 @@ export function selectBestSavedLocation(
 
   for (const row of candidates) {
     if (!row.title || !row.title.trim()) continue;
-    // 다른 사용자의 개인 위치는 절대 노출/매칭하지 않음
-    if (row.user_id && row.user_id !== currentUserId) continue;
+    const isSystem = isSystemLocationCandidate(row);
+    // 다른 일반 사용자의 개인 위치는 절대 노출/매칭하지 않음
+    if (!isSystem && row.user_id !== currentUserId) continue;
 
-    const isPersonal = Boolean(currentUserId && row.user_id === currentUserId);
+    const isPersonal = !isSystem && Boolean(currentUserId && row.user_id === currentUserId);
     if (!isPersonal && hasKakaoKey && isUpgradableLocationSource(row.source)) continue;
 
     const effectiveRadius = normalizeLocationRadius(row.radius, DEFAULT_LOCATION_RADIUS_METERS);
@@ -251,8 +266,10 @@ export function groupLocationsByRadius<
   if (!rows || rows.length === 0) return [];
 
   const sorted = [...rows].sort((a, b) => {
-    const prioA = getLocationSourcePriority(a.source, Boolean(currentUserId && a.user_id === currentUserId));
-    const prioB = getLocationSourcePriority(b.source, Boolean(currentUserId && b.user_id === currentUserId));
+    const personalA = !isSystemLocationCandidate(a) && Boolean(currentUserId && a.user_id === currentUserId);
+    const personalB = !isSystemLocationCandidate(b) && Boolean(currentUserId && b.user_id === currentUserId);
+    const prioA = getLocationSourcePriority(a.source, personalA);
+    const prioB = getLocationSourcePriority(b.source, personalB);
     if (prioB !== prioA) return prioB - prioA;
     const tsA = a.updated_at || a.created_at || '';
     const tsB = b.updated_at || b.created_at || '';

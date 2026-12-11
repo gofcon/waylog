@@ -1,9 +1,10 @@
 import { getDb } from '../../utils/db';
 import {
   DEFAULT_LOCATION_RADIUS_METERS,
-  groupLocationsByRadius
+  groupLocationsByRadius,
+  isSystemLocationCandidate
 } from '../../utils/locationMatcher';
-import { resolveLocationActor } from '../../utils/security';
+import { resolveLocationActor, SYSTEM_LOCATION_SQL_EXPR } from '../../utils/security';
 
 export default defineEventHandler(async (event) => {
   const query = getQuery(event);
@@ -22,62 +23,74 @@ export default defineEventHandler(async (event) => {
     let whereClause = '1=1';
     const params: any[] = [];
 
-    // 사용자 가시성 격리: 시스템 공용(user_id IS NULL) + 현재 로그인 사용자의 개인 커스텀(user_id = actor.userId)만 조회
-    if (actor.userId) {
-      if (scope === 'personal') {
-        whereClause += ' AND user_id = ?';
-        params.push(actor.userId);
-      } else if (scope === 'system') {
-        whereClause += ' AND user_id IS NULL';
-      } else {
-        whereClause += ' AND (user_id IS NULL OR user_id = ?)';
-        params.push(actor.userId);
-      }
-    } else {
+    // 사용자 가시성 격리 (user.admin_yn 기준):
+    // - 관리자(admin_yn = 'Y'): 시스템 공용(admin 소유) 위치 조회
+    // - 일반 사용자(admin_yn = 'N'): 시스템 공용(admin 소유) + 본인 개인 커스텀(lc.user_id = actor.userId)만 조회
+    if (actor.isAdmin) {
       if (scope === 'personal') {
         whereClause += ' AND 1=0';
       } else {
-        whereClause += ' AND user_id IS NULL';
+        whereClause += ` AND ${SYSTEM_LOCATION_SQL_EXPR}`;
+      }
+    } else {
+      if (scope === 'personal') {
+        whereClause += ` AND lc.user_id = ? AND NOT ${SYSTEM_LOCATION_SQL_EXPR}`;
+        params.push(actor.userId);
+      } else if (scope === 'system') {
+        whereClause += ` AND ${SYSTEM_LOCATION_SQL_EXPR}`;
+      } else {
+        whereClause += ` AND (${SYSTEM_LOCATION_SQL_EXPR} OR lc.user_id = ?)`;
+        params.push(actor.userId);
       }
     }
 
     if (search) {
       const numericId = search.replace(/^#/, '');
       if (/^\d+$/.test(numericId)) {
-        whereClause += ' AND (id = ? OR title LIKE ? OR address LIKE ?)';
+        whereClause += ' AND (lc.id = ? OR lc.title LIKE ? OR lc.address LIKE ?)';
         params.push(Number(numericId), `%${search}%`, `%${search}%`);
       } else {
-        whereClause += ' AND (title LIKE ? OR address LIKE ?)';
+        whereClause += ' AND (lc.title LIKE ? OR lc.address LIKE ?)';
         params.push(`%${search}%`, `%${search}%`);
       }
     }
 
     if (source && source !== 'all') {
-      whereClause += ' AND source = ?';
+      whereClause += ' AND lc.source = ?';
       params.push(source);
     }
 
+    const annotateRow = (row: any) => {
+      const isSystem = isSystemLocationCandidate(row);
+      return {
+        ...row,
+        owner_admin_yn: isSystem ? 'Y' : 'N',
+        scope: isSystem ? 'system' : 'personal'
+      };
+    };
+
     if (!grouped) {
       const countRow = await db.get<{ count: number }>(
-        `SELECT COUNT(*) as count FROM location_cache WHERE ${whereClause}`,
+        `SELECT COUNT(*) as count FROM location_cache lc LEFT JOIN user u ON lc.user_id = u.id WHERE ${whereClause}`,
         params
       );
       const total = countRow?.count || 0;
       const rawList = await db.all<any>(
         `
-        SELECT id, coord_key, lat, lng, title, address, source, COALESCE(radius, ?) as radius, user_id, created_at, updated_at
-        FROM location_cache
+        SELECT lc.id, lc.coord_key, lc.lat, lc.lng, lc.title, lc.address, lc.source,
+               COALESCE(lc.radius, ?) as radius, lc.user_id,
+               UPPER(COALESCE(u.admin_yn, 'N')) as owner_admin_yn,
+               lc.created_at, lc.updated_at
+        FROM location_cache lc
+        LEFT JOIN user u ON lc.user_id = u.id
         WHERE ${whereClause}
-        ORDER BY updated_at DESC, id DESC
+        ORDER BY lc.updated_at DESC, lc.id DESC
         LIMIT ? OFFSET ?
       `,
         [DEFAULT_LOCATION_RADIUS_METERS, ...params, limit, offset]
       );
 
-      const list = rawList.map((row: any) => ({
-        ...row,
-        scope: row.user_id ? 'personal' : 'system'
-      }));
+      const list = rawList.map(annotateRow);
 
       return {
         success: true,
@@ -88,26 +101,28 @@ export default defineEventHandler(async (event) => {
         limit,
         totalPages: Math.max(1, Math.ceil(total / limit)),
         currentUserId: actor.userId,
-        isAdmin: actor.isAdmin
+        isAdmin: actor.isAdmin,
+        adminYn: actor.adminYn,
+        isAuthenticated: actor.isAuthenticated
       };
     }
 
-    // 반경(radius) 기반 트리 그룹핑 (개인 커스텀이 시스템 공용보다 우선 부모로 배치)
+    // 반경(radius) 기반 트리 그룹핑 (일반 사용자의 개인 커스텀이 관리자 시스템 공용보다 우선 부모로 배치)
     const rawRows = await db.all<any>(
       `
-      SELECT id, coord_key, lat, lng, title, address, source, COALESCE(radius, ?) as radius, user_id, created_at, updated_at
-      FROM location_cache
+      SELECT lc.id, lc.coord_key, lc.lat, lc.lng, lc.title, lc.address, lc.source,
+             COALESCE(lc.radius, ?) as radius, lc.user_id,
+             UPPER(COALESCE(u.admin_yn, 'N')) as owner_admin_yn,
+             lc.created_at, lc.updated_at
+      FROM location_cache lc
+      LEFT JOIN user u ON lc.user_id = u.id
       WHERE ${whereClause}
-      ORDER BY updated_at DESC, id DESC
+      ORDER BY lc.updated_at DESC, lc.id DESC
     `,
       [DEFAULT_LOCATION_RADIUS_METERS, ...params]
     );
 
-    const allRows = rawRows.map((row: any) => ({
-      ...row,
-      scope: row.user_id ? 'personal' : 'system'
-    }));
-
+    const allRows = rawRows.map(annotateRow);
     const groups = groupLocationsByRadius(allRows, actor.userId);
     const total = allRows.length;
     const totalGroups = groups.length;
@@ -126,7 +141,9 @@ export default defineEventHandler(async (event) => {
       limit,
       totalPages: Math.max(1, Math.ceil(totalGroups / limit)),
       currentUserId: actor.userId,
-      isAdmin: actor.isAdmin
+      isAdmin: actor.isAdmin,
+      adminYn: actor.adminYn,
+      isAuthenticated: actor.isAuthenticated
     };
   } catch (err: any) {
     throw createError({
