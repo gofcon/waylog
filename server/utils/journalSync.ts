@@ -31,6 +31,9 @@ export function formatJournalEventLine(ev: JournalSyncEvent): string {
   if (ev.amount) {
     return `- ${timeBadge}💳 **${displayTitle}** (${ev.amount.toLocaleString()}원) ${marker}\n`;
   }
+  if (ev.source === 'whatsapp') {
+    return `- ${timeBadge}💬 **${displayTitle}**${ev.description ? ` (${ev.description})` : ''} ${marker}\n`;
+  }
   return `- ${timeBadge}• **${displayTitle}**${ev.description ? ` (${ev.description})` : ''} ${marker}\n`;
 }
 
@@ -48,7 +51,7 @@ export function appendEventLinesToJournalContent(content: string, addedLines: st
 }
 
 const ANY_EVENT_MARKER_RE = /<!--\s*id:[^\s>]+\s*-->/;
-const AUTO_BULLET_LINE_RE = /^\s*-\s+\*\*\[(\d{2}:\d{2})\]\*\*\s+(?:📍|🌐|💳|•)\s+/;
+const AUTO_BULLET_LINE_RE = /^\s*-\s+\*\*\[(\d{2}:\d{2})\]\*\*\s+(?:📍|🌐|💳|💬|•)\s+/;
 
 /**
  * 일기 본문에서 삭제/반영취소된 이벤트의 자동 반영 라인만 안전하게 제거합니다.

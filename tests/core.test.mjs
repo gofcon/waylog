@@ -24,6 +24,14 @@ import { detectImageMimeFromMagicBytes, extractExifFromJpeg } from '../server/ut
 import { matchPhotoToEvent } from '../server/utils/photoMatcher.ts';
 import { isPathInsideRoots, parsePhotoLibraryPaths } from '../server/utils/photoFolderScanner.ts';
 import { getS3ObjectReadUrl, presignS3Url } from '../server/utils/s3Client.ts';
+import {
+  classifyWhatsAppText,
+  extractWhatsAppMessages,
+  parseWhatsAppAllowedNumbers,
+  parseWhatsAppUserMap,
+  verifyWhatsAppSignature
+} from '../server/utils/whatsappParser.ts';
+import { createHmac } from 'node:crypto';
 import { extractExifFromJpegBytes } from '../shared/utils/exifParser.ts';
 import {
   extractTimeHHmm,
@@ -617,4 +625,87 @@ test('s3Client generates valid AWS SigV4 pre-signed URLs for R2 and OCI S3', () 
 test('shared Uint8Array exifParser runs identically without Node Buffer', () => {
   const empty = extractExifFromJpegBytes(new Uint8Array([0x89, 0x50, 0x4e, 0x47]));
   assert.deepEqual(empty, { lat: null, lng: null, takenAt: null });
+});
+
+test('whatsappParser verifies HMAC signatures, extracts messages, and classifies memos vs expenses', () => {
+  const secret = 'my-meta-app-secret';
+  const rawBody = JSON.stringify({
+    object: 'whatsapp_business_account',
+    entry: [
+      {
+        changes: [
+          {
+            field: 'messages',
+            value: {
+              contacts: [{ wa_id: '821012345678', profile: { name: '홍길동' } }],
+              messages: [
+                {
+                  id: 'wamid.test.1',
+                  from: '821012345678',
+                  timestamp: '1765063800', // 2025-12-06T23:30:00Z -> 2025-12-07T08:30:00 KST
+                  type: 'text',
+                  text: { body: '오늘 아침 산책 완료\n날씨가 아주 맑았다.' }
+                },
+                {
+                  id: 'wamid.test.2',
+                  from: '821012345678',
+                  timestamp: '1765067400',
+                  type: 'text',
+                  text: { body: '#지출 스타벅스 아이스아메리카노 4,500원' }
+                },
+                {
+                  id: 'wamid.test.3',
+                  from: '821012345678',
+                  timestamp: '1765071000',
+                  type: 'location',
+                  location: { latitude: 37.5665, longitude: 126.978, name: '서울시청', address: '서울 중구 세종대로 110' }
+                },
+                {
+                  id: 'wamid.test.4',
+                  from: '821012345678',
+                  timestamp: '1765074600',
+                  type: 'image',
+                  image: { id: 'media-999', mime_type: 'image/jpeg', caption: '점심 라멘' }
+                }
+              ]
+            }
+          }
+        ]
+      }
+    ]
+  });
+
+  const validSig = `sha256=${createHmac('sha256', secret).update(rawBody).digest('hex')}`;
+  assert.equal(verifyWhatsAppSignature(rawBody, validSig, secret), true);
+  assert.equal(verifyWhatsAppSignature(rawBody, 'sha256=deadbeef', secret), false);
+
+  const allowed = parseWhatsAppAllowedNumbers('+82 10-1234-5678, 821099998888');
+  assert.equal(allowed.has('821012345678'), true);
+  assert.equal(allowed.has('821000000000'), false);
+
+  const userMap = parseWhatsAppUserMap('8210-1234-5678:hong@gmail.com');
+  assert.equal(userMap.get('821012345678'), 'hong@gmail.com');
+
+  const extracted = extractWhatsAppMessages(JSON.parse(rawBody));
+  assert.equal(extracted.length, 4);
+  assert.equal(extracted[0].type, 'text');
+  assert.equal(extracted[0].senderName, '홍길동');
+  assert.equal(extracted[0].dateStr, '2025-12-07');
+  assert.equal(extracted[0].timestamp, '2025-12-07T08:30:00');
+  assert.equal(extracted[2].type, 'location');
+  assert.equal(extracted[2].location?.name, '서울시청');
+  assert.equal(extracted[3].type, 'image');
+  assert.equal(extracted[3].image?.mediaId, 'media-999');
+
+  const memoCls = classifyWhatsAppText(extracted[0].text);
+  assert.equal(memoCls.kind, 'memo');
+  assert.equal(memoCls.title, '오늘 아침 산책 완료');
+  assert.equal(memoCls.description, '날씨가 아주 맑았다.');
+
+  const expCls = classifyWhatsAppText(extracted[1].text);
+  assert.equal(expCls.kind, 'expense');
+  assert.equal(expCls.cleanText, '스타벅스 아이스아메리카노 4,500원');
+
+  const forcedMemo = classifyWhatsAppText('#메모 오늘 15,000원짜리 책 읽음');
+  assert.equal(forcedMemo.kind, 'memo');
 });
