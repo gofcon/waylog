@@ -85,7 +85,39 @@
       </div>
     </div>
 
-    <!-- 2. 웹 브라우징 기록 탭 -->
+    <!-- 2. 메시지 · 지출 기록 탭 (WhatsApp, 카드/Pay, 수동 기록) -->
+    <div v-else-if="activeTab === 'messages'" class="space-y-4">
+      <ActivityBulkActionBar
+        :total-count="currentList.length"
+        :selected-count="selectedIds.length"
+        :is-all-selected="isAllSelected"
+        :is-applying="isApplying"
+        :is-unapplying="isUnapplying"
+        :is-deleting="isDeleting"
+        @toggle-select-all="toggleSelectAll"
+        @apply-selected="applySelectedToJournal"
+        @unapply-selected="unapplySelectedFromJournal"
+        @delete-selected="deleteSelectedItems"
+      />
+
+      <ActivityMessageList
+        :items="currentList"
+        v-model:selected-ids="selectedIds"
+        :applying-item-id="applyingItemId"
+        :unapplying-item-id="unapplyingItemId"
+        :deleting-item-id="deletingItemId"
+        :uploading-photo-item-id="uploadingPhotoItemId"
+        @apply="applySingleItem"
+        @unapply="unapplySingleItem"
+        @edit="openEditModal"
+        @delete="deleteSingleItem"
+        @attach-photo="triggerDirectPhotoUpload"
+        @open-photo="openPhotoLightbox"
+        @go-to-journal="goToJournal"
+      />
+    </div>
+
+    <!-- 3. 웹 브라우징 기록 탭 -->
     <div v-else class="space-y-4">
       <ActivityBulkActionBar
         :total-count="currentList.length"
@@ -170,7 +202,8 @@ const router = useRouter();
 const { currentColor } = useActivityTheme();
 const { notifySuccess, notifyError, confirmAction } = useAppFeedback();
 
-const activeTab = ref<'timeline' | 'browse'>('timeline');
+const initialTab = route.query.tab === 'messages' || route.query.tab === 'browse' ? route.query.tab : 'timeline';
+const activeTab = ref<'timeline' | 'messages' | 'browse'>(initialTab);
 const selectedDate = ref<string>((route.query.date as string) || 'auto');
 const onlyUnreflected = ref(false);
 const sortOrder = ref<'asc' | 'desc'>('asc');
@@ -272,7 +305,7 @@ watch(
   { immediate: true }
 );
 
-const changeTab = (tab: 'timeline' | 'browse') => {
+const changeTab = (tab: 'timeline' | 'messages' | 'browse') => {
   activeTab.value = tab;
   focusedItemId.value = null;
   selectedIds.value = tab === 'timeline' ? longStayVisitList.value.map(item => item.id) : [];

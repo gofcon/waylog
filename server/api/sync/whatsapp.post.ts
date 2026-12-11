@@ -3,12 +3,6 @@ import { getDb, isVercelEnvironment, type WaylogDb } from '../../utils/db';
 import { detectImageMimeFromMagicBytes, extractExifFromJpeg } from '../../utils/exifParser';
 import { ingestExpenseEvent } from '../../utils/expenseIngest';
 import { getKakaoApiKey, reverseGeocode } from '../../utils/geocoding';
-import {
-  appendEventLinesToJournalContent,
-  formatJournalEventLine,
-  getEventIdMarker,
-  type JournalSyncEvent
-} from '../../utils/journalSync';
 import { buildPhotoObjectKey, savePhotoBuffer } from '../../utils/photoStorage';
 import { getS3Config, putS3Object } from '../../utils/s3Client';
 import {
@@ -21,33 +15,6 @@ import {
 
 const MAX_WHATSAPP_MEDIA_BYTES = 15 * 1024 * 1024;
 const ALLOWED_META_MEDIA_HOST_RE = /(?:^|\.)(?:fbsbx\.com|whatsapp\.net|facebook\.com|fbcdn\.net)$/i;
-
-async function appendEventToJournal(db: WaylogDb, dateStr: string, ev: JournalSyncEvent) {
-  await db.run("INSERT OR IGNORE INTO journals (date, title, content) VALUES (?, '', '')", [dateStr]);
-  const journal = await db.get<{ content?: string; title?: string }>(
-    'SELECT content, title FROM journals WHERE date = ?',
-    [dateStr]
-  );
-  const currentContent = journal?.content || '';
-  if (currentContent.includes(getEventIdMarker(ev.id)) || currentContent.includes(ev.id)) {
-    return;
-  }
-
-  const nextTitle = journal?.title || `${dateStr} 하루 기록`;
-  const line = formatJournalEventLine(ev);
-  const updatedContent = appendEventLinesToJournalContent(currentContent, line);
-
-  await db.run(
-    `
-    INSERT INTO journals (date, title, content, updated_at)
-    VALUES (?, ?, ?, CURRENT_TIMESTAMP)
-    ON CONFLICT(date) DO UPDATE SET
-      content = excluded.content,
-      updated_at = CURRENT_TIMESTAMP
-  `,
-    [dateStr, nextTitle, updatedContent]
-  );
-}
 
 async function resolveMappedUserId(
   db: WaylogDb,
@@ -118,7 +85,8 @@ async function downloadWhatsAppImage(
 
 /**
  * Meta WhatsApp Cloud API Webhook 수신 엔드포인트 (POST /api/sync/whatsapp)
- * - 텍스트 메시지: 지출 패턴 자동 판별 시 지출 이벤트로, 일반 텍스트는 일기·타임라인 메모로 저장
+ * - 모든 수신 항목은 활동 내역(/activity, is_applied = 0)에 먼저 적재되어 검토 후 일기에 선택 반영됩니다.
+ * - 텍스트 메시지: 지출 패턴 자동 판별 시 지출 이벤트로, 일반 텍스트는 메모 이벤트로 저장
  * - 위치 공유 메시지: 역지오코딩 후 방문 위치 이벤트로 저장
  * - 이미지 메시지: WHATSAPP_ACCESS_TOKEN (+ Vercel에서는 S3/R2) 설정 시 사진 파일까지 자동 첨부
  */
@@ -186,23 +154,13 @@ export default defineEventHandler(async (event) => {
 
         if (res.inserted) {
           savedCount++;
-          await db.run('UPDATE timeline_events SET is_applied = 1 WHERE id = ?', [res.id]);
-          await appendEventToJournal(db, res.parsed.dateStr, {
-            id: res.id,
-            timestamp: res.parsed.timestamp,
-            source: 'card',
-            category: res.parsed.category,
-            title: res.parsed.title,
-            description: res.parsed.description,
-            amount: res.parsed.amount
-          });
         } else {
           skippedCount++;
         }
         continue;
       }
 
-      // 일반 메모 -> 타임라인 이벤트 + 일기 본문 자동 반영
+      // 일반 메모 -> 활동 내역(is_applied = 0)에 먼저 적재 (검토 후 일기 반영)
       await db.run("INSERT OR IGNORE INTO journals (date, title, content) VALUES (?, '', '')", [msg.dateStr]);
       const metaJson = JSON.stringify({
         channel: 'whatsapp',
@@ -218,21 +176,13 @@ export default defineEventHandler(async (event) => {
           id, journal_date, timestamp, source, category, title, description,
           amount, lat, lng, metadata_json, is_applied, user_id
         )
-        VALUES (?, ?, ?, 'whatsapp', 'custom', ?, ?, NULL, NULL, NULL, ?, 1, ?)
+        VALUES (?, ?, ?, 'whatsapp', 'custom', ?, ?, NULL, NULL, NULL, ?, 0, ?)
       `,
         [msg.eventId, msg.dateStr, msg.timestamp, classified.title, classified.description, metaJson, resolvedUserId]
       );
 
       if (ins.changes > 0) {
         savedCount++;
-        await appendEventToJournal(db, msg.dateStr, {
-          id: msg.eventId,
-          timestamp: msg.timestamp,
-          source: 'whatsapp',
-          category: 'custom',
-          title: classified.title,
-          description: classified.description
-        });
       } else {
         skippedCount++;
       }
@@ -273,7 +223,7 @@ export default defineEventHandler(async (event) => {
           id, journal_date, timestamp, source, category, title, description,
           amount, lat, lng, metadata_json, is_applied, user_id
         )
-        VALUES (?, ?, ?, 'whatsapp', 'location', ?, ?, NULL, ?, ?, ?, 1, ?)
+        VALUES (?, ?, ?, 'whatsapp', 'location', ?, ?, NULL, ?, ?, ?, 0, ?)
       `,
         [
           msg.eventId,
@@ -290,14 +240,6 @@ export default defineEventHandler(async (event) => {
 
       if (ins.changes > 0) {
         savedCount++;
-        await appendEventToJournal(db, msg.dateStr, {
-          id: msg.eventId,
-          timestamp: msg.timestamp,
-          source: 'whatsapp',
-          category: 'location',
-          title: placeTitle,
-          description: placeAddress || ''
-        });
       } else {
         skippedCount++;
       }
@@ -341,7 +283,7 @@ export default defineEventHandler(async (event) => {
           id, journal_date, timestamp, source, category, title, description,
           amount, lat, lng, metadata_json, is_applied, user_id
         )
-        VALUES (?, ?, ?, 'whatsapp', 'media', ?, ?, NULL, ?, ?, ?, 1, ?)
+        VALUES (?, ?, ?, 'whatsapp', 'media', ?, ?, NULL, ?, ?, ?, 0, ?)
       `,
         [
           msg.eventId,
@@ -401,15 +343,6 @@ export default defineEventHandler(async (event) => {
             console.warn('[WhatsApp] 사진 저장 실패 (이벤트는 유지됨):', photoErr?.message);
           }
         }
-
-        await appendEventToJournal(db, msg.dateStr, {
-          id: msg.eventId,
-          timestamp: msg.timestamp,
-          source: 'whatsapp',
-          category: 'media',
-          title,
-          description
-        });
       } else {
         skippedCount++;
       }

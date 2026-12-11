@@ -7,7 +7,7 @@
         </div>
         <div>
           <h1 class="text-xl sm:text-2xl font-bold tracking-tight">활동 내역 & 일기 연동</h1>
-          <p class="text-xs text-slate-400">수집된 위치 타임라인과 웹 탐색 기록을 검토하고, 일기 본문에 즉시 반영합니다.</p>
+          <p class="text-xs text-slate-400">수집된 위치 타임라인, WhatsApp 메시지·지출, 웹 탐색 기록을 검토하고 일기 본문에 선택 반영합니다.</p>
         </div>
       </div>
 
@@ -122,6 +122,20 @@
 
       <button
         type="button"
+        @click="emit('changeTab', 'messages')"
+        :class="[
+          'flex items-center gap-2 pb-2.5 px-3 border-b-2 transition-colors',
+          activeTab === 'messages'
+            ? 'border-primary-500 text-primary-600 dark:text-primary-400'
+            : 'border-transparent text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'
+        ]"
+      >
+        <UIcon name="i-lucide-message-circle" class="text-base" />
+        <span>메시지 · 지출</span>
+      </button>
+
+      <button
+        type="button"
         @click="emit('changeTab', 'browse')"
         :class="[
           'flex items-center gap-2 pb-2.5 px-3 border-b-2 transition-colors',
@@ -141,7 +155,7 @@
 import type { FamilyMember } from '#shared/types/domain';
 
 defineProps<{
-  activeTab: 'timeline' | 'browse';
+  activeTab: 'timeline' | 'messages' | 'browse';
   familyMembers: FamilyMember[];
   selectedUserId: string;
   effectiveDate: string;
@@ -158,6 +172,6 @@ const emit = defineEmits<{
   (e: 'toggleSort'): void;
   (e: 'syncRelay'): void;
   (e: 'openPhotoUpload'): void;
-  (e: 'changeTab', tab: 'timeline' | 'browse'): void;
+  (e: 'changeTab', tab: 'timeline' | 'messages' | 'browse'): void;
 }>();
 </script>

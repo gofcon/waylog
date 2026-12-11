@@ -4,7 +4,7 @@ import { attachPhotosToEvents } from '../../utils/photoStorage';
 
 export default defineEventHandler(async (event) => {
   const query = getQuery(event);
-  const type = (query.type as string) || 'all'; // 'all' | 'timeline' | 'browse'
+  const type = (query.type as string) || 'all'; // 'all' | 'timeline' | 'messages' | 'browse'
   const dateFilter = query.date as string; // 'YYYY-MM-DD' or undefined
   const userFilter = query.userId as string; // 'all' | 'unassigned' | specific userId
   const onlyUnreflected = query.unreflected === 'true';
@@ -40,7 +40,9 @@ export default defineEventHandler(async (event) => {
   }
 
   if (type === 'timeline') {
-    dateQuerySql += ` AND (source = 'timeline' OR source = 'owntracks')`;
+    dateQuerySql += ` AND (source = 'timeline' OR source = 'owntracks' OR (source = 'whatsapp' AND category = 'location'))`;
+  } else if (type === 'messages') {
+    dateQuerySql += ` AND source IN ('whatsapp', 'card', 'manual')`;
   } else if (type === 'browse') {
     dateQuerySql += ` AND (source = 'chrome' OR category = 'browse')`;
   }
@@ -114,7 +116,9 @@ export default defineEventHandler(async (event) => {
   }
 
   if (type === 'timeline') {
-    sql += ` AND (e.source = 'timeline' OR e.source = 'owntracks')`;
+    sql += ` AND (e.source = 'timeline' OR e.source = 'owntracks' OR (e.source = 'whatsapp' AND e.category = 'location'))`;
+  } else if (type === 'messages') {
+    sql += ` AND e.source IN ('whatsapp', 'card', 'manual')`;
   } else if (type === 'browse') {
     sql += ` AND (e.source = 'chrome' OR e.category = 'browse')`;
   }
