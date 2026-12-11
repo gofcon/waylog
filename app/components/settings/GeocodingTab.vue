@@ -157,8 +157,40 @@
           </div>
 
           <div class="flex flex-wrap items-center gap-2 shrink-0">
+            <!-- 테이블 / 지도 보기 전환 토글 -->
+            <div class="inline-flex items-center p-0.5 rounded-lg bg-slate-200/70 dark:bg-slate-800 border border-slate-300/70 dark:border-slate-700 h-7">
+              <button
+                type="button"
+                @click="viewMode = 'table'"
+                :class="[
+                  'inline-flex items-center gap-1 px-2 h-6 rounded-md text-[11px] font-semibold transition-all cursor-pointer',
+                  viewMode === 'table'
+                    ? 'bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 shadow-xs'
+                    : 'text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'
+                ]"
+                title="테이블 트리 형태로 조회·일괄 관리"
+              >
+                <UIcon name="i-lucide-table-2" class="text-xs" />
+                <span>테이블</span>
+              </button>
+              <button
+                type="button"
+                @click="switchToMapView()"
+                :class="[
+                  'inline-flex items-center gap-1 px-2 h-6 rounded-md text-[11px] font-semibold transition-all cursor-pointer',
+                  viewMode === 'map'
+                    ? 'bg-white dark:bg-slate-900 text-teal-600 dark:text-teal-400 shadow-xs'
+                    : 'text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'
+                ]"
+                title="지도 위에서 핀 드래그·반경 원 크기를 보며 직관적으로 편집"
+              >
+                <UIcon name="i-lucide-map" class="text-xs" />
+                <span>지도</span>
+              </button>
+            </div>
+
             <UButton
-              v-if="hasAnyGroupedRows"
+              v-if="viewMode === 'table' && hasAnyGroupedRows"
               size="xs"
               color="neutral"
               variant="ghost"
@@ -334,8 +366,28 @@
           </div>
         </div>
 
+        <!-- 지도 편집 뷰 -->
+        <div v-if="viewMode === 'map'">
+          <ClientOnly>
+            <SettingsLocationGeofenceMap
+              :items="mapLocationsData?.list || []"
+              :loading="isMapLoading"
+              :is-admin="isAdmin"
+              :focus-id="mapFocusId"
+              @refresh="handleMapDataRefresh"
+              @clear-focus="mapFocusId = null"
+            />
+            <template #fallback>
+              <div class="h-[520px] bg-slate-50 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-800 rounded-xl flex items-center justify-center text-xs text-slate-400">
+                <UIcon name="i-lucide-loader" class="animate-spin text-lg mr-2" />
+                <span>지도를 불러오는 중...</span>
+              </div>
+            </template>
+          </ClientOnly>
+        </div>
+
         <!-- 저장된 위치 테이블 -->
-        <div class="overflow-x-auto border border-slate-200 dark:border-slate-800 rounded-xl">
+        <div v-else class="overflow-x-auto border border-slate-200 dark:border-slate-800 rounded-xl">
           <table class="w-full text-left text-xs divide-y divide-slate-200 dark:divide-slate-800">
             <thead class="bg-slate-50 dark:bg-slate-800/70 text-slate-600 dark:text-slate-300 font-semibold">
               <tr>
@@ -436,10 +488,15 @@
                   </td>
 
                   <td class="p-3 font-mono text-[11px] text-slate-500 dark:text-slate-400 whitespace-nowrap">
-                    <span class="inline-flex items-center gap-1" :title="`위도: ${row.lat}, 경도: ${row.lng}`">
-                      <UIcon name="i-lucide-navigation" class="text-[10px] text-slate-400" />
-                      {{ row.lat.toFixed(5) }}, {{ row.lng.toFixed(5) }}
-                    </span>
+                    <button
+                      type="button"
+                      @click="openLocationOnMap(row.id)"
+                      class="inline-flex items-center gap-1 hover:text-teal-600 dark:hover:text-teal-400 transition-colors cursor-pointer"
+                      :title="`지도에서 위치·반경 보기 및 편집 (위도: ${row.lat}, 경도: ${row.lng})`"
+                    >
+                      <UIcon name="i-lucide-map-pin" class="text-[11px] text-teal-500" />
+                      <span class="underline decoration-dotted underline-offset-2">{{ row.lat.toFixed(5) }}, {{ row.lng.toFixed(5) }}</span>
+                    </button>
                   </td>
 
                   <td class="p-3 text-center">
@@ -580,9 +637,15 @@
                   </td>
 
                   <td class="p-2.5 font-mono text-[11px] text-slate-400 whitespace-nowrap">
-                    <span class="inline-flex items-center gap-1" :title="`위도: ${child.lat}, 경도: ${child.lng}`">
-                      {{ child.lat.toFixed(5) }}, {{ child.lng.toFixed(5) }}
-                    </span>
+                    <button
+                      type="button"
+                      @click="openLocationOnMap(child.id)"
+                      class="inline-flex items-center gap-1 hover:text-teal-600 dark:hover:text-teal-400 transition-colors cursor-pointer"
+                      :title="`지도에서 위치·반경 보기 및 편집 (위도: ${child.lat}, 경도: ${child.lng})`"
+                    >
+                      <UIcon name="i-lucide-map-pin" class="text-[10px] text-teal-500" />
+                      <span class="underline decoration-dotted underline-offset-2">{{ child.lat.toFixed(5) }}, {{ child.lng.toFixed(5) }}</span>
+                    </button>
                   </td>
 
                   <td class="p-2.5 text-center">
@@ -679,7 +742,7 @@
         </div>
 
         <!-- 하단 페이지네이션 컨트롤 -->
-        <div v-if="cacheTableData && cacheTableData.totalPages > 1" class="flex flex-wrap items-center justify-between gap-3 pt-2 text-xs">
+        <div v-if="viewMode === 'table' && cacheTableData && cacheTableData.totalPages > 1" class="flex flex-wrap items-center justify-between gap-3 pt-2 text-xs">
           <span class="text-slate-400 text-[11px]">
             총 {{ cacheTableData.total }}개 위치 ({{ cacheTableData.totalGroups ?? cacheTableData.total }}개 반경 그룹) 중
             {{ (cacheTableData.page - 1) * cacheTableData.limit + 1 }} ~ {{ Math.min(cacheTableData.page * cacheTableData.limit, cacheTableData.totalGroups ?? cacheTableData.total) }}그룹 표시
@@ -741,6 +804,8 @@ const { refresh: refreshCacheStats } = await useFetch<LocationCacheStats>('/api/
 const cacheSearchQuery = ref('');
 const cacheSourceFilter = ref('all');
 const cacheScopeFilter = ref<'all' | 'personal' | 'system'>('all');
+const viewMode = ref<'table' | 'map'>('table');
+const mapFocusId = ref<number | null>(null);
 const cacheCurrentPage = ref(1);
 const cachePageLimit = ref(25);
 const selectedCacheIds = ref<number[]>([]);
@@ -775,6 +840,46 @@ const { data: cacheTableData, pending: isCacheLoading, refresh: refreshCacheTabl
     watch: [cacheSearchQuery, cacheSourceFilter, cacheScopeFilter, cacheCurrentPage, cachePageLimit]
   }
 );
+
+const {
+  data: mapLocationsData,
+  pending: isMapLoading,
+  execute: fetchMapLocations
+} = useFetch<LocationCachePageResponse>('/api/settings/location-cache', {
+  immediate: false,
+  query: {
+    search: cacheSearchQuery,
+    source: cacheSourceFilter,
+    scope: cacheScopeFilter,
+    grouped: 'false',
+    limit: 'all'
+  },
+  watch: false
+});
+
+const switchToMapView = async (focusId?: number) => {
+  if (focusId) mapFocusId.value = focusId;
+  viewMode.value = 'map';
+  await fetchMapLocations();
+};
+
+const openLocationOnMap = async (id: number) => {
+  await switchToMapView(id);
+};
+
+const handleMapDataRefresh = async () => {
+  await Promise.all([
+    fetchMapLocations(),
+    refreshCacheStats(),
+    refreshCacheTable()
+  ]);
+};
+
+watch([cacheSearchQuery, cacheSourceFilter, cacheScopeFilter], () => {
+  if (viewMode.value === 'map') {
+    fetchMapLocations();
+  }
+});
 
 const isAdmin = computed(() => Boolean(cacheTableData.value?.isAdmin));
 const isAuthenticated = computed(() => Boolean(cacheTableData.value?.isAuthenticated));
