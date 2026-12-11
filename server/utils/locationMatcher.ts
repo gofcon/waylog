@@ -22,10 +22,12 @@ export interface SavedLocationCandidate {
 export function isSystemLocationCandidate(row: SavedLocationCandidate): boolean {
   if (row.scope === 'system') return true;
   if (row.scope === 'personal') return false;
+  // user_id가 'system'이거나 비어 있으면 LEFT JOIN user의 COALESCE('N')과 무관하게 항상 시스템 공용
+  if (!row.user_id || row.user_id === 'system') return true;
   if (typeof row.owner_admin_yn === 'string' && row.owner_admin_yn.trim() !== '') {
     return row.owner_admin_yn.trim().toUpperCase() === 'Y';
   }
-  return !row.user_id || row.user_id === 'system';
+  return false;
 }
 
 export interface MatchedSavedLocation extends SavedLocationCandidate {

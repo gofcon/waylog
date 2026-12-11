@@ -16,6 +16,7 @@ import {
   formatCoordKey,
   groupLocationsByRadius,
   isExactDuplicateLocation,
+  isSystemLocationCandidate,
   normalizeLocationRadius,
   selectBestSavedLocation
 } from '../server/utils/locationMatcher.ts';
@@ -387,6 +388,21 @@ test('locationMatcher prioritizes per-user personal overrides over admin system 
   // Admin ('admin-1') sees system location and never leaks User A or User B's personal rows
   const matchAdmin = selectBestSavedLocation(candidates, 37.5, 127.0, true, 'admin-1');
   assert.equal(matchAdmin?.id, 1);
+
+  // user_id='system' rows must ALWAYS be treated as system even when LEFT JOIN user yields owner_admin_yn='N'
+  assert.equal(
+    isSystemLocationCandidate({
+      coord_key: '37.50000,127.00000',
+      lat: 37.5,
+      lng: 127.0,
+      title: '카카오 건물',
+      address: '서울',
+      source: 'kakao',
+      user_id: 'system',
+      owner_admin_yn: 'N'
+    }),
+    true
+  );
 
   // Tree grouping for User A promotes User A's personal override (#2) above Admin's system custom (#1)
   const visibleToA = candidates.filter(c => c.owner_admin_yn === 'Y' || c.user_id === 'user-a');
