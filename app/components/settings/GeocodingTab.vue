@@ -27,77 +27,8 @@
     </div>
 
     <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 shadow-xs space-y-4 text-xs">
-      <!-- 로컬 DB 저장된 위치 및 외부 장소 가져오기 -->
+      <!-- 로컬 DB 저장된 위치 조회 및 편집 -->
       <div class="space-y-3.5">
-        <!-- 외부 장소 가져오기 (네이버 / 구글 지도 링크 & 파일) -->
-        <div class="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-800 space-y-3">
-          <div class="flex flex-wrap items-center justify-between gap-2">
-            <div class="flex items-center gap-2">
-              <div class="w-6 h-6 rounded-lg bg-emerald-100 dark:bg-emerald-950 text-emerald-600 dark:text-emerald-400 flex items-center justify-center text-xs">
-                <UIcon name="i-lucide-map-pin-plus" />
-              </div>
-              <span class="text-xs font-bold text-slate-800 dark:text-slate-200">
-                외부 지도 장소 가져오기 (Import)
-              </span>
-              <span class="text-[10px] px-1.5 py-0.5 rounded bg-slate-200/80 dark:bg-slate-700 text-slate-600 dark:text-slate-300">
-                네이버 MY플레이스 폴더 / 개별 장소 / 구글 지도 / 파일
-              </span>
-            </div>
-
-            <div class="flex items-center gap-2">
-              <input
-                ref="fileInputRef"
-                type="file"
-                accept=".json,.csv,.geojson"
-                class="hidden"
-                @change="handleFileUpload"
-              />
-              <UButton
-                size="xs"
-                color="neutral"
-                variant="outline"
-                icon="i-lucide-file-up"
-                :loading="isImportingFile"
-                @click="triggerFileInput"
-                title="구글 테이크아웃(저장된 장소.json) 또는 CSV 파일 업로드"
-              >
-                Google Takeout / CSV 파일
-              </UButton>
-            </div>
-          </div>
-
-          <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
-            <div class="relative flex-1">
-              <UIcon name="i-lucide-link-2" class="absolute left-3 top-2.5 text-slate-400 text-xs" />
-              <input
-                type="text"
-                v-model="importUrlInput"
-                @paste="handleImportUrlPaste"
-                @keyup.enter="importPlacesFromUrl"
-                placeholder="네이버 지도 공유 문구/링크(naver.me) 또는 구글 지도 링크를 붙여넣으세요..."
-                class="w-full bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-lg pl-8 pr-3 py-1.5 text-xs focus:outline-none focus:ring-1 focus:ring-primary-500"
-              />
-            </div>
-            <UButton
-              size="xs"
-              color="primary"
-              icon="i-lucide-download-cloud"
-              :loading="isImportingUrl"
-              :disabled="!importUrlInput.trim()"
-              @click="importPlacesFromUrl"
-            >
-              장소 가져오기
-            </UButton>
-          </div>
-
-          <p class="text-[11px] text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
-            <UIcon name="i-lucide-info" class="text-xs text-primary-500 shrink-0" />
-            <span>
-              <strong>네이버 지도 팁:</strong> 네이버 지도 앱 &gt; <strong>[MY플레이스 &gt; 저장]</strong>에서 폴더 우측의 <strong>[공유] ➡️ [링크 복사]</strong>를 붙여넣으면 해당 폴더의 모든 장소가 한 번에 등록됩니다.
-            </span>
-          </p>
-        </div>
-
         <!-- 검색 및 필터 바 -->
         <div class="flex flex-wrap items-center justify-between gap-2.5 p-3 rounded-xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200/70 dark:border-slate-800 text-xs">
           <div class="flex flex-wrap items-center gap-2 flex-1 min-w-[240px]">
@@ -821,10 +752,6 @@ const manualForm = reactive({
   radius: DEFAULT_RADIUS_METERS
 });
 
-const importUrlInput = ref('');
-const isImportingUrl = ref(false);
-const isImportingFile = ref(false);
-const fileInputRef = ref<HTMLInputElement | null>(null);
 const isDeletingSelectedCache = ref(false);
 
 const { data: cacheTableData, pending: isCacheLoading, refresh: refreshCacheTable } = await useFetch<LocationCachePageResponse>(
@@ -1046,85 +973,6 @@ const createManualLocation = async () => {
     notifyError('위치 등록 실패', getErrorMessage(err));
   } finally {
     isAddingManualLocation.value = false;
-  }
-};
-
-const triggerFileInput = () => {
-  fileInputRef.value?.click();
-};
-
-const handleFileUpload = async (event: Event) => {
-  const target = event.target as HTMLInputElement;
-  const file = target.files?.[0];
-  if (!file) return;
-
-  isImportingFile.value = true;
-  try {
-    const text = await file.text();
-    const res = await $fetch<{
-      success: boolean;
-      message: string;
-      folderName: string;
-      count: number;
-      places: { coord_key: string }[];
-    }>('/api/settings/import-places', {
-      method: 'POST',
-      body: {
-        fileContent: text,
-        fileName: file.name
-      }
-    });
-
-    notifySuccess(`[${res.folderName}] 가져오기 완료`, res.message);
-    await refreshCacheStats();
-    await refreshCacheTable();
-  } catch (err) {
-    notifyError('파일 가져오기 실패', getErrorMessage(err));
-  } finally {
-    isImportingFile.value = false;
-    if (target) target.value = '';
-  }
-};
-
-const handleImportUrlPaste = (event: ClipboardEvent) => {
-  const pasted = event.clipboardData?.getData('text') || '';
-  if (!pasted) return;
-  const match = pasted.match(/https?:\/\/[^\s<>"'\]})]+/i);
-  if (match && pasted.trim() !== match[0]) {
-    event.preventDefault();
-    importUrlInput.value = match[0].replace(/[.,;:!?)\]]+$/, '');
-  }
-};
-
-const importPlacesFromUrl = async () => {
-  const url = importUrlInput.value.trim();
-  if (!url) {
-    notifyWarning('링크 입력 필요', '네이버 지도 또는 구글 지도 링크를 입력해주세요.');
-    return;
-  }
-
-  isImportingUrl.value = true;
-  try {
-    const res = await $fetch<{
-      success: boolean;
-      message: string;
-      folderName: string;
-      places: { coord_key: string }[];
-    }>('/api/settings/import-places', {
-      method: 'POST',
-      body: {
-        url
-      }
-    });
-
-    notifySuccess(`[${res.folderName}] 가져오기 완료`, res.message);
-    importUrlInput.value = '';
-    await refreshCacheStats();
-    await refreshCacheTable();
-  } catch (err) {
-    notifyError('장소 가져오기 실패', getErrorMessage(err));
-  } finally {
-    isImportingUrl.value = false;
   }
 };
 

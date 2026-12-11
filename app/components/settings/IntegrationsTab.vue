@@ -6,8 +6,86 @@
         <span>외부 데이터 연동 (WhatsApp, 웹훅, Chrome, 타임라인)</span>
       </h2>
       <p class="text-xs text-slate-500 mt-0.5">
-        Meta WhatsApp Cloud API, 카드/Pay 푸시 웹훅, 로컬/Google Drive 사진 폴더 스캔, Chrome 방문 기록, Google Maps Timeline을 연동합니다.
+        외부 지도 장소 가져오기(네이버·구글), Meta WhatsApp Cloud API, 카드/Pay 푸시 웹훅, 사진 폴더 스캔, Chrome, Google Timeline을 연동합니다.
       </p>
+    </div>
+
+    <!-- 0-A. 외부 지도 장소 가져오기 (네이버 MY플레이스 / 구글 지도 / 파일) -->
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 shadow-xs space-y-3 text-xs">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-2.5">
+          <div class="w-8 h-8 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
+            <UIcon name="i-lucide-map-pin-plus" class="text-lg" />
+          </div>
+          <div>
+            <h3 class="font-bold text-sm">외부 지도 장소 가져오기 (Import)</h3>
+            <p class="text-xs text-slate-400">
+              네이버 MY플레이스 공유 폴더/개별 장소, 구글 지도 링크, Google Takeout·CSV 파일을 시스템 공용 저장 위치로 일괄 등록합니다.
+            </p>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-2">
+          <input
+            ref="placeFileInputRef"
+            type="file"
+            accept=".json,.csv,.geojson"
+            class="hidden"
+            @change="handlePlaceFileUpload"
+          />
+          <UButton
+            size="xs"
+            color="neutral"
+            variant="outline"
+            icon="i-lucide-file-up"
+            :loading="isImportingPlaceFile"
+            @click="triggerPlaceFileInput"
+            title="구글 테이크아웃(저장된 장소.json) 또는 CSV 파일 업로드"
+          >
+            Google Takeout / CSV 파일
+          </UButton>
+        </div>
+      </div>
+
+      <div class="space-y-2.5 pt-2 border-t border-slate-100 dark:border-slate-800">
+        <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+          <div class="relative flex-1">
+            <UIcon name="i-lucide-link-2" class="absolute left-3 top-2.5 text-slate-400 text-xs" />
+            <input
+              type="text"
+              v-model="importPlaceUrlInput"
+              @paste="handleImportPlaceUrlPaste"
+              @keyup.enter="importPlacesFromUrl"
+              placeholder="네이버 지도 공유 문구/링크(naver.me) 또는 구글 지도 링크를 붙여넣으세요..."
+              class="w-full bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl pl-8 pr-3 py-2 text-xs focus:outline-none focus:ring-1 focus:ring-primary-500"
+            />
+          </div>
+          <UButton
+            size="sm"
+            color="primary"
+            icon="i-lucide-download-cloud"
+            :loading="isImportingPlaceUrl"
+            :disabled="!importPlaceUrlInput.trim()"
+            @click="importPlacesFromUrl"
+          >
+            장소 가져오기
+          </UButton>
+        </div>
+
+        <div
+          v-if="placeImportMsg"
+          class="p-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200/70 dark:border-emerald-900 text-xs font-medium"
+        >
+          {{ placeImportMsg }}
+        </div>
+
+        <p class="text-[11px] text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
+          <UIcon name="i-lucide-info" class="text-xs text-primary-500 shrink-0" />
+          <span>
+            <strong>네이버 지도 팁:</strong> 네이버 지도 앱 &gt; <strong>[MY플레이스 &gt; 저장]</strong>에서 폴더 우측의 <strong>[공유] ➡️ [링크 복사]</strong>를 붙여넣으면 해당 폴더의 모든 장소가 한 번에 등록됩니다. 등록된 장소는 <strong>저장된 위치 &amp; 지오펜스</strong> 탭에서 테이블·지도로 관리할 수 있습니다.
+          </span>
+        </p>
+      </div>
     </div>
 
     <!-- 0. 로컬 / Google Drive 사진 폴더 자동 연동 -->
@@ -531,7 +609,85 @@ const props = defineProps<{
   envStatus?: EnvStatusState;
 }>();
 
-const { notifySuccess, notifyError } = useAppFeedback();
+const { notifySuccess, notifyError, notifyWarning } = useAppFeedback();
+
+const importPlaceUrlInput = ref('');
+const isImportingPlaceUrl = ref(false);
+const isImportingPlaceFile = ref(false);
+const placeFileInputRef = ref<HTMLInputElement | null>(null);
+const placeImportMsg = ref('');
+
+const triggerPlaceFileInput = () => {
+  placeFileInputRef.value?.click();
+};
+
+const handleImportPlaceUrlPaste = (event: ClipboardEvent) => {
+  const pasted = event.clipboardData?.getData('text') || '';
+  if (!pasted) return;
+  const match = pasted.match(/https?:\/\/[^\s<>"'\]})]+/i);
+  if (match && pasted.trim() !== match[0]) {
+    event.preventDefault();
+    importPlaceUrlInput.value = match[0].replace(/[.,;:!?)\]]+$/, '');
+  }
+};
+
+const handlePlaceFileUpload = async (event: Event) => {
+  const target = event.target as HTMLInputElement;
+  const file = target.files?.[0];
+  if (!file) return;
+
+  isImportingPlaceFile.value = true;
+  placeImportMsg.value = '';
+  try {
+    const text = await file.text();
+    const res = await $fetch<{
+      success: boolean;
+      message: string;
+      folderName: string;
+    }>('/api/settings/import-places', {
+      method: 'POST',
+      body: {
+        fileContent: text,
+        fileName: file.name
+      }
+    });
+    placeImportMsg.value = `[${res.folderName}] ${res.message}`;
+    notifySuccess(`[${res.folderName}] 가져오기 완료`, res.message);
+  } catch (err) {
+    notifyError('파일 가져오기 실패', getErrorMessage(err));
+  } finally {
+    isImportingPlaceFile.value = false;
+    if (target) target.value = '';
+  }
+};
+
+const importPlacesFromUrl = async () => {
+  const url = importPlaceUrlInput.value.trim();
+  if (!url) {
+    notifyWarning('링크 입력 필요', '네이버 지도 또는 구글 지도 링크를 입력해주세요.');
+    return;
+  }
+
+  isImportingPlaceUrl.value = true;
+  placeImportMsg.value = '';
+  try {
+    const res = await $fetch<{
+      success: boolean;
+      message: string;
+      folderName: string;
+    }>('/api/settings/import-places', {
+      method: 'POST',
+      body: { url }
+    });
+    placeImportMsg.value = `[${res.folderName}] ${res.message}`;
+    notifySuccess(`[${res.folderName}] 가져오기 완료`, res.message);
+    importPlaceUrlInput.value = '';
+  } catch (err) {
+    notifyError('장소 가져오기 실패', getErrorMessage(err));
+  } finally {
+    isImportingPlaceUrl.value = false;
+  }
+};
 
 const isTestingChrome = ref(false);
 const timelineUploadMsg = ref('');
