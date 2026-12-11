@@ -229,7 +229,7 @@ const navGroups = computed<{ title: string; items: NavItem[] }[]>(() => [
     items: [
       {
         id: 'relay',
-        label: '24시 GPS 수집기 (OCI)',
+        label: '24시 GPS 수집 & 동기화',
         icon: 'i-lucide-satellite',
         tag: '24h'
       },
