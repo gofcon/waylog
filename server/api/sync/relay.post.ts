@@ -444,7 +444,7 @@ export default defineEventHandler(async (event) => {
         let placeTitle = '방문 장소';
         let placeAddress = '';
         try {
-          const geo = await reverseGeocode(avgLat, avgLng, kakaoApiKey);
+          const geo = await reverseGeocode(avgLat, avgLng, kakaoApiKey, assignedUserId);
           if (geo && geo.title) {
             placeTitle = geo.title;
             placeAddress = geo.address;

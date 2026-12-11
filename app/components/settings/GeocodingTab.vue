@@ -6,7 +6,7 @@
         <span>저장된 위치 & 지오펜스</span>
       </h2>
       <p class="text-xs text-slate-500 mt-0.5">
-        GPS 위도·경도 기준으로 저장된 위치명과 반경(지오펜스)을 관리합니다. 표시명이나 반경을 수정해 저장하면 출처가 <strong>커스텀</strong>으로 고정됩니다.
+        GPS 위도·경도 기준으로 저장된 위치명과 반경(지오펜스)을 관리합니다. 시스템 공용 위치와 반경이 겹치면 <strong>내 커스텀</strong> 위치가 최우선으로 적용됩니다.
       </p>
     </div>
 
@@ -29,6 +29,16 @@
             </div>
 
             <div class="flex items-center gap-2">
+              <select
+                v-if="canManageSystemScope"
+                v-model="writeScope"
+                aria-label="가져오기 저장 범위"
+                title="관리자 옵션: 가져온 장소를 개인 커스텀으로 저장할지 시스템 공용으로 저장할지 선택합니다"
+                class="h-7 bg-white dark:bg-slate-900 border border-teal-300 dark:border-teal-700 rounded-lg px-2 text-[11px] font-semibold text-teal-700 dark:text-teal-300 focus:outline-none focus:ring-1 focus:ring-teal-500 cursor-pointer"
+              >
+                <option value="personal">저장 대상: 내 커스텀</option>
+                <option value="system">저장 대상: 시스템 공용</option>
+              </select>
               <input
                 ref="fileInputRef"
                 type="file"
@@ -95,6 +105,28 @@
               />
             </div>
 
+            <div v-if="currentUserId" class="relative group/scopefilter">
+              <select
+                v-model="cacheScopeFilter"
+                @change="cacheCurrentPage = 1"
+                aria-label="범위 필터"
+                class="h-7 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-lg px-2 text-[11px] font-medium text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-1 focus:ring-primary-500 cursor-pointer"
+              >
+                <option value="all">전체 범위</option>
+                <option value="personal">내 커스텀</option>
+                <option value="system">시스템 공용</option>
+              </select>
+              <div
+                role="tooltip"
+                class="pointer-events-none absolute bottom-full left-0 mb-2 w-60 rounded-xl bg-slate-900 dark:bg-slate-800 text-white px-3 py-2 text-[11px] leading-relaxed shadow-lg border border-slate-700/80 opacity-0 invisible group-hover/scopefilter:opacity-100 group-hover/scopefilter:visible transition-all duration-150 z-30"
+              >
+                <p class="font-bold text-violet-300 mb-0.5">개인 / 시스템 범위 필터</p>
+                <p class="text-slate-200">
+                  나에게만 우선 적용되는 <strong>내 커스텀</strong>과 전체 공용 <strong>시스템</strong> 위치를 구분해 조회합니다.
+                </p>
+              </div>
+            </div>
+
             <div class="relative group/sourcefilter">
               <select
                 v-model="cacheSourceFilter"
@@ -119,6 +151,39 @@
           </div>
 
           <div class="flex flex-wrap items-center gap-2 shrink-0">
+            <div v-if="canManageSystemScope" class="relative group/adminscope">
+              <select
+                v-model="writeScope"
+                aria-label="관리자 저장 범위"
+                class="h-7 bg-teal-50 dark:bg-teal-950/60 border border-teal-300 dark:border-teal-700 rounded-lg px-2 text-[11px] font-semibold text-teal-700 dark:text-teal-300 focus:outline-none focus:ring-1 focus:ring-teal-500 cursor-pointer"
+              >
+                <option value="personal">편집: 내 커스텀</option>
+                <option value="system">편집: 시스템 공용</option>
+              </select>
+              <div
+                role="tooltip"
+                class="pointer-events-none absolute bottom-full right-0 mb-2 w-64 rounded-xl bg-slate-900 dark:bg-slate-800 text-white px-3 py-2 text-[11px] leading-relaxed shadow-lg border border-slate-700/80 opacity-0 invisible group-hover/adminscope:opacity-100 group-hover/adminscope:visible transition-all duration-150 z-30"
+              >
+                <p class="font-bold text-teal-300 mb-0.5">관리자 저장 범위 설정</p>
+                <p class="text-slate-200">
+                  <strong>내 커스텀</strong> 선택 시 시스템 원본을 유지하고 내 계정 우선 오버라이드로 저장됩니다. <strong>시스템 공용</strong> 선택 시 전체 사용자 기본 위치를 직접 추가·수정합니다.
+                </p>
+              </div>
+            </div>
+
+            <UButton
+              v-if="hasAnyGroupedRows"
+              size="xs"
+              color="neutral"
+              variant="ghost"
+              :icon="areAllGroupsExpanded ? 'i-lucide-chevrons-down-up' : 'i-lucide-chevrons-up-down'"
+              class="h-7"
+              @click="toggleExpandAllGroups"
+              title="반경이 겹치는 위치 트리를 모두 펼치거나 접습니다"
+            >
+              <span>{{ areAllGroupsExpanded ? '트리 접기' : '트리 펼치기' }}</span>
+            </UButton>
+
             <UButton
               size="xs"
               color="neutral"
@@ -253,7 +318,7 @@
           </div>
 
           <div class="flex flex-wrap items-center justify-between gap-2">
-            <div class="flex items-center gap-2">
+            <div class="flex flex-wrap items-center gap-2">
               <label class="text-[11px] font-semibold text-slate-600 dark:text-slate-300">반경 (m):</label>
               <input
                 type="number"
@@ -264,6 +329,15 @@
                 class="w-20 text-center bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-lg px-2 py-1 text-xs font-mono focus:outline-none focus:ring-1 focus:ring-teal-500"
               />
               <span class="text-[11px] text-slate-400">(10~1000m, 기본 30m)</span>
+              <select
+                v-if="canManageSystemScope"
+                v-model="writeScope"
+                aria-label="신규 등록 범위"
+                class="h-7 bg-white dark:bg-slate-900 border border-teal-300 dark:border-teal-700 rounded-lg px-2 text-[11px] font-semibold text-teal-700 dark:text-teal-300 focus:outline-none focus:ring-1 focus:ring-teal-500 cursor-pointer"
+              >
+                <option value="personal">내 커스텀 (나만 우선 적용)</option>
+                <option value="system">시스템 공용 (전체 사용자 적용)</option>
+              </select>
             </div>
 
             <div class="flex items-center gap-1.5">
@@ -277,7 +351,7 @@
                 :loading="isAddingManualLocation"
                 @click="createManualLocation"
               >
-                커스텀 위치 등록
+                {{ canManageSystemScope && writeScope === 'system' ? '시스템 공용 등록' : '내 커스텀 등록' }}
               </UButton>
             </div>
           </div>
@@ -301,7 +375,7 @@
                 <th class="p-3 min-w-[240px]">상세 도로명 주소</th>
                 <th class="p-3 w-36">좌표 (위도, 경도)</th>
                 <th class="p-3 w-24 text-center">반경 (m)</th>
-                <th class="p-3 w-20 text-center">출처</th>
+                <th class="p-3 w-28 text-center">구분 / 출처</th>
                 <th class="p-3 w-24 text-center">관리</th>
               </tr>
             </thead>
@@ -318,129 +392,311 @@
                   <p>검색 조건에 일치하는 저장된 위치가 없습니다.</p>
                 </td>
               </tr>
-              <tr
+              <template
                 v-else
                 v-for="row in cacheTableData.list"
                 :key="row.id"
-                :class="[
-                  'hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition-colors',
-                  selectedCacheIds.includes(row.id) ? 'bg-teal-50/40 dark:bg-teal-950/20' : ''
-                ]"
               >
-                <td class="p-3 text-center">
-                  <input
-                    type="checkbox"
-                    :checked="selectedCacheIds.includes(row.id)"
-                    @change="toggleSelectCacheRow(row.id)"
-                    class="w-4 h-4 rounded text-primary-600 focus:ring-primary-500 cursor-pointer"
-                  />
-                </td>
-
-                <td class="p-3 text-center font-mono text-[11px] text-slate-400 whitespace-nowrap">
-                  #{{ row.id }}
-                </td>
-
-                <td class="p-3">
-                  <div class="flex items-center gap-1.5">
+                <!-- 대표(부모) 위치 행 -->
+                <tr
+                  :class="[
+                    'hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition-colors',
+                    selectedCacheIds.includes(row.id) ? 'bg-teal-50/40 dark:bg-teal-950/20' : ''
+                  ]"
+                >
+                  <td class="p-3 text-center">
                     <input
-                      type="text"
-                      :value="getRowEditTitle(row.id, row.title)"
-                      @input="setRowEditTitle(row.id, ($event.target as HTMLInputElement).value)"
-                      placeholder="지오펜스 표시명 입력..."
-                      class="w-full bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg px-2.5 py-1 text-xs font-semibold text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-1 focus:ring-teal-500 focus:bg-white dark:focus:bg-slate-900 transition-all"
+                      type="checkbox"
+                      :checked="selectedCacheIds.includes(row.id)"
+                      @change="toggleSelectCacheRow(row.id)"
+                      class="w-4 h-4 rounded text-primary-600 focus:ring-primary-500 cursor-pointer"
                     />
-                  </div>
-                </td>
+                  </td>
 
-                <td class="p-3">
-                  <p class="text-xs text-slate-600 dark:text-slate-300 truncate max-w-[260px]" :title="row.address">
-                    {{ row.address || '주소 정보 없음' }}
-                  </p>
-                </td>
+                  <td class="p-3 text-center font-mono text-[11px] text-slate-400 whitespace-nowrap">
+                    #{{ row.id }}
+                  </td>
 
-                <td class="p-3 font-mono text-[11px] text-slate-500 dark:text-slate-400 whitespace-nowrap">
-                  <span class="inline-flex items-center gap-1" :title="`위도: ${row.lat}, 경도: ${row.lng}`">
-                    <UIcon name="i-lucide-navigation" class="text-[10px] text-slate-400" />
-                    {{ row.lat.toFixed(5) }}, {{ row.lng.toFixed(5) }}
-                  </span>
-                </td>
+                  <td class="p-3">
+                    <div class="flex items-center gap-1.5">
+                      <button
+                        v-if="row.children && row.children.length > 0"
+                        type="button"
+                        @click="toggleGroupExpand(row.id)"
+                        class="w-6 h-6 rounded-md flex items-center justify-center bg-teal-50 dark:bg-teal-950/60 text-teal-600 dark:text-teal-300 border border-teal-200/80 dark:border-teal-800 hover:bg-teal-100 dark:hover:bg-teal-900/60 shrink-0 cursor-pointer transition-colors"
+                        :title="isGroupExpanded(row.id) ? '반경 내 인접 위치 접기' : `같은 반경 내 인접 위치 ${row.children.length}개 펼치기`"
+                      >
+                        <UIcon
+                          :name="isGroupExpanded(row.id) ? 'i-lucide-chevron-down' : 'i-lucide-chevron-right'"
+                          class="text-xs"
+                        />
+                      </button>
 
-                <td class="p-3 text-center">
-                  <input
-                    type="number"
-                    min="10"
-                    max="1000"
-                    step="10"
-                    :value="getRowRadius(row.id, row.radius)"
-                    @input="setRowRadius(row.id, parseInt(($event.target as HTMLInputElement).value, 10) || DEFAULT_RADIUS_METERS)"
-                    class="w-16 text-center bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg px-1.5 py-1 text-xs font-mono focus:outline-none focus:ring-1 focus:ring-primary-500"
-                    title="지오펜스 매칭 및 OwnTracks 내보내기 반경 (10~1000m, 기본 30m)"
-                  />
-                </td>
+                      <input
+                        type="text"
+                        :value="getRowEditTitle(row.id, row.title)"
+                        @input="setRowEditTitle(row.id, ($event.target as HTMLInputElement).value)"
+                        placeholder="지오펜스 표시명 입력..."
+                        class="w-full bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg px-2.5 py-1 text-xs font-semibold text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-1 focus:ring-teal-500 focus:bg-white dark:focus:bg-slate-900 transition-all"
+                      />
 
-                <td class="p-3 text-center whitespace-nowrap">
-                  <span
-                    v-if="row.source === 'custom'"
-                    class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-violet-50 dark:bg-violet-950/60 text-violet-700 dark:text-violet-300 border border-violet-200 dark:border-violet-800"
-                  >
-                    커스텀
-                  </span>
-                  <span
-                    v-else-if="row.source === 'naver'"
-                    class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800"
-                  >
-                    네이버
-                  </span>
-                  <span
-                    v-else-if="row.source === 'google'"
-                    class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800"
-                  >
-                    구글
-                  </span>
-                  <span
-                    v-else-if="row.source === 'kakao'"
-                    class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800"
-                  >
-                    카카오
-                  </span>
-                  <span
-                    v-else
-                    class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700"
-                  >
-                    {{ row.source ? row.source.toUpperCase() : '기타' }}
-                  </span>
-                </td>
+                      <button
+                        v-if="row.children && row.children.length > 0"
+                        type="button"
+                        @click="toggleGroupExpand(row.id)"
+                        class="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-teal-50 dark:bg-teal-950/70 text-teal-700 dark:text-teal-300 border border-teal-200 dark:border-teal-800 whitespace-nowrap shrink-0 cursor-pointer hover:bg-teal-100 dark:hover:bg-teal-900/60"
+                        :title="`반경 내 인접 위치 ${row.children.length}개 (클릭하여 펼치기/접기)`"
+                      >
+                        +{{ row.children.length }}
+                      </button>
+                    </div>
+                  </td>
 
-                <td class="p-3 text-center whitespace-nowrap">
-                  <div class="flex items-center justify-center gap-0.5">
-                    <UButton
-                      size="xs"
-                      color="neutral"
-                      variant="ghost"
-                      icon="i-lucide-save"
-                      :loading="cacheSavingId === row.id"
-                      @click="saveCacheTitle(row)"
-                      title="변경된 표시명과 반경을 저장된 위치(커스텀)로 영구 저장"
+                  <td class="p-3">
+                    <p class="text-xs text-slate-600 dark:text-slate-300 truncate max-w-[260px]" :title="row.address">
+                      {{ row.address || '주소 정보 없음' }}
+                    </p>
+                  </td>
+
+                  <td class="p-3 font-mono text-[11px] text-slate-500 dark:text-slate-400 whitespace-nowrap">
+                    <span class="inline-flex items-center gap-1" :title="`위도: ${row.lat}, 경도: ${row.lng}`">
+                      <UIcon name="i-lucide-navigation" class="text-[10px] text-slate-400" />
+                      {{ row.lat.toFixed(5) }}, {{ row.lng.toFixed(5) }}
+                    </span>
+                  </td>
+
+                  <td class="p-3 text-center">
+                    <input
+                      type="number"
+                      min="10"
+                      max="1000"
+                      step="10"
+                      :value="getRowRadius(row.id, row.radius)"
+                      @input="setRowRadius(row.id, parseInt(($event.target as HTMLInputElement).value, 10) || DEFAULT_RADIUS_METERS)"
+                      class="w-16 text-center bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg px-1.5 py-1 text-xs font-mono focus:outline-none focus:ring-1 focus:ring-primary-500"
+                      title="지오펜스 매칭 및 OwnTracks 내보내기 반경 (10~1000m, 기본 30m)"
                     />
-                    <UButton
-                      size="xs"
-                      color="neutral"
-                      variant="ghost"
-                      icon="i-lucide-copy-plus"
-                      @click="prefillManualFromRow(row)"
-                      title="이 좌표를 복사해 같은 위치/인접 장소 신규 추가"
+                  </td>
+
+                  <td class="p-3 text-center whitespace-nowrap">
+                    <span
+                      v-if="isPersonalRow(row)"
+                      class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-violet-50 dark:bg-violet-950/60 text-violet-700 dark:text-violet-300 border border-violet-200 dark:border-violet-800"
+                      title="내 계정에만 최우선으로 적용되는 개인 커스텀 위치"
+                    >
+                      {{ getPersonalBadgeLabel(row) }}
+                    </span>
+                    <span
+                      v-else-if="row.source === 'custom'"
+                      class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-teal-50 dark:bg-teal-950/60 text-teal-700 dark:text-teal-300 border border-teal-200 dark:border-teal-800"
+                      title="관리자가 등록한 시스템 공용 커스텀 위치"
+                    >
+                      시스템
+                    </span>
+                    <span
+                      v-else-if="row.source === 'naver'"
+                      class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800"
+                      title="시스템 공용 위치 (네이버 지도)"
+                    >
+                      네이버
+                    </span>
+                    <span
+                      v-else-if="row.source === 'google'"
+                      class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800"
+                      title="시스템 공용 위치 (구글 지도)"
+                    >
+                      구글
+                    </span>
+                    <span
+                      v-else-if="row.source === 'kakao'"
+                      class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800"
+                      title="시스템 공용 위치 (카카오 API)"
+                    >
+                      카카오
+                    </span>
+                    <span
+                      v-else
+                      class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700"
+                      title="시스템 공용 위치"
+                    >
+                      {{ row.source ? row.source.toUpperCase() : '기타' }}
+                    </span>
+                  </td>
+
+                  <td class="p-3 text-center whitespace-nowrap">
+                    <div class="flex items-center justify-center gap-0.5">
+                      <UButton
+                        size="xs"
+                        color="neutral"
+                        variant="ghost"
+                        icon="i-lucide-save"
+                        :loading="cacheSavingId === row.id"
+                        @click="saveCacheTitle(row)"
+                        :title="getSaveButtonTooltip(row)"
+                      />
+                      <UButton
+                        size="xs"
+                        color="neutral"
+                        variant="ghost"
+                        icon="i-lucide-copy-plus"
+                        @click="prefillManualFromRow(row)"
+                        title="이 좌표를 복사해 같은 위치/인접 장소 신규 추가"
+                      />
+                      <UButton
+                        size="xs"
+                        color="error"
+                        variant="ghost"
+                        icon="i-lucide-trash"
+                        :disabled="!canDeleteRow(row)"
+                        @click="deleteSingleCacheRow(row)"
+                        :title="canDeleteRow(row) ? '이 항목을 저장된 위치에서 삭제' : '시스템 공용 위치는 관리자만 삭제할 수 있습니다'"
+                      />
+                    </div>
+                  </td>
+                </tr>
+
+                <!-- 반경 내 인접(자식) 위치 트리 행 -->
+                <tr
+                  v-for="child in (row.children && isGroupExpanded(row.id) ? row.children : [])"
+                  :key="child.id"
+                  :class="[
+                    'bg-slate-50/70 dark:bg-slate-800/35 hover:bg-slate-100/70 dark:hover:bg-slate-800/60 transition-colors',
+                    selectedCacheIds.includes(child.id) ? 'bg-teal-50/50 dark:bg-teal-950/30' : ''
+                  ]"
+                >
+                  <td class="p-2.5 text-center">
+                    <input
+                      type="checkbox"
+                      :checked="selectedCacheIds.includes(child.id)"
+                      @change="toggleSelectCacheRow(child.id)"
+                      class="w-4 h-4 rounded text-primary-600 focus:ring-primary-500 cursor-pointer"
                     />
-                    <UButton
-                      size="xs"
-                      color="error"
-                      variant="ghost"
-                      icon="i-lucide-trash"
-                      @click="deleteSingleCacheRow(row)"
-                      title="이 항목을 저장된 위치에서 삭제"
+                  </td>
+
+                  <td class="p-2.5 text-center font-mono text-[11px] text-slate-400 whitespace-nowrap">
+                    #{{ child.id }}
+                  </td>
+
+                  <td class="p-2.5 pl-6">
+                    <div class="flex items-center gap-1.5">
+                      <span class="text-slate-300 dark:text-slate-600 font-mono select-none shrink-0">└</span>
+                      <span
+                        class="text-[10px] font-mono font-semibold px-1.5 py-0.5 rounded bg-slate-200/70 dark:bg-slate-700 text-slate-600 dark:text-slate-300 shrink-0"
+                        :title="`대표 위치(#${row.id})로부터 약 ${child.distance_from_parent ?? 0}m 거리`"
+                      >
+                        {{ child.distance_from_parent ?? 0 }}m
+                      </span>
+                      <input
+                        type="text"
+                        :value="getRowEditTitle(child.id, child.title)"
+                        @input="setRowEditTitle(child.id, ($event.target as HTMLInputElement).value)"
+                        placeholder="지오펜스 표시명 입력..."
+                        class="w-full bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-lg px-2.5 py-1 text-xs font-medium text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-1 focus:ring-teal-500 transition-all"
+                      />
+                    </div>
+                  </td>
+
+                  <td class="p-2.5">
+                    <p class="text-xs text-slate-500 dark:text-slate-400 truncate max-w-[260px]" :title="child.address">
+                      {{ child.address || '주소 정보 없음' }}
+                    </p>
+                  </td>
+
+                  <td class="p-2.5 font-mono text-[11px] text-slate-400 whitespace-nowrap">
+                    <span class="inline-flex items-center gap-1" :title="`위도: ${child.lat}, 경도: ${child.lng}`">
+                      {{ child.lat.toFixed(5) }}, {{ child.lng.toFixed(5) }}
+                    </span>
+                  </td>
+
+                  <td class="p-2.5 text-center">
+                    <input
+                      type="number"
+                      min="10"
+                      max="1000"
+                      step="10"
+                      :value="getRowRadius(child.id, child.radius)"
+                      @input="setRowRadius(child.id, parseInt(($event.target as HTMLInputElement).value, 10) || DEFAULT_RADIUS_METERS)"
+                      class="w-16 text-center bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-lg px-1.5 py-1 text-xs font-mono focus:outline-none focus:ring-1 focus:ring-primary-500"
                     />
-                  </div>
-                </td>
-              </tr>
+                  </td>
+
+                  <td class="p-2.5 text-center whitespace-nowrap">
+                    <span
+                      v-if="isPersonalRow(child)"
+                      class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-violet-50 dark:bg-violet-950/60 text-violet-700 dark:text-violet-300 border border-violet-200 dark:border-violet-800"
+                      title="내 계정에만 최우선으로 적용되는 개인 커스텀 위치"
+                    >
+                      {{ getPersonalBadgeLabel(child) }}
+                    </span>
+                    <span
+                      v-else-if="child.source === 'custom'"
+                      class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-teal-50 dark:bg-teal-950/60 text-teal-700 dark:text-teal-300 border border-teal-200 dark:border-teal-800"
+                      title="관리자가 등록한 시스템 공용 커스텀 위치"
+                    >
+                      시스템
+                    </span>
+                    <span
+                      v-else-if="child.source === 'naver'"
+                      class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800"
+                      title="시스템 공용 위치 (네이버 지도)"
+                    >
+                      네이버
+                    </span>
+                    <span
+                      v-else-if="child.source === 'google'"
+                      class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800"
+                      title="시스템 공용 위치 (구글 지도)"
+                    >
+                      구글
+                    </span>
+                    <span
+                      v-else-if="child.source === 'kakao'"
+                      class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800"
+                      title="시스템 공용 위치 (카카오 API)"
+                    >
+                      카카오
+                    </span>
+                    <span
+                      v-else
+                      class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700"
+                      title="시스템 공용 위치"
+                    >
+                      {{ child.source ? child.source.toUpperCase() : '기타' }}
+                    </span>
+                  </td>
+
+                  <td class="p-2.5 text-center whitespace-nowrap">
+                    <div class="flex items-center justify-center gap-0.5">
+                      <UButton
+                        size="xs"
+                        color="neutral"
+                        variant="ghost"
+                        icon="i-lucide-save"
+                        :loading="cacheSavingId === child.id"
+                        @click="saveCacheTitle(child)"
+                        :title="getSaveButtonTooltip(child)"
+                      />
+                      <UButton
+                        size="xs"
+                        color="neutral"
+                        variant="ghost"
+                        icon="i-lucide-copy-plus"
+                        @click="prefillManualFromRow(child)"
+                        title="이 좌표를 복사해 같은 위치/인접 장소 신규 추가"
+                      />
+                      <UButton
+                        size="xs"
+                        color="error"
+                        variant="ghost"
+                        icon="i-lucide-trash"
+                        :disabled="!canDeleteRow(child)"
+                        @click="deleteSingleCacheRow(child)"
+                        :title="canDeleteRow(child) ? '이 항목을 저장된 위치에서 삭제' : '시스템 공용 위치는 관리자만 삭제할 수 있습니다'"
+                      />
+                    </div>
+                  </td>
+                </tr>
+              </template>
             </tbody>
           </table>
         </div>
@@ -448,7 +704,8 @@
         <!-- 하단 페이지네이션 컨트롤 -->
         <div v-if="cacheTableData && cacheTableData.totalPages > 1" class="flex flex-wrap items-center justify-between gap-3 pt-2 text-xs">
           <span class="text-slate-400 text-[11px]">
-            총 {{ cacheTableData.total }}개 중 {{ (cacheTableData.page - 1) * cacheTableData.limit + 1 }} ~ {{ Math.min(cacheTableData.page * cacheTableData.limit, cacheTableData.total) }}번째 표시
+            총 {{ cacheTableData.total }}개 위치 ({{ cacheTableData.totalGroups ?? cacheTableData.total }}개 반경 그룹) 중
+            {{ (cacheTableData.page - 1) * cacheTableData.limit + 1 }} ~ {{ Math.min(cacheTableData.page * cacheTableData.limit, cacheTableData.totalGroups ?? cacheTableData.total) }}그룹 표시
           </span>
 
           <div class="flex items-center gap-1.5">
@@ -506,6 +763,8 @@ const { refresh: refreshCacheStats } = await useFetch<LocationCacheStats>('/api/
 
 const cacheSearchQuery = ref('');
 const cacheSourceFilter = ref('all');
+const cacheScopeFilter = ref<'all' | 'personal' | 'system'>('all');
+const writeScope = ref<'personal' | 'system'>('personal');
 const cacheCurrentPage = ref(1);
 const cachePageLimit = ref(25);
 const selectedCacheIds = ref<number[]>([]);
@@ -533,29 +792,105 @@ const { data: cacheTableData, pending: isCacheLoading, refresh: refreshCacheTabl
     query: {
       search: cacheSearchQuery,
       source: cacheSourceFilter,
+      scope: cacheScopeFilter,
       page: cacheCurrentPage,
       limit: cachePageLimit
     },
-    watch: [cacheSearchQuery, cacheSourceFilter, cacheCurrentPage, cachePageLimit]
+    watch: [cacheSearchQuery, cacheSourceFilter, cacheScopeFilter, cacheCurrentPage, cachePageLimit]
   }
 );
 
+const isAdmin = computed(() => Boolean(cacheTableData.value?.isAdmin));
+const currentUserId = computed(() => cacheTableData.value?.currentUserId || null);
+const canManageSystemScope = computed(() => Boolean(isAdmin.value && currentUserId.value));
+
+const isPersonalRow = (row: LocationCacheItem) => row.scope === 'personal' || Boolean(row.user_id);
+
+const getPersonalBadgeLabel = (row: LocationCacheItem) => {
+  if (!row.source || row.source === 'custom') return '내 커스텀';
+  const sourceLabels: Record<string, string> = {
+    naver: '내·네이버',
+    google: '내·구글',
+    kakao: '내·카카오',
+    osm: '내·OSM',
+    csv: '내·CSV',
+    import: '내·가져오기'
+  };
+  return sourceLabels[row.source] || `내·${row.source.toUpperCase()}`;
+};
+
+const canDeleteRow = (row: LocationCacheItem) => {
+  return isPersonalRow(row) || isAdmin.value || !currentUserId.value;
+};
+
+const getSaveButtonTooltip = (row: LocationCacheItem) => {
+  if (isPersonalRow(row)) return '내 개인 커스텀 위치 변경사항 저장';
+  if (canManageSystemScope.value && writeScope.value === 'system') {
+    return '관리자 권한으로 시스템 공용 원본을 직접 수정';
+  }
+  if (currentUserId.value) {
+    return '시스템 원본은 유지하고 내 개인 커스텀으로 최우선 저장';
+  }
+  return '변경된 표시명과 반경을 저장된 위치(커스텀)로 영구 저장';
+};
+
 const cachedItemMap = new Map<number, LocationCacheItem>();
 const editableCacheRows = ref<Map<number, { editTitle: string; radius: number }>>(new Map());
+const expandedGroupIds = ref<number[]>([]);
+
+const registerEditableItem = (item: LocationCacheItem) => {
+  cachedItemMap.set(item.id, item);
+  if (!editableCacheRows.value.has(item.id)) {
+    editableCacheRows.value.set(item.id, {
+      editTitle: item.title || '',
+      radius: item.radius ?? DEFAULT_RADIUS_METERS
+    });
+  }
+};
 
 watch(() => cacheTableData.value?.list, (newList) => {
   if (newList) {
     for (const item of newList) {
-      cachedItemMap.set(item.id, item);
-      if (!editableCacheRows.value.has(item.id)) {
-        editableCacheRows.value.set(item.id, {
-          editTitle: item.title || '',
-          radius: item.radius ?? DEFAULT_RADIUS_METERS
-        });
+      registerEditableItem(item);
+      if (item.children && item.children.length > 0) {
+        for (const child of item.children) {
+          registerEditableItem(child);
+        }
       }
     }
   }
 }, { immediate: true });
+
+const isGroupExpanded = (id: number) => expandedGroupIds.value.includes(id);
+
+const toggleGroupExpand = (id: number) => {
+  const idx = expandedGroupIds.value.indexOf(id);
+  if (idx > -1) {
+    expandedGroupIds.value.splice(idx, 1);
+  } else {
+    expandedGroupIds.value.push(id);
+  }
+};
+
+const groupedRowIdsOnPage = computed(() => {
+  const list = cacheTableData.value?.list || [];
+  return list.filter(item => item.children && item.children.length > 0).map(item => item.id);
+});
+
+const hasAnyGroupedRows = computed(() => groupedRowIdsOnPage.value.length > 0);
+
+const areAllGroupsExpanded = computed(() => {
+  if (groupedRowIdsOnPage.value.length === 0) return false;
+  return groupedRowIdsOnPage.value.every(id => expandedGroupIds.value.includes(id));
+});
+
+const toggleExpandAllGroups = () => {
+  if (areAllGroupsExpanded.value) {
+    expandedGroupIds.value = expandedGroupIds.value.filter(id => !groupedRowIdsOnPage.value.includes(id));
+  } else {
+    expandedGroupIds.value = Array.from(new Set([...expandedGroupIds.value, ...groupedRowIdsOnPage.value]));
+  }
+};
 
 const getErrorMessage = (err: unknown): string => {
   const e = err as { data?: { statusMessage?: string; message?: string }; message?: string };
@@ -613,7 +948,8 @@ const createManualLocation = async () => {
         address: manualForm.address.trim(),
         lat,
         lng,
-        radius: manualForm.radius
+        radius: manualForm.radius,
+        scope: canManageSystemScope.value ? writeScope.value : 'personal'
       }
     });
     notifySuccess('저장된 위치 등록 완료', res.message);
@@ -655,7 +991,8 @@ const handleFileUpload = async (event: Event) => {
       method: 'POST',
       body: {
         fileContent: text,
-        fileName: file.name
+        fileName: file.name,
+        scope: canManageSystemScope.value ? writeScope.value : 'personal'
       }
     });
 
@@ -696,7 +1033,10 @@ const importPlacesFromUrl = async () => {
       places: { coord_key: string }[];
     }>('/api/settings/import-places', {
       method: 'POST',
-      body: { url }
+      body: {
+        url,
+        scope: canManageSystemScope.value ? writeScope.value : 'personal'
+      }
     });
 
     notifySuccess(`[${res.folderName}] 가져오기 완료`, res.message);
@@ -721,33 +1061,55 @@ const saveCacheTitle = async (row: LocationCacheItem) => {
 
   cacheSavingId.value = row.id;
   try {
+    const scopePayload = !isPersonalRow(row) && canManageSystemScope.value
+      ? writeScope.value
+      : undefined;
+
     const res = await $fetch<{
       success: boolean;
+      overridden?: boolean;
       id: number;
       title: string;
       radius: number;
       source: string;
+      scope?: 'personal' | 'system';
       message?: string;
     }>('/api/settings/location-cache', {
       method: 'PUT',
       body: {
         id: row.id,
         title: newTitle,
-        radius: clampedRadius
+        radius: clampedRadius,
+        ...(scopePayload ? { scope: scopePayload } : {})
       }
     });
-    row.title = res.title || newTitle;
-    row.radius = res.radius ?? clampedRadius;
-    row.source = res.source || 'custom';
-    editableCacheRows.value.set(row.id, {
-      editTitle: row.title,
-      radius: row.radius
-    });
-    notifySuccess(
-      '저장된 위치 수정 완료',
-      `#${row.id} "${row.title}" (반경 ${row.radius}m) 항목이 커스텀으로 저장되었습니다.`
-    );
-    await refreshCacheStats();
+
+    if (res.overridden) {
+      // 시스템 원본 행의 입력값은 원본으로 복원하고, 새로 생성된 내 커스텀 행이 트리의 대표(부모)가 되도록 새로고침
+      editableCacheRows.value.set(row.id, {
+        editTitle: row.title,
+        radius: row.radius ?? DEFAULT_RADIUS_METERS
+      });
+      notifySuccess(
+        '내 개인 커스텀으로 우선 저장 완료',
+        res.message || `#${res.id} "${res.title}" (반경 ${res.radius}m)가 내 개인 커스텀으로 등록되었습니다.`
+      );
+      await refreshCacheStats();
+      await refreshCacheTable();
+    } else {
+      row.title = res.title || newTitle;
+      row.radius = res.radius ?? clampedRadius;
+      row.source = res.source || 'custom';
+      editableCacheRows.value.set(row.id, {
+        editTitle: row.title,
+        radius: row.radius
+      });
+      notifySuccess(
+        '저장된 위치 수정 완료',
+        res.message || `#${row.id} "${row.title}" (반경 ${row.radius}m) 항목이 저장되었습니다.`
+      );
+      await refreshCacheStats();
+    }
   } catch (err) {
     notifyError('저장 실패', getErrorMessage(err));
   } finally {
@@ -807,20 +1169,32 @@ const deleteSingleCacheRow = async (row: LocationCacheItem) => {
   }
 };
 
-const isAllCacheSelected = computed(() => {
+const flattenedPageRows = computed(() => {
   const list = cacheTableData.value?.list || [];
-  if (list.length === 0) return false;
-  return list.every(item => selectedCacheIds.value.includes(item.id));
+  const result: LocationCacheItem[] = [];
+  for (const item of list) {
+    result.push(item);
+    if (item.children && item.children.length > 0) {
+      result.push(...item.children);
+    }
+  }
+  return result;
+});
+
+const isAllCacheSelected = computed(() => {
+  const rows = flattenedPageRows.value;
+  if (rows.length === 0) return false;
+  return rows.every(item => selectedCacheIds.value.includes(item.id));
 });
 
 const toggleAllCacheSelection = () => {
-  const list = cacheTableData.value?.list || [];
+  const rows = flattenedPageRows.value;
   if (isAllCacheSelected.value) {
     selectedCacheIds.value = selectedCacheIds.value.filter(
-      id => !list.some(item => item.id === id)
+      id => !rows.some(item => item.id === id)
     );
   } else {
-    const idsToAdd = list.map(item => item.id);
+    const idsToAdd = rows.map(item => item.id);
     selectedCacheIds.value = Array.from(new Set([...selectedCacheIds.value, ...idsToAdd]));
   }
 };

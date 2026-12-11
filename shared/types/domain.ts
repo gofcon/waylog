@@ -214,8 +214,13 @@ export interface LocationCacheItem {
   address: string;
   source: string;
   radius?: number;
+  user_id?: string | null;
+  scope?: 'personal' | 'system';
   created_at?: string;
   updated_at?: string;
+  distance_from_parent?: number;
+  children?: LocationCacheItem[];
+  group_size?: number;
 }
 
 export interface LocationCacheStats {
@@ -223,6 +228,7 @@ export interface LocationCacheStats {
   kakaoCount: number;
   osmCount: number;
   customCount?: number;
+  personalCount?: number;
   recentPlaces: LocationCacheItem[];
 }
 
@@ -230,9 +236,12 @@ export interface LocationCachePageResponse {
   success: boolean;
   list: LocationCacheItem[];
   total: number;
+  totalGroups?: number;
   page: number;
   limit: number;
   totalPages: number;
+  currentUserId?: string | null;
+  isAdmin?: boolean;
 }
 
 export interface SettingsFormState {

@@ -14,6 +14,8 @@ import {
   DEFAULT_LOCATION_RADIUS_METERS,
   findRadiusDuplicate,
   formatCoordKey,
+  groupLocationsByRadius,
+  isExactDuplicateLocation,
   normalizeLocationRadius,
   selectBestSavedLocation
 } from '../server/utils/locationMatcher.ts';
@@ -283,6 +285,105 @@ test('locationMatcher matches saved locations by radius and prioritizes custom s
   // Named place dedup: different title in same building is allowed (null = not duplicate)
   const diffFloorPlace = findRadiusDuplicate(seqRows, 37.5, 127.0, { mode: 'namedPlace', title: '3층 치과', radiusMeters: 30 });
   assert.equal(diffFloorPlace, null);
+
+  // 7) Exact duplicate check & radius tree grouping
+  assert.equal(
+    isExactDuplicateLocation(
+      { lat: 37.5, lng: 127.0, title: '스타벅스 강남점', address: '강남대로 1', radius: 30 },
+      { lat: 37.50001, lng: 127.0, title: '스타벅스  강남점', address: '강남대로 1', radius: 30 }
+    ),
+    true
+  );
+  assert.equal(
+    isExactDuplicateLocation(
+      { lat: 37.5, lng: 127.0, title: '1층 스타벅스', address: '강남대로 1', radius: 30 },
+      { lat: 37.5, lng: 127.0, title: '3층 치과', address: '강남대로 1', radius: 30 }
+    ),
+    false
+  );
+
+  const treeGroups = groupLocationsByRadius([
+    { id: 10, coord_key: '37.50000,127.00000', lat: 37.5, lng: 127.0, title: '카카오 건물', address: '강남', source: 'kakao', radius: 30, updated_at: '2026-12-11 10:00:00' },
+    { id: 11, coord_key: '37.50005,127.00000', lat: 37.50005, lng: 127.0, title: '1층 스타벅스', address: '강남', source: 'custom', radius: 30, updated_at: '2026-12-11 10:05:00' },
+    { id: 12, coord_key: '37.50010,127.00000', lat: 37.5001, lng: 127.0, title: '3층 치과', address: '강남', source: 'naver', radius: 30, updated_at: '2026-12-11 10:02:00' },
+    { id: 13, coord_key: '37.55000,127.05000', lat: 37.55, lng: 127.05, title: '멀리 떨어진 공원', address: '송파', source: 'kakao', radius: 30, updated_at: '2026-12-11 11:00:00' }
+  ]);
+
+  // Should form 2 groups: standalone park (#13, latest) and overlapping cluster led by custom (#11) with 2 children (#10, #12)
+  assert.equal(treeGroups.length, 2);
+  const cluster = treeGroups.find(g => g.parent.id === 11);
+  assert.ok(cluster);
+  assert.equal(cluster.children.length, 2);
+  assert.equal(cluster.group_size, 3);
+  assert.deepEqual(cluster.children.map(c => c.id).sort((a, b) => a - b), [10, 12]);
+});
+
+test('locationMatcher prioritizes per-user personal overrides over system locations and isolates users', () => {
+  const candidates = [
+    {
+      id: 1,
+      coord_key: '37.50000,127.00000',
+      lat: 37.5,
+      lng: 127.0,
+      title: '시스템 공용 본사',
+      address: '서울시 강남구 테헤란로 1',
+      source: 'custom',
+      radius: 30,
+      user_id: null,
+      updated_at: '2026-12-11 09:00:00'
+    },
+    {
+      id: 2,
+      coord_key: '37.50003,127.00000',
+      lat: 37.50003,
+      lng: 127.0,
+      title: '민수의 회사',
+      address: '서울시 강남구 테헤란로 1',
+      source: 'custom',
+      radius: 30,
+      user_id: 'user-a',
+      updated_at: '2026-12-11 09:05:00'
+    },
+    {
+      id: 3,
+      coord_key: '37.50002,127.00000',
+      lat: 37.50002,
+      lng: 127.0,
+      title: '영희의 작업실',
+      address: '서울시 강남구 테헤란로 1',
+      source: 'custom',
+      radius: 30,
+      user_id: 'user-b',
+      updated_at: '2026-12-11 09:10:00'
+    }
+  ];
+
+  // User A gets their own personal override even though system custom is slightly closer
+  const matchA = selectBestSavedLocation(candidates, 37.5, 127.0, true, 'user-a');
+  assert.equal(matchA?.id, 2);
+  assert.equal(matchA?.title, '민수의 회사');
+
+  // User B gets their own personal override and never sees User A's
+  const matchB = selectBestSavedLocation(candidates, 37.5, 127.0, true, 'user-b');
+  assert.equal(matchB?.id, 3);
+  assert.equal(matchB?.title, '영희의 작업실');
+
+  // User C (no personal override) falls back to system location and never sees User A or User B
+  const matchC = selectBestSavedLocation(candidates, 37.5, 127.0, true, 'user-c');
+  assert.equal(matchC?.id, 1);
+  assert.equal(matchC?.title, '시스템 공용 본사');
+
+  // Unauthenticated / system lookup only sees system rows
+  const matchSys = selectBestSavedLocation(candidates, 37.5, 127.0, true, null);
+  assert.equal(matchSys?.id, 1);
+
+  // Tree grouping for User A promotes User A's personal override (#2) above system custom (#1)
+  const visibleToA = candidates.filter(c => c.user_id === null || c.user_id === 'user-a');
+  const groupsForA = groupLocationsByRadius(visibleToA, 'user-a');
+  assert.equal(groupsForA.length, 1);
+  assert.equal(groupsForA[0].parent.id, 2);
+  assert.equal(groupsForA[0].children.length, 1);
+  assert.equal(groupsForA[0].children[0].id, 1);
 });
 
 test('expenseParser parses Korean Pay and card push notifications accurately', () => {

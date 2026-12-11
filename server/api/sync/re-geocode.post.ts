@@ -13,11 +13,13 @@ const MOVEMENT_TITLES = new Set([
   '도보'
 ]);
 
-export default defineEventHandler(async () => {
+export default defineEventHandler(async (event) => {
   const db = await getDb();
 
-  // 카카오 API 키 가져오기 (.env 우선, DB fallback)
+  // 카카오 API 키 가져오기 (.env 우선, DB fallback) 및 현재 로그인 사용자 확인
   const kakaoApiKey = await getKakaoApiKey();
+  const session = await getOptionalSession(event);
+  const currentUserId = session?.user?.id || null;
 
   // 위치 좌표가 있는 타임라인 및 OwnTracks 이벤트 조회
   const events = await db.all<{
@@ -29,8 +31,9 @@ export default defineEventHandler(async () => {
     title: string;
     description: string;
     metadata_json: string | null;
+    user_id: string | null;
   }>(`
-    SELECT id, source, category, lat, lng, title, description, metadata_json
+    SELECT id, source, category, lat, lng, title, description, metadata_json, user_id
     FROM timeline_events
     WHERE source IN ('timeline', 'owntracks')
       AND lat IS NOT NULL
@@ -48,8 +51,8 @@ export default defineEventHandler(async () => {
     };
   }
 
-  // 이동(Activity) 및 단순 경로(Path) 노드는 제외하고 실제 방문(Visit) 노드만 선별
-  const uniqueCoords = new Map<string, { lat: number; lng: number; eventIds: string[] }>();
+  // 이동(Activity) 및 단순 경로(Path) 노드는 제외하고 실제 방문(Visit) 노드만 선별 (사용자별 개인 커스텀 반영을 위해 user_id별 그룹화)
+  const uniqueCoords = new Map<string, { lat: number; lng: number; userId: string | null; eventIds: string[] }>();
   let skippedActivitiesCount = 0;
 
   for (const ev of events) {
@@ -74,9 +77,10 @@ export default defineEventHandler(async () => {
       continue;
     }
 
-    const key = `${ev.lat.toFixed(4)},${ev.lng.toFixed(4)}`;
+    const effectiveUserId = ev.user_id || currentUserId || null;
+    const key = `${effectiveUserId || '__sys__'}|${ev.lat.toFixed(4)},${ev.lng.toFixed(4)}`;
     if (!uniqueCoords.has(key)) {
-      uniqueCoords.set(key, { lat: ev.lat, lng: ev.lng, eventIds: [] });
+      uniqueCoords.set(key, { lat: ev.lat, lng: ev.lng, userId: effectiveUserId, eventIds: [] });
     }
     uniqueCoords.get(key)!.eventIds.push(ev.id);
   }
@@ -94,10 +98,10 @@ export default defineEventHandler(async () => {
   let dbCachedCount = 0;
   let newApiCount = 0;
 
-  // 순차적으로 지오코딩 수행 (DB 캐시 우선 조회, 외부 호출 완료 후 일괄 커밋)
+  // 순차적으로 지오코딩 수행 (사용자별 개인 커스텀 > 시스템 DB 캐시 우선 조회, 외부 호출 완료 후 일괄 커밋)
   for (const [, item] of uniqueCoords.entries()) {
     try {
-      const geo = await reverseGeocode(item.lat, item.lng, kakaoApiKey);
+      const geo = await reverseGeocode(item.lat, item.lng, kakaoApiKey, item.userId);
       if (geo && geo.title) {
         if (geo.fromCache) {
           dbCachedCount++;

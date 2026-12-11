@@ -11,6 +11,7 @@ export interface SavedLocationCandidate {
   address: string;
   source: string;
   radius?: number | null;
+  user_id?: string | null;
 }
 
 export interface MatchedSavedLocation extends SavedLocationCandidate {
@@ -35,20 +36,27 @@ export function isUpgradableLocationSource(source?: string | null): boolean {
   return !source || source === 'osm' || source === 'fallback';
 }
 
-export function getLocationSourcePriority(source?: string | null): number {
+export function getLocationSourcePriority(source?: string | null, isPersonal = false): number {
+  let base = 0;
   switch (source) {
     case 'custom':
-      return 3;
+      base = 3;
+      break;
     case 'naver':
     case 'google':
     case 'csv':
     case 'import':
-      return 2;
+      base = 2;
+      break;
     case 'kakao':
-      return 1;
+      base = 1;
+      break;
     default:
-      return 0;
+      base = 0;
+      break;
   }
+  // 사용자 개별 커스텀(user_id 일치)은 시스템 공용(admin/auto)보다 항상 최우선
+  return isPersonal ? base + 10 : base;
 }
 
 export function calculateDistanceMeters(
@@ -70,23 +78,29 @@ export function calculateDistanceMeters(
 
 /**
  * 저장된 위치(location_cache) 후보들 중 주어진 GPS 좌표와 일치하는 최적 항목 선택
+ * - 타인의 개인 설정(row.user_id !== currentUserId)은 제외하고 시스템 공용(user_id IS NULL) + 본인 설정만 대상
  * - 저장된 radius(기본 30m, 10~1000m) 반경 이내인 항목만 대상
- * - Kakao API 키가 설정되어 있으면 저품질 소스(osm/fallback)는 업그레이드 대상이므로 스킵
- * - 우선순위: 사용자 커스텀(custom) > 외부 임포트(naver/google 등) > 카카오 > OSM, 동순위 시 가장 가까운 거리 우선
+ * - Kakao API 키가 설정되어 있으면 시스템 저품질 소스(osm/fallback)는 업그레이드 대상이므로 스킵
+ * - 우선순위: 본인 개별 설정(user_id 일치) > 시스템 커스텀(admin) > 시스템 외부 임포트 > 카카오 > OSM, 동순위 시 가장 가까운 거리 우선
  */
 export function selectBestSavedLocation(
   candidates: SavedLocationCandidate[],
   lat: number,
   lng: number,
-  hasKakaoKey: boolean
+  hasKakaoKey: boolean,
+  currentUserId?: string | null
 ): MatchedSavedLocation | null {
   if (!candidates || candidates.length === 0) return null;
 
-  const matched: MatchedSavedLocation[] = [];
+  const matched: (MatchedSavedLocation & { _isPersonal: boolean })[] = [];
 
   for (const row of candidates) {
     if (!row.title || !row.title.trim()) continue;
-    if (hasKakaoKey && isUpgradableLocationSource(row.source)) continue;
+    // 다른 사용자의 개인 위치는 절대 노출/매칭하지 않음
+    if (row.user_id && row.user_id !== currentUserId) continue;
+
+    const isPersonal = Boolean(currentUserId && row.user_id === currentUserId);
+    if (!isPersonal && hasKakaoKey && isUpgradableLocationSource(row.source)) continue;
 
     const effectiveRadius = normalizeLocationRadius(row.radius, DEFAULT_LOCATION_RADIUS_METERS);
     const distanceMeters = calculateDistanceMeters(lat, lng, row.lat, row.lng);
@@ -95,7 +109,8 @@ export function selectBestSavedLocation(
       matched.push({
         ...row,
         radius: effectiveRadius,
-        distanceMeters
+        distanceMeters,
+        _isPersonal: isPersonal
       });
     }
   }
@@ -103,12 +118,17 @@ export function selectBestSavedLocation(
   if (matched.length === 0) return null;
 
   matched.sort((a, b) => {
-    const prioDiff = getLocationSourcePriority(b.source) - getLocationSourcePriority(a.source);
+    const prioDiff =
+      getLocationSourcePriority(b.source, b._isPersonal) -
+      getLocationSourcePriority(a.source, a._isPersonal);
     if (prioDiff !== 0) return prioDiff;
     return a.distanceMeters - b.distanceMeters;
   });
 
-  return matched[0] || null;
+  const winner = matched[0];
+  if (!winner) return null;
+  const { _isPersonal: _, ...clean } = winner;
+  return clean;
 }
 
 function normalizeTitleForDedup(title?: string | null): string {
@@ -118,10 +138,50 @@ function normalizeTitleForDedup(title?: string | null): string {
     .replace(/\s+/g, '');
 }
 
+function normalizeAddressForDedup(address?: string | null): string {
+  return String(address || '')
+    .trim()
+    .toLowerCase()
+    .replace(/\s+/g, '');
+}
+
+/**
+ * 완전 중복 위치 판별:
+ * 1) 동일 표시명 + (반경 이내 또는 동일 주소)
+ * 2) 초근접 동일 좌표(<= 2m) + 동일 표시명 또는 동일 비어있지 않은 주소(상호명이 동일하거나 자동 수집 중복일 때)
+ * -> 서로 다른 상호명(예: "1층 스타벅스" vs "3층 치과")은 같은 좌표라도 별도 항목으로 허용되어 트리로 묶임
+ */
+export function isExactDuplicateLocation(
+  existing: Pick<SavedLocationCandidate, 'lat' | 'lng' | 'title' | 'address' | 'radius'>,
+  incoming: Pick<SavedLocationCandidate, 'lat' | 'lng' | 'title' | 'address' | 'radius'>
+): boolean {
+  const dist = calculateDistanceMeters(existing.lat, existing.lng, incoming.lat, incoming.lng);
+  const existingTitle = normalizeTitleForDedup(existing.title);
+  const incomingTitle = normalizeTitleForDedup(incoming.title);
+  const existingAddr = normalizeAddressForDedup(existing.address);
+  const incomingAddr = normalizeAddressForDedup(incoming.address);
+
+  const sameTitle = Boolean(existingTitle && incomingTitle && existingTitle === incomingTitle);
+  const sameAddress = Boolean(existingAddr && incomingAddr && existingAddr === incomingAddr);
+  const maxRadius = Math.max(
+    normalizeLocationRadius(existing.radius, DEFAULT_LOCATION_RADIUS_METERS),
+    normalizeLocationRadius(incoming.radius, DEFAULT_LOCATION_RADIUS_METERS)
+  );
+
+  // 1) 같은 이름이 반경 내에 이미 있으면 완전 중복
+  if (sameTitle && dist <= maxRadius) return true;
+  // 2) 같은 이름 + 같은 주소면 좌표가 약간 달라도 중복
+  if (sameTitle && sameAddress) return true;
+  // 3) 완전히 동일한 좌표(<= 2m)에 이름도 비어있거나 동일하면 중복
+  if (dist <= 2 && (!incomingTitle || sameTitle)) return true;
+
+  return false;
+}
+
 /**
  * 반경(radius) 기반 중복 위치 판별 헬퍼
  * - autoGeocode 모드: 자동 수집 소스(kakao/osm/fallback) 중 반경 이내 가장 가까운 기존 항목 반환 (업데이트/중복방지용)
- * - namedPlace 모드: 동일 명칭이 반경 이내에 이미 존재하면 중복으로 판별 (서로 다른 상호명은 같은 건물/인접 위치여도 별도 저장 허용)
+ * - namedPlace 모드: 완전 중복(동일 명칭이 반경/동일주소 내 존재) 시 중복으로 판별 (서로 다른 상호명은 별도 저장 허용)
  */
 export function findRadiusDuplicate(
   candidates: SavedLocationCandidate[],
@@ -130,33 +190,35 @@ export function findRadiusDuplicate(
   options?: {
     mode?: 'autoGeocode' | 'namedPlace';
     title?: string;
+    address?: string;
     radiusMeters?: number;
   }
 ): MatchedSavedLocation | null {
   if (!candidates || candidates.length === 0) return null;
 
   const mode = options?.mode || 'autoGeocode';
-  const targetNormTitle = normalizeTitleForDedup(options?.title);
   const incomingRadius = normalizeLocationRadius(options?.radiusMeters, DEFAULT_LOCATION_RADIUS_METERS);
+  const incoming = {
+    lat,
+    lng,
+    title: options?.title || '',
+    address: options?.address || '',
+    radius: incomingRadius
+  };
 
   let best: MatchedSavedLocation | null = null;
 
   for (const row of candidates) {
-    if (mode === 'autoGeocode') {
-      // 사용자 커스텀/외부 임포트 장소는 자동 지오코딩이 절대 덮어쓰지 않음
-      if (getLocationSourcePriority(row.source) >= 2) continue;
-    }
-
     const rowRadius = normalizeLocationRadius(row.radius, DEFAULT_LOCATION_RADIUS_METERS);
-    const effectiveRadius = Math.max(rowRadius, incomingRadius);
     const distanceMeters = calculateDistanceMeters(lat, lng, row.lat, row.lng);
-    if (distanceMeters > effectiveRadius) continue;
 
     if (mode === 'namedPlace') {
-      const rowNormTitle = normalizeTitleForDedup(row.title);
-      if (!targetNormTitle || rowNormTitle !== targetNormTitle) {
-        continue;
-      }
+      if (!isExactDuplicateLocation(row, incoming)) continue;
+    } else {
+      // autoGeocode: 사용자 커스텀/외부 임포트 장소는 자동 지오코딩이 절대 덮어쓰지 않음
+      if (getLocationSourcePriority(row.source) >= 2) continue;
+      const effectiveRadius = Math.max(rowRadius, incomingRadius);
+      if (distanceMeters > effectiveRadius) continue;
     }
 
     if (!best || distanceMeters < best.distanceMeters) {
@@ -169,4 +231,95 @@ export function findRadiusDuplicate(
   }
 
   return best;
+}
+
+export interface GroupedLocationNode<T extends SavedLocationCandidate> {
+  parent: T;
+  children: (T & { distance_from_parent: number })[];
+  group_size: number;
+  latestUpdatedAt: string;
+}
+
+/**
+ * 반경(radius)이 겹치는 저장된 위치들을 부모-자식 트리 형태로 그룹화
+ * - 대표(부모) 선정 우선순위: 출처 우선순위(custom > naver/google > kakao > osm) > 최신 수정일 > 낮은 id
+ * - 앵커(부모) 기준 반경(Math.max(parent.radius, row.radius)) 이내 항목들을 자식으로 편입 (연쇄 확장 방지)
+ */
+export function groupLocationsByRadius<
+  T extends SavedLocationCandidate & { id?: number; updated_at?: string; created_at?: string }
+>(rows: T[], currentUserId?: string | null): GroupedLocationNode<T>[] {
+  if (!rows || rows.length === 0) return [];
+
+  const sorted = [...rows].sort((a, b) => {
+    const prioA = getLocationSourcePriority(a.source, Boolean(currentUserId && a.user_id === currentUserId));
+    const prioB = getLocationSourcePriority(b.source, Boolean(currentUserId && b.user_id === currentUserId));
+    if (prioB !== prioA) return prioB - prioA;
+    const tsA = a.updated_at || a.created_at || '';
+    const tsB = b.updated_at || b.created_at || '';
+    if (tsA !== tsB) return tsB.localeCompare(tsA);
+    return (a.id ?? 0) - (b.id ?? 0);
+  });
+
+  const groups: GroupedLocationNode<T>[] = [];
+
+  for (const row of sorted) {
+    const rowRadius = normalizeLocationRadius(row.radius, DEFAULT_LOCATION_RADIUS_METERS);
+    let bestGroup: GroupedLocationNode<T> | null = null;
+    let bestDist = Infinity;
+
+    for (const g of groups) {
+      const parentRadius = normalizeLocationRadius(g.parent.radius, DEFAULT_LOCATION_RADIUS_METERS);
+      const effectiveRadius = Math.max(parentRadius, rowRadius);
+
+      // 빠른 바운딩 체크 (~0.012도 이상 차이나면 1km 초과이므로 Haversine 생략)
+      if (Math.abs(g.parent.lat - row.lat) > 0.012 || Math.abs(g.parent.lng - row.lng) > 0.015) {
+        continue;
+      }
+
+      const dist = calculateDistanceMeters(g.parent.lat, g.parent.lng, row.lat, row.lng);
+      if (dist <= effectiveRadius && dist < bestDist) {
+        bestDist = dist;
+        bestGroup = g;
+      }
+    }
+
+    const rowTs = row.updated_at || row.created_at || '';
+    if (bestGroup) {
+      bestGroup.children.push({
+        ...row,
+        distance_from_parent: Math.round(bestDist)
+      });
+      bestGroup.group_size = 1 + bestGroup.children.length;
+      if (rowTs > bestGroup.latestUpdatedAt) {
+        bestGroup.latestUpdatedAt = rowTs;
+      }
+    } else {
+      groups.push({
+        parent: row,
+        children: [],
+        group_size: 1,
+        latestUpdatedAt: rowTs
+      });
+    }
+  }
+
+  // 자식 행은 부모로부터 가까운 거리순 정렬
+  for (const g of groups) {
+    g.children.sort((a, b) => {
+      if (a.distance_from_parent !== b.distance_from_parent) {
+        return a.distance_from_parent - b.distance_from_parent;
+      }
+      return (a.id ?? 0) - (b.id ?? 0);
+    });
+  }
+
+  // 그룹은 최근 갱신 순으로 정렬
+  groups.sort((a, b) => {
+    if (a.latestUpdatedAt !== b.latestUpdatedAt) {
+      return b.latestUpdatedAt.localeCompare(a.latestUpdatedAt);
+    }
+    return (b.parent.id ?? 0) - (a.parent.id ?? 0);
+  });
+
+  return groups;
 }

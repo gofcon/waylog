@@ -31,10 +31,12 @@ export default defineEventHandler(async (event) => {
     };
   }
 
-  // 카카오 API 키 확인 (.env 우선)
+  // 카카오 API 키 확인 (.env 우선) 및 현재 로그인 사용자 확인
   const kakaoApiKey = await getKakaoApiKey();
+  const session = await getOptionalSession(event);
+  const sessionUserId = session?.user?.id || null;
 
-  // 역지오코딩을 트랜잭션 외부에서 선행 처리
+  // 역지오코딩을 트랜잭션 외부에서 선행 처리 (개인 커스텀 우선)
   const resolvedEntries = [];
   for (const entry of parsedEntries) {
     let title = entry.title;
@@ -42,7 +44,7 @@ export default defineEventHandler(async (event) => {
 
     if (entry.kind === 'visit' && entry.lat != null && entry.lng != null) {
       try {
-        const geo = await reverseGeocode(entry.lat, entry.lng, kakaoApiKey);
+        const geo = await reverseGeocode(entry.lat, entry.lng, kakaoApiKey, sessionUserId);
         if (geo?.title) {
           title = geo.title;
           description = geo.address;
@@ -71,8 +73,8 @@ export default defineEventHandler(async (event) => {
       await tx.run('INSERT OR IGNORE INTO journals (date, title, content) VALUES (?, ?, ?)', [item.journalDate, '', '']);
       const res = await tx.run(
         `
-        INSERT OR IGNORE INTO timeline_events (id, journal_date, timestamp, source, category, title, description, amount, lat, lng, metadata_json)
-        VALUES (?, ?, ?, 'timeline', 'location', ?, ?, null, ?, ?, ?)
+        INSERT OR IGNORE INTO timeline_events (id, journal_date, timestamp, source, category, title, description, amount, lat, lng, metadata_json, user_id)
+        VALUES (?, ?, ?, 'timeline', 'location', ?, ?, null, ?, ?, ?, ?)
       `,
         [
           item.eventId,
@@ -82,7 +84,8 @@ export default defineEventHandler(async (event) => {
           item.description,
           item.lat,
           item.lng,
-          JSON.stringify(item.metadata)
+          JSON.stringify(item.metadata),
+          sessionUserId
         ]
       );
       if (res.changes > 0) importedCount++;

@@ -53,6 +53,52 @@ export async function isOrgAdminOrOwner(userId: string, organizationId?: string 
 }
 
 /**
+ * 저장된 위치(시스템 공용 vs 개인 커스텀) 권한 판별
+ * - 비로그인(단일 로컬 모드): isAdmin = true, userId = null
+ * - 활성 조직이 있으면 해당 조직의 owner/admin 여부
+ * - 조직 미소속 상태면 어느 조직의 owner/admin이거나 최초 가입자(단독 사용자)인 경우 isAdmin = true
+ */
+export async function resolveLocationActor(event: H3Event): Promise<{
+  userId: string | null;
+  activeOrgId: string | null;
+  isAdmin: boolean;
+}> {
+  const session = await getOptionalSession(event);
+  const userId: string | null = session?.user?.id || null;
+  const activeOrgId: string | null = session?.session?.activeOrganizationId || null;
+
+  if (!userId) {
+    return { userId: null, activeOrgId: null, isAdmin: true };
+  }
+
+  if (activeOrgId) {
+    const admin = await isOrgAdminOrOwner(userId, activeOrgId);
+    return { userId, activeOrgId, isAdmin: admin };
+  }
+
+  const db = await getDb();
+  const anyAdminRole = await db.get<{ id: string }>(
+    "SELECT id FROM member WHERE userId = ? AND role IN ('owner', 'admin') LIMIT 1",
+    [userId]
+  );
+  if (anyAdminRole) {
+    return { userId, activeOrgId: null, isAdmin: true };
+  }
+
+  const anyMember = await db.get<{ id: string }>('SELECT id FROM member WHERE userId = ? LIMIT 1', [userId]);
+  if (anyMember) {
+    return { userId, activeOrgId: null, isAdmin: false };
+  }
+
+  const firstUser = await db.get<{ id: string }>('SELECT id FROM user ORDER BY createdAt ASC LIMIT 1');
+  return {
+    userId,
+    activeOrgId: null,
+    isAdmin: !firstUser || firstUser.id === userId
+  };
+}
+
+/**
  * 설정 API에서 수정 허용하는 키 화이트리스트
  */
 export const ALLOWED_SETTING_KEYS = new Set<string>([

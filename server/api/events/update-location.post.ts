@@ -24,13 +24,15 @@ export default defineEventHandler(async (event) => {
     throw createError({ statusCode: 404, statusMessage: '해당 이벤트를 찾을 수 없습니다.' });
   }
 
-  // 2. 카카오 API 키 조회 (.env 우선)
+  // 2. 카카오 API 키 조회 (.env 우선) 및 사용자 컨텍스트 확인
   const kakaoApiKey = await getKakaoApiKey();
+  const session = await getOptionalSession(event);
+  const actorUserId = existing.user_id || session?.user?.id || null;
 
-  // 3. 역지오코딩 수행 (새 좌표의 장소명 및 도로명/지번 주소 변환)
+  // 3. 역지오코딩 수행 (새 좌표의 장소명 및 도로명/지번 주소 변환 - 개인 커스텀 우선)
   let geoResult;
   try {
-    geoResult = await reverseGeocode(numLat, numLng, kakaoApiKey);
+    geoResult = await reverseGeocode(numLat, numLng, kakaoApiKey, actorUserId);
   } catch (err: any) {
     console.warn('[update-location] 지오코딩 실패 fallback 적용:', err.message);
     geoResult = {

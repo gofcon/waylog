@@ -240,6 +240,7 @@ async function initializeSchema(db: WaylogDb) {
       address TEXT NOT NULL,
       source TEXT NOT NULL,
       radius INTEGER NOT NULL DEFAULT 30,
+      user_id TEXT DEFAULT NULL,
       created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
       updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
     );
@@ -413,6 +414,7 @@ async function initializeSchema(db: WaylogDb) {
   await ensureColumn('timeline_events', 'is_applied', 'INTEGER DEFAULT 0');
   await ensureColumn('journals', 'user_id', 'TEXT DEFAULT NULL');
   await ensureColumn('location_cache', 'radius', 'INTEGER DEFAULT 30');
+  await ensureColumn('location_cache', 'user_id', 'TEXT DEFAULT NULL');
   await ensureColumn('event_photos', 'storage_type', "TEXT DEFAULT 'local_upload'");
   await ensureColumn('event_photos', 'external_path', 'TEXT DEFAULT NULL');
 
@@ -422,6 +424,7 @@ async function initializeSchema(db: WaylogDb) {
     CREATE INDEX IF NOT EXISTS idx_events_device ON timeline_events(device_id);
     CREATE INDEX IF NOT EXISTS idx_events_applied ON timeline_events(is_applied);
     CREATE INDEX IF NOT EXISTS idx_event_photos_external ON event_photos(external_path);
+    CREATE INDEX IF NOT EXISTS idx_location_cache_user ON location_cache(user_id);
   `);
 
   const runMigrationOnce = async (migrationId: string, migrateFn: () => Promise<void>) => {
@@ -482,6 +485,7 @@ async function initializeSchema(db: WaylogDb) {
             address TEXT NOT NULL,
             source TEXT NOT NULL,
             radius INTEGER NOT NULL DEFAULT 30,
+            user_id TEXT DEFAULT NULL,
             created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
             updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
           )
@@ -489,8 +493,8 @@ async function initializeSchema(db: WaylogDb) {
       },
       {
         sql: `
-          INSERT INTO location_cache_new (coord_key, lat, lng, title, address, source, radius, created_at, updated_at)
-          SELECT coord_key, lat, lng, title, address, source, COALESCE(radius, 30), created_at, updated_at
+          INSERT INTO location_cache_new (coord_key, lat, lng, title, address, source, radius, user_id, created_at, updated_at)
+          SELECT coord_key, lat, lng, title, address, source, COALESCE(radius, 30), user_id, created_at, updated_at
           FROM location_cache
           ORDER BY created_at ASC, coord_key ASC
         `
@@ -498,8 +502,48 @@ async function initializeSchema(db: WaylogDb) {
       { sql: 'DROP TABLE location_cache' },
       { sql: 'ALTER TABLE location_cache_new RENAME TO location_cache' },
       { sql: 'CREATE INDEX IF NOT EXISTS idx_location_cache_coords ON location_cache(lat, lng)' },
-      { sql: 'CREATE INDEX IF NOT EXISTS idx_location_cache_coord_key ON location_cache(coord_key)' }
+      { sql: 'CREATE INDEX IF NOT EXISTS idx_location_cache_coord_key ON location_cache(coord_key)' },
+      { sql: 'CREATE INDEX IF NOT EXISTS idx_location_cache_user ON location_cache(user_id)' }
     ]);
+  });
+
+  // 기존 저장된 위치 중 완전 중복(동일 스코프 + 동일 좌표 + 동일 표시명) 행 자동 정리 (우선순위 높은 출처 1건만 보존)
+  await runMigrationOnce('20261211_dedup_exact_location_cache_v1', async () => {
+    const allRows = await db.all<{
+      id: number;
+      lat: number;
+      lng: number;
+      title: string;
+      address: string;
+      source: string;
+      user_id?: string | null;
+    }>('SELECT id, lat, lng, title, address, source, user_id FROM location_cache ORDER BY id ASC');
+
+    const prio = (s: string) => (s === 'custom' ? 3 : ['naver', 'google', 'csv', 'import'].includes(s) ? 2 : s === 'kakao' ? 1 : 0);
+    const sorted = [...allRows].sort((a, b) => {
+      const pDiff = prio(b.source) - prio(a.source);
+      return pDiff !== 0 ? pDiff : a.id - b.id;
+    });
+
+    const seen = new Set<string>();
+    const deleteIds: number[] = [];
+    for (const r of sorted) {
+      const normTitle = String(r.title || '').trim().toLowerCase().replace(/\s+/g, '');
+      const ownerScope = r.user_id || '__system__';
+      const key = `${ownerScope}|${Number(r.lat).toFixed(5)},${Number(r.lng).toFixed(5)}|${normTitle}`;
+      if (seen.has(key)) {
+        deleteIds.push(r.id);
+      } else {
+        seen.add(key);
+      }
+    }
+
+    const CHUNK = 100;
+    for (let i = 0; i < deleteIds.length; i += CHUNK) {
+      const chunk = deleteIds.slice(i, i + CHUNK);
+      const placeholders = chunk.map(() => '?').join(',');
+      await db.run(`DELETE FROM location_cache WHERE id IN (${placeholders})`, chunk);
+    }
   });
 
   const defaultChromePath = !db.isVercel && process.env.LOCALAPPDATA

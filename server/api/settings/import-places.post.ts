@@ -6,7 +6,7 @@ import {
   formatCoordKey,
   type SavedLocationCandidate
 } from '../../utils/locationMatcher';
-import { validateExternalMapUrl } from '../../utils/security';
+import { resolveLocationActor, validateExternalMapUrl } from '../../utils/security';
 
 interface ImportedPlace {
   title: string;
@@ -21,6 +21,17 @@ export default defineEventHandler(async (event) => {
   const rawUrl = (body.url || '').trim();
   const fileContent = body.fileContent;
   const fileName = body.fileName || '';
+  const requestedScope = body.scope === 'system' ? 'system' : 'personal';
+
+  const actor = await resolveLocationActor(event);
+  if (requestedScope === 'system' && !actor.isAdmin) {
+    throw createError({
+      statusCode: 403,
+      statusMessage: '시스템 공용 위치 가져오기는 관리자만 실행할 수 있습니다.'
+    });
+  }
+  const targetUserId = requestedScope === 'system' ? null : (actor.userId || null);
+  const scopeLabel = targetUserId ? '내 커스텀' : '시스템 공용';
 
   const places: ImportedPlace[] = [];
   let folderName = '';
@@ -304,14 +315,27 @@ export default defineEventHandler(async (event) => {
   }
 
   const pad = 0.012;
+  const scopeSql = targetUserId ? 'AND user_id = ?' : 'AND user_id IS NULL';
+  const poolArgs: any[] = [
+    DEFAULT_LOCATION_RADIUS_METERS,
+    minLat - pad,
+    maxLat + pad,
+    minLng - pad,
+    maxLng + pad
+  ];
+  if (targetUserId) {
+    poolArgs.push(targetUserId);
+  }
+
   const existingPool: SavedLocationCandidate[] = Number.isFinite(minLat)
     ? await db.all<SavedLocationCandidate>(
         `
-        SELECT id, coord_key, lat, lng, title, address, source, COALESCE(radius, ?) as radius
+        SELECT id, coord_key, lat, lng, title, address, source, COALESCE(radius, ?) as radius, user_id
         FROM location_cache
         WHERE lat BETWEEN ? AND ? AND lng BETWEEN ? AND ?
+          ${scopeSql}
       `,
-        [DEFAULT_LOCATION_RADIUS_METERS, minLat - pad, maxLat + pad, minLng - pad, maxLng + pad]
+        poolArgs
       )
     : [];
 
@@ -322,10 +346,11 @@ export default defineEventHandler(async (event) => {
 
   for (const p of places) {
     const coordKey = formatCoordKey(p.lat, p.lng, 5);
-    // 반경 내에 동일 명칭이 이미 존재하면 중복 스킵 (서로 다른 상호명은 인접/동일 건물이라도 각각 순번 id로 별도 저장!)
+    // 완전 중복(동일 명칭이 반경/동일주소 내 존재)은 제외, 서로 다른 상호명은 인접/동일 건물이라도 각각 순번 id로 별도 저장
     const dup = findRadiusDuplicate(existingPool, p.lat, p.lng, {
       mode: 'namedPlace',
       title: p.title,
+      address: p.address,
       radiusMeters: DEFAULT_LOCATION_RADIUS_METERS
     });
 
@@ -351,9 +376,9 @@ export default defineEventHandler(async (event) => {
     } else {
       newCount++;
       writeStatements.push({
-        sql: `INSERT INTO location_cache (coord_key, lat, lng, title, address, source, radius, created_at, updated_at)
-              VALUES (?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)`,
-        args: [coordKey, p.lat, p.lng, p.title, p.address || '', p.source, DEFAULT_LOCATION_RADIUS_METERS]
+        sql: `INSERT INTO location_cache (coord_key, lat, lng, title, address, source, radius, user_id, created_at, updated_at)
+              VALUES (?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)`,
+        args: [coordKey, p.lat, p.lng, p.title, p.address || '', p.source, DEFAULT_LOCATION_RADIUS_METERS, targetUserId]
       });
       // 같은 임포트 묶음 내부 중복 방지를 위해 풀에도 즉시 추가
       existingPool.push({
@@ -363,7 +388,8 @@ export default defineEventHandler(async (event) => {
         title: p.title,
         address: p.address || '',
         source: p.source,
-        radius: DEFAULT_LOCATION_RADIUS_METERS
+        radius: DEFAULT_LOCATION_RADIUS_METERS,
+        user_id: targetUserId
       });
       savedPlaces.push({
         coord_key: coordKey,
@@ -388,11 +414,11 @@ export default defineEventHandler(async (event) => {
 
   let message = '';
   if (newCount === 0) {
-    message = `가져온 ${existingCount}개 장소가 이미 모두 등록되어 있습니다. (기존 데이터 유지)`;
+    message = `[${scopeLabel}] 가져온 ${existingCount}개 장소가 이미 모두 등록되어 있습니다. (기존 데이터 유지)`;
   } else if (existingCount === 0) {
-    message = `신규 장소 ${newCount}개가 성공적으로 등록되었습니다!`;
+    message = `[${scopeLabel}] 신규 장소 ${newCount}개가 성공적으로 등록되었습니다!`;
   } else {
-    message = `신규 장소 ${newCount}개가 추가되었습니다. (기존 ${existingCount}개 등록 유지)`;
+    message = `[${scopeLabel}] 신규 장소 ${newCount}개가 추가되었습니다. (기존 ${existingCount}개 등록 유지)`;
   }
 
   return {

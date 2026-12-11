@@ -3,6 +3,7 @@ import {
   DEFAULT_LOCATION_RADIUS_METERS,
   findRadiusDuplicate,
   formatCoordKey,
+  isExactDuplicateLocation,
   isUpgradableLocationSource,
   selectBestSavedLocation,
   type SavedLocationCandidate
@@ -30,13 +31,16 @@ export async function getKakaoApiKey(): Promise<string | undefined> {
 export async function reverseGeocode(
   lat: number,
   lng: number,
-  kakaoApiKey?: string
+  kakaoApiKey?: string,
+  userId?: string | null
 ): Promise<{ title: string; address: string; source?: string; fromCache?: boolean }> {
   const effectiveKey = kakaoApiKey || (await getKakaoApiKey());
   const hasKakaoKey = Boolean(effectiveKey && effectiveKey.trim());
+  const normalizedUserId = typeof userId === 'string' && userId.trim() ? userId.trim() : null;
 
-  // 약 1m 단위(소수점 5자리)로 메모리 캐시 키 생성 (인접 상가 충돌 방지)
-  const cacheKey = formatCoordKey(lat, lng, 5);
+  // 약 1m 단위(소수점 5자리) + 사용자 범위로 메모리 캐시 키 생성 (개인 커스텀 격리)
+  const coordKey = formatCoordKey(lat, lng, 5);
+  const cacheKey = `${normalizedUserId || '__sys__'}|${coordKey}`;
 
   // 1단계: 메모리 캐시 확인 (프로세스 내 초고속 조회)
   if (memoryCache.has(cacheKey)) {
@@ -48,29 +52,36 @@ export async function reverseGeocode(
 
   const db = await getDb();
 
-  // 2단계: DB(location_cache)에 저장된 위치 정보 확인 (설정된 반경 radius 이내 매칭)
+  // 2단계: DB(location_cache)에 저장된 위치 정보 확인 (개인 커스텀 우선 > 시스템 공용)
   let nearbyCandidates: SavedLocationCandidate[] = [];
   try {
     const latDelta = 0.012; // 약 1.3km (최대 반경 1000m 여유 커버)
     const cosLat = Math.max(0.2, Math.cos((lat * Math.PI) / 180));
     const lngDelta = latDelta / cosLat;
 
+    const scopeClause = normalizedUserId ? '(user_id IS NULL OR user_id = ?)' : 'user_id IS NULL';
+    const queryParams: any[] = [
+      DEFAULT_LOCATION_RADIUS_METERS,
+      lat - latDelta,
+      lat + latDelta,
+      lng - lngDelta,
+      lng + lngDelta
+    ];
+    if (normalizedUserId) {
+      queryParams.push(normalizedUserId);
+    }
+
     nearbyCandidates = await db.all<SavedLocationCandidate>(
       `
-      SELECT id, coord_key, lat, lng, title, address, source, COALESCE(radius, ?) as radius
+      SELECT id, coord_key, lat, lng, title, address, source, COALESCE(radius, ?) as radius, user_id
       FROM location_cache
       WHERE lat BETWEEN ? AND ? AND lng BETWEEN ? AND ?
+        AND ${scopeClause}
     `,
-      [
-        DEFAULT_LOCATION_RADIUS_METERS,
-        lat - latDelta,
-        lat + latDelta,
-        lng - lngDelta,
-        lng + lngDelta
-      ]
+      queryParams
     );
 
-    const bestMatch = selectBestSavedLocation(nearbyCandidates, lat, lng, hasKakaoKey);
+    const bestMatch = selectBestSavedLocation(nearbyCandidates, lat, lng, hasKakaoKey, normalizedUserId);
     if (bestMatch) {
       const matchedResult = {
         title: bestMatch.title,
@@ -84,13 +95,13 @@ export async function reverseGeocode(
     console.warn('[SavedLocations] DB 조회 실패:', err.message);
   }
 
-  // 3단계: DB에 없는 경우에만 외부 API 호출 진행
+  // 3단계: DB에 없는 경우에만 외부 API 호출 진행 (자동 수집 결과는 시스템 공용 user_id=NULL로 저장)
   // 3-1. 카카오 로컬 API 시도 (API 키가 등록되어 있는 경우)
   if (hasKakaoKey && effectiveKey) {
     try {
       const kakaoResult = await fetchKakaoAddress(lat, lng, effectiveKey.trim());
       if (kakaoResult && kakaoResult.title) {
-        await saveLocationToDb(db, nearbyCandidates, cacheKey, lat, lng, kakaoResult.title, kakaoResult.address, 'kakao');
+        await saveLocationToDb(db, nearbyCandidates, coordKey, lat, lng, kakaoResult.title, kakaoResult.address, 'kakao');
         memoryCache.set(cacheKey, { ...kakaoResult, source: 'kakao' });
         return { ...kakaoResult, source: 'kakao', fromCache: false };
       }
@@ -103,7 +114,7 @@ export async function reverseGeocode(
   try {
     const osmResult = await fetchOsmAddress(lat, lng);
     if (osmResult && osmResult.title) {
-      await saveLocationToDb(db, nearbyCandidates, cacheKey, lat, lng, osmResult.title, osmResult.address, 'osm');
+      await saveLocationToDb(db, nearbyCandidates, coordKey, lat, lng, osmResult.title, osmResult.address, 'osm');
       memoryCache.set(cacheKey, { ...osmResult, source: 'osm' });
       return { ...osmResult, source: 'osm', fromCache: false };
     }
@@ -118,7 +129,7 @@ export async function reverseGeocode(
 
 async function saveLocationToDb(
   db: Awaited<ReturnType<typeof getDb>>,
-  nearbyCandidates: SavedLocationCandidate[],
+  _nearbyCandidates: SavedLocationCandidate[],
   coordKey: string,
   lat: number,
   lng: number,
@@ -127,8 +138,32 @@ async function saveLocationToDb(
   source: string
 ) {
   try {
-    // 반경 내 기존 자동 수집(kakao/osm) 항목이 있으면 새로 쌓지 않고 해당 id를 갱신 (반경 기반 중복 방지)
-    const dup = findRadiusDuplicate(nearbyCandidates, lat, lng, {
+    // 저장 직전 최신 근접 행 재조회 (동시 요청으로 인한 완전 중복 삽입 방지)
+    const latDelta = 0.002; // 약 220m
+    const cosLat = Math.max(0.2, Math.cos((lat * Math.PI) / 180));
+    const lngDelta = latDelta / cosLat;
+
+    // 저장 직전 시스템 공용(user_id IS NULL) 최신 근접 행만 재조회 (개인 커스텀은 건드리지 않음)
+    const latestNearby = await db.all<SavedLocationCandidate>(
+      `
+      SELECT id, coord_key, lat, lng, title, address, source, COALESCE(radius, ?) as radius, user_id
+      FROM location_cache
+      WHERE lat BETWEEN ? AND ? AND lng BETWEEN ? AND ?
+        AND user_id IS NULL
+    `,
+      [DEFAULT_LOCATION_RADIUS_METERS, lat - latDelta, lat + latDelta, lng - lngDelta, lng + lngDelta]
+    );
+
+    // 1) 완전 중복(동일 좌표 + 동일 표시명/주소) 항목이 이미 있으면 삽입 생략
+    const exactDup = latestNearby.find(row =>
+      isExactDuplicateLocation(row, { lat, lng, title, address, radius: DEFAULT_LOCATION_RADIUS_METERS })
+    );
+    if (exactDup) {
+      return;
+    }
+
+    // 2) 반경 내 기존 자동 수집(kakao/osm) 항목이 있으면 새로 쌓지 않고 해당 id를 갱신
+    const dup = findRadiusDuplicate(latestNearby, lat, lng, {
       mode: 'autoGeocode',
       radiusMeters: DEFAULT_LOCATION_RADIUS_METERS
     });
@@ -144,7 +179,7 @@ async function saveLocationToDb(
             address = ?,
             source = ?,
             updated_at = CURRENT_TIMESTAMP
-        WHERE id = ?
+        WHERE id = ? AND user_id IS NULL
       `,
         [coordKey, lat, lng, title, address, source, dup.id]
       );
@@ -153,8 +188,8 @@ async function saveLocationToDb(
 
     await db.run(
       `
-      INSERT INTO location_cache (coord_key, lat, lng, title, address, source, radius, updated_at)
-      VALUES (?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
+      INSERT INTO location_cache (coord_key, lat, lng, title, address, source, radius, user_id, updated_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, NULL, CURRENT_TIMESTAMP)
     `,
       [coordKey, lat, lng, title, address, source, DEFAULT_LOCATION_RADIUS_METERS]
     );
