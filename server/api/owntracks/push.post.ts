@@ -14,19 +14,26 @@ export default defineEventHandler(async (event) => {
   const settingRow = await db.get<{ value?: string }>(
     "SELECT value FROM settings WHERE key = 'owntracks_ingest_token'"
   );
-  const configuredToken =
-    process.env.OWNTRACKS_INGEST_TOKEN?.trim() ||
-    process.env.RELAY_TOKEN?.trim() ||
-    settingRow?.value?.trim();
+  const envIngestToken = process.env.OWNTRACKS_INGEST_TOKEN?.trim() || '';
+  const envRelayToken = process.env.RELAY_TOKEN?.trim() || '';
+  const dbIngestToken = settingRow?.value?.trim() || '';
 
-  if (!configuredToken) {
+  // 허용 토큰 후보:
+  // - OWNTRACKS_INGEST_TOKEN 환경변수가 명시된 경우 최우선 + DB UI 토큰도 일치 허용(비어있지 않으면)
+  // - 미설정 시 DB의 owntracks_ingest_token(웹 UI 복사 URL)과 RELAY_TOKEN 모두 허용
+  const validTokens = Array.from(
+    new Set([envIngestToken, dbIngestToken, envRelayToken].filter(Boolean))
+  );
+
+  if (validTokens.length === 0) {
     throw createError({
       statusCode: 503,
       statusMessage: 'OwnTracks 수신 보안 토큰이 설정되지 않았습니다.'
     });
   }
 
-  // 토큰 추출: Bearer, X-OwnTracks-Token, Basic Auth 비밀번호, 또는 ?token=
+  // 토큰 추출: Bearer, X-OwnTracks-Token, Basic Auth 비밀번호, ?token= 모두 후보로 검사
+  // (OwnTracks '식별'에 예전 비밀번호가 남아 있어도 URL의 ?token= 이 유효하면 정상 통과)
   const authHeader = getHeader(event, 'authorization') || '';
   let headerAuthToken = '';
   if (authHeader.startsWith('Bearer ')) {
@@ -43,9 +50,13 @@ export default defineEventHandler(async (event) => {
 
   const customHeaderToken = (getHeader(event, 'x-owntracks-token') || getHeader(event, 'x-limit-token') || '').trim();
   const queryToken = typeof query.token === 'string' ? query.token.trim() : '';
-  const providedToken = headerAuthToken || customHeaderToken || queryToken;
+  const providedCandidates = [queryToken, customHeaderToken, headerAuthToken].filter(Boolean);
 
-  if (!providedToken || !timingSafeTokenEqual(providedToken, configuredToken)) {
+  const isAuthorized = providedCandidates.some(provided =>
+    validTokens.some(valid => timingSafeTokenEqual(provided, valid))
+  );
+
+  if (!isAuthorized) {
     throw createError({
       statusCode: 401,
       statusMessage: '유효하지 않거나 누락된 OwnTracks 수신 토큰입니다.'
