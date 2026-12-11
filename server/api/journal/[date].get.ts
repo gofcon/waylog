@@ -1,3 +1,4 @@
+import { attachDeviceMetaToEvents } from '../../utils/deviceMatcher';
 import { attachPhotosToEvents } from '../../utils/photoStorage';
 
 export default defineEventHandler(async (event) => {
@@ -39,26 +40,9 @@ export default defineEventHandler(async (event) => {
     SELECT 
       e.*,
       u.name as user_name,
-      u.image as user_image,
-      d.device_name,
-      d.color as device_color
+      u.image as user_image
     FROM timeline_events e
     LEFT JOIN user u ON e.user_id = u.id
-    LEFT JOIN user_devices d ON d.id = (
-      SELECT d2.id
-      FROM user_devices d2
-      WHERE e.device_id IS NOT NULL AND e.device_id != ''
-        AND (e.user_id IS NULL OR d2.user_id = e.user_id)
-        AND (
-          LOWER(d2.device_id) = LOWER(e.device_id)
-          OR (d2.tracker_id IS NOT NULL AND d2.tracker_id != '' AND LOWER(d2.tracker_id) = LOWER(e.device_id))
-        )
-      ORDER BY
-        CASE WHEN e.user_id IS NOT NULL AND d2.user_id = e.user_id THEN 0 ELSE 1 END,
-        CASE WHEN LOWER(d2.device_id) = LOWER(e.device_id) THEN 0 ELSE 1 END,
-        d2.created_at DESC
-      LIMIT 1
-    )
     WHERE e.journal_date = ? AND (e.is_hidden IS NULL OR e.is_hidden = 0)
   `;
   const eventParams: any[] = [date];
@@ -74,6 +58,7 @@ export default defineEventHandler(async (event) => {
   eventsSql += ` ORDER BY e.timestamp ASC`;
 
   const events = await db.all<any>(eventsSql, eventParams);
+  await attachDeviceMetaToEvents(db, events);
 
   const journalContent = journal?.content || '';
 
@@ -149,8 +134,13 @@ export default defineEventHandler(async (event) => {
     .filter(ev => {
       if (ev.is_hidden === 1) return false;
 
-      // 수동 입력 항목 및 결제 내역은 타임라인에 기본 표시
-      if (ev.source !== 'timeline' && ev.source !== 'owntracks' && ev.source !== 'chrome') {
+      // 수동 입력 항목 및 결제 내역은 타임라인에 기본 표시 (WhatsApp·GPS·크롬은 활동 내역에서 선택 반영 시 노출)
+      if (
+        ev.source !== 'timeline' &&
+        ev.source !== 'owntracks' &&
+        ev.source !== 'chrome' &&
+        ev.source !== 'whatsapp'
+      ) {
         return true;
       }
 

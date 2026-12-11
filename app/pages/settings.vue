@@ -119,6 +119,8 @@
         <SettingsIntegrationsTab
           v-else-if="activeTab === 'integrations'"
           :settings="settings"
+          :secret-status="secretStatus"
+          :env-status="envStatus"
         />
 
         <SettingsDatabaseTab
@@ -270,7 +272,12 @@ const settings = reactive<SettingsFormState>({
   relay_token: '',
   relay_last_synced_at: '',
   relay_last_sync_count: '',
-  photo_library_paths: ''
+  photo_library_paths: '',
+  whatsapp_verify_token: '',
+  whatsapp_app_secret: '',
+  whatsapp_access_token: '',
+  whatsapp_allowed_numbers: '',
+  whatsapp_user_map: ''
 });
 
 const runtimeInfo = reactive<RuntimeInfoState>({
@@ -284,13 +291,20 @@ const runtimeInfo = reactive<RuntimeInfoState>({
 
 const secretStatus = reactive<SecretStatusState>({
   kakao_api_key: false,
-  relay_token: false
+  relay_token: false,
+  whatsapp_app_secret: false,
+  whatsapp_access_token: false
 });
 
 const envStatus = reactive<EnvStatusState>({
   kakao_api_key: false,
   relay_url: false,
-  relay_token: false
+  relay_token: false,
+  whatsapp_verify_token: false,
+  whatsapp_app_secret: false,
+  whatsapp_access_token: false,
+  whatsapp_allowed_numbers: false,
+  whatsapp_user_map: false
 });
 
 const { data: initialSettings } = await useFetch<{
@@ -312,6 +326,11 @@ if (initialSettings.value?.settings) {
   settings.relay_last_synced_at = s.relay_last_synced_at || '';
   settings.relay_last_sync_count = s.relay_last_sync_count || '';
   settings.photo_library_paths = s.photo_library_paths || '';
+  settings.whatsapp_verify_token = s.whatsapp_verify_token || '';
+  settings.whatsapp_app_secret = '';
+  settings.whatsapp_access_token = '';
+  settings.whatsapp_allowed_numbers = s.whatsapp_allowed_numbers || '';
+  settings.whatsapp_user_map = s.whatsapp_user_map || '';
   if (s.activity_color) {
     activityTheme.setColor(s.activity_color, false);
   }
@@ -322,11 +341,18 @@ if (initialSettings.value?.runtimeInfo) {
 if (initialSettings.value?.secretStatus) {
   secretStatus.kakao_api_key = Boolean(initialSettings.value.secretStatus.kakao_api_key);
   secretStatus.relay_token = Boolean(initialSettings.value.secretStatus.relay_token);
+  secretStatus.whatsapp_app_secret = Boolean(initialSettings.value.secretStatus.whatsapp_app_secret);
+  secretStatus.whatsapp_access_token = Boolean(initialSettings.value.secretStatus.whatsapp_access_token);
 }
 if (initialSettings.value?.envStatus) {
   envStatus.kakao_api_key = Boolean(initialSettings.value.envStatus.kakao_api_key);
   envStatus.relay_url = Boolean(initialSettings.value.envStatus.relay_url);
   envStatus.relay_token = Boolean(initialSettings.value.envStatus.relay_token);
+  envStatus.whatsapp_verify_token = Boolean(initialSettings.value.envStatus.whatsapp_verify_token);
+  envStatus.whatsapp_app_secret = Boolean(initialSettings.value.envStatus.whatsapp_app_secret);
+  envStatus.whatsapp_access_token = Boolean(initialSettings.value.envStatus.whatsapp_access_token);
+  envStatus.whatsapp_allowed_numbers = Boolean(initialSettings.value.envStatus.whatsapp_allowed_numbers);
+  envStatus.whatsapp_user_map = Boolean(initialSettings.value.envStatus.whatsapp_user_map);
 }
 
 const saveSettings = async () => {
@@ -343,7 +369,12 @@ const saveSettings = async () => {
         activity_color: activityTheme.selectedColorId.value,
         relay_url: settings.relay_url,
         relay_token: settings.relay_token,
-        photo_library_paths: settings.photo_library_paths
+        photo_library_paths: settings.photo_library_paths,
+        whatsapp_verify_token: settings.whatsapp_verify_token,
+        whatsapp_app_secret: settings.whatsapp_app_secret,
+        whatsapp_access_token: settings.whatsapp_access_token,
+        whatsapp_allowed_numbers: settings.whatsapp_allowed_numbers,
+        whatsapp_user_map: settings.whatsapp_user_map
       }
     });
     if (settings.relay_token.trim()) {
@@ -353,6 +384,14 @@ const saveSettings = async () => {
     if (settings.kakao_api_key.trim()) {
       secretStatus.kakao_api_key = true;
       settings.kakao_api_key = '';
+    }
+    if (settings.whatsapp_app_secret.trim()) {
+      secretStatus.whatsapp_app_secret = true;
+      settings.whatsapp_app_secret = '';
+    }
+    if (settings.whatsapp_access_token.trim()) {
+      secretStatus.whatsapp_access_token = true;
+      settings.whatsapp_access_token = '';
     }
     notifySuccess('설정 저장 완료', '설정이 로컬 데이터베이스에 저장되었습니다.');
   } catch (err: unknown) {

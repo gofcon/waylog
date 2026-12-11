@@ -125,7 +125,12 @@ export const ALLOWED_SETTING_KEYS = new Set<string>([
   'activity_color',
   'relay_url',
   'relay_token',
-  'photo_library_paths'
+  'photo_library_paths',
+  'whatsapp_verify_token',
+  'whatsapp_app_secret',
+  'whatsapp_access_token',
+  'whatsapp_allowed_numbers',
+  'whatsapp_user_map'
 ]);
 
 /**
@@ -140,7 +145,9 @@ export const INTERNAL_ONLY_SETTING_KEYS = new Set<string>([
  */
 export const MASKED_SETTING_KEYS = new Set<string>([
   'kakao_api_key',
-  'relay_token'
+  'relay_token',
+  'whatsapp_app_secret',
+  'whatsapp_access_token'
 ]);
 
 export const SECRET_MASK_PLACEHOLDER = '••••••••';

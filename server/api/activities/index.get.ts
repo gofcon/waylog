@@ -1,5 +1,6 @@
 import { getTodayKst } from '#shared/utils/date';
 import type { FamilyMember } from '#shared/types/domain';
+import { attachDeviceMetaToEvents } from '../../utils/deviceMatcher';
 import { attachPhotosToEvents } from '../../utils/photoStorage';
 
 export default defineEventHandler(async (event) => {
@@ -71,7 +72,7 @@ export default defineEventHandler(async (event) => {
     }
   }
 
-  // 2. 해당 조건의 이벤트 조회 (가족/조직 사용자 및 기기 정보 JOIN)
+  // 2. 해당 조건의 이벤트 조회 (가족/조직 사용자 JOIN, 기기 매칭은 Turso 호환을 위해 후처리)
   let sql = `
     SELECT 
       e.*, 
@@ -79,27 +80,10 @@ export default defineEventHandler(async (event) => {
       j.title as journal_title,
       u.name as user_name,
       u.email as user_email,
-      u.image as user_image,
-      d.device_name,
-      d.color as device_color
+      u.image as user_image
     FROM timeline_events e
     LEFT JOIN journals j ON e.journal_date = j.date
     LEFT JOIN user u ON e.user_id = u.id
-    LEFT JOIN user_devices d ON d.id = (
-      SELECT d2.id
-      FROM user_devices d2
-      WHERE e.device_id IS NOT NULL AND e.device_id != ''
-        AND (e.user_id IS NULL OR d2.user_id = e.user_id)
-        AND (
-          LOWER(d2.device_id) = LOWER(e.device_id)
-          OR (d2.tracker_id IS NOT NULL AND d2.tracker_id != '' AND LOWER(d2.tracker_id) = LOWER(e.device_id))
-        )
-      ORDER BY
-        CASE WHEN e.user_id IS NOT NULL AND d2.user_id = e.user_id THEN 0 ELSE 1 END,
-        CASE WHEN LOWER(d2.device_id) = LOWER(e.device_id) THEN 0 ELSE 1 END,
-        d2.created_at DESC
-      LIMIT 1
-    )
     WHERE 1=1
   `;
   const params: any[] = [];
@@ -140,6 +124,7 @@ export default defineEventHandler(async (event) => {
   sql += ` ORDER BY e.timestamp ASC LIMIT 1000`;
 
   const rows = await db.all<any>(sql, params);
+  await attachDeviceMetaToEvents(db, rows);
 
   // 3. 구성원 목록 조회 (활성 조직이 있으면 조직 멤버, 없으면 전체 사용자)
   let familyMembers: FamilyMember[] = [];

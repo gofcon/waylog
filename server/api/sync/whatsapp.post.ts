@@ -94,8 +94,17 @@ export default defineEventHandler(async (event) => {
   const rawBody = await readRawBody(event, false);
   const rawBuffer = Buffer.isBuffer(rawBody) ? rawBody : Buffer.from(String(rawBody || ''), 'utf8');
 
-  // WHATSAPP_APP_SECRET 설정 시 Meta X-Hub-Signature-256 HMAC-SHA256 서명 필수 검증
-  const appSecret = process.env.WHATSAPP_APP_SECRET?.trim();
+  const db = await getDb();
+  const waSettingRows = await db.all<{ key: string; value: string }>(
+    "SELECT key, value FROM settings WHERE key IN ('whatsapp_app_secret', 'whatsapp_allowed_numbers', 'whatsapp_user_map', 'whatsapp_access_token')"
+  );
+  const waSettings: Record<string, string> = {};
+  for (const r of waSettingRows) {
+    waSettings[r.key] = (r.value || '').trim();
+  }
+
+  // WHATSAPP_APP_SECRET (환경변수 우선, DB settings 폴백) 설정 시 Meta X-Hub-Signature-256 서명 필수 검증
+  const appSecret = process.env.WHATSAPP_APP_SECRET?.trim() || waSettings.whatsapp_app_secret || '';
   if (appSecret) {
     const signature = getHeader(event, 'x-hub-signature-256');
     if (!verifyWhatsAppSignature(rawBuffer, signature, appSecret)) {
@@ -122,11 +131,14 @@ export default defineEventHandler(async (event) => {
     return { success: true, received: 0, saved: 0, skipped: 0 };
   }
 
-  const allowedNumbers = parseWhatsAppAllowedNumbers(process.env.WHATSAPP_ALLOWED_NUMBERS);
-  const userMap = parseWhatsAppUserMap(process.env.WHATSAPP_USER_MAP);
-  const accessToken = process.env.WHATSAPP_ACCESS_TOKEN?.trim() || '';
+  const allowedNumbers = parseWhatsAppAllowedNumbers(
+    process.env.WHATSAPP_ALLOWED_NUMBERS?.trim() || waSettings.whatsapp_allowed_numbers
+  );
+  const userMap = parseWhatsAppUserMap(
+    process.env.WHATSAPP_USER_MAP?.trim() || waSettings.whatsapp_user_map
+  );
+  const accessToken = process.env.WHATSAPP_ACCESS_TOKEN?.trim() || waSettings.whatsapp_access_token || '';
 
-  const db = await getDb();
   const s3 = getS3Config();
   let kakaoApiKey: string | undefined;
 

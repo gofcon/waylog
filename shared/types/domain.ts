@@ -259,6 +259,11 @@ export interface SettingsFormState {
   relay_last_synced_at: string;
   relay_last_sync_count: string;
   photo_library_paths: string;
+  whatsapp_verify_token: string;
+  whatsapp_app_secret: string;
+  whatsapp_access_token: string;
+  whatsapp_allowed_numbers: string;
+  whatsapp_user_map: string;
 }
 
 export interface RuntimeInfoState {
@@ -273,12 +278,19 @@ export interface RuntimeInfoState {
 export interface SecretStatusState {
   kakao_api_key: boolean;
   relay_token: boolean;
+  whatsapp_app_secret?: boolean;
+  whatsapp_access_token?: boolean;
 }
 
 export interface EnvStatusState {
   kakao_api_key: boolean;
   relay_url: boolean;
   relay_token: boolean;
+  whatsapp_verify_token?: boolean;
+  whatsapp_app_secret?: boolean;
+  whatsapp_access_token?: boolean;
+  whatsapp_allowed_numbers?: boolean;
+  whatsapp_user_map?: boolean;
 }
 
 export interface RelaySyncResponse {

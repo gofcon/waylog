@@ -3,10 +3,10 @@
     <div class="pb-3 border-b border-slate-200 dark:border-slate-800">
       <h2 class="text-lg font-bold text-slate-800 dark:text-slate-100 flex items-center gap-2">
         <UIcon name="i-lucide-plug" class="text-blue-500" />
-        <span>외부 데이터 연동 (Chrome, 웹훅, 타임라인)</span>
+        <span>외부 데이터 연동 (WhatsApp, 웹훅, Chrome, 타임라인)</span>
       </h2>
       <p class="text-xs text-slate-500 mt-0.5">
-        로컬/Google Drive 사진 폴더 스캔, Chrome 방문 기록, Google Maps Timeline JSON, 카드/Pay 푸시 웹훅을 연동합니다.
+        Meta WhatsApp Cloud API, 카드/Pay 푸시 웹훅, 로컬/Google Drive 사진 폴더 스캔, Chrome 방문 기록, Google Maps Timeline을 연동합니다.
       </p>
     </div>
 
@@ -341,15 +341,194 @@
         </div>
       </div>
     </div>
+
+    <!-- 4. Meta WhatsApp Cloud API 연동 -->
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 shadow-xs space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-2.5">
+          <div class="w-8 h-8 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
+            <UIcon name="i-lucide-message-circle" class="text-lg" />
+          </div>
+          <div>
+            <h3 class="font-bold text-sm">Meta WhatsApp Cloud API 연동</h3>
+            <p class="text-xs text-slate-400">
+              WhatsApp으로 보낸 메모·지출(#지출)·위치 핀·사진을 수신해 활동 내역(메시지·지출 탭)에 자동 등록합니다.
+            </p>
+          </div>
+        </div>
+        <span
+          v-if="envStatus?.whatsapp_verify_token || settings.whatsapp_verify_token"
+          class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800"
+        >
+          연동 설정됨
+        </span>
+      </div>
+
+      <div class="space-y-3 pt-2 border-t border-slate-100 dark:border-slate-800 text-xs">
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+          <div>
+            <label class="block font-semibold text-slate-600 dark:text-slate-300 mb-1">
+              Meta 웹훅 콜백 URL
+            </label>
+            <div class="flex items-center gap-1.5">
+              <input
+                type="text"
+                readonly
+                :value="whatsappWebhookUrl"
+                class="flex-1 bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2 font-mono text-[11px] text-slate-600 dark:text-slate-300 select-all"
+              />
+              <UButton size="xs" color="neutral" variant="subtle" icon="i-lucide-copy" @click="copyWhatsappWebhookUrl">
+                복사
+              </UButton>
+            </div>
+          </div>
+
+          <div>
+            <div class="flex items-center justify-between mb-1">
+              <label class="font-semibold text-slate-600 dark:text-slate-300">
+                확인 토큰 (Verify Token)
+              </label>
+              <span
+                v-if="envStatus?.whatsapp_verify_token"
+                class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-teal-50 dark:bg-teal-950/60 text-teal-700 dark:text-teal-300 border border-teal-200 dark:border-teal-800"
+              >
+                ENV 우선 적용
+              </span>
+            </div>
+            <div class="flex items-center gap-1.5">
+              <input
+                type="text"
+                v-model="settings.whatsapp_verify_token"
+                :placeholder="envStatus?.whatsapp_verify_token ? 'Vercel ENV에 설정됨 (DB 덮어쓰기 안 됨)' : 'Meta 콘솔 확인 토큰과 동일한 문자열 입력'"
+                class="flex-1 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 text-[11px] font-mono focus:outline-none focus:ring-1 focus:ring-primary-500"
+              />
+              <UButton
+                size="xs"
+                color="neutral"
+                variant="outline"
+                icon="i-lucide-dices"
+                @click="generateWhatsappVerifyToken"
+                title="안전한 랜덤 확인 토큰 생성"
+              >
+                생성
+              </UButton>
+            </div>
+          </div>
+
+          <div>
+            <div class="flex items-center justify-between mb-1">
+              <label class="font-semibold text-slate-600 dark:text-slate-300">
+                Meta 앱 시크릿 (App Secret · 서명 검증용)
+              </label>
+              <span
+                v-if="envStatus?.whatsapp_app_secret"
+                class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-teal-50 dark:bg-teal-950/60 text-teal-700 dark:text-teal-300 border border-teal-200 dark:border-teal-800"
+              >
+                ENV 우선 적용
+              </span>
+              <span
+                v-else-if="secretStatus?.whatsapp_app_secret"
+                class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800"
+              >
+                DB 저장됨
+              </span>
+            </div>
+            <input
+              type="password"
+              v-model="settings.whatsapp_app_secret"
+              autocomplete="off"
+              :placeholder="secretStatus?.whatsapp_app_secret ? '•••••••• (변경 시에만 새 앱 시크릿 입력)' : 'Meta 앱 설정 > 기본 설정 > 앱 시크릿'"
+              class="w-full bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 text-[11px] font-mono focus:outline-none focus:ring-1 focus:ring-primary-500"
+            />
+          </div>
+
+          <div>
+            <div class="flex items-center justify-between mb-1">
+              <label class="font-semibold text-slate-600 dark:text-slate-300">
+                Meta 액세스 토큰 (사진 자동 첨부용 · 선택)
+              </label>
+              <span
+                v-if="envStatus?.whatsapp_access_token"
+                class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-teal-50 dark:bg-teal-950/60 text-teal-700 dark:text-teal-300 border border-teal-200 dark:border-teal-800"
+              >
+                ENV 우선 적용
+              </span>
+              <span
+                v-else-if="secretStatus?.whatsapp_access_token"
+                class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800"
+              >
+                DB 저장됨
+              </span>
+            </div>
+            <input
+              type="password"
+              v-model="settings.whatsapp_access_token"
+              autocomplete="off"
+              :placeholder="secretStatus?.whatsapp_access_token ? '•••••••• (변경 시에만 새 토큰 입력)' : '텍스트·위치만 사용 시 비워두셔도 됩니다'"
+              class="w-full bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 text-[11px] font-mono focus:outline-none focus:ring-1 focus:ring-primary-500"
+            />
+          </div>
+
+          <div>
+            <div class="flex items-center justify-between mb-1">
+              <label class="font-semibold text-slate-600 dark:text-slate-300">
+                허용 발신 전화번호 (화이트리스트 · 선택)
+              </label>
+              <span
+                v-if="envStatus?.whatsapp_allowed_numbers"
+                class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-teal-50 dark:bg-teal-950/60 text-teal-700 dark:text-teal-300 border border-teal-200 dark:border-teal-800"
+              >
+                ENV 우선 적용
+              </span>
+            </div>
+            <input
+              type="text"
+              v-model="settings.whatsapp_allowed_numbers"
+              placeholder="국가코드 포함 숫자, 쉼표 구분 (예: 821012345678,821098765432)"
+              class="w-full bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 text-[11px] font-mono focus:outline-none focus:ring-1 focus:ring-primary-500"
+            />
+          </div>
+
+          <div>
+            <div class="flex items-center justify-between mb-1">
+              <label class="font-semibold text-slate-600 dark:text-slate-300">
+                전화번호 → 사용자 매핑 (선택)
+              </label>
+              <span
+                v-if="envStatus?.whatsapp_user_map"
+                class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-teal-50 dark:bg-teal-950/60 text-teal-700 dark:text-teal-300 border border-teal-200 dark:border-teal-800"
+              >
+                ENV 우선 적용
+              </span>
+            </div>
+            <input
+              type="text"
+              v-model="settings.whatsapp_user_map"
+              placeholder="예: 821012345678:hong@gmail.com,821098765432:kim@gmail.com"
+              class="w-full bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 text-[11px] font-mono focus:outline-none focus:ring-1 focus:ring-primary-500"
+            />
+          </div>
+        </div>
+
+        <p class="text-[11px] text-slate-500 dark:text-slate-400 flex items-start gap-1.5">
+          <UIcon name="i-lucide-info" class="text-xs text-emerald-500 shrink-0 mt-0.5" />
+          <span>
+            입력 후 상단 <strong>[설정 저장]</strong> 버튼을 누르면 DB에 저장되어 재배포 없이 즉시 적용됩니다. Vercel 환경변수가 함께 설정된 항목은 환경변수 값이 우선합니다. Meta 개발자 콘솔에서 <strong>WhatsApp → 구성 → 콜백 URL·확인 토큰</strong> 저장 후 <strong>messages</strong> 필드를 구독해 주세요.
+          </span>
+        </p>
+      </div>
+    </div>
   </div>
 </template>
 
 <script setup lang="ts">
-import type { SettingsFormState } from '#shared/types/domain';
+import type { EnvStatusState, SecretStatusState, SettingsFormState } from '#shared/types/domain';
 import { getTodayKst } from '#shared/utils/date';
 
 const props = defineProps<{
   settings: SettingsFormState;
+  secretStatus?: SecretStatusState;
+  envStatus?: EnvStatusState;
 }>();
 
 const { notifySuccess, notifyError } = useAppFeedback();
@@ -463,6 +642,30 @@ const webhookEndpointUrl = computed(() => {
   }
   return `/api/sync/expense?token=${props.settings.expense_webhook_token}`;
 });
+
+const whatsappWebhookUrl = computed(() => {
+  if (typeof window !== 'undefined') {
+    return `${window.location.origin}/api/sync/whatsapp`;
+  }
+  return '/api/sync/whatsapp';
+});
+
+const copyWhatsappWebhookUrl = () => {
+  if (navigator.clipboard) {
+    navigator.clipboard.writeText(whatsappWebhookUrl.value);
+    notifySuccess('복사 완료', 'WhatsApp 웹훅 콜백 URL이 클립보드에 복사되었습니다.');
+  }
+};
+
+const generateWhatsappVerifyToken = () => {
+  const bytes = new Uint8Array(18);
+  if (typeof crypto !== 'undefined' && crypto.getRandomValues) {
+    crypto.getRandomValues(bytes);
+  }
+  const token = Array.from(bytes, b => b.toString(16).padStart(2, '0')).join('');
+  props.settings.whatsapp_verify_token = `waylog_wa_${token}`;
+  notifySuccess('토큰 생성 완료', '확인 토큰이 생성되었습니다. 상단 [설정 저장]을 눌러 반영하세요.');
+};
 
 const copyWebhookUrl = () => {
   if (navigator.clipboard) {
