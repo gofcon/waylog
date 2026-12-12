@@ -26,7 +26,7 @@
     </div>
 
     <!-- 타임라인 컨텐츠 목록 -->
-    <div class="flex-1 overflow-y-auto pr-1 space-y-3 custom-scrollbar min-h-[300px] max-h-[650px]">
+    <div class="flex-1 min-h-0 overflow-y-auto pr-1 space-y-3 custom-scrollbar">
       <div v-if="events.length === 0" class="flex flex-col items-center justify-center py-12 text-center text-slate-400">
         <UIcon name="i-lucide-calendar-x" class="text-3xl mb-2 text-slate-300 dark:text-slate-600" />
         <p class="text-sm font-medium">기록된 이벤트가 없습니다.</p>

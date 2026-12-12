@@ -7,7 +7,7 @@
   </div>
 
   <!-- 사이드바 위치 카드 스크롤 목록 -->
-  <div v-else class="max-h-[calc(100vh-270px)] min-h-[460px] overflow-y-auto pr-1 space-y-2.5 custom-scrollbar">
+  <div v-else class="flex-1 min-h-0 overflow-y-auto pr-1 space-y-2.5 custom-scrollbar">
     <div
       v-for="item in items"
       :key="item.id"

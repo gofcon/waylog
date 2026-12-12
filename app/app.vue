@@ -1,5 +1,7 @@
 <script setup lang="ts">
-const { site } = useAppConfig();
+// nuxtbase v1.1.0 화면 골격: header / main(layout + page) / footer
+useSiteHead();
+
 const route = useRoute();
 const { setDate } = useSelectedDate();
 
@@ -12,30 +14,23 @@ watch(
   },
   { immediate: true }
 );
-
-useHead({
-  htmlAttrs: { lang: site.lang || 'ko' },
-  titleTemplate: (title) => (title && title !== site.name ? `${title} | ${site.name}` : site.name),
-  meta: [
-    { name: 'viewport', content: 'width=device-width, initial-scale=1' },
-    { name: 'theme-color', content: site.themeColor || '#505f6d' }
-  ],
-  link: [
-    { rel: 'icon', href: '/favicon.ico', sizes: '48x48' },
-    { rel: 'icon', href: '/favicon.svg', type: 'image/svg+xml' },
-    { rel: 'icon', href: '/favicon-32x32.png', type: 'image/png', sizes: '32x32' },
-    { rel: 'icon', href: '/favicon-16x16.png', type: 'image/png', sizes: '16x16' },
-    { rel: 'apple-touch-icon', href: '/apple-touch-icon.png' },
-    { rel: 'manifest', href: '/site.webmanifest' }
-  ]
-});
 </script>
 
 <template>
   <UApp>
-    <NuxtLayout>
-      <NuxtPage />
-    </NuxtLayout>
+    <div class="flex min-h-dvh flex-col has-data-app-fixed:h-dvh has-data-app-fixed:overflow-hidden">
+      <AppHeader v-if="route.meta.header !== false" class="shrink-0" />
+
+      <!-- min-h-0 (느낌표 없이): tailwind-variants가 UMain 기본 min-h-[calc(100vh-header)]를 완전히 제거함 -->
+      <UMain class="flex min-h-0 flex-1 flex-col overflow-hidden">
+        <NuxtLayout>
+          <NuxtPage />
+        </NuxtLayout>
+      </UMain>
+
+      <AppFooter v-if="route.meta.footer !== false" class="shrink-0" />
+    </div>
+
     <AppConfirmModal />
   </UApp>
 </template>

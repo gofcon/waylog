@@ -7,21 +7,26 @@
   </div>
 
   <!-- 메시지 / 지출 카드 목록 -->
-  <div v-else class="space-y-3">
+  <div v-else :class="compact ? 'space-y-2' : 'space-y-3'">
     <div
       v-for="item in items"
       :key="item.id"
+      @click="emit('focus', item)"
       :class="[
-        'bg-white dark:bg-slate-900 border rounded-2xl p-4 shadow-sm flex flex-col sm:flex-row sm:items-start justify-between gap-3 transition-all',
-        selectedIds.includes(item.id)
-          ? 'border-primary-500 bg-primary-50/10 dark:bg-primary-950/10 ring-1 ring-primary-500'
-          : 'border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700'
+        'bg-white dark:bg-slate-900 border rounded-2xl shadow-sm flex flex-col justify-between transition-all cursor-pointer',
+        compact ? 'p-3 gap-2' : 'p-4 sm:flex-row sm:items-start gap-3',
+        focusedItemId === item.id
+          ? 'border-primary-500 ring-2 ring-primary-500/30 bg-primary-50/20 dark:bg-primary-950/20'
+          : selectedIds.includes(item.id)
+            ? 'border-primary-500 bg-primary-50/10 dark:bg-primary-950/10 ring-1 ring-primary-500'
+            : 'border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700'
       ]"
     >
-      <div class="flex items-start gap-3 flex-1 min-w-0">
+      <div class="flex items-start gap-2.5 flex-1 min-w-0">
         <input
           type="checkbox"
           :checked="selectedIds.includes(item.id)"
+          @click.stop
           @change="toggleSelection(item.id)"
           class="w-4 h-4 mt-1 rounded text-primary-600 focus:ring-primary-500 shrink-0 cursor-pointer"
         />
@@ -124,8 +129,13 @@
         </div>
       </div>
 
-      <!-- 우측 액션 버튼들 -->
-      <div class="flex items-center gap-1.5 shrink-0 self-end sm:self-start">
+      <!-- 액션 버튼들 -->
+      <div
+        :class="[
+          'flex items-center gap-1 shrink-0',
+          compact ? 'justify-end pt-1.5 border-t border-slate-100 dark:border-slate-800/80' : 'self-end sm:self-start gap-1.5'
+        ]"
+      >
         <UButton
           v-if="!item.isIncludedInJournal"
           size="xs"
@@ -133,10 +143,10 @@
           variant="subtle"
           icon="i-lucide-plus"
           :loading="applyingItemId === item.id"
-          @click="emit('apply', item)"
+          @click.stop="emit('apply', item)"
           title="이 항목을 해당 날짜의 일기 본문에 추가"
         >
-          일기 반영
+          {{ compact ? '반영' : '일기 반영' }}
         </UButton>
 
         <UButton
@@ -146,10 +156,10 @@
           variant="outline"
           icon="i-lucide-undo-2"
           :loading="unapplyingItemId === item.id"
-          @click="emit('unapply', item)"
+          @click.stop="emit('unapply', item)"
           title="이 항목을 일기 및 타임라인에서 제외(반영 취소)"
         >
-          반영 취소
+          {{ compact ? '취소' : '반영 취소' }}
         </UButton>
 
         <UButton
@@ -170,7 +180,7 @@
           @click.stop="emit('edit', item)"
           title="정보 수정"
         >
-          수정
+          <span v-if="!compact">수정</span>
         </UButton>
 
         <UButton
@@ -184,11 +194,12 @@
         />
 
         <UButton
+          v-if="!compact"
           size="xs"
           color="neutral"
           variant="ghost"
           icon="i-lucide-arrow-right"
-          @click="emit('goToJournal', item.journal_date)"
+          @click.stop="emit('goToJournal', item.journal_date)"
           title="해당 날짜 일기 화면으로 이동"
         >
           일기 보기
@@ -205,6 +216,8 @@ import type { RefinedTimelineEvent } from '#shared/types/domain';
 const props = defineProps<{
   items: RefinedTimelineEvent[];
   selectedIds: string[];
+  focusedItemId?: string | null;
+  compact?: boolean;
   applyingItemId: string | null;
   unapplyingItemId: string | null;
   deletingItemId: string | null;
@@ -213,6 +226,7 @@ const props = defineProps<{
 
 const emit = defineEmits<{
   (e: 'update:selectedIds', ids: string[]): void;
+  (e: 'focus', item: RefinedTimelineEvent): void;
   (e: 'apply', item: RefinedTimelineEvent): void;
   (e: 'unapply', item: RefinedTimelineEvent): void;
   (e: 'edit', item: RefinedTimelineEvent): void;

@@ -1,5 +1,12 @@
 /* Waylog app-specific styles (tailwindcss, @nuxt/ui, Pretendard, gof theme inherited from gofcon/nuxtbase) */
 
+/* 고정 패널 레이아웃(default/workspace)에서 html/body 바깥 이중 스크롤바 원천 차단 */
+html:has([data-app-fixed]),
+body:has([data-app-fixed]) {
+  height: 100%;
+  overflow: hidden;
+}
+
 /* Custom Scrollbar */
 .custom-scrollbar::-webkit-scrollbar {
   width: 6px;

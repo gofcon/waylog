@@ -121,7 +121,7 @@
     </div>
 
     <!-- Leaflet 지도 컨테이너 -->
-    <div class="relative flex-1 w-full min-h-[420px] z-0">
+    <div class="relative flex-1 min-h-0 w-full z-0">
       <div ref="mapContainerRef" class="w-full h-full"></div>
 
       <!-- 좌표 없음 안내 오버레이 -->

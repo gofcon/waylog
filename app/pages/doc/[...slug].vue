@@ -1,8 +1,9 @@
 <template>
-  <NuxtLayout name="default">
+  <div class="max-w-4xl mx-auto p-3 sm:p-5 lg:p-6">
     <!-- Left 패널: 2단계 문서 트리 사이드바 -->
-    <template #left>
-      <div class="p-3 space-y-4">
+    <ClientOnly>
+      <Teleport v-if="leftTarget" :to="leftTarget">
+        <div class="p-3 space-y-4">
         <!-- 문서 헤더 타이틀 -->
         <div class="flex items-center justify-between border-b border-slate-200/80 dark:border-slate-800 pb-3">
           <div class="flex items-center gap-2">
@@ -91,11 +92,11 @@
           </div>
         </nav>
       </div>
-    </template>
+      </Teleport>
+    </ClientOnly>
 
     <!-- Main 영역: 마크다운 문서 본문 -->
-    <div class="max-w-4xl mx-auto p-3 sm:p-5 lg:p-6">
-      <main class="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 sm:p-8 shadow-sm">
+    <main class="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 sm:p-8 shadow-sm">
         <!-- 상단 빵부스러기(Breadcrumb) 네비게이션 -->
         <div class="flex items-center gap-1.5 text-xs text-slate-400 mb-4 flex-wrap">
           <NuxtLink to="/doc" class="hover:text-slate-700 dark:hover:text-slate-200 transition-colors">
@@ -187,11 +188,11 @@
           </div>
         </article>
       </main>
-    </div>
 
     <!-- Right 패널: Table of Contents (TOC 목차 영역) -->
-    <template #right>
-      <div class="p-3 space-y-3">
+    <ClientOnly>
+      <Teleport v-if="rightTarget" :to="rightTarget">
+        <div class="p-3 space-y-3">
         <!-- TOC 헤더 -->
         <div class="flex items-center gap-2 pb-2.5 border-b border-slate-200/80 dark:border-slate-800">
           <UIcon name="i-lucide-align-left" class="text-primary-500 text-sm" />
@@ -247,17 +248,20 @@
           </template>
         </nav>
       </div>
-    </template>
-  </NuxtLayout>
+      </Teleport>
+    </ClientOnly>
+  </div>
 </template>
 
 <script setup lang="ts">
 definePageMeta({
-  layout: false
+  panels: {
+    left: { open: true, component: 'WaylogLeftPanel' },
+    right: { open: true, component: 'WaylogRightPanel' }
+  }
 });
 
-usePagePanels({ left: true, right: true });
-
+const { leftTarget, rightTarget } = usePanelTargets();
 const route = useRoute();
 
 // 1. 대상 문서 경로 산출 (/doc 으로 진입 시 첫 문서 /doc/overview/introduction 로 안내)

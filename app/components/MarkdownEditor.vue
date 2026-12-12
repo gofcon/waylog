@@ -113,23 +113,23 @@
     </div>
 
     <!-- 에디터 및 미리보기 영역 -->
-    <div class="flex-1 grid gap-3 min-h-[350px] max-h-[620px]" :class="viewMode === 'split' ? 'grid-cols-1 lg:grid-cols-2' : 'grid-cols-1'">
+    <div class="flex-1 min-h-0 grid gap-3" :class="viewMode === 'split' ? 'grid-cols-1 lg:grid-cols-2' : 'grid-cols-1'">
       <!-- 편집기 텍스트영역 -->
-      <div v-show="viewMode === 'split' || viewMode === 'editor'" class="flex flex-col h-full">
+      <div v-show="viewMode === 'split' || viewMode === 'editor'" class="flex flex-col min-h-0 h-full">
         <textarea
           ref="textareaRef"
           v-model="journalData.content"
           placeholder="오늘 어떤 일들이 있었나요? 생각과 감정을 마크다운으로 자유롭게 적어보세요..."
           @input="markDirty"
           @keydown.ctrl.s.prevent="saveJournal(false)"
-          class="flex-1 w-full p-3 font-mono text-sm leading-relaxed bg-slate-50/50 dark:bg-slate-800/30 border border-slate-200/80 dark:border-slate-800 rounded-xl focus:ring-2 focus:ring-primary-500 focus:outline-none resize-none overflow-y-auto custom-scrollbar"
+          class="flex-1 min-h-0 w-full p-3 font-mono text-sm leading-relaxed bg-slate-50/50 dark:bg-slate-800/30 border border-slate-200/80 dark:border-slate-800 rounded-xl focus:ring-2 focus:ring-primary-500 focus:outline-none resize-none overflow-y-auto custom-scrollbar"
         ></textarea>
       </div>
 
       <!-- 마크다운 실시간 미리보기 -->
       <div
         v-show="viewMode === 'split' || viewMode === 'preview'"
-        class="flex-1 p-4 bg-slate-50/50 dark:bg-slate-800/20 border border-slate-200/80 dark:border-slate-800 rounded-xl overflow-y-auto custom-scrollbar"
+        class="flex-1 min-h-0 p-4 bg-slate-50/50 dark:bg-slate-800/20 border border-slate-200/80 dark:border-slate-800 rounded-xl overflow-y-auto custom-scrollbar"
       >
         <div
           v-if="renderedMarkdown"

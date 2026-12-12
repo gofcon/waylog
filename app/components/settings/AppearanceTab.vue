@@ -1,13 +1,25 @@
 <template>
   <div class="space-y-5">
-    <div class="pb-3 border-b border-slate-200 dark:border-slate-800">
-      <h2 class="text-lg font-bold text-slate-800 dark:text-slate-100 flex items-center gap-2">
-        <UIcon name="i-lucide-palette" class="text-violet-500" />
-        <span>화면 및 테마 설정 (Appearance)</span>
-      </h2>
-      <p class="text-xs text-slate-500 mt-0.5">
-        타임라인 이동 구간(Activity)의 강조 색상 및 앱 전체 다크/라이트 테마를 변경합니다.
-      </p>
+    <div class="pb-3 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3">
+      <div>
+        <h2 class="text-lg font-bold text-slate-800 dark:text-slate-100 flex items-center gap-2">
+          <UIcon name="i-lucide-palette" class="text-violet-500" />
+          <span>화면 및 테마 설정 (Appearance)</span>
+        </h2>
+        <p class="text-xs text-slate-500 mt-0.5">
+          타임라인 이동 구간(Activity)의 강조 색상 및 앱 전체 다크/라이트 테마를 변경합니다.
+        </p>
+      </div>
+
+      <UButton
+        color="primary"
+        size="sm"
+        icon="i-lucide-check"
+        :loading="isSaving"
+        @click="emit('save')"
+      >
+        설정 저장
+      </UButton>
     </div>
 
     <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 shadow-xs space-y-5">
@@ -113,6 +125,14 @@
 </template>
 
 <script setup lang="ts">
+defineProps<{
+  isSaving?: boolean;
+}>();
+
+const emit = defineEmits<{
+  (e: 'save'): void;
+}>();
+
 const activityTheme = useActivityTheme();
 const colorMode = useColorMode();
 </script>

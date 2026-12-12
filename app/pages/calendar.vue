@@ -176,11 +176,15 @@ import 'dayjs/locale/ko';
 
 dayjs.locale('ko');
 
+definePageMeta({
+  panels: {
+    left: { open: true },
+    right: false
+  }
+});
+
 const router = useRouter();
 const { selectedDate, setDate } = useSelectedDate();
-
-// 캘린더에서는 좌측 메뉴 유지, 우측 패널 자동 닫힘
-usePagePanels({ left: true, right: false });
 
 // 기준 월 상태: 공통 선택 날짜의 연/월과 자동 동기화
 const currentMonth = ref(dayjs(selectedDate.value).format('YYYY-MM'));

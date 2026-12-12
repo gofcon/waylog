@@ -1,13 +1,25 @@
 <template>
   <div class="space-y-5">
-    <div class="pb-3 border-b border-slate-200 dark:border-slate-800">
-      <h2 class="text-lg font-bold text-slate-800 dark:text-slate-100 flex items-center gap-2">
-        <UIcon name="i-lucide-plug" class="text-blue-500" />
-        <span>외부 데이터 연동 (WhatsApp, 웹훅, Chrome, 타임라인)</span>
-      </h2>
-      <p class="text-xs text-slate-500 mt-0.5">
-        외부 지도 장소 가져오기(네이버·구글), Meta WhatsApp Cloud API, 카드/Pay 푸시 웹훅, 사진 폴더 스캔, Chrome, Google Timeline을 연동합니다.
-      </p>
+    <div class="pb-3 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3">
+      <div>
+        <h2 class="text-lg font-bold text-slate-800 dark:text-slate-100 flex items-center gap-2">
+          <UIcon name="i-lucide-plug" class="text-blue-500" />
+          <span>외부 데이터 연동 (WhatsApp, 웹훅, Chrome, 타임라인)</span>
+        </h2>
+        <p class="text-xs text-slate-500 mt-0.5">
+          외부 지도 장소 가져오기(네이버·구글), Meta WhatsApp Cloud API, 카드/Pay 푸시 웹훅, 사진 폴더 스캔, Chrome, Google Timeline을 연동합니다.
+        </p>
+      </div>
+
+      <UButton
+        color="primary"
+        size="sm"
+        icon="i-lucide-check"
+        :loading="isSaving"
+        @click="emit('save')"
+      >
+        설정 저장
+      </UButton>
     </div>
 
     <!-- 0-A. 외부 지도 장소 가져오기 (네이버 MY플레이스 / 구글 지도 / 파일) -->
@@ -166,26 +178,26 @@
       <div v-if="settings.chrome_enabled" class="space-y-2.5 pt-2 border-t border-slate-100 dark:border-slate-800 text-xs">
         <div>
           <label class="block font-semibold text-slate-600 dark:text-slate-300 mb-1">Chrome History 파일 경로</label>
-          <div class="flex gap-2">
+          <div class="flex flex-wrap items-center gap-2">
             <input
               type="text"
               v-model="settings.chrome_path"
               placeholder="C:\Users\<사용자명>\AppData\Local\Google\Chrome\User Data\Default\History"
-              class="flex-1 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 text-xs font-mono focus:outline-none focus:ring-1 focus:ring-primary-500"
+              class="flex-1 min-w-[220px] bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 text-xs font-mono focus:outline-none focus:ring-1 focus:ring-primary-500"
             />
-            <UButton
-              size="sm"
-              color="neutral"
-              variant="outline"
-              icon="i-lucide-refresh-cw"
-              :loading="isTestingChrome"
-              @click="testSyncChrome"
-            >
-              동기화 테스트
-            </UButton>
+            <NuxtLink to="/activity/browse">
+              <UButton
+                size="sm"
+                color="primary"
+                variant="soft"
+                icon="i-lucide-arrow-right"
+              >
+                활동 내역에서 동기화
+              </UButton>
+            </NuxtLink>
           </div>
           <p class="text-[11px] text-slate-400 mt-1">
-            * 파일 잠금 회피를 위해 자동으로 임시 디렉터리로 복사한 후 안전하게 읽습니다.
+            * 파일 잠금 회피를 위해 자동으로 임시 디렉터리로 복사한 후 안전하게 읽습니다. 동기화 실행은 <strong>활동 내역 &gt; 웹 브라우징 기록</strong>에서 수행할 수 있습니다.
           </p>
         </div>
       </div>
@@ -241,21 +253,17 @@
           </div>
         </div>
 
-        <UButton
-          size="xs"
-          color="primary"
-          variant="soft"
-          icon="i-lucide-cloud-download"
-          :loading="isSyncingExpenseRelay"
-          @click="syncExpenseRelay"
-          title="OCI 24시 중계기(/api/expenses)에 쌓인 결제 푸시 내역을 가져옵니다"
-        >
-          OCI 결제 푸시 동기화
-        </UButton>
-      </div>
-
-      <div v-if="expenseRelayMsg" class="p-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 dark:text-emerald-400 text-xs font-medium">
-        {{ expenseRelayMsg }}
+        <NuxtLink to="/activity/messages">
+          <UButton
+            size="xs"
+            color="primary"
+            variant="soft"
+            icon="i-lucide-arrow-right"
+            title="활동 내역 > 메시지 · 지출 탭에서 결제 푸시 동기화를 실행합니다"
+          >
+            활동 내역에서 동기화
+          </UButton>
+        </NuxtLink>
       </div>
 
       <div class="space-y-3 pt-2 border-t border-slate-100 dark:border-slate-800 text-xs">
@@ -607,6 +615,11 @@ const props = defineProps<{
   settings: SettingsFormState;
   secretStatus?: SecretStatusState;
   envStatus?: EnvStatusState;
+  isSaving?: boolean;
+}>();
+
+const emit = defineEmits<{
+  (e: 'save'): void;
 }>();
 
 const { notifySuccess, notifyError, notifyWarning } = useAppFeedback();
@@ -689,7 +702,6 @@ const importPlacesFromUrl = async () => {
   }
 };
 
-const isTestingChrome = ref(false);
 const timelineUploadMsg = ref('');
 
 const isScanningPhotoFolder = ref(false);
@@ -723,8 +735,6 @@ const runPhotoFolderScan = async () => {
   }
 };
 
-const isSyncingExpenseRelay = ref(false);
-const expenseRelayMsg = ref('');
 const testPushRawText = ref('');
 const testPushAppName = ref('');
 const isTestingPush = ref(false);
@@ -870,45 +880,9 @@ const runPushTest = async (mode: 'preview' | 'save') => {
   }
 };
 
-const syncExpenseRelay = async () => {
-  isSyncingExpenseRelay.value = true;
-  expenseRelayMsg.value = '';
-  try {
-    const res = await $fetch<{ success: boolean; message: string }>('/api/sync/expense-relay', {
-      method: 'POST'
-    });
-    expenseRelayMsg.value = res.message;
-    notifySuccess('OCI 결제 푸시 동기화 완료', res.message);
-  } catch (err) {
-    notifyError('OCI 결제 동기화 실패', getErrorMessage(err));
-  } finally {
-    isSyncingExpenseRelay.value = false;
-  }
-};
-
 const getErrorMessage = (err: unknown): string => {
   const e = err as { data?: { statusMessage?: string; message?: string }; message?: string };
   return e?.data?.statusMessage || e?.data?.message || e?.message || '알 수 없는 오류';
-};
-
-const testSyncChrome = async () => {
-  isTestingChrome.value = true;
-  try {
-    const today = getTodayKst();
-    const res = await $fetch<{ success: boolean; message: string; importedCount?: number }>('/api/sync/chrome', {
-      method: 'POST',
-      body: { date: today }
-    });
-    if (res.success) {
-      notifySuccess('Chrome 동기화 완료', res.message);
-    } else {
-      notifyError('Chrome 동기화 실패', res.message);
-    }
-  } catch (err) {
-    notifyError('Chrome 동기화 실패', getErrorMessage(err));
-  } finally {
-    isTestingChrome.value = false;
-  }
 };
 
 const handleTimelineFileUpload = async (event: Event) => {

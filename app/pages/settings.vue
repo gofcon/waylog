@@ -1,79 +1,57 @@
 <template>
-  <NuxtLayout name="default">
-    <!-- Left 패널: 환경 설정 메뉴 네비게이션 (이중 사이드바 제거) -->
-    <template #left>
-      <nav class="p-3 space-y-4">
-        <div class="px-2 pb-2 border-b border-slate-200/80 dark:border-slate-800">
-          <p class="text-xs font-bold text-slate-800 dark:text-slate-100 flex items-center gap-1.5">
-            <UIcon name="i-lucide-settings-2" class="text-primary-500 text-sm" />
-            <span>환경 설정 메뉴</span>
-          </p>
-        </div>
-
-        <div v-for="group in navGroups" :key="group.title" class="space-y-1">
-          <h3 class="px-2 text-[11px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider">
-            {{ group.title }}
-          </h3>
-          <div class="space-y-0.5">
-            <button
-              v-for="item in group.items"
-              :key="item.id"
-              type="button"
-              @click="setTab(item.id)"
-              :class="[
-                'w-full flex items-center justify-between px-2.5 py-2 rounded-xl text-xs font-medium transition-all text-left cursor-pointer',
-                activeTab === item.id
-                  ? 'bg-white dark:bg-slate-900 text-primary-600 dark:text-primary-400 font-bold shadow-xs border border-slate-200/80 dark:border-slate-800'
-                  : 'text-slate-600 dark:text-slate-400 hover:bg-white/60 dark:hover:bg-slate-800/60 hover:text-slate-900 dark:hover:text-slate-200'
-              ]"
-            >
-              <div class="flex items-center gap-2.5 truncate">
-                <UIcon :name="item.icon" :class="activeTab === item.id ? 'text-primary-500' : 'text-slate-400'" class="text-base shrink-0" />
-                <span class="truncate">{{ item.label }}</span>
-              </div>
-              <span
-                v-if="item.badge"
-                class="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-primary-100 dark:bg-primary-950 text-primary-600 dark:text-primary-400 shrink-0"
-              >
-                {{ item.badge }}
-              </span>
-              <span
-                v-else-if="item.tag"
-                class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-emerald-100 dark:bg-emerald-950 text-emerald-600 dark:text-emerald-400 shrink-0"
-              >
-                {{ item.tag }}
-              </span>
-            </button>
+  <div class="max-w-5xl mx-auto p-3 sm:p-5 lg:p-6 space-y-6">
+    <!-- Left 패널: 환경 설정 메뉴 네비게이션 (v1.1.0 WaylogLeftPanel로 Teleport) -->
+    <ClientOnly>
+      <Teleport v-if="leftTarget" :to="leftTarget">
+        <nav class="p-3 space-y-4">
+          <div class="px-2 pb-2 border-b border-slate-200/80 dark:border-slate-800">
+            <p class="text-xs font-bold text-slate-800 dark:text-slate-100 flex items-center gap-1.5">
+              <UIcon name="i-lucide-settings-2" class="text-primary-500 text-sm" />
+              <span>환경 설정 메뉴</span>
+            </p>
           </div>
-        </div>
-      </nav>
-    </template>
 
-    <!-- Main 영역: 페이지 헤더 + 선택된 설정 컨텐츠 -->
-    <div class="max-w-5xl mx-auto p-3 sm:p-5 lg:p-6 space-y-6">
-      <!-- 상단 페이지 헤더 -->
-      <div class="flex items-center justify-between pb-4 border-b border-slate-200 dark:border-slate-800">
-        <div>
-          <h1 class="text-xl sm:text-2xl font-bold flex items-center gap-2.5 text-slate-800 dark:text-slate-100">
-            <UIcon name="i-lucide-settings-2" class="text-primary-500" />
-            <span>환경 설정 (Settings)</span>
-          </h1>
-          <p class="text-xs sm:text-sm text-slate-500 mt-0.5">
-            가족 계정 및 OwnTracks 기기, 24시 GPS 수집기, 주소 매핑 및 로컬 데이터베이스를 관리합니다.
-          </p>
-        </div>
+          <div v-for="group in navGroups" :key="group.title" class="space-y-1">
+            <h3 class="px-2 text-[11px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider">
+              {{ group.title }}
+            </h3>
+            <div class="space-y-0.5">
+              <button
+                v-for="item in group.items"
+                :key="item.id"
+                type="button"
+                @click="setTab(item.id)"
+                :class="[
+                  'w-full flex items-center justify-between px-2.5 py-2 rounded-xl text-xs font-medium transition-all text-left cursor-pointer',
+                  activeTab === item.id
+                    ? 'bg-white dark:bg-slate-900 text-primary-600 dark:text-primary-400 font-bold shadow-xs border border-slate-200/80 dark:border-slate-800'
+                    : 'text-slate-600 dark:text-slate-400 hover:bg-white/60 dark:hover:bg-slate-800/60 hover:text-slate-900 dark:hover:text-slate-200'
+                ]"
+              >
+                <div class="flex items-center gap-2.5 truncate">
+                  <UIcon :name="item.icon" :class="activeTab === item.id ? 'text-primary-500' : 'text-slate-400'" class="text-base shrink-0" />
+                  <span class="truncate">{{ item.label }}</span>
+                </div>
+                <span
+                  v-if="item.badge"
+                  class="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-primary-100 dark:bg-primary-950 text-primary-600 dark:text-primary-400 shrink-0"
+                >
+                  {{ item.badge }}
+                </span>
+                <span
+                  v-else-if="item.tag"
+                  class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-emerald-100 dark:bg-emerald-950 text-emerald-600 dark:text-emerald-400 shrink-0"
+                >
+                  {{ item.tag }}
+                </span>
+              </button>
+            </div>
+          </div>
+        </nav>
+      </Teleport>
+    </ClientOnly>
 
-        <UButton
-          color="primary"
-          icon="i-lucide-check"
-          :loading="isSavingSettings"
-          @click="saveSettings"
-        >
-          설정 저장
-        </UButton>
-      </div>
-
-      <!-- 모바일 가로 스크롤 탭 바 -->
+    <!-- 모바일 가로 스크롤 탭 바 -->
       <div class="lg:hidden flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-none">
         <button
           v-for="item in allNavItems"
@@ -111,13 +89,19 @@
           />
         </div>
 
-        <SettingsAppearanceTab v-else-if="activeTab === 'appearance'" />
+        <SettingsAppearanceTab
+          v-else-if="activeTab === 'appearance'"
+          :is-saving="isSavingSettings"
+          @save="saveSettings"
+        />
 
         <SettingsRelayTab
           v-else-if="activeTab === 'relay'"
           :settings="settings"
           :secret-status="secretStatus"
           :env-status="envStatus"
+          :is-saving="isSavingSettings"
+          @save="saveSettings"
         />
 
         <SettingsGeocodingTab v-else-if="activeTab === 'geocoding'" />
@@ -127,23 +111,29 @@
           :settings="settings"
           :secret-status="secretStatus"
           :env-status="envStatus"
+          :is-saving="isSavingSettings"
+          @save="saveSettings"
         />
+
+        <SettingsExportTab v-else-if="activeTab === 'export'" />
 
         <SettingsDatabaseTab
           v-else-if="activeTab === 'database'"
           :runtime-info="runtimeInfo"
         />
       </main>
-    </div>
-  </NuxtLayout>
+  </div>
 </template>
 
 <script setup lang="ts">
 definePageMeta({
-  layout: false
+  panels: {
+    left: { open: true, component: 'WaylogLeftPanel' },
+    right: false
+  }
 });
 
-usePagePanels({ left: true, right: false });
+const { leftTarget } = usePanelTargets();
 import type {
   DevicesApiResponse,
   EnvStatusState,
@@ -184,7 +174,7 @@ const { data: devicesData, refresh: refreshDevices } = await useFetch<DevicesApi
 const allFamilyDevices = computed<UserDevice[]>(() => devicesData.value?.allDevices || []);
 
 // 탭 상태 및 URL 쿼리 연동
-const validTabs = ['family', 'appearance', 'relay', 'geocoding', 'integrations', 'database'] as const;
+const validTabs = ['family', 'appearance', 'relay', 'geocoding', 'integrations', 'export', 'database'] as const;
 type TabId = typeof validTabs[number];
 
 const activeTab = ref<TabId>(
@@ -240,7 +230,7 @@ const navGroups = computed<{ title: string; items: NavItem[] }[]>(() => [
     items: [
       {
         id: 'relay',
-        label: '24시 GPS 수집 & 동기화',
+        label: '24시 GPS 수신 설정',
         icon: 'i-lucide-satellite',
         tag: '24h'
       },
@@ -259,6 +249,11 @@ const navGroups = computed<{ title: string; items: NavItem[] }[]>(() => [
   {
     title: '시스템',
     items: [
+      {
+        id: 'export',
+        label: 'MD 내보내기',
+        icon: 'i-lucide-download'
+      },
       {
         id: 'database',
         label: '데이터베이스 및 백업',
