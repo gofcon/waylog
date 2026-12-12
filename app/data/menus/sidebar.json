@@ -1,0 +1,39 @@
+[
+  [
+    { "label": "기록", "type": "label" },
+    { "label": "일기 & 타임라인", "icon": "i-lucide-book-open", "to": "/" },
+    { "label": "캘린더", "icon": "i-lucide-calendar-days", "to": "/calendar" }
+  ],
+  [
+    { "label": "활동 내역", "type": "label" },
+    {
+      "label": "활동 & 일기 연동",
+      "icon": "i-lucide-activity",
+      "defaultOpen": true,
+      "children": [
+        { "label": "위치 / 이동 타임라인", "icon": "i-lucide-map-pin", "to": "/activity" },
+        { "label": "메시지 · 지출", "icon": "i-lucide-message-circle", "to": "/activity?tab=messages" },
+        { "label": "웹 브라우징 기록", "icon": "i-lucide-globe", "to": "/activity?tab=browse" }
+      ]
+    }
+  ],
+  [
+    { "label": "설정 & 관리", "type": "label" },
+    {
+      "label": "환경 설정",
+      "icon": "i-lucide-settings-2",
+      "defaultOpen": true,
+      "children": [
+        { "label": "저장된 위치 & 지오펜스", "icon": "i-lucide-navigation", "to": "/settings?tab=geocoding" },
+        { "label": "24시 GPS 수집 & 동기화", "icon": "i-lucide-satellite", "to": "/settings?tab=relay" },
+        { "label": "외부 데이터 연동", "icon": "i-lucide-plug", "to": "/settings?tab=integrations" },
+        { "label": "조직 & 멤버 관리", "icon": "i-lucide-building-2", "to": "/settings?tab=family" },
+        { "label": "화면 및 테마", "icon": "i-lucide-palette", "to": "/settings?tab=appearance" },
+        { "label": "데이터베이스 및 백업", "icon": "i-lucide-database", "to": "/settings?tab=database" }
+      ]
+    }
+  ],
+  [
+    { "label": "기술 문서", "icon": "i-lucide-file-text", "to": "/doc" }
+  ]
+]

@@ -1,5 +1,5 @@
 <template>
-  <div class="space-y-6 max-w-7xl mx-auto">
+  <div class="p-3 sm:p-5 lg:p-6 space-y-6 max-w-7xl mx-auto">
     <!-- 캘린더 상단 네비게이션 및 월간 통계 바 -->
     <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 sm:p-5 shadow-sm space-y-4">
       <div class="flex flex-wrap items-center justify-between gap-4">

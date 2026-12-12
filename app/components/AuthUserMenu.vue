@@ -7,21 +7,21 @@
         <button
           type="button"
           @click="toggleOrgDropdown"
-          class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200/80 dark:bg-slate-800 dark:hover:bg-slate-750 transition-colors border border-slate-200/80 dark:border-slate-700 text-xs font-semibold cursor-pointer"
+          class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 transition-colors border border-white/20 text-xs font-semibold text-white cursor-pointer"
           :title="activeOrg ? `${activeOrg.name} (${activeOrg.role})` : '조직 선택'"
         >
-          <div class="w-4 h-4 rounded bg-primary-600 text-white flex items-center justify-center text-[10px] font-bold shrink-0">
+          <div class="w-4 h-4 rounded bg-primary-500 text-white flex items-center justify-center text-[10px] font-bold shrink-0">
             {{ activeOrg ? activeOrg.name.slice(0, 1) : 'O' }}
           </div>
-          <span class="max-w-[95px] truncate text-slate-800 dark:text-slate-200">
+          <span class="max-w-[95px] truncate text-white">
             {{ activeOrg ? activeOrg.name : '조직 없음' }}
           </span>
           <span
             v-if="receivedInvites.length > 0"
-            class="w-2 h-2 rounded-full bg-amber-500 animate-pulse shrink-0"
+            class="w-2 h-2 rounded-full bg-amber-400 animate-pulse shrink-0"
             title="나에게 온 초대장이 있습니다"
           />
-          <UIcon name="i-lucide-chevrons-up-down" class="text-xs text-slate-400 shrink-0" />
+          <UIcon name="i-lucide-chevrons-up-down" class="text-xs text-white/70 shrink-0" />
         </button>
 
         <!-- 닫기용 백드롭 -->
@@ -34,7 +34,7 @@
         <!-- 조직 드롭다운 팝오버 -->
         <div
           v-if="isOrgDropdownOpen"
-          class="absolute top-full left-0 mt-2 w-64 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xl p-2.5 z-50 space-y-2 text-xs"
+          class="gof-popup absolute top-full right-0 mt-2 w-64 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xl p-2.5 z-50 space-y-2 text-xs text-slate-800 dark:text-slate-100"
         >
           <div class="px-2 py-1 flex items-center justify-between text-[11px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider">
             <span>내 조직 목록</span>
@@ -106,24 +106,24 @@
       <button
         type="button"
         @click="toggleProfileDropdown"
-        class="flex items-center gap-2 p-1.5 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors border border-slate-200/80 dark:border-slate-800 cursor-pointer"
+        class="flex items-center gap-2 p-1 pr-2 rounded-lg bg-white/10 hover:bg-white/20 transition-colors border border-white/20 text-white cursor-pointer"
       >
         <img
           v-if="user.image"
           :src="user.image"
           alt="Profile"
-          class="w-7 h-7 rounded-lg object-cover ring-1 ring-primary-500/30"
+          class="w-6 h-6 rounded-md object-cover ring-1 ring-white/30"
         />
         <div
           v-else
-          class="w-7 h-7 rounded-lg bg-gradient-to-br from-indigo-500 to-violet-600 text-white flex items-center justify-center font-bold text-xs shadow-sm"
+          class="w-6 h-6 rounded-md bg-gradient-to-br from-teal-400 to-emerald-600 text-white flex items-center justify-center font-bold text-xs shadow-sm"
         >
           {{ user.name ? user.name.slice(0, 1) : 'U' }}
         </div>
-        <span class="text-xs font-semibold text-slate-700 dark:text-slate-200 hidden md:inline max-w-[90px] truncate">
+        <span class="text-xs font-semibold text-white hidden md:inline max-w-[90px] truncate">
           {{ user.name || user.email?.split('@')[0] }}
         </span>
-        <UIcon name="i-lucide-chevron-down" class="text-xs text-slate-400" />
+        <UIcon name="i-lucide-chevron-down" class="text-xs text-white/70" />
       </button>
 
       <!-- 닫기용 투명 백드롭 -->
@@ -133,10 +133,10 @@
         @click="isDropdownOpen = false"
       />
 
-      <!-- 사용자 드롭다운 팝오버 (bottom-left to top-left align) -->
+      <!-- 사용자 드롭다운 팝오버 -->
       <div
         v-if="isDropdownOpen"
-        class="absolute top-full left-0 mt-2 w-64 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xl p-3 z-50 space-y-3"
+        class="gof-popup absolute top-full right-0 mt-2 w-64 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xl p-3 z-50 space-y-3 text-slate-800 dark:text-slate-100"
       >
         <div class="flex items-center gap-3 pb-2.5 border-b border-slate-100 dark:border-slate-800">
           <img
@@ -208,15 +208,14 @@
 
     <!-- 2. 미로그인 상태일 때 로그인 버튼 및 팝업창 -->
     <div v-else class="relative inline-block">
-      <UButton
-        color="primary"
-        variant="soft"
-        size="sm"
-        icon="i-lucide-log-in"
+      <button
+        type="button"
+        class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white/15 hover:bg-white/25 border border-white/25 text-white text-xs font-semibold transition-colors cursor-pointer"
         @click="isLoginModalOpen = !isLoginModalOpen"
       >
-        <span class="hidden sm:inline">Google 로그인</span>
-      </UButton>
+        <UIcon name="i-lucide-log-in" class="size-3.5" />
+        <span class="hidden sm:inline">로그인</span>
+      </button>
 
       <!-- 닫기용 투명 백드롭 -->
       <div
@@ -225,10 +224,10 @@
         @click="isLoginModalOpen = false"
       />
 
-      <!-- 3. 로그인 팝업창 (bottom-left to top-left align) -->
+      <!-- 3. 로그인 팝업창 -->
       <div
         v-if="isLoginModalOpen"
-        class="absolute top-full left-0 mt-2 w-[340px] sm:w-[400px] max-w-[calc(100vw-2rem)] bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-5 shadow-2xl z-50 space-y-4"
+        class="gof-popup absolute top-full right-0 mt-2 w-[340px] sm:w-[400px] max-w-[calc(100vw-2rem)] bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-5 shadow-2xl z-50 space-y-4 text-slate-800 dark:text-slate-100"
       >
         <!-- 모달 헤더 -->
         <div class="flex items-center justify-between">

@@ -1,8 +1,19 @@
 // https://nuxt.com/docs/api/configuration/nuxt-config
 export default defineNuxtConfig({
+  extends: ['github:gofcon/nuxtbase'],
   ssr: false,
   compatibilityDate: '2026-09-06',
-  modules: ['@nuxt/ui', '@nuxt/content'],
+  modules: ['@nuxt/content'],
+  routeRules: {
+    // nuxtbase 기본 '/' prerender를 비활성화하여 동적 SPA 일기 홈 유지
+    '/': { prerender: false }
+  },
+  fonts: {
+    families: [
+      // Pretendard Variable은 nuxtbase의 npm 패키지(pretendard)에서 직접 제공하므로 외부 폰트 조회 제외
+      { name: 'Pretendard Variable', provider: 'none' }
+    ]
+  },
   nitro: process.env.VERCEL
     ? {
         externals: {

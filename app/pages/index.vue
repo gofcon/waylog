@@ -1,5 +1,5 @@
 <template>
-  <div class="space-y-4">
+  <div class="p-3 sm:p-5 lg:p-6 space-y-4">
     <!-- 상단 캘린더 네비게이션 & 일자 요약 -->
     <CalendarNav
       v-model="currentDate"

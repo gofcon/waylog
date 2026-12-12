@@ -28,7 +28,7 @@
           isMobileMenuOpen ? 'block' : 'hidden lg:block'
         ]"
       >
-        <div class="sticky top-20 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 shadow-sm space-y-4 max-h-[calc(100vh-100px)] overflow-y-auto custom-scrollbar">
+        <div class="sticky top-4 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 shadow-sm space-y-4 max-h-[calc(100vh-100px)] overflow-y-auto custom-scrollbar">
           <!-- 문서 헤더 타이틀 -->
           <div class="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
             <div class="flex items-center gap-2">
@@ -215,7 +215,7 @@
 
       <!-- 3. 우측: Table of Contents (TOC 목차 영역) -->
       <aside class="w-60 xl:w-68 shrink-0 hidden lg:block">
-        <div class="sticky top-20 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 shadow-sm space-y-3 max-h-[calc(100vh-100px)] overflow-y-auto custom-scrollbar">
+        <div class="sticky top-4 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 shadow-sm space-y-3 max-h-[calc(100vh-100px)] overflow-y-auto custom-scrollbar">
           <!-- TOC 헤더 -->
           <div class="flex items-center gap-2 pb-2.5 border-b border-slate-100 dark:border-slate-800">
             <UIcon name="i-lucide-align-left" class="text-primary-500 text-sm" />

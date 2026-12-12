@@ -1,5 +1,5 @@
 <template>
-  <div class="max-w-7xl mx-auto space-y-6">
+  <div class="max-w-7xl mx-auto p-3 sm:p-5 lg:p-6 space-y-6">
     <!-- 상단 페이지 헤더 -->
     <div class="flex items-center justify-between pb-4 border-b border-slate-200 dark:border-slate-800">
       <div>
@@ -25,7 +25,7 @@
     <!-- GitHub 스타일 2열 레이아웃: 좌측 사이드바 + 우측 컨텐츠 -->
     <div class="flex flex-col md:flex-row gap-6 lg:gap-8 items-start">
       <!-- 1. 좌측 사이드바 -->
-      <aside class="w-full md:w-64 shrink-0 space-y-4 md:sticky md:top-20">
+      <aside class="w-full md:w-64 shrink-0 space-y-4 md:sticky md:top-4">
         <!-- 모바일 가로 스크롤 탭 바 -->
         <div class="md:hidden flex items-center gap-1.5 overflow-x-auto pb-2 scrollbar-none">
           <button

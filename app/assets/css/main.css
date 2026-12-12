@@ -1,5 +1,4 @@
-@import "tailwindcss";
-@import "@nuxt/ui";
+/* Waylog app-specific styles (tailwindcss, @nuxt/ui, Pretendard, gof theme inherited from gofcon/nuxtbase) */
 
 /* Custom Scrollbar */
 .custom-scrollbar::-webkit-scrollbar {

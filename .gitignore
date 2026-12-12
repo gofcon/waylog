@@ -17,7 +17,7 @@ dist/
 !.env.example
 
 # Local SQLite database & personal lifelog data
-data/
+/data/
 *.db
 *.db-shm
 *.db-wal

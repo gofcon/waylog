@@ -1,5 +1,5 @@
 <template>
-  <div class="max-w-7xl mx-auto space-y-5">
+  <div class="max-w-7xl mx-auto p-3 sm:p-5 lg:p-6 space-y-5">
     <!-- 헤더 및 필터 영역 -->
     <ActivityFilterHeader
       :active-tab="activeTab"
@@ -204,6 +204,18 @@ const { notifySuccess, notifyError, confirmAction } = useAppFeedback();
 
 const initialTab = route.query.tab === 'messages' || route.query.tab === 'browse' ? route.query.tab : 'timeline';
 const activeTab = ref<'timeline' | 'messages' | 'browse'>(initialTab);
+
+watch(
+  () => route.query.tab,
+  (newTab) => {
+    const resolved = newTab === 'messages' || newTab === 'browse' ? newTab : 'timeline';
+    if (resolved !== activeTab.value) {
+      activeTab.value = resolved;
+      focusedItemId.value = null;
+      selectedIds.value = [];
+    }
+  }
+);
 const selectedDate = ref<string>((route.query.date as string) || 'auto');
 const onlyUnreflected = ref(false);
 const sortOrder = ref<'asc' | 'desc'>('asc');
@@ -309,6 +321,7 @@ const changeTab = (tab: 'timeline' | 'messages' | 'browse') => {
   activeTab.value = tab;
   focusedItemId.value = null;
   selectedIds.value = tab === 'timeline' ? longStayVisitList.value.map(item => item.id) : [];
+  router.replace({ query: { ...route.query, tab: tab === 'timeline' ? undefined : tab } });
 };
 
 const routeIndexMap = computed(() => {
