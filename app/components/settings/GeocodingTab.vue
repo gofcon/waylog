@@ -92,7 +92,7 @@
             <div class="inline-flex items-center p-0.5 rounded-lg bg-slate-200/70 dark:bg-slate-800 border border-slate-300/70 dark:border-slate-700 h-7">
               <button
                 type="button"
-                @click="viewMode = 'table'"
+                @click="switchToTableView()"
                 :class="[
                   'inline-flex items-center gap-1 px-2 h-6 rounded-md text-[11px] font-semibold transition-all cursor-pointer',
                   viewMode === 'table'
@@ -454,9 +454,9 @@
                     <span
                       v-else-if="row.source === 'custom'"
                       class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-teal-50 dark:bg-teal-950/60 text-teal-700 dark:text-teal-300 border border-teal-200 dark:border-teal-800"
-                      title="관리자가 등록한 시스템 공용 커스텀 위치"
+                      title="관리자가 수정·등록한 시스템 공용 커스텀 위치"
                     >
-                      시스템
+                      커스텀
                     </span>
                     <span
                       v-else-if="row.source === 'naver'"
@@ -602,9 +602,9 @@
                     <span
                       v-else-if="child.source === 'custom'"
                       class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-teal-50 dark:bg-teal-950/60 text-teal-700 dark:text-teal-300 border border-teal-200 dark:border-teal-800"
-                      title="관리자가 등록한 시스템 공용 커스텀 위치"
+                      title="관리자가 수정·등록한 시스템 공용 커스텀 위치"
                     >
-                      시스템
+                      커스텀
                     </span>
                     <span
                       v-else-if="child.source === 'naver'"
@@ -784,6 +784,13 @@ const {
   watch: false
 });
 
+const switchToTableView = async () => {
+  viewMode.value = 'table';
+  editableCacheRows.value.clear();
+  await refreshCacheTable();
+  syncEditableFromList(cacheTableData.value?.list, true);
+};
+
 const switchToMapView = async (focusId?: number) => {
   if (focusId) mapFocusId.value = focusId;
   viewMode.value = 'map';
@@ -795,11 +802,13 @@ const openLocationOnMap = async (id: number) => {
 };
 
 const handleMapDataRefresh = async () => {
+  editableCacheRows.value.clear();
   await Promise.all([
     fetchMapLocations(),
     refreshCacheStats(),
     refreshCacheTable()
   ]);
+  syncEditableFromList(cacheTableData.value?.list, true);
 };
 
 watch([cacheSearchQuery, cacheSourceFilter, cacheScopeFilter], () => {
@@ -846,9 +855,9 @@ const cachedItemMap = new Map<number, LocationCacheItem>();
 const editableCacheRows = ref<Map<number, { editTitle: string; radius: number }>>(new Map());
 const expandedGroupIds = ref<number[]>([]);
 
-const registerEditableItem = (item: LocationCacheItem) => {
+const registerEditableItem = (item: LocationCacheItem, force = false) => {
   cachedItemMap.set(item.id, item);
-  if (!editableCacheRows.value.has(item.id)) {
+  if (force || !editableCacheRows.value.has(item.id)) {
     editableCacheRows.value.set(item.id, {
       editTitle: item.title || '',
       radius: item.radius ?? DEFAULT_RADIUS_METERS
@@ -856,17 +865,20 @@ const registerEditableItem = (item: LocationCacheItem) => {
   }
 };
 
-watch(() => cacheTableData.value?.list, (newList) => {
-  if (newList) {
-    for (const item of newList) {
-      registerEditableItem(item);
-      if (item.children && item.children.length > 0) {
-        for (const child of item.children) {
-          registerEditableItem(child);
-        }
+const syncEditableFromList = (list?: LocationCacheItem[], force = false) => {
+  if (!list) return;
+  for (const item of list) {
+    registerEditableItem(item, force);
+    if (item.children && item.children.length > 0) {
+      for (const child of item.children) {
+        registerEditableItem(child, force);
       }
     }
   }
+};
+
+watch(() => cacheTableData.value?.list, (newList) => {
+  syncEditableFromList(newList, false);
 }, { immediate: true });
 
 const isGroupExpanded = (id: number) => expandedGroupIds.value.includes(id);

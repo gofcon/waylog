@@ -11,7 +11,7 @@
           </span>
           <span class="hidden sm:inline-flex items-center gap-2 text-[10px] text-slate-500 dark:text-slate-400">
             <span class="inline-flex items-center gap-1"><i class="w-2 h-2 rounded-full bg-violet-600 inline-block" />내 커스텀</span>
-            <span class="inline-flex items-center gap-1"><i class="w-2 h-2 rounded-full bg-teal-600 inline-block" />시스템</span>
+            <span class="inline-flex items-center gap-1"><i class="w-2 h-2 rounded-full bg-teal-600 inline-block" />커스텀</span>
             <span class="inline-flex items-center gap-1"><i class="w-2 h-2 rounded-full bg-emerald-500 inline-block" />네이버</span>
             <span class="inline-flex items-center gap-1"><i class="w-2 h-2 rounded-full bg-amber-500 inline-block" />카카오</span>
           </span>
@@ -195,7 +195,7 @@
                   : 'bg-teal-50 dark:bg-teal-950/60 text-teal-700 dark:text-teal-300 border-teal-200 dark:border-teal-800'
               ]"
             >
-              {{ isPersonalItem(selectedItem) ? '내 커스텀' : (selectedItem.source === 'custom' ? '시스템' : selectedItem.source.toUpperCase()) }}
+              {{ isPersonalItem(selectedItem) ? '내 커스텀' : getSystemSourceLabel(selectedItem.source) }}
             </span>
           </div>
           <span class="text-[10px] text-slate-400">핀 드래그로 좌표 이동 가능</span>
@@ -439,6 +439,17 @@ const isPersonalItem = (item: LocationCacheItem) => {
 
 const canDeleteItem = (item: LocationCacheItem) => {
   return isPersonalItem(item) || props.isAdmin;
+};
+
+const getSystemSourceLabel = (source?: string) => {
+  switch (source) {
+    case 'custom': return '커스텀';
+    case 'naver': return '네이버';
+    case 'google': return '구글';
+    case 'kakao': return '카카오';
+    case 'osm': return 'OSM';
+    default: return source ? source.toUpperCase() : '기타';
+  }
 };
 
 const getPinColor = (item: LocationCacheItem): string => {
