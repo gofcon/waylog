@@ -9,8 +9,12 @@ useHead({
     { name: 'theme-color', content: site.themeColor || '#505f6d' }
   ],
   link: [
-    { rel: 'icon', type: 'image/png', href: '/favicon.png' },
-    { rel: 'shortcut icon', href: '/favicon.ico' }
+    { rel: 'icon', href: '/favicon.ico', sizes: '48x48' },
+    { rel: 'icon', href: '/favicon.svg', type: 'image/svg+xml' },
+    { rel: 'icon', href: '/favicon-32x32.png', type: 'image/png', sizes: '32x32' },
+    { rel: 'icon', href: '/favicon-16x16.png', type: 'image/png', sizes: '16x16' },
+    { rel: 'apple-touch-icon', href: '/apple-touch-icon.png' },
+    { rel: 'manifest', href: '/site.webmanifest' }
   ]
 });
 </script>

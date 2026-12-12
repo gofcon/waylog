@@ -9,9 +9,9 @@ export default defineAppConfig({
 
   site: {
     name: 'Waylog',
-    logo: '/favicon.png',
+    logo: '/images/waylog-logo.png',
     description: 'Local-First Lifelog & Markdown Journal',
-    ogImage: '/favicon.png',
+    ogImage: '/android-chrome-512x512.png',
     lang: 'ko',
     themeColor: '#505f6d'
   },
