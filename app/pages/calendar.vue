@@ -177,9 +177,20 @@ import 'dayjs/locale/ko';
 dayjs.locale('ko');
 
 const router = useRouter();
+const { selectedDate, setDate } = useSelectedDate();
 
-// 기준 월 상태 (기본값: 오늘이 속한 달, 예: 2026-09)
-const currentMonth = ref(dayjs().format('YYYY-MM'));
+// 캘린더에서는 좌측 메뉴 유지, 우측 패널 자동 닫힘
+usePagePanels({ left: true, right: false });
+
+// 기준 월 상태: 공통 선택 날짜의 연/월과 자동 동기화
+const currentMonth = ref(dayjs(selectedDate.value).format('YYYY-MM'));
+
+watch(selectedDate, (newDate) => {
+  const month = dayjs(newDate).format('YYYY-MM');
+  if (month !== currentMonth.value) {
+    currentMonth.value = month;
+  }
+});
 
 // 요약 데이터 조회
 const { data: summaryData, refresh } = await useFetch<{ summary: any[] }>('/api/calendar/summary');
@@ -293,6 +304,7 @@ const goCurrentMonth = () => {
 };
 
 const openDay = (dateStr: string) => {
+  setDate(dateStr);
   router.push(`/?date=${dateStr}`);
 };
 

@@ -6,11 +6,11 @@
       :family-members="data?.familyMembers || []"
       v-model:selected-user-id="selectedUserId"
       :effective-date="effectiveDate"
+      :show-all-dates="showAllDates"
       v-model:only-unreflected="onlyUnreflected"
       :sort-order="sortOrder"
       :is-syncing-relay="isSyncingRelay"
-      @update-date="(val) => { selectedDate = val; }"
-      @clear-date="clearDateFilter"
+      @toggle-all-dates="toggleAllDates"
       @toggle-sort="toggleSortOrder"
       @sync-relay="triggerRelaySync"
       @open-photo-upload="isPhotoUploadModalOpen = true"
@@ -201,6 +201,10 @@ const route = useRoute();
 const router = useRouter();
 const { currentColor } = useActivityTheme();
 const { notifySuccess, notifyError, confirmAction } = useAppFeedback();
+const { selectedDate: sharedDate, setDate: setSharedDate } = useSelectedDate();
+
+// 활동 내역(목록 + 지도) 공간을 넓게 확보하기 위해 좌/우 패널 기본 닫힘 (Ctrl+B / Ctrl+Alt+B로 열기 가능)
+usePagePanels({ left: false, right: false });
 
 const initialTab = route.query.tab === 'messages' || route.query.tab === 'browse' ? route.query.tab : 'timeline';
 const activeTab = ref<'timeline' | 'messages' | 'browse'>(initialTab);
@@ -216,7 +220,14 @@ watch(
     }
   }
 );
-const selectedDate = ref<string>((route.query.date as string) || 'auto');
+const showAllDates = ref(route.query.date === 'all');
+const queryDate = computed(() => (showAllDates.value ? '' : sharedDate.value));
+
+// 상단 공통 헤더에서 날짜를 변경하면 자동으로 단일 날짜 필터 모드로 전환
+watch(sharedDate, () => {
+  showAllDates.value = false;
+});
+
 const onlyUnreflected = ref(false);
 const sortOrder = ref<'asc' | 'desc'>('asc');
 const selectedUserId = ref('all');
@@ -235,28 +246,30 @@ const isSyncingRelay = ref(false);
 const { data, pending, refresh } = await useFetch<ActivitiesApiResponse>(() => '/api/activities', {
   query: {
     type: activeTab,
-    date: selectedDate,
+    date: queryDate,
     today: () => dayjs().format('YYYY-MM-DD'),
     unreflected: onlyUnreflected,
     sort: sortOrder,
     userId: selectedUserId
   },
-  watch: [activeTab, selectedDate, onlyUnreflected, sortOrder, selectedUserId]
+  watch: [activeTab, queryDate, onlyUnreflected, sortOrder, selectedUserId]
 });
 
 const effectiveDate = computed(() => {
-  if (selectedDate.value === 'auto') {
-    return data.value?.selectedDate || '';
-  }
-  return selectedDate.value;
+  return showAllDates.value ? '' : sharedDate.value;
 });
 
-const clearDateFilter = () => {
-  selectedDate.value = '';
+const toggleAllDates = () => {
+  showAllDates.value = !showAllDates.value;
 };
 
 const onMapDateUpdate = (newDate: string) => {
-  selectedDate.value = newDate;
+  if (!newDate) {
+    showAllDates.value = true;
+    return;
+  }
+  showAllDates.value = false;
+  setSharedDate(newDate);
 };
 
 const toggleSortOrder = () => {
@@ -276,7 +289,8 @@ const triggerRelaySync = async () => {
     });
     notifySuccess('GPS 동기화 완료', res.message);
     if (res.totalPoints > 0) {
-      selectedDate.value = dayjs().format('YYYY-MM-DD');
+      showAllDates.value = false;
+      setSharedDate(dayjs().format('YYYY-MM-DD'));
     }
     await refresh();
   } catch (err) {

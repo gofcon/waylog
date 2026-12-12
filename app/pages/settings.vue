@@ -1,93 +1,99 @@
 <template>
-  <div class="max-w-7xl mx-auto p-3 sm:p-5 lg:p-6 space-y-6">
-    <!-- 상단 페이지 헤더 -->
-    <div class="flex items-center justify-between pb-4 border-b border-slate-200 dark:border-slate-800">
-      <div>
-        <h1 class="text-xl sm:text-2xl font-bold flex items-center gap-2.5 text-slate-800 dark:text-slate-100">
-          <UIcon name="i-lucide-settings-2" class="text-primary-500" />
-          <span>환경 설정 (Settings)</span>
-        </h1>
-        <p class="text-xs sm:text-sm text-slate-500 mt-0.5">
-          가족 계정 및 OwnTracks 기기, 24시 GPS 수집기, 주소 매핑 및 로컬 데이터베이스를 관리합니다.
-        </p>
-      </div>
-
-      <UButton
-        color="primary"
-        icon="i-lucide-check"
-        :loading="isSavingSettings"
-        @click="saveSettings"
-      >
-        설정 저장
-      </UButton>
-    </div>
-
-    <!-- GitHub 스타일 2열 레이아웃: 좌측 사이드바 + 우측 컨텐츠 -->
-    <div class="flex flex-col md:flex-row gap-6 lg:gap-8 items-start">
-      <!-- 1. 좌측 사이드바 -->
-      <aside class="w-full md:w-64 shrink-0 space-y-4 md:sticky md:top-4">
-        <!-- 모바일 가로 스크롤 탭 바 -->
-        <div class="md:hidden flex items-center gap-1.5 overflow-x-auto pb-2 scrollbar-none">
-          <button
-            v-for="item in allNavItems"
-            :key="item.id"
-            type="button"
-            @click="setTab(item.id)"
-            :class="[
-              'flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold shrink-0 transition-colors cursor-pointer',
-              activeTab === item.id
-                ? 'bg-primary-600 text-white shadow-xs'
-                : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400'
-            ]"
-          >
-            <UIcon :name="item.icon" class="text-xs" />
-            <span>{{ item.label }}</span>
-          </button>
+  <NuxtLayout name="default">
+    <!-- Left 패널: 환경 설정 메뉴 네비게이션 (이중 사이드바 제거) -->
+    <template #left>
+      <nav class="p-3 space-y-4">
+        <div class="px-2 pb-2 border-b border-slate-200/80 dark:border-slate-800">
+          <p class="text-xs font-bold text-slate-800 dark:text-slate-100 flex items-center gap-1.5">
+            <UIcon name="i-lucide-settings-2" class="text-primary-500 text-sm" />
+            <span>환경 설정 메뉴</span>
+          </p>
         </div>
 
-        <!-- 데스크톱 사이드바 메뉴 그룹 -->
-        <nav class="hidden md:block space-y-4 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-3 shadow-xs">
-          <div v-for="group in navGroups" :key="group.title" class="space-y-1">
-            <h3 class="px-3 text-[11px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider">
-              {{ group.title }}
-            </h3>
-            <div class="space-y-0.5">
-              <button
-                v-for="item in group.items"
-                :key="item.id"
-                type="button"
-                @click="setTab(item.id)"
-                :class="[
-                  'w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-medium transition-all text-left cursor-pointer',
-                  activeTab === item.id
-                    ? 'bg-slate-100 dark:bg-slate-800 text-primary-600 dark:text-primary-400 font-bold shadow-xs'
-                    : 'text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-850 hover:text-slate-900 dark:hover:text-slate-200'
-                ]"
+        <div v-for="group in navGroups" :key="group.title" class="space-y-1">
+          <h3 class="px-2 text-[11px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider">
+            {{ group.title }}
+          </h3>
+          <div class="space-y-0.5">
+            <button
+              v-for="item in group.items"
+              :key="item.id"
+              type="button"
+              @click="setTab(item.id)"
+              :class="[
+                'w-full flex items-center justify-between px-2.5 py-2 rounded-xl text-xs font-medium transition-all text-left cursor-pointer',
+                activeTab === item.id
+                  ? 'bg-white dark:bg-slate-900 text-primary-600 dark:text-primary-400 font-bold shadow-xs border border-slate-200/80 dark:border-slate-800'
+                  : 'text-slate-600 dark:text-slate-400 hover:bg-white/60 dark:hover:bg-slate-800/60 hover:text-slate-900 dark:hover:text-slate-200'
+              ]"
+            >
+              <div class="flex items-center gap-2.5 truncate">
+                <UIcon :name="item.icon" :class="activeTab === item.id ? 'text-primary-500' : 'text-slate-400'" class="text-base shrink-0" />
+                <span class="truncate">{{ item.label }}</span>
+              </div>
+              <span
+                v-if="item.badge"
+                class="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-primary-100 dark:bg-primary-950 text-primary-600 dark:text-primary-400 shrink-0"
               >
-                <div class="flex items-center gap-2.5 truncate">
-                  <UIcon :name="item.icon" :class="activeTab === item.id ? 'text-primary-500' : 'text-slate-400'" class="text-base shrink-0" />
-                  <span class="truncate">{{ item.label }}</span>
-                </div>
-                <span
-                  v-if="item.badge"
-                  class="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-primary-100 dark:bg-primary-950 text-primary-600 dark:text-primary-400 shrink-0"
-                >
-                  {{ item.badge }}
-                </span>
-                <span
-                  v-else-if="item.tag"
-                  class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-emerald-100 dark:bg-emerald-950 text-emerald-600 dark:text-emerald-400 shrink-0"
-                >
-                  {{ item.tag }}
-                </span>
-              </button>
-            </div>
+                {{ item.badge }}
+              </span>
+              <span
+                v-else-if="item.tag"
+                class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-emerald-100 dark:bg-emerald-950 text-emerald-600 dark:text-emerald-400 shrink-0"
+              >
+                {{ item.tag }}
+              </span>
+            </button>
           </div>
-        </nav>
-      </aside>
+        </div>
+      </nav>
+    </template>
 
-      <!-- 2. 우측 메인 설정 컨텐츠 영역 -->
-      <main class="flex-1 min-w-0 w-full space-y-6">
+    <!-- Main 영역: 페이지 헤더 + 선택된 설정 컨텐츠 -->
+    <div class="max-w-5xl mx-auto p-3 sm:p-5 lg:p-6 space-y-6">
+      <!-- 상단 페이지 헤더 -->
+      <div class="flex items-center justify-between pb-4 border-b border-slate-200 dark:border-slate-800">
+        <div>
+          <h1 class="text-xl sm:text-2xl font-bold flex items-center gap-2.5 text-slate-800 dark:text-slate-100">
+            <UIcon name="i-lucide-settings-2" class="text-primary-500" />
+            <span>환경 설정 (Settings)</span>
+          </h1>
+          <p class="text-xs sm:text-sm text-slate-500 mt-0.5">
+            가족 계정 및 OwnTracks 기기, 24시 GPS 수집기, 주소 매핑 및 로컬 데이터베이스를 관리합니다.
+          </p>
+        </div>
+
+        <UButton
+          color="primary"
+          icon="i-lucide-check"
+          :loading="isSavingSettings"
+          @click="saveSettings"
+        >
+          설정 저장
+        </UButton>
+      </div>
+
+      <!-- 모바일 가로 스크롤 탭 바 -->
+      <div class="lg:hidden flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-none">
+        <button
+          v-for="item in allNavItems"
+          :key="item.id"
+          type="button"
+          @click="setTab(item.id)"
+          :class="[
+            'flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold shrink-0 transition-colors cursor-pointer',
+            activeTab === item.id
+              ? 'bg-primary-600 text-white shadow-xs'
+              : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400'
+          ]"
+        >
+          <UIcon :name="item.icon" class="text-xs" />
+          <span>{{ item.label }}</span>
+        </button>
+      </div>
+
+      <!-- 메인 설정 컨텐츠 영역 -->
+      <main class="w-full space-y-6">
         <div v-if="activeTab === 'family'" class="space-y-6">
           <SettingsOrganizationSection
             :org-details="orgDetails"
@@ -129,10 +135,15 @@
         />
       </main>
     </div>
-  </div>
+  </NuxtLayout>
 </template>
 
 <script setup lang="ts">
+definePageMeta({
+  layout: false
+});
+
+usePagePanels({ left: true, right: false });
 import type {
   DevicesApiResponse,
   EnvStatusState,

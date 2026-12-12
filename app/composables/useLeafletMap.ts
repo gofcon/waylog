@@ -31,6 +31,7 @@ export function useLeafletMap(defaultZoom = 12) {
   const mapContainerRef = ref<HTMLDivElement | null>(null);
   let leafletModule: typeof import('leaflet') | null = null;
   let mapInstance: LType.Map | null = null;
+  let resizeObserver: ResizeObserver | null = null;
 
   const ensureMap = async (): Promise<{ L: typeof import('leaflet'); map: LType.Map } | null> => {
     if (typeof window === 'undefined' || !mapContainerRef.value) return null;
@@ -48,6 +49,13 @@ export function useLeafletMap(defaultZoom = 12) {
       leafletModule.tileLayer(OSM_TILE_URL, {
         maxZoom: 19
       }).addTo(mapInstance);
+
+      if (typeof ResizeObserver !== 'undefined') {
+        resizeObserver = new ResizeObserver(() => {
+          mapInstance?.invalidateSize({ animate: false });
+        });
+        resizeObserver.observe(mapContainerRef.value);
+      }
     }
 
     return { L: leafletModule, map: mapInstance };
@@ -63,6 +71,10 @@ export function useLeafletMap(defaultZoom = 12) {
   };
 
   const destroyMap = () => {
+    if (resizeObserver) {
+      resizeObserver.disconnect();
+      resizeObserver = null;
+    }
     if (mapInstance) {
       mapInstance.remove();
       mapInstance = null;

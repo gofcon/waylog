@@ -1,5 +1,17 @@
 <script setup lang="ts">
 const { site } = useAppConfig();
+const route = useRoute();
+const { setDate } = useSelectedDate();
+
+watch(
+  () => route.query.date,
+  (qDate) => {
+    if (typeof qDate === 'string' && qDate) {
+      setDate(qDate);
+    }
+  },
+  { immediate: true }
+);
 
 useHead({
   htmlAttrs: { lang: site.lang || 'ko' },

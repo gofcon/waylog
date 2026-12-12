@@ -1,50 +1,20 @@
 <template>
-  <div class="flex flex-wrap items-center justify-between gap-3 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-3 sm:p-4 shadow-sm">
-    <!-- 날짜 네비게이션 컨트롤 -->
-    <div class="flex items-center gap-2 sm:gap-3">
-      <UButton
-        icon="i-lucide-chevron-left"
-        color="neutral"
-        variant="subtle"
-        size="sm"
-        @click="prevDay"
-        title="이전 날짜"
-      />
-      <UButton
-        color="primary"
-        variant="subtle"
-        size="sm"
-        @click="goToday"
-      >
-        오늘
-      </UButton>
-      <UButton
-        icon="i-lucide-chevron-right"
-        color="neutral"
-        variant="subtle"
-        size="sm"
-        @click="nextDay"
-        title="다음 날짜"
-      />
-
-      <!-- 날짜 선택 인풋 -->
-      <div class="relative flex items-center">
-        <input
-          type="date"
-          :value="modelValue"
-          @change="onDateChange"
-          class="bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-slate-800 dark:text-slate-100 rounded-lg px-2.5 py-1 text-sm font-medium focus:ring-2 focus:ring-primary-500 focus:outline-none cursor-pointer"
-        />
+  <div class="flex flex-wrap items-center justify-between gap-3 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl px-4 py-3 shadow-sm">
+    <!-- 선택된 날짜 타이틀 (날짜 변경은 상단 공통 헤더에서 수행) -->
+    <div class="flex items-center gap-2.5">
+      <div class="w-8 h-8 rounded-xl bg-primary-50 dark:bg-primary-950/60 text-primary-600 dark:text-primary-400 flex items-center justify-center shrink-0">
+        <UIcon name="i-lucide-book-open" class="text-base" />
       </div>
-
-      <!-- 요일 표시 -->
-      <span class="text-sm font-semibold text-slate-600 dark:text-slate-300 ml-1 hidden sm:inline">
-        {{ formattedDateString }}
-      </span>
+      <div>
+        <h1 class="text-sm sm:text-base font-bold text-slate-800 dark:text-slate-100 leading-tight">
+          {{ formattedDateString }}
+        </h1>
+        <p class="text-[11px] text-slate-400">상단 헤더에서 날짜를 변경하면 모든 화면에 함께 적용됩니다.</p>
+      </div>
     </div>
 
     <!-- 오늘 통계 요약 배지 -->
-    <div class="flex items-center gap-2 text-xs">
+    <div class="flex flex-wrap items-center gap-2 text-xs">
       <span
         v-if="hasJournal"
         class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800 font-medium"
@@ -71,7 +41,6 @@
         <UIcon name="i-lucide-activity" class="text-xs" /> 이벤트 {{ eventCount }}건
       </span>
 
-      <!-- 캘린더 전체보기 바로가기 버튼 -->
       <NuxtLink to="/calendar" class="ml-1">
         <UButton
           size="xs"
@@ -80,7 +49,7 @@
           icon="i-lucide-calendar-days"
           title="월간 캘린더 전체 보기로 이동"
         >
-          <span class="hidden md:inline">캘린더 전체보기</span>
+          <span class="hidden md:inline">캘린더</span>
         </UButton>
       </NuxtLink>
     </div>
@@ -95,39 +64,12 @@ dayjs.locale('ko');
 
 const props = defineProps<{
   modelValue: string;
-  hasJournal: boolean;
-  eventCount: number;
-  totalExpense: number;
-}>();
-
-const emit = defineEmits<{
-  (e: 'update:modelValue', value: string): void;
+  hasJournal?: boolean;
+  eventCount?: number;
+  totalExpense?: number;
 }>();
 
 const formattedDateString = computed(() => {
-  if (!props.modelValue) return '';
   return dayjs(props.modelValue).format('YYYY년 M월 D일 (ddd)');
 });
-
-const prevDay = () => {
-  const prev = dayjs(props.modelValue).subtract(1, 'day').format('YYYY-MM-DD');
-  emit('update:modelValue', prev);
-};
-
-const nextDay = () => {
-  const next = dayjs(props.modelValue).add(1, 'day').format('YYYY-MM-DD');
-  emit('update:modelValue', next);
-};
-
-const goToday = () => {
-  const today = dayjs().format('YYYY-MM-DD');
-  emit('update:modelValue', today);
-};
-
-const onDateChange = (e: Event) => {
-  const target = e.target as HTMLInputElement;
-  if (target.value) {
-    emit('update:modelValue', target.value);
-  }
-};
 </script>

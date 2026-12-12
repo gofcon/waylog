@@ -33,25 +33,17 @@
           </select>
         </div>
 
-        <!-- 특정 날짜 필터 -->
-        <div class="flex items-center gap-1.5 bg-slate-50 dark:bg-slate-800 px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700 text-xs">
-          <UIcon name="i-lucide-calendar" class="text-slate-400 text-sm" />
-          <input
-            type="date"
-            :value="effectiveDate"
-            @input="emit('updateDate', ($event.target as HTMLInputElement).value)"
-            class="bg-transparent border-none text-xs font-medium text-slate-700 dark:text-slate-200 focus:outline-none cursor-pointer"
-          />
-          <button
-            v-if="effectiveDate"
-            type="button"
-            @click="emit('clearDate')"
-            class="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 ml-1"
-            title="날짜 필터 초기화(전체 날짜)"
-          >
-            <UIcon name="i-lucide-x" class="text-xs" />
-          </button>
-        </div>
+        <!-- 날짜 범위 토글 (날짜 변경은 상단 공통 헤더에서 수행) -->
+        <UButton
+          :color="showAllDates ? 'neutral' : 'primary'"
+          :variant="showAllDates ? 'outline' : 'soft'"
+          size="sm"
+          :icon="showAllDates ? 'i-lucide-calendar-range' : 'i-lucide-calendar'"
+          @click="emit('toggleAllDates')"
+          :title="showAllDates ? '선택된 단일 날짜로 필터링' : '모든 날짜의 활동 내역 보기'"
+        >
+          {{ showAllDates ? '전체 날짜' : (effectiveDate || '선택 날짜') }}
+        </UButton>
 
         <!-- 미반영 항목만 보기 토글 -->
         <UButton
@@ -159,6 +151,7 @@ defineProps<{
   familyMembers: FamilyMember[];
   selectedUserId: string;
   effectiveDate: string;
+  showAllDates: boolean;
   onlyUnreflected: boolean;
   sortOrder: 'asc' | 'desc';
   isSyncingRelay: boolean;
@@ -167,8 +160,7 @@ defineProps<{
 const emit = defineEmits<{
   (e: 'update:selectedUserId', val: string): void;
   (e: 'update:onlyUnreflected', val: boolean): void;
-  (e: 'updateDate', val: string): void;
-  (e: 'clearDate'): void;
+  (e: 'toggleAllDates'): void;
   (e: 'toggleSort'): void;
   (e: 'syncRelay'): void;
   (e: 'openPhotoUpload'): void;

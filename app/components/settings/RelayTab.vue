@@ -224,12 +224,17 @@ const props = defineProps<{
 }>();
 
 const { notifySuccess, notifyError, confirmAction } = useAppFeedback();
+const { selectedDate } = useSelectedDate();
 
 const isTestingRelay = ref(false);
 const isSyncingRelay = ref(false);
-const relaySyncDate = ref('');
+const relaySyncDate = ref(selectedDate.value);
 const relayMsg = ref('');
 const relayMsgSuccess = ref(true);
+
+watch(selectedDate, (val) => {
+  relaySyncDate.value = val;
+});
 
 const owntracksDirectUrl = computed(() => {
   const token = props.settings.owntracks_ingest_token || '';

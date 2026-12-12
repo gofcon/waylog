@@ -1,126 +1,101 @@
 <template>
-  <div class="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-5">
-    <!-- 모바일 전용 네비게이션 헤더 바 -->
-    <div class="lg:hidden mb-4 flex items-center justify-between bg-white dark:bg-slate-900 p-3 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs">
-      <div class="flex items-center gap-2">
-        <UIcon name="i-lucide-book-open-check" class="text-primary-500 text-lg" />
-        <span class="text-sm font-bold text-slate-800 dark:text-slate-200">
-          {{ page?.title || '기술 문서' }}
-        </span>
-      </div>
-      <UButton
-        size="xs"
-        color="neutral"
-        variant="outline"
-        icon="i-lucide-menu"
-        @click="isMobileMenuOpen = !isMobileMenuOpen"
-      >
-        목차 보기
-      </UButton>
-    </div>
-
-    <!-- 3단 반응형 그리드 레이아웃 (좌측 사이드바 + 중앙 본문 + 우측 TOC) -->
-    <div class="flex flex-col lg:flex-row gap-6 items-start">
-      <!-- 1. 좌측: 2단계 트리 사이드바 네비게이션 -->
-      <aside
-        :class="[
-          'w-full lg:w-68 xl:w-76 shrink-0 z-20',
-          isMobileMenuOpen ? 'block' : 'hidden lg:block'
-        ]"
-      >
-        <div class="sticky top-4 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 shadow-sm space-y-4 max-h-[calc(100vh-100px)] overflow-y-auto custom-scrollbar">
-          <!-- 문서 헤더 타이틀 -->
-          <div class="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
-            <div class="flex items-center gap-2">
-              <div class="w-8 h-8 rounded-xl bg-indigo-50 dark:bg-indigo-950/70 text-indigo-600 dark:text-indigo-400 flex items-center justify-center">
-                <UIcon name="i-lucide-book-open" class="text-base" />
-              </div>
-              <div>
-                <h2 class="text-sm font-bold text-slate-900 dark:text-slate-100">Technical Docs</h2>
-                <p class="text-[11px] text-slate-400">시스템 설계 & API 레퍼런스</p>
-              </div>
+  <NuxtLayout name="default">
+    <!-- Left 패널: 2단계 문서 트리 사이드바 -->
+    <template #left>
+      <div class="p-3 space-y-4">
+        <!-- 문서 헤더 타이틀 -->
+        <div class="flex items-center justify-between border-b border-slate-200/80 dark:border-slate-800 pb-3">
+          <div class="flex items-center gap-2">
+            <div class="w-8 h-8 rounded-xl bg-indigo-50 dark:bg-indigo-950/70 text-indigo-600 dark:text-indigo-400 flex items-center justify-center">
+              <UIcon name="i-lucide-book-open" class="text-base" />
             </div>
-            <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
-              v1.0
-            </span>
-          </div>
-
-          <!-- 문서 검색 필터 입력창 -->
-          <div class="relative">
-            <UIcon name="i-lucide-search" class="absolute left-3 top-2.5 text-slate-400 text-xs" />
-            <input
-              type="text"
-              v-model="searchQuery"
-              placeholder="문서 제목 검색..."
-              class="w-full pl-8 pr-3 py-1.5 bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700/80 rounded-xl text-xs focus:outline-none focus:ring-1 focus:ring-primary-500 text-slate-800 dark:text-slate-200 placeholder-slate-400"
-            />
-            <button
-              v-if="searchQuery"
-              @click="searchQuery = ''"
-              class="absolute right-2.5 top-2.5 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 text-xs"
-            >
-              <UIcon name="i-lucide-x" class="text-xs" />
-            </button>
-          </div>
-
-          <!-- 2단계 트리 네비게이션 목록 -->
-          <nav class="space-y-4">
-            <div
-              v-for="group in filteredCategories"
-              :key="group.key"
-              class="space-y-1"
-            >
-              <!-- 1단계: 카테고리 헤더 (대분류 폴더) -->
-              <button
-                @click="group.isOpen = !group.isOpen"
-                class="w-full flex items-center justify-between px-2 py-1.5 rounded-lg text-xs font-bold text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors group cursor-pointer"
-              >
-                <div class="flex items-center gap-2 truncate">
-                  <UIcon :name="group.icon" class="text-indigo-500 dark:text-indigo-400 text-sm shrink-0" />
-                  <span class="truncate">{{ group.title }}</span>
-                </div>
-                <div class="flex items-center gap-1 shrink-0 text-slate-400 group-hover:text-slate-600 dark:group-hover:text-slate-200">
-                  <span class="text-[10px] px-1.5 py-0.2 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-500 font-mono">
-                    {{ group.items.length }}
-                  </span>
-                  <UIcon
-                    :name="group.isOpen ? 'i-lucide-chevron-down' : 'i-lucide-chevron-right'"
-                    class="text-xs transition-transform"
-                  />
-                </div>
-              </button>
-
-              <!-- 2단계: 카테고리 내부 문서 링크 목록 -->
-              <div v-show="group.isOpen" class="pl-2 space-y-0.5 border-l-2 border-slate-100 dark:border-slate-800/80 ml-3 mt-1">
-                <NuxtLink
-                  v-for="item in group.items"
-                  :key="item.id"
-                  :to="item.path"
-                  @click="isMobileMenuOpen = false"
-                  :class="[
-                    'flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-xs transition-all',
-                    isCurrentDoc(item.path)
-                      ? 'bg-primary-50 dark:bg-primary-950/60 text-primary-600 dark:text-primary-400 font-bold border-l-2 border-primary-500 -ml-[2px] shadow-2xs'
-                      : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800/60'
-                  ]"
-                >
-                  <UIcon
-                    :name="isCurrentDoc(item.path) ? 'i-lucide-file-check' : 'i-lucide-file-text'"
-                    :class="[
-                      'text-xs shrink-0',
-                      isCurrentDoc(item.path) ? 'text-primary-500' : 'text-slate-400'
-                    ]"
-                  />
-                  <span class="truncate">{{ item.title }}</span>
-                </NuxtLink>
-              </div>
+            <div>
+              <h2 class="text-sm font-bold text-slate-900 dark:text-slate-100">Technical Docs</h2>
+              <p class="text-[11px] text-slate-400">시스템 설계 & API 레퍼런스</p>
             </div>
-          </nav>
+          </div>
+          <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
+            v1.0
+          </span>
         </div>
-      </aside>
 
-      <!-- 2. 중앙: 마크다운 문서 본문 영역 -->
-      <main class="flex-1 min-w-0 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 sm:p-8 shadow-sm">
+        <!-- 문서 검색 필터 입력창 -->
+        <div class="relative">
+          <UIcon name="i-lucide-search" class="absolute left-3 top-2.5 text-slate-400 text-xs" />
+          <input
+            type="text"
+            v-model="searchQuery"
+            placeholder="문서 제목 검색..."
+            class="w-full pl-8 pr-3 py-1.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700/80 rounded-xl text-xs focus:outline-none focus:ring-1 focus:ring-primary-500 text-slate-800 dark:text-slate-200 placeholder-slate-400"
+          />
+          <button
+            v-if="searchQuery"
+            @click="searchQuery = ''"
+            class="absolute right-2.5 top-2.5 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 text-xs"
+          >
+            <UIcon name="i-lucide-x" class="text-xs" />
+          </button>
+        </div>
+
+        <!-- 2단계 트리 네비게이션 목록 -->
+        <nav class="space-y-4">
+          <div
+            v-for="group in filteredCategories"
+            :key="group.key"
+            class="space-y-1"
+          >
+            <!-- 1단계: 카테고리 헤더 (대분류 폴더) -->
+            <button
+              @click="group.isOpen = !group.isOpen"
+              class="w-full flex items-center justify-between px-2 py-1.5 rounded-lg text-xs font-bold text-slate-700 dark:text-slate-300 hover:bg-white/70 dark:hover:bg-slate-800 transition-colors group cursor-pointer"
+            >
+              <div class="flex items-center gap-2 truncate">
+                <UIcon :name="group.icon" class="text-indigo-500 dark:text-indigo-400 text-sm shrink-0" />
+                <span class="truncate">{{ group.title }}</span>
+              </div>
+              <div class="flex items-center gap-1 shrink-0 text-slate-400 group-hover:text-slate-600 dark:group-hover:text-slate-200">
+                <span class="text-[10px] px-1.5 py-0.2 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-500 font-mono">
+                  {{ group.items.length }}
+                </span>
+                <UIcon
+                  :name="group.isOpen ? 'i-lucide-chevron-down' : 'i-lucide-chevron-right'"
+                  class="text-xs transition-transform"
+                />
+              </div>
+            </button>
+
+            <!-- 2단계: 카테고리 내부 문서 링크 목록 -->
+            <div v-show="group.isOpen" class="pl-2 space-y-0.5 border-l-2 border-slate-200/70 dark:border-slate-800/80 ml-3 mt-1">
+              <NuxtLink
+                v-for="item in group.items"
+                :key="item.id"
+                :to="item.path"
+                @click="isMobileMenuOpen = false"
+                :class="[
+                  'flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-xs transition-all',
+                  isCurrentDoc(item.path)
+                    ? 'bg-white dark:bg-slate-900 text-primary-600 dark:text-primary-400 font-bold border-l-2 border-primary-500 -ml-[2px] shadow-2xs'
+                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 hover:bg-white/60 dark:hover:bg-slate-800/60'
+                ]"
+              >
+                <UIcon
+                  :name="isCurrentDoc(item.path) ? 'i-lucide-file-check' : 'i-lucide-file-text'"
+                  :class="[
+                    'text-xs shrink-0',
+                    isCurrentDoc(item.path) ? 'text-primary-500' : 'text-slate-400'
+                  ]"
+                />
+                <span class="truncate">{{ item.title }}</span>
+              </NuxtLink>
+            </div>
+          </div>
+        </nav>
+      </div>
+    </template>
+
+    <!-- Main 영역: 마크다운 문서 본문 -->
+    <div class="max-w-4xl mx-auto p-3 sm:p-5 lg:p-6">
+      <main class="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 sm:p-8 shadow-sm">
         <!-- 상단 빵부스러기(Breadcrumb) 네비게이션 -->
         <div class="flex items-center gap-1.5 text-xs text-slate-400 mb-4 flex-wrap">
           <NuxtLink to="/doc" class="hover:text-slate-700 dark:hover:text-slate-200 transition-colors">
@@ -212,71 +187,77 @@
           </div>
         </article>
       </main>
-
-      <!-- 3. 우측: Table of Contents (TOC 목차 영역) -->
-      <aside class="w-60 xl:w-68 shrink-0 hidden lg:block">
-        <div class="sticky top-4 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 shadow-sm space-y-3 max-h-[calc(100vh-100px)] overflow-y-auto custom-scrollbar">
-          <!-- TOC 헤더 -->
-          <div class="flex items-center gap-2 pb-2.5 border-b border-slate-100 dark:border-slate-800">
-            <UIcon name="i-lucide-align-left" class="text-primary-500 text-sm" />
-            <h3 class="text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-200">
-              이 페이지의 목차
-            </h3>
-          </div>
-
-          <!-- 빈 TOC 안내 -->
-          <div v-if="tocLinks.length === 0" class="text-xs text-slate-400 py-4 text-center">
-            <p>문서에 하위 섹션이 없습니다.</p>
-          </div>
-
-          <!-- TOC 링크 네비게이션 -->
-          <nav v-else class="space-y-1">
-            <template v-for="link in tocLinks" :key="link.id">
-              <!-- H2 대제목 링크 -->
-              <a
-                :href="`#${link.id}`"
-                @click.prevent="scrollToHeading(link.id)"
-                :class="[
-                  'block py-1.5 px-2 rounded-lg text-xs transition-all truncate',
-                  activeHeadingId === link.id
-                    ? 'font-bold text-primary-600 dark:text-primary-400 bg-primary-50/80 dark:bg-primary-950/60 border-l-2 border-primary-500'
-                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 hover:bg-slate-50 dark:hover:bg-slate-800/60'
-                ]"
-                :title="link.text"
-              >
-                {{ link.text }}
-              </a>
-
-              <!-- H3 소제목 링크 (들여쓰기) -->
-              <div
-                v-if="link.children && link.children.length > 0"
-                class="pl-2 space-y-0.5 border-l border-slate-100 dark:border-slate-800 ml-2 my-0.5"
-              >
-                <a
-                  v-for="sub in link.children"
-                  :key="sub.id"
-                  :href="`#${sub.id}`"
-                  @click.prevent="scrollToHeading(sub.id)"
-                  :class="[
-                    'block py-1 px-2 rounded-md text-[11px] transition-all truncate',
-                    activeHeadingId === sub.id
-                      ? 'font-bold text-primary-600 dark:text-primary-400 bg-primary-50/80 dark:bg-primary-950/60'
-                      : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800/50'
-                  ]"
-                  :title="sub.text"
-                >
-                  {{ sub.text }}
-                </a>
-              </div>
-            </template>
-          </nav>
-        </div>
-      </aside>
     </div>
-  </div>
+
+    <!-- Right 패널: Table of Contents (TOC 목차 영역) -->
+    <template #right>
+      <div class="p-3 space-y-3">
+        <!-- TOC 헤더 -->
+        <div class="flex items-center gap-2 pb-2.5 border-b border-slate-200/80 dark:border-slate-800">
+          <UIcon name="i-lucide-align-left" class="text-primary-500 text-sm" />
+          <h3 class="text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-200">
+            이 페이지의 목차
+          </h3>
+        </div>
+
+        <!-- 빈 TOC 안내 -->
+        <div v-if="tocLinks.length === 0" class="text-xs text-slate-400 py-4 text-center">
+          <p>문서에 하위 섹션이 없습니다.</p>
+        </div>
+
+        <!-- TOC 링크 네비게이션 -->
+        <nav v-else class="space-y-1">
+          <template v-for="link in tocLinks" :key="link.id">
+            <!-- H2 대제목 링크 -->
+            <a
+              :href="`#${link.id}`"
+              @click.prevent="scrollToHeading(link.id)"
+              :class="[
+                'block py-1.5 px-2 rounded-lg text-xs transition-all truncate',
+                activeHeadingId === link.id
+                  ? 'font-bold text-primary-600 dark:text-primary-400 bg-white dark:bg-slate-900 border-l-2 border-primary-500 shadow-2xs'
+                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 hover:bg-white/60 dark:hover:bg-slate-800/60'
+              ]"
+              :title="link.text"
+            >
+              {{ link.text }}
+            </a>
+
+            <!-- H3 소제목 링크 (들여쓰기) -->
+            <div
+              v-if="link.children && link.children.length > 0"
+              class="pl-2 space-y-0.5 border-l border-slate-200/70 dark:border-slate-800 ml-2 my-0.5"
+            >
+              <a
+                v-for="sub in link.children"
+                :key="sub.id"
+                :href="`#${sub.id}`"
+                @click.prevent="scrollToHeading(sub.id)"
+                :class="[
+                  'block py-1 px-2 rounded-md text-[11px] transition-all truncate',
+                  activeHeadingId === sub.id
+                    ? 'font-bold text-primary-600 dark:text-primary-400 bg-white dark:bg-slate-900'
+                    : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200 hover:bg-white/50 dark:hover:bg-slate-800/50'
+                ]"
+                :title="sub.text"
+              >
+                {{ sub.text }}
+              </a>
+            </div>
+          </template>
+        </nav>
+      </div>
+    </template>
+  </NuxtLayout>
 </template>
 
 <script setup lang="ts">
+definePageMeta({
+  layout: false
+});
+
+usePagePanels({ left: true, right: true });
+
 const route = useRoute();
 
 // 1. 대상 문서 경로 산출 (/doc 으로 진입 시 첫 문서 /doc/overview/introduction 로 안내)
