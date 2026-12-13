@@ -1,4 +1,25 @@
-/* Waylog app-specific styles (tailwindcss, @nuxt/ui, Pretendard, gof theme inherited from gofcon/nuxtbase) */
+/* GLog app-specific styles (tailwindcss, @nuxt/ui, Pretendard, gof theme inherited from gofcon/nuxtbase) */
+
+/* 헤더 로고 및 앱 이름 크기 확대 (nuxtbase AppHeader를 덮어쓰지 않고 스타일만 조정) */
+header.gof-header a[href="/"]:has(> img) > img {
+  width: 2.25rem;
+  height: 2.25rem;
+}
+header.gof-header a[href="/"]:has(> img) > span {
+  font-size: 1.375rem;
+  line-height: 1.75rem;
+  letter-spacing: -0.02em;
+}
+@media (min-width: 1024px) {
+  header.gof-header a[href="/"]:has(> img) > img {
+    width: 2.5rem;
+    height: 2.5rem;
+  }
+  header.gof-header a[href="/"]:has(> img) > span {
+    font-size: 1.5rem;
+    line-height: 2rem;
+  }
+}
 
 /* 고정 패널 레이아웃(default/workspace)에서 html/body 바깥 이중 스크롤바 원천 차단 */
 html:has([data-app-fixed]),

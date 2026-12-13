@@ -8,7 +8,7 @@ export default defineAppConfig({
   },
 
   site: {
-    name: "Waylog",
+    name: "GLog",
     logo: "/images/waylog-logo.png",
     description: "Local-First Lifelog & Markdown Journal",
     ogImage: "/android-chrome-512x512.png",
@@ -55,6 +55,6 @@ export default defineAppConfig({
   },
 
   footer: {
-    copyright: "Waylog · GOF",
+    copyright: "GLog · GOF",
   },
 });

@@ -25,7 +25,7 @@ export default defineEventHandler(async (event) => {
 
     return {
       status: 'ok',
-      app: 'waylog',
+      app: 'glog',
       runtime: isVercelEnvironment() ? 'vercel' : 'node',
       dbProvider: db.provider,
       dbTarget: db.dbTargetLabel,
@@ -39,7 +39,7 @@ export default defineEventHandler(async (event) => {
     setResponseStatus(event, 503);
     return {
       status: 'error',
-      app: 'waylog',
+      app: 'glog',
       runtime: isVercelEnvironment() ? 'vercel' : 'node',
       envCheck,
       errorCode: err?.code || null,

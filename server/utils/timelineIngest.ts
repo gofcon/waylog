@@ -275,7 +275,7 @@ export async function resolveTimelineSyncActor(
       if (!targetUser) {
         throw createError({
           statusCode: 404,
-          statusMessage: `지정한 사용자(${requestedUser})를 찾을 수 없습니다. Waylog 가입 이메일 또는 사용자 ID를 확인해주세요.`
+          statusMessage: `지정한 사용자(${requestedUser})를 찾을 수 없습니다. GLog 가입 이메일 또는 사용자 ID를 확인해주세요.`
         });
       }
       return {

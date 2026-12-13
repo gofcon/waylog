@@ -55,24 +55,36 @@
         </nav>
     </AppPanelTeleport>
 
-    <!-- 모바일 가로 스크롤 탭 바 -->
-      <div class="lg:hidden flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-none">
-        <button
-          v-for="item in allNavItems"
-          :key="item.id"
-          type="button"
-          @click="setTab(item.id)"
-          :class="[
-            'flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold shrink-0 transition-colors cursor-pointer',
-            activeTab === item.id
-              ? 'bg-primary-600 text-white shadow-xs'
-              : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-400'
-          ]"
+    <!-- 모바일 설정 하위 메뉴 선택 -->
+    <div class="lg:hidden flex items-center gap-2 pb-3 border-b border-zinc-200 dark:border-zinc-800">
+      <IconText
+        icon="i-lucide-settings-2"
+        icon-class="text-primary-500"
+        class="text-xs font-bold text-zinc-700 dark:text-zinc-200 shrink-0"
+      >
+        설정 메뉴
+      </IconText>
+      <select
+        :value="activeTab"
+        aria-label="설정 하위 메뉴 선택"
+        class="flex-1 min-w-0 h-8 bg-zinc-50 dark:bg-zinc-800 border border-zinc-300 dark:border-zinc-700 rounded-lg px-2.5 text-xs font-semibold text-zinc-800 dark:text-zinc-100 focus:outline-none focus:ring-1 focus:ring-primary-500 cursor-pointer"
+        @change="setTab(($event.target as HTMLSelectElement).value as TabId)"
+      >
+        <optgroup
+          v-for="group in navGroups"
+          :key="group.title"
+          :label="group.title"
         >
-          <UIcon :name="item.icon" class="text-xs" />
-          <span>{{ item.label }}</span>
-        </button>
-      </div>
+          <option
+            v-for="item in group.items"
+            :key="item.id"
+            :value="item.id"
+          >
+            {{ item.label }}
+          </option>
+        </optgroup>
+      </select>
+    </div>
 
       <!-- 메인 설정 컨텐츠 영역 -->
       <main class="w-full space-y-6">
@@ -276,8 +288,6 @@ const navGroups = computed<{ title: string; items: NavItem[] }[]>(() => [
     ]
   }
 ]);
-
-const allNavItems = computed(() => navGroups.value.flatMap(g => g.items));
 
 // 공용 설정 폼 상태
 const isSavingSettings = ref(false);

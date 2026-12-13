@@ -7,13 +7,13 @@
         <button
           type="button"
           @click="toggleOrgDropdown"
-          class="flex items-center gap-1.5 px-2 sm:px-2.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 transition-colors border border-white/20 text-xs font-semibold text-white cursor-pointer"
+          class="h-[30px] flex items-center gap-1.5 px-2 lg:px-2.5 rounded-lg bg-white/10 hover:bg-white/20 transition-colors border border-white/20 text-xs font-semibold text-white cursor-pointer"
           :title="activeOrg ? `${activeOrg.name} (${activeOrg.role})` : '조직 선택'"
         >
           <div class="w-4 h-4 rounded bg-primary-500 text-white flex items-center justify-center text-[10px] font-bold shrink-0">
             {{ activeOrg ? activeOrg.name.slice(0, 1) : 'O' }}
           </div>
-          <span class="hidden sm:inline max-w-[95px] truncate text-white">
+          <span class="hidden lg:inline max-w-[95px] truncate text-white">
             {{ activeOrg ? activeOrg.name : '조직 없음' }}
           </span>
           <span
@@ -106,21 +106,21 @@
       <button
         type="button"
         @click="toggleProfileDropdown"
-        class="flex items-center gap-2 p-1 pr-2 rounded-lg bg-white/10 hover:bg-white/20 transition-colors border border-white/20 text-white cursor-pointer"
+        class="h-[30px] flex items-center gap-1.5 pl-1 pr-2 rounded-lg bg-white/10 hover:bg-white/20 transition-colors border border-white/20 text-white cursor-pointer"
       >
         <img
           v-if="user.image"
           :src="user.image"
           alt="Profile"
-          class="w-6 h-6 rounded-md object-cover ring-1 ring-white/30"
+          class="size-5 rounded-md object-cover ring-1 ring-white/30"
         />
         <div
           v-else
-          class="w-6 h-6 rounded-md bg-gradient-to-br from-primary-500 to-primary-700 text-white flex items-center justify-center font-bold text-xs shadow-sm"
+          class="size-5 rounded-md bg-gradient-to-br from-primary-500 to-primary-700 text-white flex items-center justify-center font-bold text-[11px] shadow-sm"
         >
           {{ user.name ? user.name.slice(0, 1) : 'U' }}
         </div>
-        <span class="text-xs font-semibold text-white hidden md:inline max-w-[90px] truncate">
+        <span class="text-xs font-semibold text-white hidden lg:inline max-w-[90px] truncate">
           {{ user.name || user.email?.split('@')[0] }}
         </span>
         <UIcon name="i-lucide-chevron-down" class="text-xs text-white/70" />
@@ -210,11 +210,11 @@
     <div v-else class="relative inline-block">
       <button
         type="button"
-        class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white/15 hover:bg-white/25 border border-white/25 text-white text-xs font-semibold transition-colors cursor-pointer"
+        class="h-[30px] inline-flex items-center gap-1.5 px-2.5 rounded-lg bg-white/15 hover:bg-white/25 border border-white/25 text-white text-xs font-semibold transition-colors cursor-pointer"
         @click="isLoginModalOpen = !isLoginModalOpen"
       >
         <UIcon name="i-lucide-log-in" class="size-3.5" />
-        <span class="hidden sm:inline">로그인</span>
+        <span class="hidden lg:inline">로그인</span>
       </button>
 
       <!-- 닫기용 투명 백드롭 -->

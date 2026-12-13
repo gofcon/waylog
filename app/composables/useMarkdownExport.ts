@@ -21,7 +21,7 @@ export function useMarkdownExport() {
       const blob = await response.blob();
       const countHeader = response.headers.get('X-Export-Count');
       const today = getTodayKst();
-      const filename = `waylog-journals-${today}.zip`;
+      const filename = `glog-journals-${today}.zip`;
 
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');

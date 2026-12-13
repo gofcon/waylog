@@ -41,7 +41,7 @@ export default defineNuxtConfig({
   ],
   app: {
     head: {
-      title: 'Waylog — Local-First Lifelog & Markdown Journal',
+      title: 'GLog — Local-First Lifelog & Markdown Journal',
       meta: [
         { name: 'description', content: 'Local-first lifelogging, GPS route timeline, and markdown journal' }
       ],

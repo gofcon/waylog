@@ -88,7 +88,7 @@ export default defineEventHandler(async (event) => {
     const zipBuf = buildZipBuffer(exportFiles);
     const today = getTodayKst();
     setHeader(event, 'Content-Type', 'application/zip');
-    setHeader(event, 'Content-Disposition', `attachment; filename="waylog-journals-${today}.zip"`);
+    setHeader(event, 'Content-Disposition', `attachment; filename="glog-journals-${today}.zip"`);
     setHeader(event, 'X-Export-Count', String(exportFiles.length));
     return zipBuf;
   }

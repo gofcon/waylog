@@ -1,5 +1,6 @@
 <script setup lang="ts">
-const { selectedDate, setDate, prevDay, nextDay, goToday, isToday, dayOfWeek } = useSelectedDate();
+const { selectedDate, setDate, prevDay, nextDay, goToday, isToday, dayOfWeek } =
+  useSelectedDate();
 const dateInputRef = ref<HTMLInputElement | null>(null);
 
 const onDateInput = (event: Event) => {
@@ -10,7 +11,7 @@ const onDateInput = (event: Event) => {
 const openNativePicker = () => {
   const el = dateInputRef.value;
   if (!el) return;
-  if (typeof el.showPicker === 'function') {
+  if (typeof el.showPicker === "function") {
     try {
       el.showPicker();
       return;
@@ -24,7 +25,7 @@ const openNativePicker = () => {
 
 <template>
   <div
-    class="inline-flex items-center gap-0.5 rounded-lg bg-white/10 border border-white/20 px-1 py-0.5 text-white"
+    class="h-[30px] inline-flex items-center gap-0.5 rounded-lg bg-white/10 border border-white/20 px-1 text-white"
     role="group"
     aria-label="공통 날짜 선택"
   >
@@ -45,9 +46,14 @@ const openNativePicker = () => {
         title="날짜 선택"
         @click="openNativePicker"
       >
-        <UIcon name="i-lucide-calendar" class="size-3.5 text-white/80 hidden sm:inline" />
+        <UIcon
+          name="i-lucide-calendar"
+          class="size-3.5 text-white/80 hidden sm:inline"
+        />
         <span>{{ selectedDate }}</span>
-        <span class="text-[11px] font-medium text-white/75 hidden md:inline">({{ dayOfWeek }})</span>
+        <!-- <span class="text-[11px] font-medium text-white/75 hidden md:inline"
+          >({{ dayOfWeek }})</span
+        > -->
       </button>
       <input
         ref="dateInputRef"
@@ -70,7 +76,7 @@ const openNativePicker = () => {
       <UIcon name="i-lucide-chevron-right" class="size-3.5" />
     </button>
 
-    <button
+    <!-- <button
       v-if="!isToday"
       type="button"
       class="ml-0.5 px-1.5 py-0.5 rounded-md bg-white/20 hover:bg-white/30 text-[11px] font-semibold text-white transition-colors cursor-pointer hidden sm:inline-flex"
@@ -78,6 +84,6 @@ const openNativePicker = () => {
       @click="goToday"
     >
       오늘
-    </button>
+    </button> -->
   </div>
 </template>
