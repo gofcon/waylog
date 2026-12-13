@@ -1,9 +1,8 @@
 <template>
   <div class="max-w-5xl mx-auto p-3 sm:p-5 lg:p-6 space-y-6">
-    <!-- Left 패널: 환경 설정 메뉴 네비게이션 (v1.1.0 WaylogLeftPanel로 Teleport) -->
-    <ClientOnly>
-      <Teleport v-if="leftTarget" :to="leftTarget">
-        <nav class="p-3 space-y-4">
+    <!-- Left 패널: 환경 설정 메뉴 네비게이션 (nuxtbase v1.2.2 AppPanelTeleport 사용) -->
+    <AppPanelTeleport to="left">
+      <nav class="p-3 space-y-4">
           <div class="px-2 pb-2 border-b border-zinc-200/80 dark:border-zinc-800">
             <p class="text-xs font-bold text-zinc-800 dark:text-zinc-100 flex items-center gap-1.5">
               <UIcon name="i-lucide-settings-2" class="text-primary-500 text-sm" />
@@ -48,8 +47,7 @@
             </div>
           </div>
         </nav>
-      </Teleport>
-    </ClientOnly>
+    </AppPanelTeleport>
 
     <!-- 모바일 가로 스크롤 탭 바 -->
       <div class="lg:hidden flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-none">
@@ -130,12 +128,11 @@
 <script setup lang="ts">
 definePageMeta({
   panels: {
-    left: { open: true, component: 'WaylogLeftPanel' },
+    left: { open: true, teleport: true, size: 260 },
     right: false
   }
 });
 
-const { leftTarget } = usePanelTargets();
 import type {
   DevicesApiResponse,
   EnvStatusState,

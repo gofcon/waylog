@@ -5,7 +5,7 @@
 <script setup lang="ts">
 definePageMeta({
   panels: {
-    left: { open: true, component: 'WaylogLeftPanel' },
+    left: { open: true, teleport: true, size: 400 },
     right: false
   }
 });

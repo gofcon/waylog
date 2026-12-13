@@ -1,18 +1,16 @@
 <template>
   <div class="h-full overflow-hidden p-3 sm:p-5 flex flex-col gap-4">
     <!-- Left 패널: 시간대별 타임라인 -->
-    <ClientOnly>
-      <Teleport v-if="leftTarget" :to="leftTarget">
-        <div class="h-full overflow-hidden p-3 flex flex-col">
-          <TimelineView
-            :events="eventsList"
-            :current-date="currentDate"
-            @refresh="refreshData"
-            @open-add-modal="isAddModalOpen = true"
-          />
-        </div>
-      </Teleport>
-    </ClientOnly>
+    <AppPanelTeleport to="left">
+      <div class="h-full overflow-hidden p-3 flex flex-col">
+        <TimelineView
+          :events="eventsList"
+          :current-date="currentDate"
+          @refresh="refreshData"
+          @open-add-modal="isAddModalOpen = true"
+        />
+      </div>
+    </AppPanelTeleport>
 
     <!-- Main 영역: 일자 요약 + 마크다운 일기 에디터 -->
     <CalendarNav
@@ -38,14 +36,12 @@
     </div>
 
     <!-- Right 패널: 지도 경로 프리뷰 + 지출/활동 분석 -->
-    <ClientOnly>
-      <Teleport v-if="rightTarget" :to="rightTarget">
-        <div class="p-3 space-y-4">
-          <MapPreview :events="eventsList" @refresh="refreshData" />
-          <ContextSummary :events="eventsList" />
-        </div>
-      </Teleport>
-    </ClientOnly>
+    <AppPanelTeleport to="right">
+      <div class="p-3 space-y-4">
+        <MapPreview :events="eventsList" @refresh="refreshData" />
+        <ContextSummary :events="eventsList" />
+      </div>
+    </AppPanelTeleport>
 
     <!-- 이벤트 수동 추가 모달 -->
     <AddEventModal
@@ -62,12 +58,11 @@ import type { Journal, TimelineEvent } from '#shared/types/domain';
 
 definePageMeta({
   panels: {
-    left: { open: true, component: 'WaylogLeftPanel' },
-    right: { open: true, component: 'WaylogRightPanel' }
+    left: { open: true, teleport: true, size: 360 },
+    right: { open: true, teleport: true, size: 320 }
   }
 });
 
-const { leftTarget, rightTarget } = usePanelTargets();
 const { selectedDate: currentDate } = useSelectedDate();
 const isAddModalOpen = ref(false);
 

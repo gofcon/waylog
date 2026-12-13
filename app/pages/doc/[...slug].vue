@@ -1,9 +1,8 @@
 <template>
   <div class="max-w-4xl mx-auto p-3 sm:p-5 lg:p-6">
     <!-- Left 패널: 2단계 문서 트리 사이드바 -->
-    <ClientOnly>
-      <Teleport v-if="leftTarget" :to="leftTarget">
-        <div class="p-3 space-y-4">
+    <AppPanelTeleport to="left">
+      <div class="p-3 space-y-4">
         <!-- 문서 헤더 타이틀 -->
         <div class="flex items-center justify-between border-b border-zinc-200/80 dark:border-zinc-800 pb-3">
           <div class="flex items-center gap-2">
@@ -92,8 +91,7 @@
           </div>
         </nav>
       </div>
-      </Teleport>
-    </ClientOnly>
+    </AppPanelTeleport>
 
     <!-- Main 영역: 마크다운 문서 본문 -->
     <main class="w-full bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-2xl p-5 sm:p-8 shadow-sm">
@@ -190,9 +188,8 @@
       </main>
 
     <!-- Right 패널: Table of Contents (TOC 목차 영역) -->
-    <ClientOnly>
-      <Teleport v-if="rightTarget" :to="rightTarget">
-        <div class="p-3 space-y-3">
+    <AppPanelTeleport to="right">
+      <div class="p-3 space-y-3">
         <!-- TOC 헤더 -->
         <div class="flex items-center gap-2 pb-2.5 border-b border-zinc-200/80 dark:border-zinc-800">
           <UIcon name="i-lucide-align-left" class="text-primary-500 text-sm" />
@@ -248,20 +245,18 @@
           </template>
         </nav>
       </div>
-      </Teleport>
-    </ClientOnly>
+    </AppPanelTeleport>
   </div>
 </template>
 
 <script setup lang="ts">
 definePageMeta({
   panels: {
-    left: { open: true, component: 'WaylogLeftPanel' },
-    right: { open: true, component: 'WaylogRightPanel' }
+    left: { open: true, teleport: true, size: 280 },
+    right: { open: true, teleport: true, size: 240 }
   }
 });
 
-const { leftTarget, rightTarget } = usePanelTargets();
 const route = useRoute();
 
 // 1. 대상 문서 경로 산출 (/doc 으로 진입 시 첫 문서 /doc/overview/introduction 로 안내)

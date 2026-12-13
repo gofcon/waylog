@@ -1,11 +1,10 @@
 <template>
   <div :class="mode === 'timeline' ? 'h-full overflow-hidden p-2 sm:p-3 flex flex-col' : ''">
-    <!-- Left 패널 콘텐츠 (v1.1.0 WaylogLeftPanel로 Teleport) -->
-    <ClientOnly>
-      <Teleport v-if="leftTarget" :to="leftTarget">
-        <div
-          :class="mode === 'timeline' ? 'h-full flex flex-col overflow-hidden p-3 gap-3' : 'p-3 space-y-3'"
-        >
+    <!-- Left 패널 콘텐츠 (nuxtbase v1.2.2 AppPanelTeleport 사용) -->
+    <AppPanelTeleport to="left">
+      <div
+        :class="mode === 'timeline' ? 'h-full flex flex-col overflow-hidden p-3 gap-3' : 'p-3 space-y-3'"
+      >
         <!-- 좌측 상단 타이틀 + 핵심 동기화 버튼 -->
         <div class="shrink-0 bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-2xl p-3 shadow-xs space-y-2.5">
           <div class="flex items-center justify-between gap-2">
@@ -243,9 +242,8 @@
             </UContextMenu>
           </template>
         </template>
-        </div>
-      </Teleport>
-    </ClientOnly>
+      </div>
+    </AppPanelTeleport>
 
     <!-- Main 영역: 타임라인은 지도 풀뷰, 메시지·지출/웹 브라우징은 전체 폭 목록 -->
     <div v-if="mode === 'timeline'" class="flex-1 min-h-0 w-full">
@@ -408,7 +406,6 @@ const props = defineProps<{
 
 const route = useRoute();
 const router = useRouter();
-const { leftTarget } = usePanelTargets();
 const { currentColor } = useActivityTheme();
 const { notifySuccess, notifyError, confirmAction } = useAppFeedback();
 const { selectedDate: sharedDate, setDate: setSharedDate } = useSelectedDate();

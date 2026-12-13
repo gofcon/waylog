@@ -1,6 +1,6 @@
 // https://nuxt.com/docs/api/configuration/nuxt-config
 export default defineNuxtConfig({
-  extends: ['github:gofcon/nuxtbase#v1.1.1'],
+  extends: ['github:gofcon/nuxtbase#v1.2.2'],
   ssr: false,
   compatibilityDate: '2026-09-06',
   modules: ['@nuxt/content'],
