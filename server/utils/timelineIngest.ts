@@ -7,7 +7,7 @@ import type { WaylogDb } from './db';
 import { getKakaoApiKey, reverseGeocode } from './geocoding';
 import { getOptionalSession, getPrimaryAdminUserId, timingSafeTokenEqual } from './security';
 
-export const DEFAULT_TIMELINE_STORAGE_KEY = 'timeline/latest.json';
+export const DEFAULT_TIMELINE_STORAGE_KEY = 'timeline/{userId}/latest.json';
 
 async function runWithConcurrency<T>(
   items: T[],
@@ -157,6 +157,30 @@ export async function ingestTimelineEntries(
 }
 
 /**
+ * S3 Object Key 내 사용자 식별자 세그먼트 정규화
+ */
+function sanitizePathSegment(raw: string): string {
+  const cleaned = raw.trim().replace(/[^a-zA-Z0-9._@-]/g, '_').replace(/\.{2,}/g, '_');
+  return cleaned || 'shared';
+}
+
+/**
+ * 저장소 경로 템플릿({userId}, {email})을 실제 사용자 경로로 치환합니다.
+ * - 예: "timeline/{userId}/latest.json" -> "timeline/usr_123/latest.json"
+ */
+export function resolveTimelineStoragePath(
+  rawTemplate: string,
+  actor: { userId: string | null; userEmail?: string | null }
+): string {
+  const trimmed = (rawTemplate || DEFAULT_TIMELINE_STORAGE_KEY).trim() || DEFAULT_TIMELINE_STORAGE_KEY;
+  const userSeg = sanitizePathSegment(actor.userId || 'shared');
+  const emailSeg = sanitizePathSegment(actor.userEmail || actor.userId || 'shared');
+  return trimmed
+    .replace(/\{userId\}/gi, userSeg)
+    .replace(/\{email\}/gi, emailSeg);
+}
+
+/**
  * S3 Object Key 정규화 (경로 역참조 방지)
  */
 export function sanitizeS3ObjectKey(rawKey: string): string {
@@ -164,7 +188,7 @@ export function sanitizeS3ObjectKey(rawKey: string): string {
   if (!cleaned || cleaned.includes('..')) {
     throw createError({
       statusCode: 400,
-      statusMessage: '올바르지 않은 저장소 경로입니다. (예: timeline/latest.json)'
+      statusMessage: '올바르지 않은 저장소 경로입니다. (예: timeline/{userId}/latest.json)'
     });
   }
   return cleaned;
@@ -178,28 +202,54 @@ export function isLocalFilePath(rawPath: string): boolean {
   return /^[a-zA-Z]:[\\/]/.test(trimmed) || trimmed.startsWith('/');
 }
 
+async function findUserByIdentifier(
+  db: WaylogDb,
+  identifier: string
+): Promise<{ id: string; email: string | null } | null> {
+  const trimmed = identifier.trim();
+  if (!trimmed) return null;
+  const row = await db.get<{ id: string; email: string | null }>(
+    'SELECT id, email FROM user WHERE LOWER(email) = LOWER(?) OR id = ? LIMIT 1',
+    [trimmed, trimmed]
+  );
+  return row || null;
+}
+
 /**
- * 세션 또는 Automate/웹훅 보안 토큰 인증 확인
- * - 웹 UI 로그인 세션이 있으면 통과
- * - 미로그인 상태(Automate HTTP 요청 등)에서는 OWNTRACKS_INGEST_TOKEN / owntracks_ingest_token / expense_webhook_token 중 일치 시 통과
+ * 세션 또는 Automate/웹훅 보안 토큰 인증 및 대상 사용자(userId/email) 확인
+ * - 웹 UI 로그인 세션이 있으면 해당 로그인 사용자로 처리
+ * - 토큰 인증(Automate 등) 시 ?user=<이메일 또는 ID>로 조직원을 정확히 매핑 (미지정 시 대표 관리자 폴백)
  */
 export async function resolveTimelineSyncActor(
   event: H3Event,
   db: WaylogDb,
-  bodyToken?: string
-): Promise<{ userId: string | null; via: 'session' | 'token' | 'local' }> {
+  options?: { bodyToken?: string; bodyUser?: string }
+): Promise<{ userId: string | null; userEmail: string | null; via: 'session' | 'token' | 'local' }> {
+  const query = getQuery(event);
+  const requestedUser = String(
+    options?.bodyUser ||
+    query.user ||
+    query.email ||
+    query.userId ||
+    getHeader(event, 'x-waylog-user') ||
+    ''
+  ).trim();
+
   const session = await getOptionalSession(event);
   if (session?.user?.id) {
-    return { userId: session.user.id, via: 'session' };
+    return {
+      userId: session.user.id,
+      userEmail: session.user.email || null,
+      via: 'session'
+    };
   }
 
-  const query = getQuery(event);
   const authHeader = getHeader(event, 'authorization') || '';
   const bearerToken = authHeader.toLowerCase().startsWith('bearer ')
     ? authHeader.slice(7).trim()
     : '';
   const providedToken = String(
-    bodyToken || query.token || getHeader(event, 'x-waylog-token') || bearerToken || ''
+    options?.bodyToken || query.token || getHeader(event, 'x-waylog-token') || bearerToken || ''
   ).trim();
 
   if (providedToken) {
@@ -213,20 +263,52 @@ export async function resolveTimelineSyncActor(
     ].filter((t): t is string => Boolean(t));
 
     const matched = validTokens.some(t => timingSafeTokenEqual(providedToken, t));
-    if (matched) {
-      const primaryAdminId = await getPrimaryAdminUserId(db);
-      return { userId: primaryAdminId === 'system' ? null : primaryAdminId, via: 'token' };
+    if (!matched) {
+      throw createError({
+        statusCode: 401,
+        statusMessage: '유효하지 않은 보안 토큰입니다. 설정 > 24시 GPS 수신 설정의 보안 토큰을 확인해주세요.'
+      });
     }
 
-    throw createError({
-      statusCode: 401,
-      statusMessage: '유효하지 않은 보안 토큰입니다. 설정 > 24시 GPS 수신 설정의 보안 토큰을 확인해주세요.'
-    });
+    if (requestedUser) {
+      const targetUser = await findUserByIdentifier(db, requestedUser);
+      if (!targetUser) {
+        throw createError({
+          statusCode: 404,
+          statusMessage: `지정한 사용자(${requestedUser})를 찾을 수 없습니다. Waylog 가입 이메일 또는 사용자 ID를 확인해주세요.`
+        });
+      }
+      return {
+        userId: targetUser.id,
+        userEmail: targetUser.email,
+        via: 'token'
+      };
+    }
+
+    const primaryAdminId = await getPrimaryAdminUserId(db);
+    if (primaryAdminId === 'system') {
+      return { userId: null, userEmail: null, via: 'token' };
+    }
+    const adminRow = await db.get<{ id: string; email: string | null }>(
+      'SELECT id, email FROM user WHERE id = ? LIMIT 1',
+      [primaryAdminId]
+    );
+    return {
+      userId: adminRow?.id || primaryAdminId,
+      userEmail: adminRow?.email || null,
+      via: 'token'
+    };
   }
 
   // 단일 로컬 실행 모드에서는 비로그인 상태도 허용, Vercel 클라우드에서는 인증 필수
   if (!db.isVercel) {
-    return { userId: null, via: 'local' };
+    if (requestedUser) {
+      const targetUser = await findUserByIdentifier(db, requestedUser);
+      if (targetUser) {
+        return { userId: targetUser.id, userEmail: targetUser.email, via: 'local' };
+      }
+    }
+    return { userId: null, userEmail: null, via: 'local' };
   }
 
   throw createError({

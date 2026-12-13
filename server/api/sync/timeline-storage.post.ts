@@ -9,6 +9,7 @@ import {
   DEFAULT_TIMELINE_STORAGE_KEY,
   ingestTimelineEntries,
   isLocalFilePath,
+  resolveTimelineStoragePath,
   resolveTimelineSyncActor,
   sanitizeS3ObjectKey
 } from '../../utils/timelineIngest';
@@ -29,23 +30,26 @@ export default defineEventHandler(async (event) => {
   const body = (await readBody(event).catch(() => ({}))) || {};
 
   const db = await getDb();
-  const actor = await resolveTimelineSyncActor(
-    event,
-    db,
-    typeof body.token === 'string' ? body.token : undefined
-  );
+  const actor = await resolveTimelineSyncActor(event, db, {
+    bodyToken: typeof body.token === 'string' ? body.token : undefined,
+    bodyUser: typeof body.user === 'string'
+      ? body.user
+      : (typeof body.email === 'string' ? body.email : (typeof body.userId === 'string' ? body.userId : undefined))
+  });
 
-  // 1. 저장소 경로 확인 (요청 우선 → 설정 timeline_storage_key → 기본값 timeline/latest.json)
-  let rawPath = typeof body.storageKey === 'string' && body.storageKey.trim()
+  // 1. 저장소 경로 확인 (요청 우선 → 설정 timeline_storage_key → 기본값 timeline/{userId}/latest.json)
+  let rawTemplate = typeof body.storageKey === 'string' && body.storageKey.trim()
     ? body.storageKey.trim()
     : (typeof query.key === 'string' && query.key.trim() ? query.key.trim() : '');
 
-  if (!rawPath) {
+  if (!rawTemplate) {
     const row = await db.get<{ value?: string }>(
       "SELECT value FROM settings WHERE key = 'timeline_storage_key'"
     );
-    rawPath = row?.value?.trim() || DEFAULT_TIMELINE_STORAGE_KEY;
+    rawTemplate = row?.value?.trim() || DEFAULT_TIMELINE_STORAGE_KEY;
   }
+
+  const rawPath = resolveTimelineStoragePath(rawTemplate, actor);
 
   // 2. 파일 내용 읽기 (로컬 절대경로 vs S3/R2 객체)
   let rawText = '';

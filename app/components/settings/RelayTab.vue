@@ -188,12 +188,12 @@
         <div class="grid grid-cols-1 md:grid-cols-3 gap-3 items-end">
           <div class="md:col-span-2">
             <label class="block font-semibold text-zinc-600 dark:text-zinc-300 mb-1">
-              저장소 경로 (S3/R2 객체 키 또는 로컬 PC 파일 경로)
+              저장소 경로 (S3/R2 객체 키 템플릿 또는 로컬 PC 파일 경로)
             </label>
             <input
               type="text"
               v-model="settings.timeline_storage_key"
-              placeholder="timeline/latest.json 또는 C:\Users\...\Timeline.json"
+              placeholder="timeline/{userId}/latest.json 또는 C:\Users\...\Timeline.json"
               class="w-full bg-white dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-700 rounded-xl px-3 py-2 text-xs font-mono focus:outline-none focus:ring-1 focus:ring-primary-500"
             />
           </div>
@@ -221,6 +221,19 @@
               저장소에서 동기화
             </UButton>
           </div>
+        </div>
+
+        <!-- 실제 치환 경로 미리보기 및 다중 사용자 안내 -->
+        <div class="text-[11px] text-zinc-500 dark:text-zinc-400 space-y-1">
+          <p class="flex flex-wrap items-center gap-1.5">
+            <span>내 계정 실제 경로:</span>
+            <code class="px-1.5 py-0.5 rounded bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700 font-mono text-[10px] text-zinc-700 dark:text-zinc-200">
+              {{ resolvedTimelineStoragePreview }}
+            </code>
+          </p>
+          <p v-if="isSharedNonLocalKey" class="text-amber-600 dark:text-amber-400">
+            * 경로에 <code>{userId}</code>(또는 <code>{email}</code>)가 없으면 조직원 여러 명이 업로드할 때 파일이 덮어씌워집니다. <code>timeline/{userId}/latest.json</code> 형식을 권장합니다.
+          </p>
         </div>
 
         <!-- 저장소 동기화 기간 선택 -->
@@ -287,7 +300,8 @@
 
           <div v-if="showAutomateGuide" class="mt-2.5 space-y-2.5 text-[11px] text-zinc-600 dark:text-zinc-300">
             <p class="leading-relaxed">
-              스마트폰 <strong>Automate</strong>에서 구글 타임라인 JSON을 저장한 뒤 아래 3단계 HTTP 요청으로 자동 업로드·동기화할 수 있습니다. (보안 토큰은 상단 <code>OWNTRACKS_INGEST_TOKEN</code> 재사용)
+              스마트폰 <strong>Automate</strong>에서 구글 타임라인 JSON을 저장한 뒤 아래 3단계 HTTP 요청으로 자동 업로드·동기화할 수 있습니다.
+              각 조직원이 <strong>본인 계정으로 로그인해 URL을 복사</strong>하면 <code>&amp;user=본인이메일</code>이 자동 포함되어 서로 덮어쓰지 않고 본인 경로(<code>timeline/{userId}/latest.json</code>) 및 본인 기록으로 저장됩니다.
             </p>
 
             <div class="space-y-1">
@@ -513,6 +527,7 @@ const props = defineProps<{
   secretStatus: SecretStatusState;
   envStatus: EnvStatusState;
   runtimeInfo?: RuntimeInfoState;
+  currentUser?: { id?: string; email?: string; name?: string } | null;
   isSaving?: boolean;
 }>();
 
@@ -554,20 +569,42 @@ const storageSyncPercent = computed(() => {
 
 const originPrefix = computed(() => (typeof window !== 'undefined' ? window.location.origin : ''));
 
+const DEFAULT_STORAGE_TEMPLATE = 'timeline/{userId}/latest.json';
+
+const resolvedTimelineStoragePreview = computed(() => {
+  const tpl = (props.settings.timeline_storage_key || DEFAULT_STORAGE_TEMPLATE).trim() || DEFAULT_STORAGE_TEMPLATE;
+  const userSeg = (props.currentUser?.id || 'shared').replace(/[^a-zA-Z0-9._@-]/g, '_');
+  const emailSeg = (props.currentUser?.email || props.currentUser?.id || 'shared').replace(/[^a-zA-Z0-9._@-]/g, '_');
+  return tpl
+    .replace(/\{userId\}/gi, userSeg)
+    .replace(/\{email\}/gi, emailSeg);
+});
+
+const isSharedNonLocalKey = computed(() => {
+  const tpl = (props.settings.timeline_storage_key || '').trim();
+  if (!tpl) return false;
+  if (/^[a-zA-Z]:[\\/]/.test(tpl) || tpl.startsWith('/')) return false;
+  return !/\{userId\}|\{email\}/i.test(tpl);
+});
+
 const timelinePresignUrl = computed(() => {
   const token = props.settings.owntracks_ingest_token || '';
-  const key = (props.settings.timeline_storage_key || 'timeline/latest.json').trim();
+  const key = (props.settings.timeline_storage_key || DEFAULT_STORAGE_TEMPLATE).trim();
+  const userParam = props.currentUser?.email || props.currentUser?.id || '';
   const params = new URLSearchParams();
   if (token) params.set('token', token);
-  if (key && key !== 'timeline/latest.json') params.set('key', key);
+  if (userParam) params.set('user', userParam);
+  if (key && key !== DEFAULT_STORAGE_TEMPLATE) params.set('key', key);
   const qs = params.toString();
   return `${originPrefix.value}/api/sync/timeline-storage-presign${qs ? `?${qs}` : ''}`;
 });
 
 const timelineAutoSyncUrl = computed(() => {
   const token = props.settings.owntracks_ingest_token || '';
+  const userParam = props.currentUser?.email || props.currentUser?.id || '';
   const params = new URLSearchParams();
   if (token) params.set('token', token);
+  if (userParam) params.set('user', userParam);
   params.set('days', '7');
   return `${originPrefix.value}/api/sync/timeline-storage?${params.toString()}`;
 });
@@ -584,7 +621,7 @@ const cancelStorageTimelineSync = () => {
 };
 
 const syncTimelineFromStorage = async () => {
-  const storageKey = (props.settings.timeline_storage_key || 'timeline/latest.json').trim();
+  const storageKey = (props.settings.timeline_storage_key || DEFAULT_STORAGE_TEMPLATE).trim();
   isSyncingStorageTimeline.value = true;
   storageSyncCancelled.value = false;
   storageSyncMsg.value = '';

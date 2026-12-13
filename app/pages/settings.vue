@@ -101,6 +101,7 @@
           :secret-status="secretStatus"
           :env-status="envStatus"
           :runtime-info="runtimeInfo"
+          :current-user="currentUser"
           :is-saving="isSavingSettings"
           @save="saveSettings"
         />
@@ -288,7 +289,7 @@ const settings = reactive<SettingsFormState>({
   relay_token: '',
   relay_last_synced_at: '',
   relay_last_sync_count: '',
-  timeline_storage_key: 'timeline/latest.json',
+  timeline_storage_key: 'timeline/{userId}/latest.json',
   photo_library_paths: '',
   whatsapp_verify_token: '',
   whatsapp_app_secret: '',
@@ -348,7 +349,7 @@ watch(
       settings.relay_token = '';
       settings.relay_last_synced_at = s.relay_last_synced_at || '';
       settings.relay_last_sync_count = s.relay_last_sync_count || '';
-      settings.timeline_storage_key = s.timeline_storage_key || 'timeline/latest.json';
+      settings.timeline_storage_key = s.timeline_storage_key || 'timeline/{userId}/latest.json';
       settings.photo_library_paths = s.photo_library_paths || '';
       settings.whatsapp_verify_token = s.whatsapp_verify_token || '';
       settings.whatsapp_app_secret = '';
