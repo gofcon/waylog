@@ -34,16 +34,16 @@ export default defineAppConfig({
     left: {
       enabled: true,
       sizeUnit: "px" as "px" | "%",
-      defaultSize: 280,
+      defaultSize: 400,
       minSize: 48,
-      maxSize: 440,
+      maxSize: 600,
     },
     right: {
       enabled: true,
       sizeUnit: "px" as "px" | "%",
       defaultSize: 320,
       minSize: 48,
-      maxSize: 460,
+      maxSize: 600,
     },
     bottom: {
       enabled: false,

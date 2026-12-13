@@ -1,7 +1,7 @@
 <template>
-  <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 sm:p-5 shadow-sm flex flex-col h-full">
+  <div class="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-2xl p-4 sm:p-5 shadow-sm flex flex-col h-full">
     <!-- 일기 메타데이터 바 (제목, 날씨, 기분, 저장 버튼) -->
-    <div class="flex flex-wrap items-center justify-between gap-3 pb-3 mb-3 border-b border-slate-100 dark:border-slate-800">
+    <div class="flex flex-wrap items-center justify-between gap-3 pb-3 mb-3 border-b border-zinc-100 dark:border-zinc-800">
       <!-- 제목 인풋 -->
       <div class="flex-1 min-w-[200px]">
         <input
@@ -9,7 +9,7 @@
           v-model="journalData.title"
           @input="markDirty"
           placeholder="오늘의 일기 제목을 입력하세요..."
-          class="w-full font-bold text-base sm:text-lg bg-transparent border-none focus:outline-none placeholder:text-slate-400 text-slate-900 dark:text-slate-50"
+          class="w-full font-bold text-base sm:text-lg bg-transparent border-none focus:outline-none placeholder:text-zinc-400 text-zinc-900 dark:text-zinc-50"
         />
       </div>
 
@@ -19,7 +19,7 @@
         <select
           v-model="journalData.weather"
           @change="markDirty"
-          class="text-xs bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg px-2 py-1.5 focus:outline-none cursor-pointer"
+          class="text-xs bg-zinc-50 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 rounded-lg px-2 py-1.5 focus:outline-none cursor-pointer"
         >
           <option value="sunny">☀️ 맑음</option>
           <option value="cloudy">⛅ 구름</option>
@@ -32,7 +32,7 @@
         <select
           v-model="journalData.mood"
           @change="markDirty"
-          class="text-xs bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg px-2 py-1.5 focus:outline-none cursor-pointer"
+          class="text-xs bg-zinc-50 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 rounded-lg px-2 py-1.5 focus:outline-none cursor-pointer"
         >
           <option value="excited">🤩 최고</option>
           <option value="good">😊 좋음</option>
@@ -56,25 +56,25 @@
     </div>
 
     <!-- 에디터 툴바 & 뷰 모드 전환 -->
-    <div class="flex flex-wrap items-center justify-between gap-2 py-1.5 mb-2 bg-slate-50 dark:bg-slate-800/60 rounded-xl px-2.5 border border-slate-200/70 dark:border-slate-800 text-xs">
+    <div class="flex flex-wrap items-center justify-between gap-2 py-1.5 mb-2 bg-zinc-50 dark:bg-zinc-800/60 rounded-xl px-2.5 border border-zinc-200/70 dark:border-zinc-800 text-xs">
       <!-- 텍스트 서식 툴바 -->
       <div class="flex items-center gap-1">
-        <button @click="insertText('## ')" class="p-1.5 hover:bg-slate-200 dark:hover:bg-slate-700 rounded" title="제목 (H2)">
+        <button @click="insertText('## ')" class="p-1.5 hover:bg-zinc-200 dark:hover:bg-zinc-700 rounded" title="제목 (H2)">
           <UIcon name="i-lucide-heading" class="text-sm" />
         </button>
-        <button @click="insertText('**굵게**')" class="p-1.5 hover:bg-slate-200 dark:hover:bg-slate-700 rounded" title="굵게">
+        <button @click="insertText('**굵게**')" class="p-1.5 hover:bg-zinc-200 dark:hover:bg-zinc-700 rounded" title="굵게">
           <UIcon name="i-lucide-bold" class="text-sm" />
         </button>
-        <button @click="insertText('*기울임*')" class="p-1.5 hover:bg-slate-200 dark:hover:bg-slate-700 rounded" title="기울임">
+        <button @click="insertText('*기울임*')" class="p-1.5 hover:bg-zinc-200 dark:hover:bg-zinc-700 rounded" title="기울임">
           <UIcon name="i-lucide-italic" class="text-sm" />
         </button>
-        <button @click="insertText('- ')" class="p-1.5 hover:bg-slate-200 dark:hover:bg-slate-700 rounded" title="목록">
+        <button @click="insertText('- ')" class="p-1.5 hover:bg-zinc-200 dark:hover:bg-zinc-700 rounded" title="목록">
           <UIcon name="i-lucide-list" class="text-sm" />
         </button>
-        <button @click="insertText('`코드`')" class="p-1.5 hover:bg-slate-200 dark:hover:bg-slate-700 rounded" title="인라인 코드">
+        <button @click="insertText('`코드`')" class="p-1.5 hover:bg-zinc-200 dark:hover:bg-zinc-700 rounded" title="인라인 코드">
           <UIcon name="i-lucide-code" class="text-sm" />
         </button>
-        <span class="w-px h-4 bg-slate-200 dark:bg-slate-700 mx-1"></span>
+        <span class="w-px h-4 bg-zinc-200 dark:bg-zinc-700 mx-1"></span>
 
         <!-- 🌟 타임라인 활동 요약 삽입 버튼 -->
         <UButton
@@ -90,22 +90,22 @@
       </div>
 
       <!-- 뷰 모드 전환 (Split / Editor / Preview) -->
-      <div class="flex items-center gap-1 bg-slate-200/70 dark:bg-slate-700/60 p-0.5 rounded-lg text-[11px]">
+      <div class="flex items-center gap-1 bg-zinc-200/70 dark:bg-zinc-700/60 p-0.5 rounded-lg text-[11px]">
         <button
           @click="viewMode = 'split'"
-          :class="['px-2 py-0.5 rounded-md font-medium transition-colors', viewMode === 'split' ? 'bg-white dark:bg-slate-900 shadow-xs text-primary-600 dark:text-primary-400' : 'text-slate-500 hover:text-slate-800']"
+          :class="['px-2 py-0.5 rounded-md font-medium transition-colors', viewMode === 'split' ? 'bg-white dark:bg-zinc-900 shadow-xs text-primary-700 dark:text-primary-400' : 'text-zinc-500 hover:text-zinc-800']"
         >
           분할
         </button>
         <button
           @click="viewMode = 'editor'"
-          :class="['px-2 py-0.5 rounded-md font-medium transition-colors', viewMode === 'editor' ? 'bg-white dark:bg-slate-900 shadow-xs text-primary-600 dark:text-primary-400' : 'text-slate-500 hover:text-slate-800']"
+          :class="['px-2 py-0.5 rounded-md font-medium transition-colors', viewMode === 'editor' ? 'bg-white dark:bg-zinc-900 shadow-xs text-primary-700 dark:text-primary-400' : 'text-zinc-500 hover:text-zinc-800']"
         >
           편집기
         </button>
         <button
           @click="viewMode = 'preview'"
-          :class="['px-2 py-0.5 rounded-md font-medium transition-colors', viewMode === 'preview' ? 'bg-white dark:bg-slate-900 shadow-xs text-primary-600 dark:text-primary-400' : 'text-slate-500 hover:text-slate-800']"
+          :class="['px-2 py-0.5 rounded-md font-medium transition-colors', viewMode === 'preview' ? 'bg-white dark:bg-zinc-900 shadow-xs text-primary-700 dark:text-primary-400' : 'text-zinc-500 hover:text-zinc-800']"
         >
           미리보기
         </button>
@@ -122,35 +122,35 @@
           placeholder="오늘 어떤 일들이 있었나요? 생각과 감정을 마크다운으로 자유롭게 적어보세요..."
           @input="markDirty"
           @keydown.ctrl.s.prevent="saveJournal(false)"
-          class="flex-1 min-h-0 w-full p-3 font-mono text-sm leading-relaxed bg-slate-50/50 dark:bg-slate-800/30 border border-slate-200/80 dark:border-slate-800 rounded-xl focus:ring-2 focus:ring-primary-500 focus:outline-none resize-none overflow-y-auto custom-scrollbar"
+          class="flex-1 min-h-0 w-full p-3 font-mono text-sm leading-relaxed bg-zinc-50/50 dark:bg-zinc-800/30 border border-zinc-200/80 dark:border-zinc-800 rounded-xl focus:ring-2 focus:ring-primary-500 focus:outline-none resize-none overflow-y-auto custom-scrollbar"
         ></textarea>
       </div>
 
       <!-- 마크다운 실시간 미리보기 -->
       <div
         v-show="viewMode === 'split' || viewMode === 'preview'"
-        class="flex-1 min-h-0 p-4 bg-slate-50/50 dark:bg-slate-800/20 border border-slate-200/80 dark:border-slate-800 rounded-xl overflow-y-auto custom-scrollbar"
+        class="flex-1 min-h-0 p-4 bg-zinc-50/50 dark:bg-zinc-800/20 border border-zinc-200/80 dark:border-zinc-800 rounded-xl overflow-y-auto custom-scrollbar"
       >
         <div
           v-if="renderedMarkdown"
           class="prose prose-sm dark:prose-invert max-w-none prose-headings:font-bold prose-a:text-primary-500"
           v-html="renderedMarkdown"
         ></div>
-        <div v-else class="text-xs text-slate-400 italic py-8 text-center">
+        <div v-else class="text-xs text-zinc-500 dark:text-zinc-400 italic py-8 text-center">
           작성된 내용이 실시간으로 여기에 렌더링됩니다.
         </div>
       </div>
     </div>
 
     <!-- 하단 태그 입력 영역 -->
-    <div class="pt-3 mt-3 border-t border-slate-100 dark:border-slate-800 flex items-center gap-2 text-xs">
-      <UIcon name="i-lucide-tag" class="text-slate-400 text-sm" />
+    <div class="pt-3 mt-3 border-t border-zinc-100 dark:border-zinc-800 flex items-center gap-2 text-xs">
+      <UIcon name="i-lucide-tag" class="text-zinc-500 dark:text-zinc-400 text-sm" />
       <input
         type="text"
         v-model="journalData.tags"
         @input="markDirty"
         placeholder="태그 입력 (쉼표로 구분, 예: 일상, 독서, 카페)"
-        class="flex-1 bg-transparent border-none focus:outline-none text-slate-600 dark:text-slate-300 placeholder:text-slate-400"
+        class="flex-1 bg-transparent border-none focus:outline-none text-zinc-600 dark:text-zinc-300 placeholder:text-zinc-400"
       />
     </div>
   </div>

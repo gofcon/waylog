@@ -1,44 +1,44 @@
 <template>
   <div class="space-y-5">
-    <div class="pb-3 border-b border-slate-200 dark:border-slate-800">
+    <div class="pb-3 border-b border-zinc-200 dark:border-zinc-800">
       <div class="flex flex-wrap items-center justify-between gap-2">
-        <h2 class="text-lg font-bold text-slate-800 dark:text-slate-100 flex items-center gap-2">
-          <UIcon name="i-lucide-navigation" class="text-teal-500" />
+        <h2 class="text-lg font-bold text-zinc-800 dark:text-zinc-100 flex items-center gap-2">
+          <UIcon name="i-lucide-navigation" class="text-gof-600 dark:text-gof-300" />
           <span>저장된 위치 & 지오펜스</span>
         </h2>
         <span
           v-if="isAdmin"
-          class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-teal-50 dark:bg-teal-950/60 text-teal-700 dark:text-teal-300 border border-teal-200 dark:border-teal-800"
+          class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-gof-50 dark:bg-gof-900/60 text-gof-700 dark:text-gof-300 border border-gof-200 dark:border-gof-700"
           title="user.admin_yn = 'Y' 관리자 계정으로 시스템 공용 위치를 관리합니다"
         >
           관리자 · 시스템 공용 관리
         </span>
         <span
           v-else-if="isAuthenticated"
-          class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-violet-50 dark:bg-violet-950/60 text-violet-700 dark:text-violet-300 border border-violet-200 dark:border-violet-800"
+          class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-primary-50 dark:bg-primary-950/60 text-primary-700 dark:text-primary-300 border border-primary-200 dark:border-primary-800"
           title="시스템 공용 위치와 반경이 겹칠 때 본인의 개인 커스텀 위치가 최우선으로 적용됩니다"
         >
           개인 커스텀 우선 적용
         </span>
       </div>
-      <p class="text-xs text-slate-500 mt-0.5">
+      <p class="text-xs text-zinc-500 mt-0.5">
         GPS 위도·경도 기준으로 저장된 위치명과 반경(지오펜스)을 관리합니다. 시스템 공용 위치와 반경이 겹치면 <strong>내 커스텀</strong> 위치가 최우선으로 적용됩니다.
       </p>
     </div>
 
-    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 shadow-xs space-y-4 text-xs">
+    <div class="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-2xl p-5 shadow-xs space-y-4 text-xs">
       <!-- 로컬 DB 저장된 위치 조회 및 편집 -->
       <div class="space-y-3.5">
         <!-- 검색 및 필터 바 -->
-        <div class="flex flex-wrap items-center justify-between gap-2.5 p-3 rounded-xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200/70 dark:border-slate-800 text-xs">
+        <div class="flex flex-wrap items-center justify-between gap-2.5 p-3 rounded-xl bg-zinc-50 dark:bg-zinc-800/40 border border-zinc-200/70 dark:border-zinc-800 text-xs">
           <div class="flex flex-wrap items-center gap-2 flex-1 min-w-[240px]">
             <div class="relative flex-1 max-w-sm">
-              <UIcon name="i-lucide-search" class="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400 text-xs pointer-events-none" />
+              <UIcon name="i-lucide-search" class="absolute left-2.5 top-1/2 -translate-y-1/2 text-zinc-500 dark:text-zinc-400 text-xs pointer-events-none" />
               <input
                 type="text"
                 v-model="cacheSearchQuery"
                 placeholder="장소명 또는 주소 검색..."
-                class="w-full h-7 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-lg pl-8 pr-3 text-xs focus:outline-none focus:ring-1 focus:ring-primary-500"
+                class="w-full h-7 bg-white dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-700 rounded-lg pl-8 pr-3 text-xs focus:outline-none focus:ring-1 focus:ring-primary-500"
               />
             </div>
 
@@ -47,7 +47,7 @@
                 v-model="cacheScopeFilter"
                 @change="cacheCurrentPage = 1"
                 aria-label="범위 필터"
-                class="h-7 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-lg px-2 text-[11px] font-medium text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-1 focus:ring-primary-500 cursor-pointer"
+                class="h-7 bg-white dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-700 rounded-lg px-2 text-[11px] font-medium text-zinc-700 dark:text-zinc-200 focus:outline-none focus:ring-1 focus:ring-primary-500 cursor-pointer"
               >
                 <option value="all">전체 범위</option>
                 <option value="personal">내 커스텀</option>
@@ -55,10 +55,10 @@
               </select>
               <div
                 role="tooltip"
-                class="pointer-events-none absolute bottom-full left-0 mb-2 w-60 rounded-xl bg-slate-900 dark:bg-slate-800 text-white px-3 py-2 text-[11px] leading-relaxed shadow-lg border border-slate-700/80 opacity-0 invisible group-hover/scopefilter:opacity-100 group-hover/scopefilter:visible transition-all duration-150 z-30"
+                class="pointer-events-none absolute bottom-full left-0 mb-2 w-60 rounded-xl bg-zinc-900 dark:bg-zinc-800 text-white px-3 py-2 text-[11px] leading-relaxed shadow-lg border border-zinc-700/80 opacity-0 invisible group-hover/scopefilter:opacity-100 group-hover/scopefilter:visible transition-all duration-150 z-30"
               >
-                <p class="font-bold text-violet-300 mb-0.5">개인 / 시스템 범위 필터</p>
-                <p class="text-slate-200">
+                <p class="font-bold text-primary-300 mb-0.5">개인 / 시스템 범위 필터</p>
+                <p class="text-zinc-200">
                   나에게만 우선 적용되는 <strong>내 커스텀</strong>과 전체 공용 <strong>시스템</strong> 위치를 구분해 조회합니다.
                 </p>
               </div>
@@ -69,7 +69,7 @@
                 v-model="cacheSourceFilter"
                 @change="cacheCurrentPage = 1"
                 aria-label="출처 필터"
-                class="h-7 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-lg px-2 text-[11px] font-medium text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-1 focus:ring-primary-500 cursor-pointer"
+                class="h-7 bg-white dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-700 rounded-lg px-2 text-[11px] font-medium text-zinc-700 dark:text-zinc-200 focus:outline-none focus:ring-1 focus:ring-primary-500 cursor-pointer"
               >
                 <option v-for="src in sourceFilterOptions" :key="src.id" :value="src.id">
                   {{ src.label }}
@@ -77,10 +77,10 @@
               </select>
               <div
                 role="tooltip"
-                class="pointer-events-none absolute bottom-full left-0 mb-2 w-56 rounded-xl bg-slate-900 dark:bg-slate-800 text-white px-3 py-2 text-[11px] leading-relaxed shadow-lg border border-slate-700/80 opacity-0 invisible group-hover/sourcefilter:opacity-100 group-hover/sourcefilter:visible transition-all duration-150 z-30"
+                class="pointer-events-none absolute bottom-full left-0 mb-2 w-56 rounded-xl bg-zinc-900 dark:bg-zinc-800 text-white px-3 py-2 text-[11px] leading-relaxed shadow-lg border border-zinc-700/80 opacity-0 invisible group-hover/sourcefilter:opacity-100 group-hover/sourcefilter:visible transition-all duration-150 z-30"
               >
-                <p class="font-bold text-teal-300 mb-0.5">저장된 위치 출처 필터</p>
-                <p class="text-slate-200">
+                <p class="font-bold text-gof-300 mb-0.5">저장된 위치 출처 필터</p>
+                <p class="text-zinc-200">
                   커스텀·네이버·카카오·구글·OSM 등 위치 출처별로 목록을 필터링합니다.
                 </p>
               </div>
@@ -89,15 +89,15 @@
 
           <div class="flex flex-wrap items-center gap-2 shrink-0">
             <!-- 테이블 / 지도 보기 전환 토글 -->
-            <div class="inline-flex items-center p-0.5 rounded-lg bg-slate-200/70 dark:bg-slate-800 border border-slate-300/70 dark:border-slate-700 h-7">
+            <div class="inline-flex items-center p-0.5 rounded-lg bg-zinc-200/70 dark:bg-zinc-800 border border-zinc-300/70 dark:border-zinc-700 h-7">
               <button
                 type="button"
                 @click="switchToTableView()"
                 :class="[
                   'inline-flex items-center gap-1 px-2 h-6 rounded-md text-[11px] font-semibold transition-all cursor-pointer',
                   viewMode === 'table'
-                    ? 'bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 shadow-xs'
-                    : 'text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'
+                    ? 'bg-white dark:bg-zinc-900 text-zinc-800 dark:text-zinc-100 shadow-xs'
+                    : 'text-zinc-500 hover:text-zinc-800 dark:hover:text-zinc-200'
                 ]"
                 title="테이블 트리 형태로 조회·일괄 관리"
               >
@@ -110,8 +110,8 @@
                 :class="[
                   'inline-flex items-center gap-1 px-2 h-6 rounded-md text-[11px] font-semibold transition-all cursor-pointer',
                   viewMode === 'map'
-                    ? 'bg-white dark:bg-slate-900 text-teal-600 dark:text-teal-400 shadow-xs'
-                    : 'text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'
+                    ? 'bg-white dark:bg-zinc-900 text-gof-700 dark:text-gof-300 shadow-xs'
+                    : 'text-zinc-500 hover:text-zinc-800 dark:hover:text-zinc-200'
                 ]"
                 title="지도 위에서 핀 드래그·반경 원 크기를 보며 직관적으로 편집"
               >
@@ -159,10 +159,10 @@
               </UButton>
               <div
                 role="tooltip"
-                class="pointer-events-none absolute bottom-full right-0 sm:left-1/2 sm:-translate-x-1/2 mb-2 w-72 rounded-xl bg-slate-900 dark:bg-slate-800 text-white px-3 py-2.5 text-[11px] leading-relaxed shadow-lg border border-slate-700/80 opacity-0 invisible group-hover/regeocode:opacity-100 group-hover/regeocode:visible group-focus-within/regeocode:opacity-100 group-focus-within/regeocode:visible transition-all duration-150 z-30"
+                class="pointer-events-none absolute bottom-full right-0 sm:left-1/2 sm:-translate-x-1/2 mb-2 w-72 rounded-xl bg-zinc-900 dark:bg-zinc-800 text-white px-3 py-2.5 text-[11px] leading-relaxed shadow-lg border border-zinc-700/80 opacity-0 invisible group-hover/regeocode:opacity-100 group-hover/regeocode:visible group-focus-within/regeocode:opacity-100 group-focus-within/regeocode:visible transition-all duration-150 z-30"
               >
-                <p class="font-bold text-teal-300 mb-1">기존 타임라인 장소명 일괄 반영</p>
-                <p class="text-slate-200">
+                <p class="font-bold text-gof-300 mb-1">기존 타임라인 장소명 일괄 반영</p>
+                <p class="text-zinc-200">
                   과거 타임라인의 방문 기록들을 현재 <strong>저장된 위치</strong>(커스텀·반경 포함) 기준으로 한꺼번에 갱신합니다. 이동/경로 노드와 개별 수정 제목은 보호됩니다.
                 </p>
               </div>
@@ -197,7 +197,7 @@
 
             <select
               v-model.number="cachePageLimit"
-              class="h-7 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-lg px-2 text-[11px] text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-1 focus:ring-primary-500 cursor-pointer"
+              class="h-7 bg-white dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-700 rounded-lg px-2 text-[11px] text-zinc-700 dark:text-zinc-200 focus:outline-none focus:ring-1 focus:ring-primary-500 cursor-pointer"
             >
               <option :value="10">10개씩</option>
               <option :value="25">25개씩</option>
@@ -209,13 +209,13 @@
 
         <div
           v-if="reGeocodeMsg"
-          class="flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200/70 dark:border-emerald-900 text-xs font-medium"
+          class="flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-primary-50 dark:bg-primary-950/40 text-primary-700 dark:text-primary-300 border border-primary-200/70 dark:border-primary-900 text-xs font-medium"
         >
           <span>{{ reGeocodeMsg }}</span>
           <button
             type="button"
             @click="reGeocodeMsg = ''"
-            class="text-emerald-500 hover:text-emerald-700 dark:hover:text-emerald-200 shrink-0 cursor-pointer"
+            class="text-primary-500 hover:text-primary-700 dark:hover:text-primary-200 shrink-0 cursor-pointer"
             aria-label="결과 메시지 닫기"
           >
             <UIcon name="i-lucide-x" class="text-sm" />
@@ -225,14 +225,14 @@
         <!-- 저장된 위치 직접 추가 폼 (순번 ID 자동 채번) -->
         <div
           v-if="showManualAddForm"
-          class="p-3.5 rounded-xl bg-teal-50/50 dark:bg-teal-950/20 border border-teal-200/80 dark:border-teal-900 space-y-2.5 text-xs"
+          class="p-3.5 rounded-xl bg-gof-50/50 dark:bg-gof-900/20 border border-gof-200/80 dark:border-gof-700 space-y-2.5 text-xs"
         >
           <div class="flex items-center justify-between gap-2">
-            <span class="font-bold text-teal-800 dark:text-teal-200 flex items-center gap-1.5">
+            <span class="font-bold text-gof-800 dark:text-gof-200 flex items-center gap-1.5">
               <UIcon name="i-lucide-map-pin-plus" class="text-sm" />
               저장된 위치 직접 추가 (커스텀)
             </span>
-            <span class="text-[11px] text-teal-700/80 dark:text-teal-300/80">
+            <span class="text-[11px] text-gof-700/80 dark:text-gof-300/80">
               순번 ID는 자동 채번 · 같은 좌표라도 상호명이 다르면 별도 저장
             </span>
           </div>
@@ -242,42 +242,42 @@
               type="text"
               v-model="manualForm.title"
               placeholder="표시명 (예: 1층 스타벅스) *"
-              class="lg:col-span-2 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-lg px-2.5 py-1.5 text-xs focus:outline-none focus:ring-1 focus:ring-teal-500"
+              class="lg:col-span-2 bg-white dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-700 rounded-lg px-2.5 py-1.5 text-xs focus:outline-none focus:ring-1 focus:ring-gof-500"
             />
             <input
               type="text"
               v-model="manualForm.address"
               placeholder="상세 주소 (선택)"
-              class="lg:col-span-2 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-lg px-2.5 py-1.5 text-xs focus:outline-none focus:ring-1 focus:ring-teal-500"
+              class="lg:col-span-2 bg-white dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-700 rounded-lg px-2.5 py-1.5 text-xs focus:outline-none focus:ring-1 focus:ring-gof-500"
             />
             <input
               type="number"
               step="0.00001"
               v-model="manualForm.lat"
               placeholder="위도 (예: 37.56654) *"
-              class="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-lg px-2.5 py-1.5 text-xs font-mono focus:outline-none focus:ring-1 focus:ring-teal-500"
+              class="bg-white dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-700 rounded-lg px-2.5 py-1.5 text-xs font-mono focus:outline-none focus:ring-1 focus:ring-gof-500"
             />
             <input
               type="number"
               step="0.00001"
               v-model="manualForm.lng"
               placeholder="경도 (예: 126.97801) *"
-              class="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-lg px-2.5 py-1.5 text-xs font-mono focus:outline-none focus:ring-1 focus:ring-teal-500"
+              class="bg-white dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-700 rounded-lg px-2.5 py-1.5 text-xs font-mono focus:outline-none focus:ring-1 focus:ring-gof-500"
             />
           </div>
 
           <div class="flex flex-wrap items-center justify-between gap-2">
             <div class="flex flex-wrap items-center gap-2">
-              <label class="text-[11px] font-semibold text-slate-600 dark:text-slate-300">반경 (m):</label>
+              <label class="text-[11px] font-semibold text-zinc-600 dark:text-zinc-300">반경 (m):</label>
               <input
                 type="number"
                 min="10"
                 max="1000"
                 step="10"
                 v-model.number="manualForm.radius"
-                class="w-20 text-center bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-lg px-2 py-1 text-xs font-mono focus:outline-none focus:ring-1 focus:ring-teal-500"
+                class="w-20 text-center bg-white dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-700 rounded-lg px-2 py-1 text-xs font-mono focus:outline-none focus:ring-1 focus:ring-gof-500"
               />
-              <span class="text-[11px] text-slate-400">(10~1000m, 기본 30m)</span>
+              <span class="text-[11px] text-zinc-500 dark:text-zinc-400">(10~1000m, 기본 30m)</span>
             </div>
 
             <div class="flex items-center gap-1.5">
@@ -309,7 +309,7 @@
               @clear-focus="mapFocusId = null"
             />
             <template #fallback>
-              <div class="h-[520px] bg-slate-50 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-800 rounded-xl flex items-center justify-center text-xs text-slate-400">
+              <div class="h-[520px] bg-zinc-50 dark:bg-zinc-800/40 border border-zinc-200 dark:border-zinc-800 rounded-xl flex items-center justify-center text-xs text-zinc-500 dark:text-zinc-400">
                 <UIcon name="i-lucide-loader" class="animate-spin text-lg mr-2" />
                 <span>지도를 불러오는 중...</span>
               </div>
@@ -318,9 +318,9 @@
         </div>
 
         <!-- 저장된 위치 테이블 -->
-        <div v-else class="overflow-x-auto border border-slate-200 dark:border-slate-800 rounded-xl">
-          <table class="w-full text-left text-xs divide-y divide-slate-200 dark:divide-slate-800">
-            <thead class="bg-slate-50 dark:bg-slate-800/70 text-slate-600 dark:text-slate-300 font-semibold">
+        <div v-else class="overflow-x-auto border border-zinc-200 dark:border-zinc-800 rounded-xl">
+          <table class="w-full text-left text-xs divide-y divide-zinc-200 dark:divide-zinc-800">
+            <thead class="bg-zinc-50 dark:bg-zinc-800/70 text-zinc-600 dark:text-zinc-300 font-semibold">
               <tr>
                 <th class="p-3 w-10 text-center">
                   <input
@@ -339,16 +339,16 @@
                 <th class="p-3 w-24 text-center">관리</th>
               </tr>
             </thead>
-            <tbody class="divide-y divide-slate-100 dark:divide-slate-800/60 bg-white dark:bg-slate-900">
+            <tbody class="divide-y divide-zinc-100 dark:divide-zinc-800/60 bg-white dark:bg-zinc-900">
               <tr v-if="isCacheLoading">
-                <td colspan="8" class="p-8 text-center text-slate-400">
+                <td colspan="8" class="p-8 text-center text-zinc-500 dark:text-zinc-400">
                   <UIcon name="i-lucide-loader" class="animate-spin text-xl inline-block mb-1" />
                   <p>저장된 위치 목록을 불러오는 중...</p>
                 </td>
               </tr>
               <tr v-else-if="!cacheTableData?.list || cacheTableData.list.length === 0">
-                <td colspan="8" class="p-8 text-center text-slate-400">
-                  <UIcon name="i-lucide-map-pin-off" class="text-2xl inline-block mb-1 text-slate-300 dark:text-slate-600" />
+                <td colspan="8" class="p-8 text-center text-zinc-500 dark:text-zinc-400">
+                  <UIcon name="i-lucide-map-pin-off" class="text-2xl inline-block mb-1 text-zinc-300 dark:text-zinc-600" />
                   <p>검색 조건에 일치하는 저장된 위치가 없습니다.</p>
                 </td>
               </tr>
@@ -360,8 +360,8 @@
                 <!-- 대표(부모) 위치 행 -->
                 <tr
                   :class="[
-                    'hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition-colors',
-                    selectedCacheIds.includes(row.id) ? 'bg-teal-50/40 dark:bg-teal-950/20' : ''
+                    'hover:bg-zinc-50/80 dark:hover:bg-zinc-800/40 transition-colors',
+                    selectedCacheIds.includes(row.id) ? 'bg-gof-50/40 dark:bg-gof-900/20' : ''
                   ]"
                 >
                   <td class="p-3 text-center">
@@ -373,7 +373,7 @@
                     />
                   </td>
 
-                  <td class="p-3 text-center font-mono text-[11px] text-slate-400 whitespace-nowrap">
+                  <td class="p-3 text-center font-mono text-[11px] text-zinc-500 dark:text-zinc-400 whitespace-nowrap">
                     #{{ row.id }}
                   </td>
 
@@ -383,7 +383,7 @@
                         v-if="row.children && row.children.length > 0"
                         type="button"
                         @click="toggleGroupExpand(row.id)"
-                        class="w-6 h-6 rounded-md flex items-center justify-center bg-teal-50 dark:bg-teal-950/60 text-teal-600 dark:text-teal-300 border border-teal-200/80 dark:border-teal-800 hover:bg-teal-100 dark:hover:bg-teal-900/60 shrink-0 cursor-pointer transition-colors"
+                        class="w-6 h-6 rounded-md flex items-center justify-center bg-gof-50 dark:bg-gof-900/60 text-gof-600 dark:text-gof-300 border border-gof-200/80 dark:border-gof-700 hover:bg-gof-100 dark:hover:bg-gof-900/60 shrink-0 cursor-pointer transition-colors"
                         :title="isGroupExpanded(row.id) ? '반경 내 인접 위치 접기' : `같은 반경 내 인접 위치 ${row.children.length}개 펼치기`"
                       >
                         <UIcon
@@ -397,14 +397,14 @@
                         :value="getRowEditTitle(row.id, row.title)"
                         @input="setRowEditTitle(row.id, ($event.target as HTMLInputElement).value)"
                         placeholder="지오펜스 표시명 입력..."
-                        class="w-full bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg px-2.5 py-1 text-xs font-semibold text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-1 focus:ring-teal-500 focus:bg-white dark:focus:bg-slate-900 transition-all"
+                        class="w-full bg-zinc-50 dark:bg-zinc-800 border border-zinc-300 dark:border-zinc-700 rounded-lg px-2.5 py-1 text-xs font-semibold text-zinc-800 dark:text-zinc-100 focus:outline-none focus:ring-1 focus:ring-gof-500 focus:bg-white dark:focus:bg-zinc-900 transition-all"
                       />
 
                       <button
                         v-if="row.children && row.children.length > 0"
                         type="button"
                         @click="toggleGroupExpand(row.id)"
-                        class="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-teal-50 dark:bg-teal-950/70 text-teal-700 dark:text-teal-300 border border-teal-200 dark:border-teal-800 whitespace-nowrap shrink-0 cursor-pointer hover:bg-teal-100 dark:hover:bg-teal-900/60"
+                        class="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-gof-50 dark:bg-gof-900/70 text-gof-700 dark:text-gof-300 border border-gof-200 dark:border-gof-700 whitespace-nowrap shrink-0 cursor-pointer hover:bg-gof-100 dark:hover:bg-gof-900/60"
                         :title="`반경 내 인접 위치 ${row.children.length}개 (클릭하여 펼치기/접기)`"
                       >
                         +{{ row.children.length }}
@@ -413,19 +413,19 @@
                   </td>
 
                   <td class="p-3">
-                    <p class="text-xs text-slate-600 dark:text-slate-300 truncate max-w-[260px]" :title="row.address">
+                    <p class="text-xs text-zinc-600 dark:text-zinc-300 truncate max-w-[260px]" :title="row.address">
                       {{ row.address || '주소 정보 없음' }}
                     </p>
                   </td>
 
-                  <td class="p-3 font-mono text-[11px] text-slate-500 dark:text-slate-400 whitespace-nowrap">
+                  <td class="p-3 font-mono text-[11px] text-zinc-500 dark:text-zinc-400 whitespace-nowrap">
                     <button
                       type="button"
                       @click="openLocationOnMap(row.id)"
-                      class="inline-flex items-center gap-1 hover:text-teal-600 dark:hover:text-teal-400 transition-colors cursor-pointer"
+                      class="inline-flex items-center gap-1 hover:text-gof-600 dark:hover:text-gof-400 transition-colors cursor-pointer"
                       :title="`지도에서 위치·반경 보기 및 편집 (위도: ${row.lat}, 경도: ${row.lng})`"
                     >
-                      <UIcon name="i-lucide-map-pin" class="text-[11px] text-teal-500" />
+                      <UIcon name="i-lucide-map-pin" class="text-[11px] text-gof-600 dark:text-gof-300" />
                       <span class="underline decoration-dotted underline-offset-2">{{ row.lat.toFixed(5) }}, {{ row.lng.toFixed(5) }}</span>
                     </button>
                   </td>
@@ -438,7 +438,7 @@
                       step="10"
                       :value="getRowRadius(row.id, row.radius)"
                       @input="setRowRadius(row.id, parseInt(($event.target as HTMLInputElement).value, 10) || DEFAULT_RADIUS_METERS)"
-                      class="w-16 text-center bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg px-1.5 py-1 text-xs font-mono focus:outline-none focus:ring-1 focus:ring-primary-500"
+                      class="w-16 text-center bg-zinc-50 dark:bg-zinc-800 border border-zinc-300 dark:border-zinc-700 rounded-lg px-1.5 py-1 text-xs font-mono focus:outline-none focus:ring-1 focus:ring-primary-500"
                       title="지오펜스 매칭 및 OwnTracks 내보내기 반경 (10~1000m, 기본 30m)"
                     />
                   </td>
@@ -446,28 +446,28 @@
                   <td class="p-3 text-center whitespace-nowrap">
                     <span
                       v-if="isPersonalRow(row)"
-                      class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-violet-50 dark:bg-violet-950/60 text-violet-700 dark:text-violet-300 border border-violet-200 dark:border-violet-800"
+                      class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-primary-50 dark:bg-primary-950/60 text-primary-700 dark:text-primary-300 border border-primary-200 dark:border-primary-800"
                       title="내 계정에만 최우선으로 적용되는 개인 커스텀 위치"
                     >
                       {{ getPersonalBadgeLabel(row) }}
                     </span>
                     <span
                       v-else-if="row.source === 'custom'"
-                      class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-teal-50 dark:bg-teal-950/60 text-teal-700 dark:text-teal-300 border border-teal-200 dark:border-teal-800"
+                      class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-gof-50 dark:bg-gof-900/60 text-gof-700 dark:text-gof-300 border border-gof-200 dark:border-gof-700"
                       title="관리자가 수정·등록한 시스템 공용 커스텀 위치"
                     >
                       커스텀
                     </span>
                     <span
                       v-else-if="row.source === 'naver'"
-                      class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800"
+                      class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-primary-50 dark:bg-primary-950/60 text-primary-700 dark:text-primary-300 border border-primary-200 dark:border-primary-800"
                       title="시스템 공용 위치 (네이버 지도)"
                     >
                       네이버
                     </span>
                     <span
                       v-else-if="row.source === 'google'"
-                      class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800"
+                      class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-gof-50 dark:bg-gof-900/60 text-gof-700 dark:text-gof-300 border border-gof-200 dark:border-gof-700"
                       title="시스템 공용 위치 (구글 지도)"
                     >
                       구글
@@ -481,7 +481,7 @@
                     </span>
                     <span
                       v-else
-                      class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700"
+                      class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-300 border border-zinc-200 dark:border-zinc-700"
                       title="시스템 공용 위치"
                     >
                       {{ row.source ? row.source.toUpperCase() : '기타' }}
@@ -525,8 +525,8 @@
                   v-for="child in (row.children && isGroupExpanded(row.id) ? row.children : [])"
                   :key="child.id"
                   :class="[
-                    'bg-slate-50/70 dark:bg-slate-800/35 hover:bg-slate-100/70 dark:hover:bg-slate-800/60 transition-colors',
-                    selectedCacheIds.includes(child.id) ? 'bg-teal-50/50 dark:bg-teal-950/30' : ''
+                    'bg-zinc-50/70 dark:bg-zinc-800/35 hover:bg-zinc-100/70 dark:hover:bg-zinc-800/60 transition-colors',
+                    selectedCacheIds.includes(child.id) ? 'bg-gof-50/50 dark:bg-gof-900/30' : ''
                   ]"
                 >
                   <td class="p-2.5 text-center">
@@ -538,15 +538,15 @@
                     />
                   </td>
 
-                  <td class="p-2.5 text-center font-mono text-[11px] text-slate-400 whitespace-nowrap">
+                  <td class="p-2.5 text-center font-mono text-[11px] text-zinc-500 dark:text-zinc-400 whitespace-nowrap">
                     #{{ child.id }}
                   </td>
 
                   <td class="p-2.5 pl-6">
                     <div class="flex items-center gap-1.5">
-                      <span class="text-slate-300 dark:text-slate-600 font-mono select-none shrink-0">└</span>
+                      <span class="text-zinc-300 dark:text-zinc-600 font-mono select-none shrink-0">└</span>
                       <span
-                        class="text-[10px] font-mono font-semibold px-1.5 py-0.5 rounded bg-slate-200/70 dark:bg-slate-700 text-slate-600 dark:text-slate-300 shrink-0"
+                        class="text-[10px] font-mono font-semibold px-1.5 py-0.5 rounded bg-zinc-200/70 dark:bg-zinc-700 text-zinc-600 dark:text-zinc-300 shrink-0"
                         :title="`대표 위치(#${row.id})로부터 약 ${child.distance_from_parent ?? 0}m 거리`"
                       >
                         {{ child.distance_from_parent ?? 0 }}m
@@ -556,25 +556,25 @@
                         :value="getRowEditTitle(child.id, child.title)"
                         @input="setRowEditTitle(child.id, ($event.target as HTMLInputElement).value)"
                         placeholder="지오펜스 표시명 입력..."
-                        class="w-full bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-lg px-2.5 py-1 text-xs font-medium text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-1 focus:ring-teal-500 transition-all"
+                        class="w-full bg-white dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-700 rounded-lg px-2.5 py-1 text-xs font-medium text-zinc-700 dark:text-zinc-200 focus:outline-none focus:ring-1 focus:ring-gof-500 transition-all"
                       />
                     </div>
                   </td>
 
                   <td class="p-2.5">
-                    <p class="text-xs text-slate-500 dark:text-slate-400 truncate max-w-[260px]" :title="child.address">
+                    <p class="text-xs text-zinc-500 dark:text-zinc-400 truncate max-w-[260px]" :title="child.address">
                       {{ child.address || '주소 정보 없음' }}
                     </p>
                   </td>
 
-                  <td class="p-2.5 font-mono text-[11px] text-slate-400 whitespace-nowrap">
+                  <td class="p-2.5 font-mono text-[11px] text-zinc-500 dark:text-zinc-400 whitespace-nowrap">
                     <button
                       type="button"
                       @click="openLocationOnMap(child.id)"
-                      class="inline-flex items-center gap-1 hover:text-teal-600 dark:hover:text-teal-400 transition-colors cursor-pointer"
+                      class="inline-flex items-center gap-1 hover:text-gof-600 dark:hover:text-gof-400 transition-colors cursor-pointer"
                       :title="`지도에서 위치·반경 보기 및 편집 (위도: ${child.lat}, 경도: ${child.lng})`"
                     >
-                      <UIcon name="i-lucide-map-pin" class="text-[10px] text-teal-500" />
+                      <UIcon name="i-lucide-map-pin" class="text-[10px] text-gof-600 dark:text-gof-300" />
                       <span class="underline decoration-dotted underline-offset-2">{{ child.lat.toFixed(5) }}, {{ child.lng.toFixed(5) }}</span>
                     </button>
                   </td>
@@ -587,35 +587,35 @@
                       step="10"
                       :value="getRowRadius(child.id, child.radius)"
                       @input="setRowRadius(child.id, parseInt(($event.target as HTMLInputElement).value, 10) || DEFAULT_RADIUS_METERS)"
-                      class="w-16 text-center bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-lg px-1.5 py-1 text-xs font-mono focus:outline-none focus:ring-1 focus:ring-primary-500"
+                      class="w-16 text-center bg-white dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-700 rounded-lg px-1.5 py-1 text-xs font-mono focus:outline-none focus:ring-1 focus:ring-primary-500"
                     />
                   </td>
 
                   <td class="p-2.5 text-center whitespace-nowrap">
                     <span
                       v-if="isPersonalRow(child)"
-                      class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-violet-50 dark:bg-violet-950/60 text-violet-700 dark:text-violet-300 border border-violet-200 dark:border-violet-800"
+                      class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-primary-50 dark:bg-primary-950/60 text-primary-700 dark:text-primary-300 border border-primary-200 dark:border-primary-800"
                       title="내 계정에만 최우선으로 적용되는 개인 커스텀 위치"
                     >
                       {{ getPersonalBadgeLabel(child) }}
                     </span>
                     <span
                       v-else-if="child.source === 'custom'"
-                      class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-teal-50 dark:bg-teal-950/60 text-teal-700 dark:text-teal-300 border border-teal-200 dark:border-teal-800"
+                      class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-gof-50 dark:bg-gof-900/60 text-gof-700 dark:text-gof-300 border border-gof-200 dark:border-gof-700"
                       title="관리자가 수정·등록한 시스템 공용 커스텀 위치"
                     >
                       커스텀
                     </span>
                     <span
                       v-else-if="child.source === 'naver'"
-                      class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800"
+                      class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-primary-50 dark:bg-primary-950/60 text-primary-700 dark:text-primary-300 border border-primary-200 dark:border-primary-800"
                       title="시스템 공용 위치 (네이버 지도)"
                     >
                       네이버
                     </span>
                     <span
                       v-else-if="child.source === 'google'"
-                      class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800"
+                      class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-gof-50 dark:bg-gof-900/60 text-gof-700 dark:text-gof-300 border border-gof-200 dark:border-gof-700"
                       title="시스템 공용 위치 (구글 지도)"
                     >
                       구글
@@ -629,7 +629,7 @@
                     </span>
                     <span
                       v-else
-                      class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700"
+                      class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-300 border border-zinc-200 dark:border-zinc-700"
                       title="시스템 공용 위치"
                     >
                       {{ child.source ? child.source.toUpperCase() : '기타' }}
@@ -674,7 +674,7 @@
 
         <!-- 하단 페이지네이션 컨트롤 -->
         <div v-if="viewMode === 'table' && cacheTableData && cacheTableData.totalPages > 1" class="flex flex-wrap items-center justify-between gap-3 pt-2 text-xs">
-          <span class="text-slate-400 text-[11px]">
+          <span class="text-zinc-500 dark:text-zinc-400 text-[11px]">
             총 {{ cacheTableData.total }}개 위치 ({{ cacheTableData.totalGroups ?? cacheTableData.total }}개 반경 그룹) 중
             {{ (cacheTableData.page - 1) * cacheTableData.limit + 1 }} ~ {{ Math.min(cacheTableData.page * cacheTableData.limit, cacheTableData.totalGroups ?? cacheTableData.total) }}그룹 표시
           </span>
@@ -690,7 +690,7 @@
             >
               이전
             </UButton>
-            <span class="px-2 font-mono font-semibold text-slate-700 dark:text-slate-200">
+            <span class="px-2 font-mono font-semibold text-zinc-700 dark:text-zinc-200">
               {{ cacheTableData.page }} / {{ cacheTableData.totalPages }}
             </span>
             <UButton

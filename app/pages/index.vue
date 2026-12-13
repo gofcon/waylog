@@ -23,7 +23,7 @@
       :total-expense="totalDailyExpense"
     />
 
-    <div v-if="pending" class="flex-1 flex flex-col items-center justify-center text-slate-400">
+    <div v-if="pending" class="flex-1 flex flex-col items-center justify-center text-zinc-500 dark:text-zinc-400">
       <UIcon name="i-lucide-loader" class="animate-spin text-2xl mb-2" />
       <p class="text-sm font-medium">데이터를 불러오는 중입니다...</p>
     </div>

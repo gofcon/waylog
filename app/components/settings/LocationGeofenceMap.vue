@@ -3,16 +3,16 @@
     <!-- 좌측: 인터랙티브 지오펜스 지도 -->
     <div class="lg:col-span-8 flex flex-col gap-2">
       <!-- 지도 상단 툴바 -->
-      <div class="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200/80 dark:border-slate-800 text-xs">
+      <div class="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-xl bg-zinc-50 dark:bg-zinc-800/50 border border-zinc-200/80 dark:border-zinc-800 text-xs">
         <div class="flex flex-wrap items-center gap-2">
-          <span class="font-semibold text-slate-700 dark:text-slate-200 flex items-center gap-1.5">
-            <UIcon name="i-lucide-map" class="text-teal-500 text-sm" />
+          <span class="font-semibold text-zinc-700 dark:text-zinc-200 flex items-center gap-1.5">
+            <UIcon name="i-lucide-map" class="text-gof-600 dark:text-gof-300 text-sm" />
             <span>표시 위치 {{ items.length }}곳</span>
           </span>
-          <span class="hidden sm:inline-flex items-center gap-2 text-[10px] text-slate-500 dark:text-slate-400">
-            <span class="inline-flex items-center gap-1"><i class="w-2 h-2 rounded-full bg-violet-600 inline-block" />내 커스텀</span>
-            <span class="inline-flex items-center gap-1"><i class="w-2 h-2 rounded-full bg-teal-600 inline-block" />커스텀</span>
-            <span class="inline-flex items-center gap-1"><i class="w-2 h-2 rounded-full bg-emerald-500 inline-block" />네이버</span>
+          <span class="hidden sm:inline-flex items-center gap-2 text-[10px] text-zinc-500 dark:text-zinc-400">
+            <span class="inline-flex items-center gap-1"><i class="w-2 h-2 rounded-full bg-primary-600 inline-block" />내 커스텀</span>
+            <span class="inline-flex items-center gap-1"><i class="w-2 h-2 rounded-full bg-gof-600 inline-block" />커스텀</span>
+            <span class="inline-flex items-center gap-1"><i class="w-2 h-2 rounded-full bg-primary-500 inline-block" />네이버</span>
             <span class="inline-flex items-center gap-1"><i class="w-2 h-2 rounded-full bg-amber-500 inline-block" />카카오</span>
           </span>
         </div>
@@ -46,8 +46,8 @@
         :class="[
           'relative w-full h-[520px] rounded-xl overflow-hidden border z-0 transition-colors',
           isAddMode
-            ? 'border-teal-500 ring-2 ring-teal-500/30 cursor-crosshair'
-            : 'border-slate-200 dark:border-slate-800'
+            ? 'border-gof-500 ring-2 ring-gof-500/30 cursor-crosshair'
+            : 'border-zinc-200 dark:border-zinc-800'
         ]"
       >
         <div ref="mapContainerRef" class="w-full h-full"></div>
@@ -55,7 +55,7 @@
         <!-- 추가 모드 안내 배너 -->
         <div
           v-if="isAddMode"
-          class="absolute top-3 left-1/2 -translate-x-1/2 z-[400] px-3 py-1.5 rounded-full bg-teal-600 text-white text-[11px] font-semibold shadow-md flex items-center gap-1.5 pointer-events-none"
+          class="absolute top-3 left-1/2 -translate-x-1/2 z-[400] px-3 py-1.5 rounded-full bg-gof-600 text-white text-[11px] font-semibold shadow-md flex items-center gap-1.5 pointer-events-none"
         >
           <UIcon name="i-lucide-crosshair" class="text-xs" />
           <span>지도의 원하는 위치를 클릭하세요 (ESC 또는 버튼 재클릭으로 취소)</span>
@@ -64,7 +64,7 @@
         <!-- 로딩 오버레이 -->
         <div
           v-if="loading"
-          class="absolute inset-0 z-[400] bg-white/60 dark:bg-slate-950/60 backdrop-blur-[1px] flex items-center justify-center text-xs text-slate-600 dark:text-slate-300"
+          class="absolute inset-0 z-[400] bg-white/60 dark:bg-zinc-950/60 backdrop-blur-[1px] flex items-center justify-center text-xs text-zinc-600 dark:text-zinc-300"
         >
           <UIcon name="i-lucide-loader" class="animate-spin text-lg mr-2" />
           <span>지도 위치를 불러오는 중...</span>
@@ -77,17 +77,17 @@
       <!-- 신규 지도 클릭 추가 폼 -->
       <div
         v-if="draftNewPoint"
-        class="p-4 rounded-xl bg-teal-50/70 dark:bg-teal-950/30 border border-teal-300 dark:border-teal-800 space-y-3 text-xs"
+        class="p-4 rounded-xl bg-gof-50/70 dark:bg-gof-900/30 border border-gof-300 dark:border-gof-700 space-y-3 text-xs"
       >
         <div class="flex items-center justify-between">
-          <span class="font-bold text-teal-800 dark:text-teal-200 flex items-center gap-1.5">
+          <span class="font-bold text-gof-800 dark:text-gof-200 flex items-center gap-1.5">
             <UIcon name="i-lucide-map-pin-plus" class="text-sm" />
             <span>새 위치 등록 ({{ isAdmin ? '시스템 공용' : '내 커스텀' }})</span>
           </span>
           <button
             type="button"
             @click="cancelDraftNew"
-            class="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer"
+            class="text-zinc-500 dark:text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-200 cursor-pointer"
           >
             <UIcon name="i-lucide-x" class="text-sm" />
           </button>
@@ -95,52 +95,52 @@
 
         <div class="space-y-2.5">
           <div>
-            <label class="block font-semibold text-slate-600 dark:text-slate-300 mb-1">표시명 *</label>
+            <label class="block font-semibold text-zinc-600 dark:text-zinc-300 mb-1">표시명 *</label>
             <input
               type="text"
               v-model="draftNewPoint.title"
               placeholder="예: 우리 집, 단골 카페"
-              class="w-full bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-lg px-2.5 py-1.5 text-xs focus:outline-none focus:ring-1 focus:ring-teal-500"
+              class="w-full bg-white dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-700 rounded-lg px-2.5 py-1.5 text-xs focus:outline-none focus:ring-1 focus:ring-gof-500"
             />
           </div>
 
           <div>
-            <label class="block font-semibold text-slate-600 dark:text-slate-300 mb-1">상세 주소 (선택)</label>
+            <label class="block font-semibold text-zinc-600 dark:text-zinc-300 mb-1">상세 주소 (선택)</label>
             <input
               type="text"
               v-model="draftNewPoint.address"
               placeholder="도로명 또는 지번 주소"
-              class="w-full bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-lg px-2.5 py-1.5 text-xs focus:outline-none focus:ring-1 focus:ring-teal-500"
+              class="w-full bg-white dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-700 rounded-lg px-2.5 py-1.5 text-xs focus:outline-none focus:ring-1 focus:ring-gof-500"
             />
           </div>
 
           <div class="grid grid-cols-2 gap-2">
             <div>
-              <label class="block text-[11px] text-slate-500 mb-0.5">위도 (lat)</label>
+              <label class="block text-[11px] text-zinc-500 mb-0.5">위도 (lat)</label>
               <input
                 type="number"
                 step="0.00001"
                 v-model.number="draftNewPoint.lat"
                 @input="updateDraftCircle"
-                class="w-full bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-lg px-2 py-1 text-[11px] font-mono"
+                class="w-full bg-white dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-700 rounded-lg px-2 py-1 text-[11px] font-mono"
               />
             </div>
             <div>
-              <label class="block text-[11px] text-slate-500 mb-0.5">경도 (lng)</label>
+              <label class="block text-[11px] text-zinc-500 mb-0.5">경도 (lng)</label>
               <input
                 type="number"
                 step="0.00001"
                 v-model.number="draftNewPoint.lng"
                 @input="updateDraftCircle"
-                class="w-full bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-lg px-2 py-1 text-[11px] font-mono"
+                class="w-full bg-white dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-700 rounded-lg px-2 py-1 text-[11px] font-mono"
               />
             </div>
           </div>
 
           <div>
             <div class="flex items-center justify-between mb-1">
-              <label class="font-semibold text-slate-600 dark:text-slate-300">지오펜스 반경</label>
-              <span class="font-mono font-bold text-teal-600 dark:text-teal-400">{{ draftNewPoint.radius }}m</span>
+              <label class="font-semibold text-zinc-600 dark:text-zinc-300">지오펜스 반경</label>
+              <span class="font-mono font-bold text-gof-700 dark:text-gof-300">{{ draftNewPoint.radius }}m</span>
             </div>
             <input
               type="range"
@@ -157,7 +157,7 @@
                 :key="preset"
                 type="button"
                 @click="draftNewPoint.radius = preset; updateDraftCircle()"
-                class="px-2 py-0.5 rounded bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-[10px] font-mono hover:border-teal-500 cursor-pointer"
+                class="px-2 py-0.5 rounded bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700 text-[10px] font-mono hover:border-gof-500 cursor-pointer"
               >
                 {{ preset }}m
               </button>
@@ -182,70 +182,70 @@
       <!-- 선택된 기존 위치 편집 폼 -->
       <div
         v-else-if="selectedItem"
-        class="p-4 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xs space-y-3 text-xs"
+        class="p-4 rounded-xl bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 shadow-xs space-y-3 text-xs"
       >
-        <div class="flex items-center justify-between gap-2 pb-2 border-b border-slate-100 dark:border-slate-800">
+        <div class="flex items-center justify-between gap-2 pb-2 border-b border-zinc-100 dark:border-zinc-800">
           <div class="flex items-center gap-1.5 min-w-0">
-            <span class="font-mono text-[11px] text-slate-400">#{{ selectedItem.id }}</span>
+            <span class="font-mono text-[11px] text-zinc-500 dark:text-zinc-400">#{{ selectedItem.id }}</span>
             <span
               :class="[
                 'text-[10px] font-bold px-1.5 py-0.5 rounded border shrink-0',
                 isPersonalItem(selectedItem)
-                  ? 'bg-violet-50 dark:bg-violet-950/60 text-violet-700 dark:text-violet-300 border-violet-200 dark:border-violet-800'
-                  : 'bg-teal-50 dark:bg-teal-950/60 text-teal-700 dark:text-teal-300 border-teal-200 dark:border-teal-800'
+                  ? 'bg-primary-50 dark:bg-primary-950/60 text-primary-700 dark:text-primary-300 border-primary-200 dark:border-primary-800'
+                  : 'bg-gof-50 dark:bg-gof-900/60 text-gof-700 dark:text-gof-300 border-gof-200 dark:border-gof-700'
               ]"
             >
               {{ isPersonalItem(selectedItem) ? '내 커스텀' : getSystemSourceLabel(selectedItem.source) }}
             </span>
           </div>
-          <span class="text-[10px] text-slate-400">핀 드래그로 좌표 이동 가능</span>
+          <span class="text-[10px] text-zinc-500 dark:text-zinc-400">핀 드래그로 좌표 이동 가능</span>
         </div>
 
         <div class="space-y-2.5">
           <div>
-            <label class="block font-semibold text-slate-600 dark:text-slate-300 mb-1">표시명 (지오펜스 이름)</label>
+            <label class="block font-semibold text-zinc-600 dark:text-zinc-300 mb-1">표시명 (지오펜스 이름)</label>
             <input
               type="text"
               v-model="editForm.title"
-              class="w-full bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg px-2.5 py-1.5 text-xs font-semibold focus:outline-none focus:ring-1 focus:ring-teal-500"
+              class="w-full bg-zinc-50 dark:bg-zinc-800 border border-zinc-300 dark:border-zinc-700 rounded-lg px-2.5 py-1.5 text-xs font-semibold focus:outline-none focus:ring-1 focus:ring-gof-500"
             />
           </div>
 
           <div>
-            <label class="block font-semibold text-slate-600 dark:text-slate-300 mb-1">상세 주소</label>
+            <label class="block font-semibold text-zinc-600 dark:text-zinc-300 mb-1">상세 주소</label>
             <input
               type="text"
               v-model="editForm.address"
-              class="w-full bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg px-2.5 py-1.5 text-xs focus:outline-none focus:ring-1 focus:ring-teal-500"
+              class="w-full bg-zinc-50 dark:bg-zinc-800 border border-zinc-300 dark:border-zinc-700 rounded-lg px-2.5 py-1.5 text-xs focus:outline-none focus:ring-1 focus:ring-gof-500"
             />
           </div>
 
           <div class="grid grid-cols-2 gap-2">
             <div>
-              <label class="block text-[11px] text-slate-500 mb-0.5">위도 (lat)</label>
+              <label class="block text-[11px] text-zinc-500 mb-0.5">위도 (lat)</label>
               <input
                 type="number"
                 step="0.00001"
                 v-model.number="editForm.lat"
                 @input="syncSelectedOverlay"
-                class="w-full bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg px-2 py-1 text-[11px] font-mono"
+                class="w-full bg-zinc-50 dark:bg-zinc-800 border border-zinc-300 dark:border-zinc-700 rounded-lg px-2 py-1 text-[11px] font-mono"
               />
             </div>
             <div>
-              <label class="block text-[11px] text-slate-500 mb-0.5">경도 (lng)</label>
+              <label class="block text-[11px] text-zinc-500 mb-0.5">경도 (lng)</label>
               <input
                 type="number"
                 step="0.00001"
                 v-model.number="editForm.lng"
                 @input="syncSelectedOverlay"
-                class="w-full bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg px-2 py-1 text-[11px] font-mono"
+                class="w-full bg-zinc-50 dark:bg-zinc-800 border border-zinc-300 dark:border-zinc-700 rounded-lg px-2 py-1 text-[11px] font-mono"
               />
             </div>
           </div>
 
           <div>
             <div class="flex items-center justify-between mb-1">
-              <label class="font-semibold text-slate-600 dark:text-slate-300">지오펜스 반경</label>
+              <label class="font-semibold text-zinc-600 dark:text-zinc-300">지오펜스 반경</label>
               <div class="flex items-center gap-1">
                 <input
                   type="number"
@@ -254,9 +254,9 @@
                   step="10"
                   v-model.number="editForm.radius"
                   @input="syncSelectedOverlay"
-                  class="w-16 text-center bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-md px-1 py-0.5 text-[11px] font-mono font-bold text-teal-600 dark:text-teal-400"
+                  class="w-16 text-center bg-zinc-50 dark:bg-zinc-800 border border-zinc-300 dark:border-zinc-700 rounded-md px-1 py-0.5 text-[11px] font-mono font-bold text-gof-700 dark:text-gof-300"
                 />
-                <span class="text-[11px] text-slate-400">m</span>
+                <span class="text-[11px] text-zinc-500 dark:text-zinc-400">m</span>
               </div>
             </div>
             <input
@@ -274,14 +274,14 @@
                 :key="preset"
                 type="button"
                 @click="editForm.radius = preset; syncSelectedOverlay()"
-                class="px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-[10px] font-mono hover:border-teal-500 cursor-pointer"
+                class="px-2 py-0.5 rounded bg-zinc-100 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 text-[10px] font-mono hover:border-gof-500 cursor-pointer"
               >
                 {{ preset }}m
               </button>
             </div>
           </div>
 
-          <div class="flex items-center justify-between gap-1.5 pt-2 border-t border-slate-100 dark:border-slate-800">
+          <div class="flex items-center justify-between gap-1.5 pt-2 border-t border-zinc-100 dark:border-zinc-800">
             <UButton
               size="xs"
               color="error"
@@ -310,9 +310,9 @@
         <!-- 같은 반경 내 겹치는 위치 목록 -->
         <div
           v-if="nearbyOverlappingItems.length > 0"
-          class="pt-2.5 border-t border-slate-100 dark:border-slate-800 space-y-1.5"
+          class="pt-2.5 border-t border-zinc-100 dark:border-zinc-800 space-y-1.5"
         >
-          <p class="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+          <p class="text-[11px] font-semibold text-zinc-500 dark:text-zinc-400">
             인접/반경 중복 위치 ({{ nearbyOverlappingItems.length }}개)
           </p>
           <div class="max-h-36 overflow-y-auto space-y-1 pr-0.5">
@@ -321,12 +321,12 @@
               :key="nb.item.id"
               type="button"
               @click="selectLocation(nb.item, true)"
-              class="w-full text-left px-2.5 py-1.5 rounded-lg bg-slate-50 dark:bg-slate-800/60 hover:bg-teal-50 dark:hover:bg-teal-950/40 border border-slate-200/70 dark:border-slate-700 flex items-center justify-between gap-2 transition-colors cursor-pointer"
+              class="w-full text-left px-2.5 py-1.5 rounded-lg bg-zinc-50 dark:bg-zinc-800/60 hover:bg-gof-50 dark:hover:bg-gof-950/40 border border-zinc-200/70 dark:border-zinc-700 flex items-center justify-between gap-2 transition-colors cursor-pointer"
             >
-              <span class="truncate font-medium text-slate-700 dark:text-slate-200">
+              <span class="truncate font-medium text-zinc-700 dark:text-zinc-200">
                 #{{ nb.item.id }} {{ nb.item.title }}
               </span>
-              <span class="text-[10px] font-mono text-slate-400 shrink-0">
+              <span class="text-[10px] font-mono text-zinc-500 dark:text-zinc-400 shrink-0">
                 {{ nb.dist }}m · {{ nb.item.radius ?? 30 }}m
               </span>
             </button>
@@ -337,20 +337,20 @@
       <!-- 미선택 안내 상태 -->
       <div
         v-else
-        class="p-5 rounded-xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200/80 dark:border-slate-800 text-center space-y-2 text-xs text-slate-500"
+        class="p-5 rounded-xl bg-zinc-50 dark:bg-zinc-800/40 border border-zinc-200/80 dark:border-zinc-800 text-center space-y-2 text-xs text-zinc-500"
       >
-        <UIcon name="i-lucide-mouse-pointer-click" class="text-2xl text-teal-500 mx-auto" />
-        <p class="font-semibold text-slate-700 dark:text-slate-200">지도에서 위치를 클릭해 편집하세요</p>
-        <p class="text-[11px] text-slate-400 leading-relaxed">
+        <UIcon name="i-lucide-mouse-pointer-click" class="text-2xl text-gof-600 dark:text-gof-300 mx-auto" />
+        <p class="font-semibold text-zinc-700 dark:text-zinc-200">지도에서 위치를 클릭해 편집하세요</p>
+        <p class="text-[11px] text-zinc-500 dark:text-zinc-400 leading-relaxed">
           핀을 클릭하면 이름·주소·반경 원 크기를 실시간으로 조절하고, 핀을 드래그해 정확한 GPS 좌표로 옮길 수 있습니다.
         </p>
       </div>
 
       <!-- 빠른 위치 이동 목록 (현재 필터된 위치) -->
-      <div class="flex-1 min-h-0 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-3 flex flex-col gap-2 text-xs">
+      <div class="flex-1 min-h-0 bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl p-3 flex flex-col gap-2 text-xs">
         <div class="flex items-center justify-between">
-          <span class="font-semibold text-slate-600 dark:text-slate-300 text-[11px]">위치 목록 ({{ items.length }})</span>
-          <span class="text-[10px] text-slate-400">클릭 시 지도 이동</span>
+          <span class="font-semibold text-zinc-600 dark:text-zinc-300 text-[11px]">위치 목록 ({{ items.length }})</span>
+          <span class="text-[10px] text-zinc-500 dark:text-zinc-400">클릭 시 지도 이동</span>
         </div>
         <div class="max-h-[210px] overflow-y-auto space-y-1 pr-0.5">
           <button
@@ -361,8 +361,8 @@
             :class="[
               'w-full text-left px-2.5 py-1.5 rounded-lg border flex items-center justify-between gap-2 transition-colors cursor-pointer',
               selectedItem?.id === item.id
-                ? 'bg-teal-50 dark:bg-teal-950/50 border-teal-400 dark:border-teal-700 text-teal-800 dark:text-teal-200'
-                : 'bg-slate-50/70 dark:bg-slate-800/40 border-transparent hover:border-slate-200 dark:hover:border-slate-700 text-slate-700 dark:text-slate-300'
+                ? 'bg-gof-50 dark:bg-gof-900/50 border-gof-400 dark:border-gof-700 text-gof-800 dark:text-gof-200'
+                : 'bg-zinc-50/70 dark:bg-zinc-800/40 border-transparent hover:border-zinc-200 dark:hover:border-zinc-700 text-zinc-700 dark:text-zinc-300'
             ]"
           >
             <div class="min-w-0 flex items-center gap-1.5">
@@ -372,7 +372,7 @@
               />
               <span class="truncate font-medium">{{ item.title }}</span>
             </div>
-            <span class="text-[10px] font-mono text-slate-400 shrink-0">
+            <span class="text-[10px] font-mono text-zinc-500 dark:text-zinc-400 shrink-0">
               {{ item.radius ?? 30 }}m
             </span>
           </button>
@@ -453,13 +453,13 @@ const getSystemSourceLabel = (source?: string) => {
 };
 
 const getPinColor = (item: LocationCacheItem): string => {
-  if (isPersonalItem(item)) return '#7c3aed'; // violet
+  if (isPersonalItem(item)) return '#00a155'; // primary-600 (내 커스텀)
   switch (item.source) {
-    case 'custom': return '#0d9488'; // teal
-    case 'naver': return '#10b981'; // emerald
-    case 'google': return '#3b82f6'; // blue
-    case 'kakao': return '#f59e0b'; // amber
-    default: return '#64748b'; // slate
+    case 'custom': return '#505f6d'; // gof-500 (시스템 커스텀)
+    case 'naver': return '#00c16a'; // primary-500
+    case 'google': return '#3f4e5b'; // gof-600
+    case 'kakao': return '#d97706'; // amber-600
+    default: return '#71717a'; // zinc-500
   }
 };
 
@@ -519,8 +519,8 @@ const updateDraftCircle = async () => {
 
   L.circle([lat, lng], {
     radius: Math.max(10, Math.min(1000, Number(radius) || DEFAULT_RADIUS_METERS)),
-    color: '#0d9488',
-    fillColor: '#14b8a6',
+    color: '#00a155',
+    fillColor: '#00c16a',
     fillOpacity: 0.22,
     weight: 2,
     dashArray: '5, 5'
@@ -530,7 +530,7 @@ const updateDraftCircle = async () => {
     draggable: true,
     icon: L.divIcon({
       className: 'geofence-draft-pin',
-      html: `<div style="background:#0d9488;width:22px;height:22px;border-radius:50%;border:3px solid #fff;box-shadow:0 2px 8px rgba(0,0,0,0.35);display:flex;align-items:center;justify-content:center;color:#fff;font-size:12px;font-weight:700;">+</div>`,
+      html: `<div style="background:#00a155;width:22px;height:22px;border-radius:50%;border:3px solid #fff;box-shadow:0 2px 8px rgba(0,0,0,0.35);display:flex;align-items:center;justify-content:center;color:#fff;font-size:12px;font-weight:700;">+</div>`,
       iconSize: [22, 22],
       iconAnchor: [11, 11]
     })

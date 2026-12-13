@@ -1,9 +1,9 @@
 <template>
   <!-- 빈 목록 안내 -->
-  <div v-if="items.length === 0" class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-10 text-center text-slate-400">
-    <UIcon name="i-lucide-map-pin-off" class="text-3xl mb-2 text-slate-300 dark:text-slate-600" />
+  <div v-if="items.length === 0" class="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-2xl p-10 text-center text-zinc-500 dark:text-zinc-400">
+    <UIcon name="i-lucide-map-pin-off" class="text-3xl mb-2 text-zinc-300 dark:text-zinc-600" />
     <p class="font-medium text-sm">해당 조건의 위치 기록이 없습니다.</p>
-    <p class="text-xs text-slate-500 mt-1">날짜 필터를 변경하거나 설정을 확인해보세요.</p>
+    <p class="text-xs text-zinc-500 mt-1">날짜 필터를 변경하거나 설정을 확인해보세요.</p>
   </div>
 
   <!-- 사이드바 위치 카드 스크롤 목록 -->
@@ -14,12 +14,12 @@
       :id="`activity-card-${item.id}`"
       @click="emit('focus', item)"
       :class="[
-        'bg-white dark:bg-slate-900 border rounded-2xl p-3.5 shadow-sm cursor-pointer transition-all flex items-start gap-3',
+        'bg-white dark:bg-zinc-900 border rounded-2xl p-3.5 shadow-sm cursor-pointer transition-all flex items-start gap-3',
         focusedItemId === item.id
           ? 'border-primary-500 ring-2 ring-primary-500/20 bg-primary-50/10 dark:bg-primary-950/20'
           : selectedIds.includes(item.id)
-          ? 'border-indigo-300 dark:border-indigo-800 bg-indigo-50/10 dark:bg-indigo-950/10'
-          : 'border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700'
+          ? 'border-gof-300 dark:border-gof-700 bg-gof-50/10 dark:bg-gof-900/10'
+          : 'border-zinc-200 dark:border-zinc-800 hover:border-zinc-300 dark:hover:border-zinc-700'
       ]"
     >
       <!-- 체크박스 -->
@@ -42,7 +42,7 @@
       </div>
       <div
         v-else
-        class="w-7 h-7 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-500 flex items-center justify-center shrink-0 text-xs mt-0.5"
+        class="w-7 h-7 rounded-xl bg-zinc-100 dark:bg-zinc-800 text-zinc-500 flex items-center justify-center shrink-0 text-xs mt-0.5"
       >
         <UIcon :name="item.is_activity ? 'i-lucide-navigation' : 'i-lucide-map-pin'" />
       </div>
@@ -64,10 +64,10 @@
             노드 #{{ routeIndexMap.get(item.id)?.index }} · {{ routeIndexMap.get(item.id)?.badgeText }}
           </span>
 
-          <span class="text-xs font-mono font-bold text-slate-500 dark:text-slate-400">
+          <span class="text-xs font-mono font-bold text-zinc-500 dark:text-zinc-400">
             {{ formatTime(item.timestamp) }}
           </span>
-          <span class="text-[10px] px-1.5 py-0.2 rounded bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
+          <span class="text-[10px] px-1.5 py-0.2 rounded bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-300 border border-zinc-200 dark:border-zinc-700">
             {{ item.journal_date }}
           </span>
 
@@ -85,28 +85,28 @@
 
           <span
             v-if="item.isIncludedInJournal"
-            class="inline-flex items-center gap-0.5 text-[10px] font-bold px-1.5 py-0.2 rounded-full bg-emerald-50 dark:bg-emerald-950/70 text-emerald-600 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800 ml-auto"
+            class="inline-flex items-center gap-0.5 text-[10px] font-bold px-1.5 py-0.2 rounded-full bg-primary-50 dark:bg-primary-950/70 text-primary-700 dark:text-primary-400 border border-primary-200 dark:border-primary-800 ml-auto"
           >
             <UIcon name="i-lucide-check-circle-2" class="text-[11px]" /> 반영됨
           </span>
           <span
             v-else
-            class="inline-flex items-center text-[10px] font-medium px-1.5 py-0.2 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-400 border border-slate-200 dark:border-slate-700 ml-auto"
+            class="inline-flex items-center text-[10px] font-medium px-1.5 py-0.2 rounded-full bg-zinc-100 dark:bg-zinc-800 text-zinc-500 dark:text-zinc-400 border border-zinc-200 dark:border-zinc-700 ml-auto"
           >
             미반영
           </span>
         </div>
 
         <div class="mt-1">
-          <p class="font-bold text-sm text-slate-900 dark:text-slate-100 truncate">
+          <p class="font-bold text-sm text-zinc-900 dark:text-zinc-100 truncate">
             {{ item.custom_title || item.title }}
           </p>
-          <p v-if="item.custom_title && item.custom_title !== item.title" class="text-[10px] text-slate-400 truncate">
+          <p v-if="item.custom_title && item.custom_title !== item.title" class="text-[10px] text-zinc-500 dark:text-zinc-400 truncate">
             (원본: {{ item.title }})
           </p>
         </div>
 
-        <p v-if="item.description" class="text-xs text-slate-500 dark:text-slate-400 mt-0.5 truncate">
+        <p v-if="item.description" class="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5 truncate">
           {{ item.description }}
         </p>
 
@@ -121,13 +121,13 @@
             :key="photo.id"
             type="button"
             @click="emit('openPhoto', item, pIdx)"
-            class="relative w-12 h-12 rounded-lg overflow-hidden border border-slate-200 dark:border-slate-700 hover:ring-2 hover:ring-teal-500 shrink-0 transition-all cursor-pointer"
+            class="relative w-12 h-12 rounded-lg overflow-hidden border border-zinc-200 dark:border-zinc-700 hover:ring-2 hover:ring-primary-500 shrink-0 transition-all cursor-pointer"
             :title="photo.caption || photo.original_name"
           >
             <img :src="photo.url" :alt="photo.original_name" class="w-full h-full object-cover" loading="lazy" />
             <span
               v-if="pIdx === 5 && item.photos.length > 6"
-              class="absolute inset-0 bg-slate-950/60 text-white text-[10px] font-bold flex items-center justify-center"
+              class="absolute inset-0 bg-zinc-950/60 text-white text-[10px] font-bold flex items-center justify-center"
             >
               +{{ item.photos.length - 5 }}
             </span>
@@ -135,7 +135,7 @@
         </div>
 
         <!-- 카드 하단 버튼들 -->
-        <div class="flex items-center justify-between gap-1.5 mt-2.5 pt-2 border-t border-slate-100 dark:border-slate-800/80">
+        <div class="flex items-center justify-between gap-1.5 mt-2.5 pt-2 border-t border-zinc-100 dark:border-zinc-800/80">
           <div class="flex items-center gap-1">
             <UButton
               v-if="!item.isIncludedInJournal"

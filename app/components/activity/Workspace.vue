@@ -7,17 +7,17 @@
           :class="mode === 'timeline' ? 'h-full flex flex-col overflow-hidden p-3 gap-3' : 'p-3 space-y-3'"
         >
         <!-- 좌측 상단 타이틀 + 핵심 동기화 버튼 -->
-        <div class="shrink-0 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-3 shadow-xs space-y-2.5">
+        <div class="shrink-0 bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-2xl p-3 shadow-xs space-y-2.5">
           <div class="flex items-center justify-between gap-2">
             <div class="flex items-center gap-2 min-w-0">
               <div
                 :class="[
                   'w-7 h-7 rounded-lg flex items-center justify-center shrink-0',
                   mode === 'timeline'
-                    ? 'bg-indigo-50 dark:bg-indigo-950/70 text-indigo-600 dark:text-indigo-400'
+                    ? 'bg-gof-50 dark:bg-gof-900/70 text-gof-700 dark:text-gof-300'
                     : mode === 'messages'
-                      ? 'bg-emerald-50 dark:bg-emerald-950/70 text-emerald-600 dark:text-emerald-400'
-                      : 'bg-blue-50 dark:bg-blue-950/70 text-blue-600 dark:text-blue-400'
+                      ? 'bg-primary-50 dark:bg-primary-950/70 text-primary-700 dark:text-primary-400'
+                      : 'bg-gof-50 dark:bg-gof-900/70 text-gof-700 dark:text-gof-300'
                 ]"
               >
                 <UIcon
@@ -25,7 +25,7 @@
                   class="text-sm"
                 />
               </div>
-              <h1 class="text-sm font-bold text-slate-800 dark:text-slate-100 truncate">
+              <h1 class="text-sm font-bold text-zinc-800 dark:text-zinc-100 truncate">
                 {{ mode === 'timeline' ? '위치 / 이동 타임라인' : mode === 'messages' ? '메시지 · 지출' : '웹 브라우징' }}
               </h1>
             </div>
@@ -90,11 +90,11 @@
           </div>
 
           <!-- 컴팩트 필터 · 사진 첨부 행 -->
-          <div class="flex flex-wrap items-center gap-1.5 pt-2 border-t border-slate-100 dark:border-slate-800 text-xs">
+          <div class="flex flex-wrap items-center gap-1.5 pt-2 border-t border-zinc-100 dark:border-zinc-800 text-xs">
             <select
               v-if="(data?.familyMembers || []).length > 0"
               v-model="selectedUserId"
-              class="flex-1 min-w-[100px] h-7 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-md px-2 text-xs font-medium text-slate-700 dark:text-slate-200 focus:outline-none cursor-pointer"
+              class="flex-1 min-w-[100px] h-7 bg-zinc-50 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 rounded-md px-2 text-xs font-medium text-zinc-700 dark:text-zinc-200 focus:outline-none cursor-pointer"
             >
               <option value="all">전체 구성원</option>
               <option
@@ -148,51 +148,51 @@
         <!-- 메시지 · 지출 / 웹 브라우징: 좌측에는 동기화·요약만 표시 (목록은 Main에 유지) -->
         <div
           v-if="mode === 'messages'"
-          class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-3.5 shadow-xs space-y-2 text-xs"
+          class="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-2xl p-3.5 shadow-xs space-y-2 text-xs"
         >
-          <div class="flex items-center justify-between text-slate-500 dark:text-slate-400">
+          <div class="flex items-center justify-between text-zinc-500 dark:text-zinc-400">
             <span>조회된 기록</span>
-            <strong class="text-slate-800 dark:text-slate-100">{{ currentList.length }}건</strong>
+            <strong class="text-zinc-800 dark:text-zinc-100">{{ currentList.length }}건</strong>
           </div>
-          <div class="flex items-center justify-between text-slate-500 dark:text-slate-400">
+          <div class="flex items-center justify-between text-zinc-500 dark:text-zinc-400">
             <span>총 지출 합계</span>
-            <strong class="font-mono text-amber-600 dark:text-amber-400">{{ messageSummary.totalExpense.toLocaleString() }}원</strong>
+            <strong class="font-mono text-amber-700 dark:text-amber-300">{{ messageSummary.totalExpense.toLocaleString() }}원</strong>
           </div>
-          <div class="flex items-center justify-between text-slate-500 dark:text-slate-400">
+          <div class="flex items-center justify-between text-zinc-500 dark:text-zinc-400">
             <span>출처 분포</span>
-            <span class="font-semibold text-slate-700 dark:text-slate-200">
+            <span class="font-semibold text-zinc-700 dark:text-zinc-200">
               WA {{ messageSummary.whatsappCount }} · 결제 {{ messageSummary.cardCount }} · 수동 {{ messageSummary.manualCount }}
             </span>
           </div>
-          <div class="flex items-center justify-between text-slate-500 dark:text-slate-400">
+          <div class="flex items-center justify-between text-zinc-500 dark:text-zinc-400">
             <span>기준 날짜</span>
-            <strong class="font-mono text-slate-700 dark:text-slate-200">{{ sharedDate }}</strong>
+            <strong class="font-mono text-zinc-700 dark:text-zinc-200">{{ sharedDate }}</strong>
           </div>
-          <p class="text-[11px] text-slate-400 pt-2 border-t border-slate-100 dark:border-slate-800 leading-relaxed">
+          <p class="text-[11px] text-zinc-500 dark:text-zinc-400 pt-2 border-t border-zinc-100 dark:border-zinc-800 leading-relaxed">
             WhatsApp 메시지·사진과 카드/Pay 결제 내역을 검토해 일기에 반영합니다.
           </p>
         </div>
 
         <div
           v-else-if="mode === 'browse'"
-          class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-3.5 shadow-xs space-y-2 text-xs"
+          class="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-2xl p-3.5 shadow-xs space-y-2 text-xs"
         >
-          <div class="flex items-center justify-between text-slate-500 dark:text-slate-400">
+          <div class="flex items-center justify-between text-zinc-500 dark:text-zinc-400">
             <span>조회된 방문 기록</span>
-            <strong class="text-slate-800 dark:text-slate-100">{{ currentList.length }}건</strong>
+            <strong class="text-zinc-800 dark:text-zinc-100">{{ currentList.length }}건</strong>
           </div>
-          <div class="flex items-center justify-between text-slate-500 dark:text-slate-400">
+          <div class="flex items-center justify-between text-zinc-500 dark:text-zinc-400">
             <span>동기화 기준 날짜</span>
-            <strong class="font-mono text-slate-700 dark:text-slate-200">{{ sharedDate }}</strong>
+            <strong class="font-mono text-zinc-700 dark:text-zinc-200">{{ sharedDate }}</strong>
           </div>
-          <p class="text-[11px] text-slate-400 pt-2 border-t border-slate-100 dark:border-slate-800 leading-relaxed">
+          <p class="text-[11px] text-zinc-500 dark:text-zinc-400 pt-2 border-t border-zinc-100 dark:border-zinc-800 leading-relaxed">
             로컬 PC의 Chrome History 파일을 읽어 선택된 날짜의 방문 기록을 동기화합니다.
           </p>
         </div>
 
         <!-- 위치 / 이동 타임라인: 좌측 로딩/일괄작업/타임라인 목록 -->
         <template v-else>
-          <div v-if="pending" class="py-12 text-center text-slate-400 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl">
+          <div v-if="pending" class="py-12 text-center text-zinc-500 dark:text-zinc-400 bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-2xl">
             <UIcon name="i-lucide-loader" class="animate-spin text-xl mb-1.5" />
             <p class="text-xs font-medium">불러오는 중...</p>
           </div>
@@ -260,7 +260,7 @@
           @location-updated="handleLocationUpdated"
         />
         <template #fallback>
-          <div class="h-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl flex flex-col items-center justify-center text-slate-400">
+          <div class="h-full bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-2xl flex flex-col items-center justify-center text-zinc-500 dark:text-zinc-400">
             <UIcon name="i-lucide-loader" class="animate-spin text-2xl mb-2" />
             <p class="text-xs font-medium">지도 컴포넌트를 불러오는 중입니다...</p>
           </div>
@@ -270,7 +270,7 @@
 
     <!-- Main 영역 (메시지 · 지출): 전체 폭 목록 유지 -->
     <div v-else-if="mode === 'messages'" class="max-w-5xl mx-auto p-3 sm:p-5 lg:p-6 space-y-4">
-      <div v-if="pending" class="py-16 text-center text-slate-400 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl">
+      <div v-if="pending" class="py-16 text-center text-zinc-500 dark:text-zinc-400 bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-2xl">
         <UIcon name="i-lucide-loader" class="animate-spin text-2xl mb-2" />
         <p class="text-sm font-medium">메시지·지출 기록을 불러오는 중입니다...</p>
       </div>
@@ -314,7 +314,7 @@
 
     <!-- Main 영역 (웹 브라우징): 방문 기록 목록 유지 -->
     <div v-else class="max-w-5xl mx-auto p-3 sm:p-5 lg:p-6 space-y-4">
-      <div v-if="pending" class="py-16 text-center text-slate-400 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl">
+      <div v-if="pending" class="py-16 text-center text-zinc-500 dark:text-zinc-400 bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-2xl">
         <UIcon name="i-lucide-loader" class="animate-spin text-2xl mb-2" />
         <p class="text-sm font-medium">방문 기록을 불러오는 중입니다...</p>
       </div>

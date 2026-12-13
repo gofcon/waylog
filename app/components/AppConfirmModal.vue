@@ -10,21 +10,21 @@
     >
       <div
         v-if="state.isOpen"
-        class="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/55 backdrop-blur-[2px] p-4"
+        class="fixed inset-0 z-[100] flex items-center justify-center bg-zinc-950/55 backdrop-blur-[2px] p-4"
         @click.self="resolveConfirmDialog(false)"
       >
         <div
           role="dialog"
           aria-modal="true"
-          class="w-full max-w-md rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden"
+          class="w-full max-w-md rounded-2xl bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 shadow-2xl overflow-hidden"
         >
           <div class="p-5 flex items-start gap-3.5">
             <div
               :class="[
                 'w-10 h-10 rounded-xl flex items-center justify-center shrink-0',
                 state.destructive
-                  ? 'bg-rose-50 dark:bg-rose-950/60 text-rose-600 dark:text-rose-400'
-                  : 'bg-primary-50 dark:bg-primary-950/60 text-primary-600 dark:text-primary-400'
+                  ? 'bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300'
+                  : 'bg-primary-50 dark:bg-primary-950/60 text-primary-700 dark:text-primary-400'
               ]"
             >
               <UIcon
@@ -34,16 +34,16 @@
             </div>
 
             <div class="flex-1 min-w-0">
-              <h3 class="font-bold text-sm sm:text-base text-slate-900 dark:text-slate-100">
+              <h3 class="font-bold text-sm sm:text-base text-zinc-900 dark:text-zinc-100">
                 {{ state.title }}
               </h3>
-              <p class="mt-1.5 text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed whitespace-pre-line">
+              <p class="mt-1.5 text-xs sm:text-sm text-zinc-600 dark:text-zinc-300 leading-relaxed whitespace-pre-line">
                 {{ state.message }}
               </p>
             </div>
           </div>
 
-          <div class="px-5 py-3.5 bg-slate-50 dark:bg-slate-950/60 border-t border-slate-100 dark:border-slate-800 flex items-center justify-end gap-2">
+          <div class="px-5 py-3.5 bg-zinc-50 dark:bg-zinc-950/60 border-t border-zinc-100 dark:border-zinc-800 flex items-center justify-end gap-2">
             <UButton
               size="sm"
               color="neutral"

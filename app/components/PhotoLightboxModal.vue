@@ -2,23 +2,23 @@
   <Teleport to="body">
     <div
       v-if="isOpen && currentPhoto"
-      class="fixed inset-0 z-50 bg-slate-950/90 backdrop-blur-sm flex items-center justify-center p-4"
+      class="fixed inset-0 z-50 bg-zinc-950/90 backdrop-blur-sm flex items-center justify-center p-4"
       @click.self="emit('close')"
     >
-      <div class="relative w-full max-w-4xl bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden shadow-2xl flex flex-col max-h-[92vh]">
+      <div class="relative w-full max-w-4xl bg-zinc-900 border border-zinc-800 rounded-2xl overflow-hidden shadow-2xl flex flex-col max-h-[92vh]">
         <!-- 상단 헤더 -->
-        <div class="flex items-center justify-between gap-3 px-4 py-3 border-b border-slate-800 text-slate-200 text-xs">
+        <div class="flex items-center justify-between gap-3 px-4 py-3 border-b border-zinc-800 text-zinc-200 text-xs">
           <div class="flex items-center gap-2 min-w-0">
-            <UIcon name="i-lucide-image" class="text-teal-400 shrink-0" />
+            <UIcon name="i-lucide-image" class="text-primary-400 shrink-0" />
             <span class="font-bold truncate">{{ placeTitle || currentPhoto.original_name }}</span>
             <span
               v-if="currentPhoto.storage_type === 'external_ref'"
-              class="px-1.5 py-0.5 rounded bg-teal-950/80 text-teal-300 border border-teal-800 text-[10px] font-semibold shrink-0"
+              class="px-1.5 py-0.5 rounded bg-primary-950/80 text-primary-300 border border-primary-800 text-[10px] font-semibold shrink-0"
               :title="currentPhoto.external_path || '외부 폴더 원본 참조'"
             >
               외부 폴더 참조
             </span>
-            <span v-if="photos.length > 1" class="px-1.5 py-0.5 rounded bg-slate-800 text-slate-300 font-mono text-[10px]">
+            <span v-if="photos.length > 1" class="px-1.5 py-0.5 rounded bg-zinc-800 text-zinc-300 font-mono text-[10px]">
               {{ currentIndex + 1 }} / {{ photos.length }}
             </span>
           </div>
@@ -38,7 +38,7 @@
             <button
               type="button"
               @click="emit('close')"
-              class="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 cursor-pointer"
+              class="p-1.5 rounded-lg text-zinc-500 dark:text-zinc-400 hover:text-white hover:bg-zinc-800 cursor-pointer"
               aria-label="닫기"
             >
               <UIcon name="i-lucide-x" class="text-base" />
@@ -58,7 +58,7 @@
             v-if="photos.length > 1"
             type="button"
             @click="prevPhoto"
-            class="absolute left-3 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full bg-slate-900/75 hover:bg-slate-800 text-white flex items-center justify-center shadow-md cursor-pointer"
+            class="absolute left-3 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full bg-zinc-900/75 hover:bg-zinc-800 text-white flex items-center justify-center shadow-md cursor-pointer"
             aria-label="이전 사진"
           >
             <UIcon name="i-lucide-chevron-left" class="text-lg" />
@@ -68,7 +68,7 @@
             v-if="photos.length > 1"
             type="button"
             @click="nextPhoto"
-            class="absolute right-3 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full bg-slate-900/75 hover:bg-slate-800 text-white flex items-center justify-center shadow-md cursor-pointer"
+            class="absolute right-3 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full bg-zinc-900/75 hover:bg-zinc-800 text-white flex items-center justify-center shadow-md cursor-pointer"
             aria-label="다음 사진"
           >
             <UIcon name="i-lucide-chevron-right" class="text-lg" />
@@ -76,8 +76,8 @@
         </div>
 
         <!-- 하단 메타데이터 & 캡션 편집 -->
-        <div class="p-3.5 bg-slate-900 border-t border-slate-800 space-y-2.5 text-xs">
-          <div class="flex flex-wrap items-center gap-3 text-[11px] text-slate-400">
+        <div class="p-3.5 bg-zinc-900 border-t border-zinc-800 space-y-2.5 text-xs">
+          <div class="flex flex-wrap items-center gap-3 text-[11px] text-zinc-500 dark:text-zinc-400">
             <span class="truncate max-w-[220px]" :title="currentPhoto.original_name">
               📄 {{ currentPhoto.original_name }}
             </span>
@@ -95,7 +95,7 @@
               v-model="captionInput"
               @keyup.enter="saveCaption"
               placeholder="사진 메모(캡션) 입력..."
-              class="flex-1 bg-slate-800 border border-slate-700 rounded-lg px-3 py-1.5 text-xs text-slate-100 placeholder-slate-500 focus:outline-none focus:ring-1 focus:ring-teal-500"
+              class="flex-1 bg-zinc-800 border border-zinc-700 rounded-lg px-3 py-1.5 text-xs text-zinc-100 placeholder-zinc-500 focus:outline-none focus:ring-1 focus:ring-primary-500"
             />
             <UButton
               size="xs"

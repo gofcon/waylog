@@ -4,15 +4,15 @@
     <ClientOnly>
       <Teleport v-if="leftTarget" :to="leftTarget">
         <nav class="p-3 space-y-4">
-          <div class="px-2 pb-2 border-b border-slate-200/80 dark:border-slate-800">
-            <p class="text-xs font-bold text-slate-800 dark:text-slate-100 flex items-center gap-1.5">
+          <div class="px-2 pb-2 border-b border-zinc-200/80 dark:border-zinc-800">
+            <p class="text-xs font-bold text-zinc-800 dark:text-zinc-100 flex items-center gap-1.5">
               <UIcon name="i-lucide-settings-2" class="text-primary-500 text-sm" />
               <span>환경 설정 메뉴</span>
             </p>
           </div>
 
           <div v-for="group in navGroups" :key="group.title" class="space-y-1">
-            <h3 class="px-2 text-[11px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider">
+            <h3 class="px-2 text-[11px] font-bold text-zinc-400 dark:text-zinc-500 uppercase tracking-wider">
               {{ group.title }}
             </h3>
             <div class="space-y-0.5">
@@ -24,23 +24,23 @@
                 :class="[
                   'w-full flex items-center justify-between px-2.5 py-2 rounded-xl text-xs font-medium transition-all text-left cursor-pointer',
                   activeTab === item.id
-                    ? 'bg-white dark:bg-slate-900 text-primary-600 dark:text-primary-400 font-bold shadow-xs border border-slate-200/80 dark:border-slate-800'
-                    : 'text-slate-600 dark:text-slate-400 hover:bg-white/60 dark:hover:bg-slate-800/60 hover:text-slate-900 dark:hover:text-slate-200'
+                    ? 'bg-white dark:bg-zinc-900 text-primary-700 dark:text-primary-400 font-bold shadow-xs border border-zinc-200/80 dark:border-zinc-800'
+                    : 'text-zinc-600 dark:text-zinc-400 hover:bg-white/60 dark:hover:bg-zinc-800/60 hover:text-zinc-900 dark:hover:text-zinc-200'
                 ]"
               >
                 <div class="flex items-center gap-2.5 truncate">
-                  <UIcon :name="item.icon" :class="activeTab === item.id ? 'text-primary-500' : 'text-slate-400'" class="text-base shrink-0" />
+                  <UIcon :name="item.icon" :class="activeTab === item.id ? 'text-primary-500' : 'text-zinc-500 dark:text-zinc-400'" class="text-base shrink-0" />
                   <span class="truncate">{{ item.label }}</span>
                 </div>
                 <span
                   v-if="item.badge"
-                  class="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-primary-100 dark:bg-primary-950 text-primary-600 dark:text-primary-400 shrink-0"
+                  class="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-primary-100 dark:bg-primary-950 text-primary-700 dark:text-primary-400 shrink-0"
                 >
                   {{ item.badge }}
                 </span>
                 <span
                   v-else-if="item.tag"
-                  class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-emerald-100 dark:bg-emerald-950 text-emerald-600 dark:text-emerald-400 shrink-0"
+                  class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-primary-100 dark:bg-primary-950 text-primary-700 dark:text-primary-400 shrink-0"
                 >
                   {{ item.tag }}
                 </span>
@@ -62,7 +62,7 @@
             'flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold shrink-0 transition-colors cursor-pointer',
             activeTab === item.id
               ? 'bg-primary-600 text-white shadow-xs'
-              : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400'
+              : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-400'
           ]"
         >
           <UIcon :name="item.icon" class="text-xs" />
@@ -174,7 +174,7 @@ const { data: devicesData, refresh: refreshDevices } = await useFetch<DevicesApi
 const allFamilyDevices = computed<UserDevice[]>(() => devicesData.value?.allDevices || []);
 
 // 탭 상태 및 URL 쿼리 연동
-const validTabs = ['family', 'appearance', 'relay', 'geocoding', 'integrations', 'export', 'database'] as const;
+const validTabs = ['family', 'appearance', 'geocoding', 'relay', 'integrations', 'export', 'database'] as const;
 type TabId = typeof validTabs[number];
 
 const activeTab = ref<TabId>(
@@ -226,18 +226,23 @@ const navGroups = computed<{ title: string; items: NavItem[] }[]>(() => [
     ]
   },
   {
-    title: '위치 및 동기화',
+    title: '위치 관리',
+    items: [
+      {
+        id: 'geocoding',
+        label: '저장된 위치 & 지오펜스',
+        icon: 'i-lucide-navigation'
+      }
+    ]
+  },
+  {
+    title: '동기화 및 연동',
     items: [
       {
         id: 'relay',
         label: '24시 GPS 수신 설정',
         icon: 'i-lucide-satellite',
         tag: '24h'
-      },
-      {
-        id: 'geocoding',
-        label: '저장된 위치 & 지오펜스',
-        icon: 'i-lucide-navigation'
       },
       {
         id: 'integrations',

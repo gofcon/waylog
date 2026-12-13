@@ -1,9 +1,9 @@
 <template>
   <!-- 빈 목록 안내 -->
-  <div v-if="items.length === 0" class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-12 text-center text-slate-400">
-    <UIcon name="i-lucide-message-circle" class="text-3xl mb-2 text-slate-300 dark:text-slate-600" />
+  <div v-if="items.length === 0" class="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-2xl p-12 text-center text-zinc-500 dark:text-zinc-400">
+    <UIcon name="i-lucide-message-circle" class="text-3xl mb-2 text-zinc-300 dark:text-zinc-600" />
     <p class="font-medium text-sm">해당 조건의 메시지·지출 기록이 없습니다.</p>
-    <p class="text-xs text-slate-500 mt-1">WhatsApp 메시지, 카드/Pay 결제 내역, 수동 기록이 이곳에 먼저 모입니다.</p>
+    <p class="text-xs text-zinc-500 mt-1">WhatsApp 메시지, 카드/Pay 결제 내역, 수동 기록이 이곳에 먼저 모입니다.</p>
   </div>
 
   <!-- 메시지 / 지출 카드 목록 -->
@@ -13,13 +13,13 @@
       :key="item.id"
       @click="emit('focus', item)"
       :class="[
-        'bg-white dark:bg-slate-900 border rounded-2xl shadow-sm flex flex-col justify-between transition-all cursor-pointer',
+        'bg-white dark:bg-zinc-900 border rounded-2xl shadow-sm flex flex-col justify-between transition-all cursor-pointer',
         compact ? 'p-3 gap-2' : 'p-4 sm:flex-row sm:items-start gap-3',
         focusedItemId === item.id
           ? 'border-primary-500 ring-2 ring-primary-500/30 bg-primary-50/20 dark:bg-primary-950/20'
           : selectedIds.includes(item.id)
             ? 'border-primary-500 bg-primary-50/10 dark:bg-primary-950/10 ring-1 ring-primary-500'
-            : 'border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700'
+            : 'border-zinc-200 dark:border-zinc-800 hover:border-zinc-300 dark:hover:border-zinc-700'
       ]"
     >
       <div class="flex items-start gap-2.5 flex-1 min-w-0">
@@ -42,10 +42,10 @@
 
         <div class="flex-1 min-w-0">
           <div class="flex items-center gap-1.5 flex-wrap">
-            <span class="text-xs font-mono font-bold text-slate-500 dark:text-slate-400">
+            <span class="text-xs font-mono font-bold text-zinc-500 dark:text-zinc-400">
               {{ formatTime(item.timestamp) }}
             </span>
-            <span class="text-[10px] px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
+            <span class="text-[10px] px-1.5 py-0.5 rounded bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-300 border border-zinc-200 dark:border-zinc-700">
               {{ item.journal_date }}
             </span>
 
@@ -76,30 +76,30 @@
 
             <span
               v-if="item.isIncludedInJournal"
-              class="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950/70 text-emerald-600 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800"
+              class="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-primary-50 dark:bg-primary-950/70 text-primary-700 dark:text-primary-400 border border-primary-200 dark:border-primary-800"
             >
               <UIcon name="i-lucide-check-circle-2" class="text-xs" /> 일기 반영됨
             </span>
             <span
               v-else
-              class="inline-flex items-center gap-1 text-[10px] font-medium px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-500 border border-slate-200 dark:border-slate-700"
+              class="inline-flex items-center gap-1 text-[10px] font-medium px-2 py-0.5 rounded-full bg-zinc-100 dark:bg-zinc-800 text-zinc-500 border border-zinc-200 dark:border-zinc-700"
             >
               미반영
             </span>
           </div>
 
           <div class="mt-1.5">
-            <p class="font-bold text-sm text-slate-900 dark:text-slate-100 break-words">
+            <p class="font-bold text-sm text-zinc-900 dark:text-zinc-100 break-words">
               {{ item.custom_title || item.title }}
             </p>
-            <p v-if="item.custom_title && item.custom_title !== item.title" class="text-[10px] text-slate-400 truncate">
+            <p v-if="item.custom_title && item.custom_title !== item.title" class="text-[10px] text-zinc-500 dark:text-zinc-400 truncate">
               (원본: {{ item.title }})
             </p>
           </div>
 
           <p
             v-if="item.description && item.description !== (item.custom_title || item.title)"
-            class="text-xs text-slate-600 dark:text-slate-400 mt-1 whitespace-pre-line break-words"
+            class="text-xs text-zinc-600 dark:text-zinc-400 mt-1 whitespace-pre-line break-words"
           >
             {{ item.description }}
           </p>
@@ -114,13 +114,13 @@
               :key="photo.id"
               type="button"
               @click="emit('openPhoto', item, pIdx)"
-              class="relative w-14 h-14 rounded-lg overflow-hidden border border-slate-200 dark:border-slate-700 hover:ring-2 hover:ring-teal-500 shrink-0 transition-all cursor-pointer"
+              class="relative w-14 h-14 rounded-lg overflow-hidden border border-zinc-200 dark:border-zinc-700 hover:ring-2 hover:ring-primary-500 shrink-0 transition-all cursor-pointer"
               :title="photo.caption || photo.original_name"
             >
               <img :src="photo.url" :alt="photo.original_name" class="w-full h-full object-cover" loading="lazy" />
               <span
                 v-if="pIdx === 5 && item.photos.length > 6"
-                class="absolute inset-0 bg-slate-950/60 text-white text-[10px] font-bold flex items-center justify-center"
+                class="absolute inset-0 bg-zinc-950/60 text-white text-[10px] font-bold flex items-center justify-center"
               >
                 +{{ item.photos.length - 5 }}
               </span>
@@ -133,7 +133,7 @@
       <div
         :class="[
           'flex items-center gap-1 shrink-0',
-          compact ? 'justify-end pt-1.5 border-t border-slate-100 dark:border-slate-800/80' : 'self-end sm:self-start gap-1.5'
+          compact ? 'justify-end pt-1.5 border-t border-zinc-100 dark:border-zinc-800/80' : 'self-end sm:self-start gap-1.5'
         ]"
       >
         <UButton
@@ -260,12 +260,12 @@ const getSourceIcon = (item: RefinedTimelineEvent) => {
 
 const getSourceIconClass = (item: RefinedTimelineEvent) => {
   if (item.source === 'card' || item.amount) {
-    return 'bg-amber-50 dark:bg-amber-950/60 text-amber-600 dark:text-amber-400';
+    return 'bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300';
   }
   if (item.source === 'whatsapp') {
-    return 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400';
+    return 'bg-primary-50 dark:bg-primary-950/60 text-primary-700 dark:text-primary-400';
   }
-  return 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300';
+  return 'bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-300';
 };
 
 const getSourceBadgeClass = (item: RefinedTimelineEvent) => {
@@ -273,9 +273,9 @@ const getSourceBadgeClass = (item: RefinedTimelineEvent) => {
     return 'bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-800';
   }
   if (item.source === 'whatsapp') {
-    return 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800';
+    return 'bg-primary-50 dark:bg-primary-950/60 text-primary-700 dark:text-primary-300 border-primary-200 dark:border-primary-800';
   }
-  return 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700';
+  return 'bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-300 border-zinc-200 dark:border-zinc-700';
 };
 
 const getSourceLabel = (item: RefinedTimelineEvent) => {

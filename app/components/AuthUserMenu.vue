@@ -34,9 +34,9 @@
         <!-- 조직 드롭다운 팝오버 -->
         <div
           v-if="isOrgDropdownOpen"
-          class="gof-popup absolute top-full right-0 mt-2 w-64 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xl p-2.5 z-50 space-y-2 text-xs text-slate-800 dark:text-slate-100"
+          class="gof-popup absolute top-full right-0 mt-2 w-64 rounded-2xl bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 shadow-xl p-2.5 z-50 space-y-2 text-xs text-zinc-800 dark:text-zinc-100"
         >
-          <div class="px-2 py-1 flex items-center justify-between text-[11px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider">
+          <div class="px-2 py-1 flex items-center justify-between text-[11px] font-bold text-zinc-400 dark:text-zinc-500 uppercase tracking-wider">
             <span>내 조직 목록</span>
             <span class="text-[10px] text-primary-500 font-mono">{{ myOrgs.length }}개</span>
           </div>
@@ -50,25 +50,25 @@
               :class="[
                 'w-full flex items-center justify-between px-2.5 py-2 rounded-xl text-left transition-colors cursor-pointer',
                 org.id === activeOrg?.id
-                  ? 'bg-primary-50 dark:bg-primary-950/40 text-primary-600 dark:text-primary-400 font-bold'
-                  : 'hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300'
+                  ? 'bg-primary-50 dark:bg-primary-950/40 text-primary-700 dark:text-primary-400 font-bold'
+                  : 'hover:bg-zinc-100 dark:hover:bg-zinc-800 text-zinc-700 dark:text-zinc-300'
               ]"
             >
               <div class="flex items-center gap-2 truncate">
-                <div class="w-5 h-5 rounded bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-200 flex items-center justify-center font-bold text-[10px] shrink-0">
+                <div class="w-5 h-5 rounded bg-zinc-200 dark:bg-zinc-700 text-zinc-700 dark:text-zinc-200 flex items-center justify-center font-bold text-[10px] shrink-0">
                   {{ org.name.slice(0, 1) }}
                 </div>
                 <span class="truncate">{{ org.name }}</span>
               </div>
               <div class="flex items-center gap-1.5 shrink-0">
-                <span class="text-[9px] px-1.5 py-0.5 rounded font-mono uppercase bg-slate-100 dark:bg-slate-800 text-slate-500">
+                <span class="text-[9px] px-1.5 py-0.5 rounded font-mono uppercase bg-zinc-100 dark:bg-zinc-800 text-zinc-500">
                   {{ org.role }}
                 </span>
                 <UIcon v-if="org.id === activeOrg?.id" name="i-lucide-check" class="text-primary-500 text-sm" />
               </div>
             </button>
 
-            <div v-if="myOrgs.length === 0" class="px-3 py-2 text-center text-slate-400 text-xs">
+            <div v-if="myOrgs.length === 0" class="px-3 py-2 text-center text-zinc-500 dark:text-zinc-400 text-xs">
               소속된 조직이 없습니다.
             </div>
           </div>
@@ -89,11 +89,11 @@
             </span>
           </NuxtLink>
 
-          <div class="pt-1.5 border-t border-slate-100 dark:border-slate-800 space-y-1">
+          <div class="pt-1.5 border-t border-zinc-100 dark:border-zinc-800 space-y-1">
             <NuxtLink
               to="/settings?tab=family"
               @click="isOrgDropdownOpen = false"
-              class="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+              class="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-zinc-600 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors"
             >
               <UIcon name="i-lucide-plus" class="text-primary-500" />
               <span>새 조직 만들기 / 멤버 관리</span>
@@ -116,7 +116,7 @@
         />
         <div
           v-else
-          class="w-6 h-6 rounded-md bg-gradient-to-br from-teal-400 to-emerald-600 text-white flex items-center justify-center font-bold text-xs shadow-sm"
+          class="w-6 h-6 rounded-md bg-gradient-to-br from-primary-500 to-primary-700 text-white flex items-center justify-center font-bold text-xs shadow-sm"
         >
           {{ user.name ? user.name.slice(0, 1) : 'U' }}
         </div>
@@ -136,9 +136,9 @@
       <!-- 사용자 드롭다운 팝오버 -->
       <div
         v-if="isDropdownOpen"
-        class="gof-popup absolute top-full right-0 mt-2 w-64 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xl p-3 z-50 space-y-3 text-slate-800 dark:text-slate-100"
+        class="gof-popup absolute top-full right-0 mt-2 w-64 rounded-2xl bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 shadow-xl p-3 z-50 space-y-3 text-zinc-800 dark:text-zinc-100"
       >
-        <div class="flex items-center gap-3 pb-2.5 border-b border-slate-100 dark:border-slate-800">
+        <div class="flex items-center gap-3 pb-2.5 border-b border-zinc-100 dark:border-zinc-800">
           <img
             v-if="user.image"
             :src="user.image"
@@ -147,18 +147,18 @@
           />
           <div
             v-else
-            class="w-10 h-10 rounded-xl bg-gradient-to-br from-indigo-500 to-violet-600 text-white flex items-center justify-center font-bold text-sm"
+            class="w-10 h-10 rounded-xl bg-gradient-to-br from-gof-500 to-gof-700 text-white flex items-center justify-center font-bold text-sm"
           >
             {{ user.name ? user.name.slice(0, 1) : 'U' }}
           </div>
           <div class="flex-1 min-w-0">
-            <p class="text-xs font-bold text-slate-800 dark:text-slate-100 truncate">
+            <p class="text-xs font-bold text-zinc-800 dark:text-zinc-100 truncate">
               {{ user.name }}
             </p>
-            <p class="text-[11px] text-slate-400 truncate">
+            <p class="text-[11px] text-zinc-500 dark:text-zinc-400 truncate">
               {{ user.email }}
             </p>
-            <p v-if="activeOrg" class="text-[10px] text-primary-600 dark:text-primary-400 font-semibold truncate mt-0.5">
+            <p v-if="activeOrg" class="text-[10px] text-primary-700 dark:text-primary-400 font-semibold truncate mt-0.5">
               조직: {{ activeOrg.name }} ({{ activeOrg.role }})
             </p>
           </div>
@@ -168,7 +168,7 @@
           <NuxtLink
             to="/settings?tab=family"
             @click="isDropdownOpen = false"
-            class="flex items-center justify-between px-2.5 py-2 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+            class="flex items-center justify-between px-2.5 py-2 rounded-lg text-zinc-600 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors"
           >
             <div class="flex items-center gap-2">
               <UIcon name="i-lucide-building" class="text-primary-500" />
@@ -176,7 +176,7 @@
             </div>
             <span
               v-if="receivedInvites.length > 0"
-              class="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-amber-100 dark:bg-amber-950 text-amber-600 dark:text-amber-400"
+              class="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-amber-100 dark:bg-amber-950 text-amber-700 dark:text-amber-300"
             >
               {{ receivedInvites.length }}
             </span>
@@ -185,19 +185,19 @@
           <NuxtLink
             to="/settings?tab=family"
             @click="isDropdownOpen = false"
-            class="flex items-center gap-2 px-2.5 py-2 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+            class="flex items-center gap-2 px-2.5 py-2 rounded-lg text-zinc-600 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors"
           >
             <UIcon name="i-lucide-smartphone" class="text-primary-500" />
             <span>OwnTracks 기기 연동</span>
           </NuxtLink>
         </div>
 
-        <div class="pt-2 border-t border-slate-100 dark:border-slate-800">
+        <div class="pt-2 border-t border-zinc-100 dark:border-zinc-800">
           <button
             type="button"
             @click="handleSignOut"
             :disabled="isSigningOut"
-            class="w-full flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors cursor-pointer"
+            class="w-full flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium text-rose-700 dark:text-rose-300 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors cursor-pointer"
           >
             <UIcon name="i-lucide-log-out" class="text-xs" />
             <span>{{ isSigningOut ? '로그아웃 중...' : '로그아웃' }}</span>
@@ -227,38 +227,38 @@
       <!-- 3. 로그인 팝업창 -->
       <div
         v-if="isLoginModalOpen"
-        class="gof-popup absolute top-full right-0 mt-2 w-[340px] sm:w-[400px] max-w-[calc(100vw-2rem)] bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-5 shadow-2xl z-50 space-y-4 text-slate-800 dark:text-slate-100"
+        class="gof-popup absolute top-full right-0 mt-2 w-[340px] sm:w-[400px] max-w-[calc(100vw-2rem)] bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-3xl p-5 shadow-2xl z-50 space-y-4 text-zinc-800 dark:text-zinc-100"
       >
         <!-- 모달 헤더 -->
         <div class="flex items-center justify-between">
           <div class="flex items-center gap-2.5">
-            <div class="w-9 h-9 rounded-xl bg-gradient-to-tr from-indigo-600 to-violet-600 text-white flex items-center justify-center">
+            <div class="w-9 h-9 rounded-xl bg-gradient-to-tr from-gof-500 to-gof-700 text-white flex items-center justify-center">
               <UIcon name="i-lucide-users" class="text-lg" />
             </div>
             <div>
-              <h3 class="font-bold text-base text-slate-800 dark:text-slate-100">가족 계정 로그인</h3>
-              <p class="text-xs text-slate-400">Google 또는 계정으로 로그인하여 가족 기기를 연동하세요.</p>
+              <h3 class="font-bold text-base text-zinc-800 dark:text-zinc-100">가족 계정 로그인</h3>
+              <p class="text-xs text-zinc-500 dark:text-zinc-400">Google 또는 계정으로 로그인하여 가족 기기를 연동하세요.</p>
             </div>
           </div>
           <button
             type="button"
             @click="isLoginModalOpen = false"
-            class="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 p-1.5 rounded-lg"
+            class="text-zinc-500 dark:text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-200 p-1.5 rounded-lg"
           >
             <UIcon name="i-lucide-x" class="text-lg" />
           </button>
         </div>
 
         <!-- 탭 버튼 -->
-        <div class="flex p-1 bg-slate-100 dark:bg-slate-800/80 rounded-xl text-xs font-semibold">
+        <div class="flex p-1 bg-zinc-100 dark:bg-zinc-800/80 rounded-xl text-xs font-semibold">
           <button
             type="button"
             @click="activeTab = 'google'"
             :class="[
               'flex-1 py-1.5 rounded-lg transition-colors flex items-center justify-center gap-1.5',
               activeTab === 'google'
-                ? 'bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 shadow-sm'
-                : 'text-slate-500 hover:text-slate-700 dark:hover:text-slate-300'
+                ? 'bg-white dark:bg-zinc-900 text-zinc-800 dark:text-zinc-100 shadow-sm'
+                : 'text-zinc-500 hover:text-zinc-700 dark:hover:text-zinc-300'
             ]"
           >
             <UIcon name="i-lucide-mail" />
@@ -270,8 +270,8 @@
             :class="[
               'flex-1 py-1.5 rounded-lg transition-colors flex items-center justify-center gap-1.5',
               activeTab === 'email'
-                ? 'bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 shadow-sm'
-                : 'text-slate-500 hover:text-slate-700 dark:hover:text-slate-300'
+                ? 'bg-white dark:bg-zinc-900 text-zinc-800 dark:text-zinc-100 shadow-sm'
+                : 'text-zinc-500 hover:text-zinc-700 dark:hover:text-zinc-300'
             ]"
           >
             <UIcon name="i-lucide-key-round" />
@@ -283,12 +283,12 @@
         <div v-if="activeTab === 'google'" class="space-y-4 pt-1">
           <!-- A: Google OAuth가 설정되어 있는 경우 (정식 Google OAuth) -->
           <div v-if="authStatus && authStatus.isGoogleConfigured" class="space-y-4">
-            <div class="p-4 rounded-2xl bg-indigo-50/50 dark:bg-indigo-950/20 border border-indigo-100 dark:border-indigo-900/40 text-xs text-indigo-700 dark:text-indigo-300">
+            <div class="p-4 rounded-2xl bg-gof-50/50 dark:bg-gof-900/20 border border-gof-100 dark:border-gof-700/40 text-xs text-gof-700 dark:text-gof-300">
               <p class="font-medium mb-1 flex items-center gap-1.5">
                 <UIcon name="i-lucide-info" />
                 <span>Google (Gmail) 원클릭 소셜 로그인</span>
               </p>
-              <p class="text-[11px] text-slate-500 dark:text-slate-400">
+              <p class="text-[11px] text-zinc-500 dark:text-zinc-400">
                 Google 계정으로 로그인 후 설정 화면에서 스마트폰 OwnTracks의 <strong>사용자 이름(Username)</strong>을 등록하시면 GPS 데이터가 해당 구성원에게 자동으로 매핑됩니다.
               </p>
             </div>
@@ -297,7 +297,7 @@
               type="button"
               @click="handleGoogleSignIn"
               :disabled="isGoogleLoading"
-              class="w-full py-3 px-4 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-750 text-slate-700 dark:text-slate-200 font-semibold text-xs flex items-center justify-center gap-2.5 shadow-sm transition-colors cursor-pointer"
+              class="w-full py-3 px-4 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 hover:bg-zinc-50 dark:hover:bg-zinc-800 text-zinc-700 dark:text-zinc-200 font-semibold text-xs flex items-center justify-center gap-2.5 shadow-sm transition-colors cursor-pointer"
             >
               <!-- Google 컬러 G 로고 SVG -->
               <svg class="w-4 h-4" viewBox="0 0 24 24">
@@ -317,7 +317,7 @@
                 <UIcon name="i-lucide-shield-alert" class="text-amber-500 text-sm" />
                 <span>Google OAuth가 아직 설정되지 않았습니다</span>
               </p>
-              <p class="text-[11px] text-slate-600 dark:text-slate-400 leading-relaxed">
+              <p class="text-[11px] text-zinc-600 dark:text-zinc-400 leading-relaxed">
                 보안을 위해 비밀번호 없는 자동 로그인은 비활성화되었습니다. <code>.env</code>에 Google OAuth 키를 등록하거나, 우측 <strong>[이메일 로그인]</strong> 탭에서 개별 비밀번호로 계정을 생성해 주세요.
               </p>
             </div>
@@ -334,11 +334,11 @@
             </UButton>
 
             <!-- 공식 Google Cloud OAuth 가이드 (아코디언) -->
-            <div class="pt-2 border-t border-slate-100 dark:border-slate-800 text-xs">
+            <div class="pt-2 border-t border-zinc-100 dark:border-zinc-800 text-xs">
               <button
                 type="button"
                 @click="showOAuthGuide = !showOAuthGuide"
-                class="w-full flex items-center justify-between py-1 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 transition-colors"
+                class="w-full flex items-center justify-between py-1 text-zinc-500 dark:text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-200 transition-colors"
               >
                 <span class="text-[11px] flex items-center gap-1">
                   <UIcon name="i-lucide-help-circle" />
@@ -347,15 +347,15 @@
                 <UIcon :name="showOAuthGuide ? 'i-lucide-chevron-up' : 'i-lucide-chevron-down'" class="text-xs" />
               </button>
 
-              <div v-if="showOAuthGuide" class="mt-2 p-3 rounded-xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 text-[11px] space-y-2 text-slate-600 dark:text-slate-300">
-                <p class="font-medium text-slate-700 dark:text-slate-200">
+              <div v-if="showOAuthGuide" class="mt-2 p-3 rounded-xl bg-zinc-50 dark:bg-zinc-800/80 border border-zinc-200 dark:border-zinc-700 text-[11px] space-y-2 text-zinc-600 dark:text-zinc-300">
+                <p class="font-medium text-zinc-700 dark:text-zinc-200">
                   Google Cloud Console에서 OAuth 키를 등록하면 공식 구글 로그인 창이 활성화됩니다:
                 </p>
-                <ol class="list-decimal list-inside space-y-1 text-slate-500 dark:text-slate-400 pl-1">
+                <ol class="list-decimal list-inside space-y-1 text-zinc-500 dark:text-zinc-400 pl-1">
                   <li>Google Cloud Console &gt; API 및 서비스 &gt; 사용자 인증 정보</li>
                   <li>OAuth 클라이언트 ID 만들기 (웹 애플리케이션)</li>
                   <li>승인된 리디렉션 URI 등록:
-                    <div class="mt-1 p-1.5 bg-white dark:bg-slate-900 rounded font-mono text-[10px] text-primary-600 dark:text-primary-400 select-all break-all">
+                    <div class="mt-1 p-1.5 bg-white dark:bg-zinc-900 rounded font-mono text-[10px] text-primary-700 dark:text-primary-400 select-all break-all">
                       {{ authStatus?.redirectUri || 'http://localhost:3000/api/auth/callback/google' }}
                     </div>
                   </li>
@@ -368,37 +368,37 @@
 
         <!-- 탭 2: 이메일 로그인 / 회원가입 -->
         <div v-else class="space-y-3 pt-1 text-xs">
-          <p class="text-[11px] text-slate-400">
+          <p class="text-[11px] text-zinc-500 dark:text-zinc-400">
             이메일과 8자리 이상의 비밀번호로 로컬 계정에 로그인하거나 새 계정을 생성합니다.
           </p>
 
           <div class="pt-1 space-y-2">
             <div>
-              <label class="block font-medium text-slate-600 dark:text-slate-300 mb-1 text-[11px]">이름 (회원가입 시)</label>
+              <label class="block font-medium text-zinc-600 dark:text-zinc-300 mb-1 text-[11px]">이름 (회원가입 시)</label>
               <input
                 type="text"
                 v-model="customName"
                 placeholder="예: 홍길동"
-                class="w-full bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-1.5 text-xs focus:outline-none focus:ring-1 focus:ring-primary-500"
+                class="w-full bg-zinc-50 dark:bg-zinc-800 border border-zinc-300 dark:border-zinc-700 rounded-lg px-3 py-1.5 text-xs focus:outline-none focus:ring-1 focus:ring-primary-500"
               />
             </div>
             <div>
-              <label class="block font-medium text-slate-600 dark:text-slate-300 mb-1 text-[11px]">이메일 주소</label>
+              <label class="block font-medium text-zinc-600 dark:text-zinc-300 mb-1 text-[11px]">이메일 주소</label>
               <input
                 type="email"
                 v-model="customEmail"
                 placeholder="user@example.com"
-                class="w-full bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-1.5 text-xs focus:outline-none focus:ring-1 focus:ring-primary-500"
+                class="w-full bg-zinc-50 dark:bg-zinc-800 border border-zinc-300 dark:border-zinc-700 rounded-lg px-3 py-1.5 text-xs focus:outline-none focus:ring-1 focus:ring-primary-500"
               />
             </div>
             <div>
-              <label class="block font-medium text-slate-600 dark:text-slate-300 mb-1 text-[11px]">비밀번호</label>
+              <label class="block font-medium text-zinc-600 dark:text-zinc-300 mb-1 text-[11px]">비밀번호</label>
               <input
                 type="password"
                 v-model="customPassword"
                 placeholder="8자리 이상 비밀번호"
                 @keyup.enter="handleEmailSignIn"
-                class="w-full bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-1.5 text-xs focus:outline-none focus:ring-1 focus:ring-primary-500"
+                class="w-full bg-zinc-50 dark:bg-zinc-800 border border-zinc-300 dark:border-zinc-700 rounded-lg px-3 py-1.5 text-xs focus:outline-none focus:ring-1 focus:ring-primary-500"
               />
             </div>
 

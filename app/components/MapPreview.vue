@@ -1,27 +1,27 @@
 <template>
-  <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 shadow-sm flex flex-col">
-    <div class="flex items-center justify-between pb-2 mb-2 border-b border-slate-100 dark:border-slate-800">
+  <div class="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-2xl p-4 shadow-sm flex flex-col">
+    <div class="flex items-center justify-between pb-2 mb-2 border-b border-zinc-100 dark:border-zinc-800">
       <div class="flex items-center gap-1.5">
-        <UIcon name="i-lucide-map" class="text-emerald-500 text-base" />
+        <UIcon name="i-lucide-map" class="text-primary-500 text-base" />
         <h3 class="font-bold text-sm">오늘의 동선 & 장소</h3>
       </div>
-      <span class="text-xs text-slate-400">
+      <span class="text-xs text-zinc-500 dark:text-zinc-400">
         {{ locationPoints.length }}개 위치 기록됨
       </span>
     </div>
 
     <!-- 지도 컨테이너 -->
-    <div class="relative w-full h-[220px] rounded-xl overflow-hidden border border-slate-200 dark:border-slate-800 z-0">
+    <div class="relative w-full h-[220px] rounded-xl overflow-hidden border border-zinc-200 dark:border-zinc-800 z-0">
       <div ref="mapContainerRef" class="w-full h-full"></div>
 
       <!-- 위치 기록 없음 오버레이 -->
       <div
         v-if="locationPoints.length === 0"
-        class="absolute inset-0 bg-slate-900/10 dark:bg-slate-950/40 backdrop-blur-[1px] flex flex-col items-center justify-center text-xs text-slate-500 pointer-events-none p-4 text-center"
+        class="absolute inset-0 bg-zinc-900/10 dark:bg-zinc-950/40 backdrop-blur-[1px] flex flex-col items-center justify-center text-xs text-zinc-500 pointer-events-none p-4 text-center"
       >
-        <UIcon name="i-lucide-map-pin-off" class="text-xl mb-1 text-slate-400" />
+        <UIcon name="i-lucide-map-pin-off" class="text-xl mb-1 text-zinc-500 dark:text-zinc-400" />
         <p>오늘 기록된 위치 좌표가 없습니다.</p>
-        <p class="text-[10px] text-slate-400 mt-0.5">Google Timeline JSON을 업로드하거나 장소 이벤트를 추가해보세요.</p>
+        <p class="text-[10px] text-zinc-500 dark:text-zinc-400 mt-0.5">Google Timeline JSON을 업로드하거나 장소 이벤트를 추가해보세요.</p>
       </div>
     </div>
   </div>

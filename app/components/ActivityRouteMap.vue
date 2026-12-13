@@ -1,15 +1,15 @@
 <template>
-  <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-sm flex flex-col h-full overflow-hidden">
+  <div class="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-2xl shadow-sm flex flex-col h-full overflow-hidden">
     <!-- 맵 헤더 툴바 -->
-    <div class="px-4 py-3 border-b border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2 bg-slate-50/50 dark:bg-slate-900/50">
+    <div class="px-4 py-3 border-b border-zinc-100 dark:border-zinc-800 flex flex-wrap items-center justify-between gap-2 bg-zinc-50/50 dark:bg-zinc-900/50">
       <div class="flex items-center gap-2">
-        <div class="w-7 h-7 rounded-lg bg-emerald-50 dark:bg-emerald-950/70 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
+        <div class="w-7 h-7 rounded-lg bg-primary-50 dark:bg-primary-950/70 text-primary-700 dark:text-primary-400 flex items-center justify-center">
           <UIcon name="i-lucide-map" class="text-base" />
         </div>
         <div>
-          <h3 class="font-bold text-sm text-slate-800 dark:text-slate-100 flex items-center gap-2">
+          <h3 class="font-bold text-sm text-zinc-800 dark:text-zinc-100 flex items-center gap-2">
             이동 경로 지도
-            <span v-if="displayedPoints.length > 0" class="text-xs font-semibold px-2 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300">
+            <span v-if="displayedPoints.length > 0" class="text-xs font-semibold px-2 py-0.5 rounded-full bg-primary-100 dark:bg-primary-950 text-primary-700 dark:text-primary-300">
               {{ displayedPoints.length }}개 장소
             </span>
           </h3>
@@ -18,9 +18,9 @@
 
       <!-- 우측 정보 및 경로 맞춤 버튼 -->
       <div class="flex items-center gap-2">
-        <span v-if="displayedDistanceKm > 0" class="text-xs font-medium text-slate-500 dark:text-slate-400 hidden sm:inline-block">
+        <span v-if="displayedDistanceKm > 0" class="text-xs font-medium text-zinc-500 dark:text-zinc-400 hidden sm:inline-block">
           {{ selectedMapDate === 'all' ? '총 이동거리' : '해당일 이동거리' }}:
-          <strong class="text-indigo-600 dark:text-indigo-400">{{ displayedDistanceKm.toFixed(1) }} km</strong>
+          <strong class="text-gof-700 dark:text-gof-300">{{ displayedDistanceKm.toFixed(1) }} km</strong>
         </span>
 
         <UButton
@@ -38,23 +38,23 @@
     </div>
 
     <!-- 노드 색상 범례 툴바 -->
-    <div class="px-3 py-1.5 bg-slate-50 dark:bg-slate-900/90 border-b border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-[11px] text-slate-500 dark:text-slate-400">
+    <div class="px-3 py-1.5 bg-zinc-50 dark:bg-zinc-900/90 border-b border-zinc-100 dark:border-zinc-800 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-[11px] text-zinc-500 dark:text-zinc-400">
       <div class="flex items-center gap-3">
         <div class="flex items-center gap-1">
           <span class="w-3 h-3 rounded-full bg-rose-500 inline-block shadow-2xs"></span>
-          <span class="font-semibold text-slate-700 dark:text-slate-200">출발 / 도착</span>
+          <span class="font-semibold text-zinc-700 dark:text-zinc-200">출발 / 도착</span>
         </div>
         <div class="flex items-center gap-1">
           <span
             class="w-3 h-3 rounded-full inline-block shadow-2xs"
             :style="{ backgroundColor: currentColor.color }"
           ></span>
-          <span class="font-semibold text-slate-700 dark:text-slate-200">
+          <span class="font-semibold text-zinc-700 dark:text-zinc-200">
             이동 구간 ({{ currentColor.name.split(' ')[0] }})
           </span>
         </div>
         <div class="flex items-center gap-1.5">
-          <span class="font-semibold text-slate-700 dark:text-slate-200">체류시간:</span>
+          <span class="font-semibold text-zinc-700 dark:text-zinc-200">체류시간:</span>
           <div class="flex items-center gap-1">
             <span class="w-2.5 h-2.5 rounded-full bg-indigo-400 inline-block" title="15분 미만 (연한 남색)"></span>
             <span class="text-[10px]">15m↓</span>
@@ -69,9 +69,9 @@
           </div>
         </div>
       </div>
-      <div class="text-[10px] text-slate-400 flex items-center gap-2">
+      <div class="text-[10px] text-zinc-500 dark:text-zinc-400 flex items-center gap-2">
         <span>* 진할수록 오래 머문 장소</span>
-        <span class="hidden sm:inline text-indigo-600 dark:text-indigo-400 font-semibold flex items-center gap-0.5">
+        <span class="hidden sm:inline text-gof-700 dark:text-gof-300 font-semibold flex items-center gap-0.5">
           <UIcon name="i-lucide-move" class="text-xs inline" /> 마커 드래그로 위치 변경 가능
         </span>
       </div>
@@ -80,9 +80,9 @@
     <!-- 일자별 분리 선택 탭 바 (날짜 chip 선택 시 사이드바 및 상단 날짜와 연동) -->
     <div
       v-if="availableDateList.length > 0"
-      class="px-3 py-2 bg-slate-100/80 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-800 flex items-center gap-1.5 overflow-x-auto custom-scrollbar text-xs"
+      class="px-3 py-2 bg-zinc-100/80 dark:bg-zinc-800/60 border-b border-zinc-200 dark:border-zinc-800 flex items-center gap-1.5 overflow-x-auto custom-scrollbar text-xs"
     >
-      <span class="text-[11px] font-semibold text-slate-500 dark:text-slate-400 shrink-0 mr-1 flex items-center gap-1">
+      <span class="text-[11px] font-semibold text-zinc-500 dark:text-zinc-400 shrink-0 mr-1 flex items-center gap-1">
         <UIcon name="i-lucide-calendar-days" class="text-xs" /> 일자 선택:
       </span>
 
@@ -93,7 +93,7 @@
           'px-2.5 py-1 rounded-lg text-xs font-semibold shrink-0 transition-all flex items-center gap-1',
           selectedMapDate === 'all'
             ? 'bg-primary-600 text-white shadow-xs'
-            : 'bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'
+            : 'bg-white dark:bg-zinc-800 text-zinc-600 dark:text-zinc-300 hover:bg-zinc-200 dark:hover:bg-zinc-700'
         ]"
       >
         <span>전체 일자 ({{ availableDateList.length }}일)</span>
@@ -108,7 +108,7 @@
           'px-2.5 py-1 rounded-lg text-xs font-semibold shrink-0 transition-all flex items-center gap-1.5',
           selectedMapDate === d
             ? 'bg-primary-600 text-white shadow-xs ring-1 ring-primary-500'
-            : 'bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'
+            : 'bg-white dark:bg-zinc-800 text-zinc-600 dark:text-zinc-300 hover:bg-zinc-200 dark:hover:bg-zinc-700'
         ]"
       >
         <span
@@ -127,13 +127,13 @@
       <!-- 좌표 없음 안내 오버레이 -->
       <div
         v-if="displayedPoints.length === 0"
-        class="absolute inset-0 bg-slate-50/80 dark:bg-slate-900/80 backdrop-blur-sm flex flex-col items-center justify-center p-6 text-center z-10"
+        class="absolute inset-0 bg-zinc-50/80 dark:bg-zinc-900/80 backdrop-blur-sm flex flex-col items-center justify-center p-6 text-center z-10"
       >
-        <div class="w-12 h-12 rounded-2xl bg-slate-100 dark:bg-slate-800 text-slate-400 flex items-center justify-center mb-3">
+        <div class="w-12 h-12 rounded-2xl bg-zinc-100 dark:bg-zinc-800 text-zinc-500 dark:text-zinc-400 flex items-center justify-center mb-3">
           <UIcon name="i-lucide-map-pin-off" class="text-2xl" />
         </div>
-        <p class="font-bold text-sm text-slate-700 dark:text-slate-200">표시할 위치 좌표 정보가 없습니다</p>
-        <p class="text-xs text-slate-400 mt-1 max-w-sm">
+        <p class="font-bold text-sm text-zinc-700 dark:text-zinc-200">표시할 위치 좌표 정보가 없습니다</p>
+        <p class="text-xs text-zinc-500 dark:text-zinc-400 mt-1 max-w-sm">
           선택한 기간에 좌표(위도/경도)가 기록된 활동 내역이 없습니다. 다른 날짜를 선택하거나 Google 타임라인 데이터를 확인해보세요.
         </p>
       </div>

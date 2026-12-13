@@ -1,9 +1,9 @@
 <template>
   <div class="space-y-6">
     <!-- 스마트폰 OwnTracks 기기 식별자 등록 폼 -->
-    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 shadow-xs space-y-4">
+    <div class="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-2xl p-5 shadow-xs space-y-4">
       <div class="flex items-center justify-between">
-        <h4 class="font-bold text-sm text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
+        <h4 class="font-bold text-sm text-zinc-800 dark:text-zinc-200 flex items-center gap-1.5">
           <UIcon name="i-lucide-plus-circle" class="text-primary-500" />
           <span>새 스마트폰 OwnTracks 기기 식별자 등록 (현재 조직 소속)</span>
         </h4>
@@ -11,7 +11,7 @@
           type="button"
           @click="() => refreshSignals()"
           :disabled="isLoadingSignals"
-          class="text-xs text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 flex items-center gap-1 cursor-pointer"
+          class="text-xs text-zinc-500 dark:text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-200 flex items-center gap-1 cursor-pointer"
           title="OCI 중계 서버의 최신 신호를 다시 조회합니다"
         >
           <UIcon name="i-lucide-refresh-cw" :class="{ 'animate-spin': isLoadingSignals }" />
@@ -20,16 +20,16 @@
       </div>
 
       <!-- 중계 서버 실시간 수신 신호 칩 -->
-      <div class="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-850 border border-slate-200/80 dark:border-slate-800 space-y-2">
+      <div class="p-3.5 rounded-xl bg-zinc-50 dark:bg-zinc-800/60 border border-zinc-200/80 dark:border-zinc-800 space-y-2">
         <div class="flex items-center justify-between">
-          <div class="flex items-center gap-1.5 text-xs font-semibold text-slate-700 dark:text-slate-300">
-            <UIcon name="i-lucide-radio" class="text-emerald-500 animate-pulse" />
+          <div class="flex items-center gap-1.5 text-xs font-semibold text-zinc-700 dark:text-zinc-300">
+            <UIcon name="i-lucide-radio" class="text-primary-500 animate-pulse" />
             <span>중계 서버 최근 감지 신호 (스마트폰 발신 신호)</span>
           </div>
-          <span class="text-[10px] text-slate-400">클릭 시 아래 양식에 자동 입력됩니다</span>
+          <span class="text-[10px] text-zinc-500 dark:text-zinc-400">클릭 시 아래 양식에 자동 입력됩니다</span>
         </div>
 
-        <div v-if="detectedSignals.length === 0" class="text-xs text-slate-400 py-1">
+        <div v-if="detectedSignals.length === 0" class="text-xs text-zinc-500 dark:text-zinc-400 py-1">
           최근 48시간 내 수신된 신호가 없습니다. 스마트폰 OwnTracks 앱에서 "위치 전송" 버튼을 눌러보세요.
         </div>
 
@@ -39,62 +39,62 @@
             :key="sig.key"
             type="button"
             @click="applyDetectedSignal(sig)"
-            class="flex items-center gap-2 px-2.5 py-1.5 rounded-lg border border-emerald-200 dark:border-emerald-800/80 bg-emerald-50/70 dark:bg-emerald-950/30 text-emerald-800 dark:text-emerald-300 hover:border-emerald-400 dark:hover:border-emerald-700 transition-all text-xs cursor-pointer shadow-2xs group"
+            class="flex items-center gap-2 px-2.5 py-1.5 rounded-lg border border-primary-200 dark:border-primary-800/80 bg-primary-50/70 dark:bg-primary-950/30 text-primary-800 dark:text-primary-300 hover:border-primary-400 dark:hover:border-primary-700 transition-all text-xs cursor-pointer shadow-2xs group"
             title="클릭하면 이 스마트폰의 TID 및 기기 식별자가 자동 입력됩니다"
           >
-            <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+            <span class="w-2 h-2 rounded-full bg-primary-500"></span>
             <span class="font-mono font-bold">TID: {{ sig.tidUpper }}</span>
             <span class="text-[11px] opacity-75 font-mono">({{ sig.username }}/{{ sig.deviceId }})</span>
-            <span v-if="sig.battery !== null" class="text-[10px] px-1 py-0.5 rounded bg-emerald-100 dark:bg-emerald-900/50">🔋{{ sig.battery }}%</span>
-            <span class="text-[10px] text-emerald-600/80 dark:text-emerald-400/80">{{ sig.timeAgo }}</span>
-            <span class="text-[10px] bg-emerald-600 text-white px-1.5 py-0.5 rounded font-medium group-hover:bg-emerald-700">원클릭 입력</span>
+            <span v-if="sig.battery !== null" class="text-[10px] px-1 py-0.5 rounded bg-primary-100 dark:bg-primary-900/50">🔋{{ sig.battery }}%</span>
+            <span class="text-[10px] text-primary-600/80 dark:text-primary-400/80">{{ sig.timeAgo }}</span>
+            <span class="text-[10px] bg-primary-600 text-white px-1.5 py-0.5 rounded font-medium group-hover:bg-primary-700">원클릭 입력</span>
           </button>
         </div>
       </div>
 
       <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
         <div>
-          <label class="block font-semibold text-slate-600 dark:text-slate-300 mb-1">
+          <label class="block font-semibold text-zinc-600 dark:text-zinc-300 mb-1">
             기기 표시명 <span class="text-rose-500">*</span>
           </label>
           <input
             type="text"
             v-model="newDevice.device_name"
             placeholder="예: 아빠 갤럭시 S24"
-            class="w-full bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 text-xs focus:outline-none focus:ring-1 focus:ring-primary-500"
+            class="w-full bg-zinc-50 dark:bg-zinc-800 border border-zinc-300 dark:border-zinc-700 rounded-xl px-3 py-2 text-xs focus:outline-none focus:ring-1 focus:ring-primary-500"
           />
         </div>
 
         <div>
-          <label class="block font-semibold text-slate-600 dark:text-slate-300 mb-1">
+          <label class="block font-semibold text-zinc-600 dark:text-zinc-300 mb-1">
             OwnTracks 사용자 이름 (Username) <span class="text-rose-500">*</span>
           </label>
           <input
             type="text"
             v-model="newDevice.owntracks_username"
             placeholder="예: dad, mom, user"
-            class="w-full bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 text-xs font-mono focus:outline-none focus:ring-1 focus:ring-primary-500"
+            class="w-full bg-zinc-50 dark:bg-zinc-800 border border-zinc-300 dark:border-zinc-700 rounded-xl px-3 py-2 text-xs font-mono focus:outline-none focus:ring-1 focus:ring-primary-500"
           />
         </div>
 
         <div>
-          <label class="block font-semibold text-slate-600 dark:text-slate-300 mb-1">
+          <label class="block font-semibold text-zinc-600 dark:text-zinc-300 mb-1">
             기기 ID (Device ID)
           </label>
           <input
             type="text"
             v-model="newDevice.device_id"
             placeholder="예: galaxy, phone, me"
-            class="w-full bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 text-xs font-mono focus:outline-none focus:ring-1 focus:ring-primary-500"
+            class="w-full bg-zinc-50 dark:bg-zinc-800 border border-zinc-300 dark:border-zinc-700 rounded-xl px-3 py-2 text-xs font-mono focus:outline-none focus:ring-1 focus:ring-primary-500"
           />
         </div>
 
         <div>
           <div class="flex items-center justify-between mb-1">
-            <label class="block font-semibold text-slate-600 dark:text-slate-300">
-              트래커 ID (TID) <span class="text-[10px] text-slate-400 font-normal">(대소문자 무관)</span>
+            <label class="block font-semibold text-zinc-600 dark:text-zinc-300">
+              트래커 ID (TID) <span class="text-[10px] text-zinc-500 dark:text-zinc-400 font-normal">(대소문자 무관)</span>
             </label>
-            <span class="text-[10px] text-slate-400 font-mono">예: me = ME</span>
+            <span class="text-[10px] text-zinc-500 dark:text-zinc-400 font-mono">예: me = ME</span>
           </div>
           <div class="flex items-center gap-1.5">
             <input
@@ -102,7 +102,7 @@
               maxlength="2"
               v-model="newDevice.tracker_id"
               placeholder="예: ME, 24"
-              class="w-full bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 text-xs font-mono uppercase focus:outline-none focus:ring-1 focus:ring-primary-500"
+              class="w-full bg-zinc-50 dark:bg-zinc-800 border border-zinc-300 dark:border-zinc-700 rounded-xl px-3 py-2 text-xs font-mono uppercase focus:outline-none focus:ring-1 focus:ring-primary-500"
             />
             <UButton
               size="xs"
@@ -120,10 +120,10 @@
           <div v-if="signalCheckResult" class="mt-1 text-[11px] flex items-center gap-1">
             <UIcon
               :name="signalCheckResult.found ? 'i-lucide-check-circle-2' : 'i-lucide-alert-circle'"
-              :class="signalCheckResult.found ? 'text-emerald-500' : 'text-amber-500'"
+              :class="signalCheckResult.found ? 'text-primary-500' : 'text-amber-500'"
               class="shrink-0"
             />
-            <span :class="signalCheckResult.found ? 'text-emerald-600 dark:text-emerald-400 font-medium' : 'text-amber-600 dark:text-amber-400'">
+            <span :class="signalCheckResult.found ? 'text-primary-700 dark:text-primary-400 font-medium' : 'text-amber-700 dark:text-amber-300'">
               {{ signalCheckResult.message }}
             </span>
           </div>
@@ -131,9 +131,9 @@
       </div>
 
       <!-- 색상 선택 및 등록 버튼 -->
-      <div class="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-slate-100 dark:border-slate-800">
+      <div class="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-zinc-100 dark:border-zinc-800">
         <div class="flex items-center gap-2.5 text-xs">
-          <span class="font-medium text-slate-500">지도/활동 구분 색상:</span>
+          <span class="font-medium text-zinc-500">지도/활동 구분 색상:</span>
           <div class="flex items-center gap-1.5">
             <button
               v-for="color in colorPresets"
@@ -143,7 +143,7 @@
               :style="{ backgroundColor: color.hex }"
               :class="[
                 'w-6 h-6 rounded-full transition-transform cursor-pointer',
-                newDevice.color === color.hex ? 'ring-2 ring-offset-2 ring-slate-400 scale-110' : 'hover:scale-105 opacity-80 hover:opacity-100'
+                newDevice.color === color.hex ? 'ring-2 ring-offset-2 ring-zinc-400 scale-110' : 'hover:scale-105 opacity-80 hover:opacity-100'
               ]"
               :title="color.name"
             />
@@ -164,23 +164,23 @@
     </div>
 
     <!-- 등록된 가족 기기 목록 -->
-    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 shadow-xs space-y-3">
+    <div class="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-2xl p-5 shadow-xs space-y-3">
       <div class="flex items-center justify-between">
-        <h4 class="font-bold text-sm text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
+        <h4 class="font-bold text-sm text-zinc-700 dark:text-zinc-300 flex items-center gap-1.5">
           <UIcon name="i-lucide-smartphone" class="text-primary-500" />
           <span>등록된 가족 기기 목록 (총 {{ allFamilyDevices.length }}대)</span>
         </h4>
         <button
           type="button"
           @click="emit('refreshDevices')"
-          class="text-xs text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 flex items-center gap-1 cursor-pointer"
+          class="text-xs text-zinc-500 dark:text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-200 flex items-center gap-1 cursor-pointer"
         >
           <UIcon name="i-lucide-refresh-cw" />
           <span>새로고침</span>
         </button>
       </div>
 
-      <div v-if="allFamilyDevices.length === 0" class="text-center py-8 text-slate-400 border border-dashed border-slate-200 dark:border-slate-800 rounded-xl text-xs">
+      <div v-if="allFamilyDevices.length === 0" class="text-center py-8 text-zinc-500 dark:text-zinc-400 border border-dashed border-zinc-200 dark:border-zinc-800 rounded-xl text-xs">
         등록된 기기가 없습니다. 위 양식에서 첫 번째 스마트폰을 등록해주세요.
       </div>
 
@@ -188,7 +188,7 @@
         <div
           v-for="dev in allFamilyDevices"
           :key="dev.id"
-          class="p-3.5 rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-850/50 flex items-center justify-between gap-3 shadow-2xs"
+          class="p-3.5 rounded-xl border border-zinc-200/80 dark:border-zinc-800 bg-zinc-50/50 dark:bg-zinc-800/60/50 flex items-center justify-between gap-3 shadow-2xs"
         >
           <div class="flex items-center gap-3 min-w-0">
             <div
@@ -199,28 +199,28 @@
             </div>
             <div class="min-w-0 space-y-0.5">
               <div class="flex items-center gap-2 flex-wrap">
-                <span class="font-bold text-xs text-slate-800 dark:text-slate-100 truncate">{{ dev.device_name }}</span>
-                <span class="text-[10px] px-1.5 py-0.5 rounded bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-400 font-mono">
+                <span class="font-bold text-xs text-zinc-800 dark:text-zinc-100 truncate">{{ dev.device_name }}</span>
+                <span class="text-[10px] px-1.5 py-0.5 rounded bg-zinc-200 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-400 font-mono">
                   TID: {{ dev.tracker_id || '없음' }}
                 </span>
                 <span
                   v-if="getDeviceSignal(dev)"
-                  class="inline-flex items-center gap-1 text-[10px] px-1.5 py-0.5 rounded font-medium bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800"
+                  class="inline-flex items-center gap-1 text-[10px] px-1.5 py-0.5 rounded font-medium bg-primary-50 dark:bg-primary-950/40 text-primary-700 dark:text-primary-400 border border-primary-200 dark:border-primary-800"
                   :title="`최근 신호: ${getDeviceSignal(dev)?.timeAgo} (${getDeviceSignal(dev)?.timestampKst}) / 배터리 ${getDeviceSignal(dev)?.battery ?? '?'}%`"
                 >
-                  <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
+                  <span class="w-1.5 h-1.5 rounded-full bg-primary-500 animate-pulse"></span>
                   <span>신호 정상 ({{ getDeviceSignal(dev)?.timeAgo }})</span>
                 </span>
                 <span
                   v-else
-                  class="inline-flex items-center gap-1 text-[10px] px-1.5 py-0.5 rounded font-medium bg-slate-100 dark:bg-slate-800 text-slate-400 border border-slate-200 dark:border-slate-700"
+                  class="inline-flex items-center gap-1 text-[10px] px-1.5 py-0.5 rounded font-medium bg-zinc-100 dark:bg-zinc-800 text-zinc-500 dark:text-zinc-400 border border-zinc-200 dark:border-zinc-700"
                   title="최근 48시간 내 중계 서버에 수신된 신호가 없습니다. 스마트폰 OwnTracks 앱의 Tracker ID 설정을 확인해주세요."
                 >
-                  <span class="w-1.5 h-1.5 rounded-full bg-slate-400"></span>
+                  <span class="w-1.5 h-1.5 rounded-full bg-zinc-400"></span>
                   <span>신호 대기</span>
                 </span>
               </div>
-              <div class="flex items-center gap-2 text-[11px] text-slate-400 font-mono truncate">
+              <div class="flex items-center gap-2 text-[11px] text-zinc-500 dark:text-zinc-400 font-mono truncate">
                 <span>user: <strong>{{ dev.owntracks_username || dev.user_name || '미지정' }}</strong></span>
                 <span>•</span>
                 <span>device: <strong>{{ dev.device_id || 'me' }}</strong></span>
@@ -231,7 +231,7 @@
           <button
             type="button"
             @click="handleDeleteDevice(dev.id, dev.device_name)"
-            class="p-1.5 rounded-lg text-slate-400 hover:text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors shrink-0 cursor-pointer"
+            class="p-1.5 rounded-lg text-zinc-500 dark:text-zinc-400 hover:text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors shrink-0 cursor-pointer"
             title="기기 삭제"
           >
             <UIcon name="i-lucide-trash-2" class="text-sm" />
@@ -241,14 +241,14 @@
     </div>
 
     <!-- 스마트폰 OwnTracks 앱 설정 안내 가이드 -->
-    <div class="p-4 rounded-2xl bg-indigo-50/50 dark:bg-indigo-950/20 border border-indigo-100 dark:border-indigo-900/40 space-y-2 text-xs text-indigo-900 dark:text-indigo-200">
+    <div class="p-4 rounded-2xl bg-gof-50/50 dark:bg-gof-900/20 border border-gof-100 dark:border-gof-700/40 space-y-2 text-xs text-gof-900 dark:text-gof-200">
       <p class="font-bold flex items-center gap-1.5 text-xs">
-        <UIcon name="i-lucide-help-circle" class="text-indigo-500 text-sm" />
+        <UIcon name="i-lucide-help-circle" class="text-gof-600 dark:text-gof-300 text-sm" />
         <span>가족 스마트폰 OwnTracks 앱 설정 방법</span>
       </p>
-      <ul class="list-disc pl-4 space-y-1 text-[11px] text-slate-600 dark:text-slate-300 leading-relaxed">
+      <ul class="list-disc pl-4 space-y-1 text-[11px] text-zinc-600 dark:text-zinc-300 leading-relaxed">
         <li><strong>모드 (Mode)</strong>: HTTP 모드로 설정</li>
-        <li><strong>호스트 URL (Host URL)</strong>: <code class="px-1.5 py-0.5 rounded bg-white dark:bg-slate-900 font-mono text-primary-600 dark:text-primary-400 font-bold select-all">{{ (relayUrl || 'http://your-relay-server:8001').replace(/\/+$/, '') }}/api/owntracks?token=&lt;YOUR_AUTH_TOKEN&gt;</code></li>
+        <li><strong>호스트 URL (Host URL)</strong>: <code class="px-1.5 py-0.5 rounded bg-white dark:bg-zinc-900 font-mono text-primary-700 dark:text-primary-400 font-bold select-all">{{ (relayUrl || 'http://your-relay-server:8001').replace(/\/+$/, '') }}/api/owntracks?token=&lt;YOUR_AUTH_TOKEN&gt;</code></li>
         <li><strong>인증(Identification) 설정</strong>:
           <ul class="list-circle pl-4 mt-0.5 space-y-0.5">
             <li><strong>사용자 이름 (Username)</strong>: 위에서 등록한 가족 영문 이름(예: <code class="font-mono font-bold text-primary-500">dad</code>, <code class="font-mono font-bold text-primary-500">mom</code>)</li>

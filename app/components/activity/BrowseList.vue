@@ -1,9 +1,9 @@
 <template>
   <!-- 빈 목록 안내 -->
-  <div v-if="items.length === 0" class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-12 text-center text-slate-400">
-    <UIcon name="i-lucide-globe" class="text-3xl mb-2 text-slate-300 dark:text-slate-600" />
+  <div v-if="items.length === 0" class="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-2xl p-12 text-center text-zinc-500 dark:text-zinc-400">
+    <UIcon name="i-lucide-globe" class="text-3xl mb-2 text-zinc-300 dark:text-zinc-600" />
     <p class="font-medium text-sm">해당 조건의 웹 브라우징 기록이 없습니다.</p>
-    <p class="text-xs text-slate-500 mt-1">크롬 동기화를 진행하거나 다른 날짜 필터를 확인해보세요.</p>
+    <p class="text-xs text-zinc-500 mt-1">크롬 동기화를 진행하거나 다른 날짜 필터를 확인해보세요.</p>
   </div>
 
   <!-- 웹 탐색 항목 카드 목록 -->
@@ -12,10 +12,10 @@
       v-for="item in items"
       :key="item.id"
       :class="[
-        'bg-white dark:bg-slate-900 border rounded-2xl p-4 shadow-sm flex items-start justify-between gap-3 transition-all',
+        'bg-white dark:bg-zinc-900 border rounded-2xl p-4 shadow-sm flex items-start justify-between gap-3 transition-all',
         selectedIds.includes(item.id)
           ? 'border-primary-500 bg-primary-50/10 dark:bg-primary-950/10 ring-1 ring-primary-500'
-          : 'border-slate-200 dark:border-slate-800 hover:border-slate-300'
+          : 'border-zinc-200 dark:border-zinc-800 hover:border-zinc-300'
       ]"
     >
       <div class="flex items-start gap-3 flex-1 min-w-0">
@@ -26,48 +26,48 @@
           class="w-4 h-4 mt-1 rounded text-primary-600 focus:ring-primary-500 shrink-0 cursor-pointer"
         />
 
-        <div class="w-8 h-8 rounded-xl bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0 text-sm mt-0.5">
+        <div class="w-8 h-8 rounded-xl bg-gof-50 dark:bg-gof-900/60 text-gof-700 dark:text-gof-300 flex items-center justify-center shrink-0 text-sm mt-0.5">
           <UIcon name="i-lucide-globe" />
         </div>
 
         <div class="flex-1 min-w-0">
           <div class="flex items-center gap-2 flex-wrap">
-            <span class="text-xs font-mono font-bold text-slate-500 dark:text-slate-400">
+            <span class="text-xs font-mono font-bold text-zinc-500 dark:text-zinc-400">
               {{ formatTime(item.timestamp) }}
             </span>
-            <span class="text-[10px] px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
+            <span class="text-[10px] px-1.5 py-0.5 rounded bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-300 border border-zinc-200 dark:border-zinc-700">
               {{ item.journal_date }}
             </span>
 
             <span
               v-if="item.isIncludedInJournal"
-              class="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950/70 text-emerald-600 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800"
+              class="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-primary-50 dark:bg-primary-950/70 text-primary-700 dark:text-primary-400 border border-primary-200 dark:border-primary-800"
             >
               <UIcon name="i-lucide-check-circle-2" class="text-xs" /> 일기 반영됨
             </span>
             <span
               v-else
-              class="inline-flex items-center gap-1 text-[10px] font-medium px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-500 border border-slate-200 dark:border-slate-700"
+              class="inline-flex items-center gap-1 text-[10px] font-medium px-2 py-0.5 rounded-full bg-zinc-100 dark:bg-zinc-800 text-zinc-500 border border-zinc-200 dark:border-zinc-700"
             >
               미반영
             </span>
           </div>
 
           <div class="mt-1">
-            <p class="font-bold text-sm text-slate-900 dark:text-slate-100 truncate">
+            <p class="font-bold text-sm text-zinc-900 dark:text-zinc-100 truncate">
               {{ item.custom_title || item.title }}
             </p>
-            <p v-if="item.custom_title && item.custom_title !== item.title" class="text-[10px] text-slate-400 truncate">
+            <p v-if="item.custom_title && item.custom_title !== item.title" class="text-[10px] text-zinc-500 dark:text-zinc-400 truncate">
               (원본: {{ item.title }})
             </p>
           </div>
 
-          <div v-if="item.description" class="text-xs text-slate-500 dark:text-slate-400 mt-0.5 truncate">
+          <div v-if="item.description" class="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5 truncate">
             <a
               :href="item.description"
               target="_blank"
               rel="noopener noreferrer"
-              class="hover:underline text-blue-500 truncate inline-flex items-center gap-1"
+              class="hover:underline text-gof-600 dark:text-gof-300 truncate inline-flex items-center gap-1"
             >
               <UIcon name="i-lucide-external-link" class="text-[10px] shrink-0" />
               <span class="truncate">{{ item.description }}</span>
