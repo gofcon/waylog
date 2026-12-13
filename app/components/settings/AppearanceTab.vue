@@ -22,7 +22,7 @@
       </UButton>
     </div>
 
-    <div class="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-2xl p-5 shadow-xs space-y-5">
+    <div class="pb-6 border-b border-zinc-200 dark:border-zinc-800 last:border-b-0 space-y-5">
       <!-- 1) 이동 구간 노드 색상 선택 -->
       <div>
         <label class="block font-semibold text-xs text-zinc-700 dark:text-zinc-200 mb-1">

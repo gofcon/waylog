@@ -1,25 +1,25 @@
 <template>
   <!-- 빈 목록 안내 -->
-  <div v-if="items.length === 0" class="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-2xl p-12 text-center text-zinc-500 dark:text-zinc-400">
+  <div v-if="items.length === 0" class="py-12 text-center text-zinc-500 dark:text-zinc-400">
     <UIcon name="i-lucide-message-circle" class="text-3xl mb-2 text-zinc-300 dark:text-zinc-600" />
     <p class="font-medium text-sm">해당 조건의 메시지·지출 기록이 없습니다.</p>
     <p class="text-xs text-zinc-500 mt-1">WhatsApp 메시지, 카드/Pay 결제 내역, 수동 기록이 이곳에 먼저 모입니다.</p>
   </div>
 
-  <!-- 메시지 / 지출 카드 목록 -->
-  <div v-else :class="compact ? 'space-y-2' : 'space-y-3'">
+  <!-- 메시지 / 지출 플랫 목록 -->
+  <div v-else class="divide-y divide-zinc-200 dark:divide-zinc-800">
     <div
       v-for="item in items"
       :key="item.id"
       @click="emit('focus', item)"
       :class="[
-        'bg-white dark:bg-zinc-900 border rounded-2xl shadow-sm flex flex-col justify-between transition-all cursor-pointer',
-        compact ? 'p-3 gap-2' : 'p-4 sm:flex-row sm:items-start gap-3',
+        'flex flex-col justify-between transition-colors cursor-pointer rounded-lg',
+        compact ? 'py-2.5 px-2 gap-2' : 'py-3.5 px-2.5 lg:flex-row lg:items-start gap-3',
         focusedItemId === item.id
-          ? 'border-primary-500 ring-2 ring-primary-500/30 bg-primary-50/20 dark:bg-primary-950/20'
+          ? 'bg-primary-50/60 dark:bg-primary-950/40 ring-1 ring-inset ring-primary-500/40'
           : selectedIds.includes(item.id)
-            ? 'border-primary-500 bg-primary-50/10 dark:bg-primary-950/10 ring-1 ring-primary-500'
-            : 'border-zinc-200 dark:border-zinc-800 hover:border-zinc-300 dark:hover:border-zinc-700'
+            ? 'bg-primary-50/30 dark:bg-primary-950/20'
+            : 'hover:bg-zinc-50 dark:hover:bg-zinc-900/60'
       ]"
     >
       <div class="flex items-start gap-2.5 flex-1 min-w-0">

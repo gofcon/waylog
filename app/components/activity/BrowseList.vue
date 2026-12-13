@@ -1,21 +1,21 @@
 <template>
   <!-- 빈 목록 안내 -->
-  <div v-if="items.length === 0" class="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-2xl p-12 text-center text-zinc-500 dark:text-zinc-400">
+  <div v-if="items.length === 0" class="py-12 text-center text-zinc-500 dark:text-zinc-400">
     <UIcon name="i-lucide-globe" class="text-3xl mb-2 text-zinc-300 dark:text-zinc-600" />
     <p class="font-medium text-sm">해당 조건의 웹 브라우징 기록이 없습니다.</p>
     <p class="text-xs text-zinc-500 mt-1">크롬 동기화를 진행하거나 다른 날짜 필터를 확인해보세요.</p>
   </div>
 
-  <!-- 웹 탐색 항목 카드 목록 -->
-  <div v-else class="space-y-3">
+  <!-- 웹 탐색 항목 플랫 목록 -->
+  <div v-else class="divide-y divide-zinc-200 dark:divide-zinc-800">
     <div
       v-for="item in items"
       :key="item.id"
       :class="[
-        'bg-white dark:bg-zinc-900 border rounded-2xl p-4 shadow-sm flex items-start justify-between gap-3 transition-all',
+        'py-3 px-2.5 flex items-start justify-between gap-3 transition-colors rounded-lg',
         selectedIds.includes(item.id)
-          ? 'border-primary-500 bg-primary-50/10 dark:bg-primary-950/10 ring-1 ring-primary-500'
-          : 'border-zinc-200 dark:border-zinc-800 hover:border-zinc-300'
+          ? 'bg-primary-50/40 dark:bg-primary-950/30'
+          : 'hover:bg-zinc-50 dark:hover:bg-zinc-900/60'
       ]"
     >
       <div class="flex items-start gap-3 flex-1 min-w-0">

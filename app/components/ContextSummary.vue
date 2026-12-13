@@ -1,26 +1,30 @@
 <template>
-  <div class="space-y-3">
-    <!-- 지출 요약 카드 -->
-    <div class="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-2xl p-4 shadow-sm">
-      <div class="flex items-center justify-between pb-2 mb-2 border-b border-zinc-100 dark:border-zinc-800">
-        <div class="flex items-center gap-1.5">
-          <UIcon name="i-lucide-receipt" class="text-amber-500 text-base" />
-          <h3 class="font-bold text-sm">오늘의 지출 분석</h3>
-        </div>
+  <div class="divide-y divide-zinc-200 dark:divide-zinc-800">
+    <!-- 지출 요약 -->
+    <section class="pb-4 space-y-2">
+      <div class="flex items-center justify-between gap-2">
+        <IconText
+          as="h3"
+          icon="i-lucide-receipt"
+          icon-class="text-amber-500"
+          class="font-bold text-sm"
+        >
+          오늘의 지출 분석
+        </IconText>
         <span class="text-sm font-extrabold text-amber-700 dark:text-amber-300">
           {{ totalExpense.toLocaleString() }}원
         </span>
       </div>
 
-      <div v-if="expenses.length === 0" class="text-xs text-zinc-500 dark:text-zinc-400 py-3 text-center">
+      <div v-if="expenses.length === 0" class="text-xs text-zinc-500 dark:text-zinc-400 py-2 text-center">
         지출 내역이 없습니다.
       </div>
 
-      <div v-else class="space-y-2">
+      <div v-else class="divide-y divide-zinc-100 dark:divide-zinc-800/60">
         <div
           v-for="(item, idx) in expenses"
           :key="idx"
-          class="flex items-center justify-between text-xs py-1 border-b border-zinc-50 dark:border-zinc-800/40 last:border-none"
+          class="flex items-center justify-between text-xs py-1.5"
         >
           <div class="flex items-center gap-2 truncate">
             <span class="text-[10px] font-mono text-zinc-500 dark:text-zinc-400">
@@ -35,21 +39,25 @@
           </span>
         </div>
       </div>
-    </div>
+    </section>
 
-    <!-- 웹 브라우징 / 활동 요약 카드 -->
-    <div class="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-2xl p-4 shadow-sm">
-      <div class="flex items-center justify-between pb-2 mb-2 border-b border-zinc-100 dark:border-zinc-800">
-        <div class="flex items-center gap-1.5">
-          <UIcon name="i-lucide-globe" class="text-gof-600 dark:text-gof-300 text-base" />
-          <h3 class="font-bold text-sm">웹 탐색 기록</h3>
-        </div>
+    <!-- 웹 브라우징 / 활동 요약 -->
+    <section class="pt-4 space-y-2">
+      <div class="flex items-center justify-between gap-2">
+        <IconText
+          as="h3"
+          icon="i-lucide-globe"
+          icon-class="text-gof-600 dark:text-gof-300"
+          class="font-bold text-sm"
+        >
+          웹 탐색 기록
+        </IconText>
         <span class="text-xs text-zinc-500 dark:text-zinc-400">
           {{ browseEvents.length }}개 페이지
         </span>
       </div>
 
-      <div v-if="browseEvents.length === 0" class="text-xs text-zinc-500 dark:text-zinc-400 py-3 text-center">
+      <div v-if="browseEvents.length === 0" class="text-xs text-zinc-500 dark:text-zinc-400 py-2 text-center">
         동기화된 웹 탐색 기록이 없습니다.
       </div>
 
@@ -59,22 +67,23 @@
           :key="idx"
           class="flex items-center justify-between text-xs py-0.5 truncate"
         >
-          <a
+          <IconText
+            as="a"
+            icon="i-lucide-external-link"
+            icon-class="size-2.5 text-zinc-500 dark:text-zinc-400"
+            :label="item.title"
             :href="item.description || '#'"
             target="_blank"
             rel="noopener noreferrer"
-            class="text-zinc-600 dark:text-zinc-300 hover:text-primary-500 truncate flex items-center gap-1.5"
             :title="item.description || undefined"
-          >
-            <UIcon name="i-lucide-external-link" class="text-[10px] text-zinc-500 dark:text-zinc-400 shrink-0" />
-            <span class="truncate">{{ item.title }}</span>
-          </a>
+            class="text-zinc-600 dark:text-zinc-300 hover:text-primary-500"
+          />
         </div>
         <p v-if="browseEvents.length > 5" class="text-[10px] text-zinc-500 dark:text-zinc-400 pt-1 text-right">
           외 {{ browseEvents.length - 5 }}개 페이지 더보기는 타임라인 참조
         </p>
       </div>
-    </div>
+    </section>
   </div>
 </template>
 

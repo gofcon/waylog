@@ -12,7 +12,7 @@
       </div>
 
       <div class="flex items-center gap-2">
-        <NuxtLink to="/activity">
+        <NuxtLink to="/activity/location">
           <UButton size="sm" color="neutral" variant="outline" icon="i-lucide-arrow-right">
             GPS 동기화 이동
           </UButton>
@@ -46,7 +46,7 @@
     </div>
 
     <!-- GPS 수신(Relay) 설정 영역 (Vercel 직접 수신 + OCI 중계기 통합 설정) -->
-    <div class="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-2xl p-5 shadow-xs space-y-5 text-xs">
+    <div class="pb-6 border-b border-zinc-200 dark:border-zinc-800 last:border-b-0 space-y-5 text-xs">
       <div class="flex items-center gap-2.5">
         <div class="w-8 h-8 rounded-xl bg-amber-50 dark:bg-amber-950/60 text-amber-500 flex items-center justify-center">
           <UIcon name="i-lucide-radio" class="text-lg" />
@@ -151,7 +151,7 @@
     </div>
 
     <!-- Google Maps Timeline JSON 가져오기 (저장소 자동 동기화 + 파일 직접 업로드) -->
-    <div class="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-2xl p-5 shadow-xs space-y-5">
+    <div class="pb-6 border-b border-zinc-200 dark:border-zinc-800 last:border-b-0 space-y-5">
       <div class="flex items-center gap-2.5">
         <div class="w-8 h-8 rounded-xl bg-primary-50 dark:bg-primary-950/60 text-primary-500 flex items-center justify-center">
           <UIcon name="i-lucide-map-pin" class="text-lg" />

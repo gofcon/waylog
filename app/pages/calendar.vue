@@ -57,7 +57,7 @@
         <div
           v-for="cell in calendarGrid"
           :key="cell.date"
-          @click="openDay(cell.date)"
+          @click="openDay(cell.date, Boolean(cell.summary?.has_content))"
           :class="[
             'min-w-0 min-h-0 overflow-hidden p-1 lg:p-2.5 flex flex-col justify-between transition-all cursor-pointer group',
             cell.isCurrentMonth
@@ -84,86 +84,48 @@
             </span>
           </div>
 
-          <!-- 모바일(< lg): 잘림 없는 세로(flex-col) 컴팩트 아이콘·건수 배지 -->
+          <!-- 활동 요약 배지 (모바일: 아이콘 중심 / 데스크톱: 텍스트 포함, IconText label-class 반응형 통합) -->
           <div
-            v-if="
-              cell.summary &&
-              (cell.summary.has_content ||
-                cell.summary.total_expense > 0 ||
-                cell.summary.event_count > 0)
-            "
-            class="flex lg:hidden flex-1 flex-col items-center justify-center gap-0.5 pt-0.5"
+            class="flex flex-1 flex-col items-center lg:items-stretch justify-center gap-0.5 lg:gap-1 pt-0.5 lg:my-1.5"
           >
-            <span
-              v-if="cell.summary.has_content"
-              class="inline-flex items-center justify-center h-4 px-1.5 rounded bg-primary-100 dark:bg-primary-950/80 text-primary-700 dark:text-primary-400"
-              :title="cell.summary.title || '일기 작성됨'"
-            >
-              <UIcon name="i-lucide-book-check" class="size-3" />
-            </span>
+            <template v-if="cell.summary">
+              <!-- 1. 일기 작성 상태 -->
+              <IconText
+                v-if="cell.summary.has_content"
+                icon="i-lucide-book-check"
+                label-class="sr-only lg:not-sr-only"
+                :label="cell.summary.title || '일기 작성됨'"
+                :title="cell.summary.title || '일기 작성됨'"
+                class="flex justify-center lg:justify-start gap-1 h-4 lg:h-auto px-1.5 lg:py-0.5 rounded text-[11px] font-medium bg-primary-100 lg:bg-primary-50 dark:bg-primary-950/80 lg:dark:bg-primary-950/60 text-primary-700 dark:text-primary-400 lg:border lg:border-primary-200/80 lg:dark:border-primary-800"
+              />
 
-            <span
-              v-if="cell.summary.total_expense > 0"
-              class="inline-flex items-center justify-center h-4 px-1.5 rounded bg-amber-100 dark:bg-amber-950/80 text-amber-700 dark:text-amber-300"
-              :title="`${cell.summary.total_expense.toLocaleString()}원`"
-            >
-              <UIcon name="i-lucide-credit-card" class="size-3" />
-            </span>
+              <!-- 2. 결제 금액 합계 -->
+              <IconText
+                v-if="cell.summary.total_expense > 0"
+                icon="i-lucide-credit-card"
+                label-class="sr-only lg:not-sr-only"
+                :label="`${cell.summary.total_expense.toLocaleString()}원`"
+                :title="`${cell.summary.total_expense.toLocaleString()}원`"
+                class="flex justify-center lg:justify-start gap-1 h-4 lg:h-auto px-1.5 lg:py-0.5 rounded text-[11px] font-bold bg-amber-100 lg:bg-amber-50 dark:bg-amber-950/80 lg:dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 lg:border lg:border-amber-200/80 lg:dark:border-amber-800"
+              />
 
-            <span
-              v-if="cell.summary.event_count > 0"
-              class="inline-flex items-center justify-center gap-0.5 h-4 px-1.5 rounded bg-gof-100 dark:bg-gof-900/80 text-gof-700 dark:text-gof-200 text-[9px] font-bold leading-none tabular-nums"
-              :title="`이벤트 ${cell.summary.event_count}건`"
-            >
-              <UIcon name="i-lucide-clock" class="size-2.5 shrink-0" />
-              <span>{{ cell.summary.event_count }}</span>
-            </span>
-          </div>
-
-          <!-- 데스크톱(lg 이상): 상세 텍스트 배지 목록 -->
-          <div
-            class="hidden lg:flex flex-1 flex-col justify-center gap-1 my-1.5"
-          >
-            <!-- 1. 일기 작성 상태 -->
-            <div
-              v-if="cell.summary?.has_content"
-              class="flex items-center gap-1 text-[11px] font-medium px-1.5 py-0.5 rounded bg-primary-50 dark:bg-primary-950/60 text-primary-700 dark:text-primary-400 border border-primary-200/80 dark:border-primary-800 truncate"
-              :title="cell.summary.title || '일기 작성됨'"
-            >
-              <UIcon name="i-lucide-check-circle" class="shrink-0 text-xs" />
-              <span class="truncate">{{
-                cell.summary.title || "일기 작성됨"
-              }}</span>
-            </div>
-
-            <!-- 2. 결제 금액 합계 -->
-            <div
-              v-if="cell.summary && cell.summary.total_expense > 0"
-              class="flex items-center gap-1 text-[11px] font-bold px-1.5 py-0.5 rounded bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border border-amber-200/80 dark:border-amber-800 truncate"
-            >
-              <UIcon name="i-lucide-credit-card" class="shrink-0 text-xs" />
-              <span class="truncate"
-                >{{ cell.summary.total_expense.toLocaleString() }}원</span
+              <!-- 3. 타임라인 이벤트 건수 -->
+              <IconText
+                v-if="cell.summary.event_count > 0"
+                icon="i-lucide-clock"
+                :title="`이벤트 ${cell.summary.event_count}건`"
+                class="flex justify-center lg:justify-start gap-0.5 lg:gap-1 h-4 lg:h-auto px-1.5 lg:py-0.5 rounded text-[9px] lg:text-[11px] font-bold lg:font-medium leading-none lg:leading-normal tabular-nums bg-gof-100 lg:bg-gof-50 dark:bg-gof-900/80 lg:dark:bg-gof-900/60 text-gof-700 dark:text-gof-200 lg:dark:text-gof-300 lg:border lg:border-gof-200/80 lg:dark:border-gof-700"
               >
-            </div>
-
-            <!-- 3. 타임라인 이벤트 건수 -->
-            <div
-              v-if="cell.summary && cell.summary.event_count > 0"
-              class="flex items-center gap-1 text-[11px] font-medium px-1.5 py-0.5 rounded bg-gof-50 dark:bg-gof-900/60 text-gof-700 dark:text-gof-300 border border-gof-200/80 dark:border-gof-700 truncate"
-            >
-              <UIcon name="i-lucide-clock" class="shrink-0 text-xs" />
-              <span class="truncate"
-                >이벤트 {{ cell.summary.event_count }}건</span
-              >
-            </div>
+                <span class="sr-only lg:not-sr-only">이벤트 </span>{{ cell.summary.event_count }}<span class="sr-only lg:not-sr-only">건</span>
+              </IconText>
+            </template>
           </div>
 
           <!-- 호버 시 안내 힌트 (데스크톱 전용) -->
           <div
             class="hidden lg:block text-[9px] text-zinc-500 dark:text-zinc-400 opacity-0 group-hover:opacity-100 transition-opacity text-right"
           >
-            클릭하여 보기 →
+            {{ cell.summary?.has_content ? "일기 보기 →" : "활동 보기 →" }}
           </div>
         </div>
       </div>
@@ -290,8 +252,8 @@ const goCurrentMonth = () => {
   currentMonth.value = dayjs().format("YYYY-MM");
 };
 
-const openDay = (dateStr: string) => {
+const openDay = (dateStr: string, hasJournal: boolean) => {
   setDate(dateStr);
-  router.push(`/?date=${dateStr}`);
+  router.push(hasJournal ? `/?date=${dateStr}` : `/activity/location?date=${dateStr}`);
 };
 </script>

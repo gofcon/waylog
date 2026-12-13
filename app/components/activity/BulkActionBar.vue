@@ -2,8 +2,8 @@
   <UContextMenu :items="contextMenuItems">
     <div
       :class="[
-        'bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-2xl shadow-sm flex flex-wrap items-center justify-between',
-        compact ? 'p-2.5 gap-2' : 'p-3 sm:p-4 gap-3'
+        'border-b border-zinc-200 dark:border-zinc-800 flex flex-wrap items-center justify-between',
+        compact ? 'pb-2 gap-2' : 'pb-3 gap-3'
       ]"
     >
       <div class="flex items-center gap-2 flex-wrap">

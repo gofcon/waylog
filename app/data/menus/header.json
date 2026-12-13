@@ -14,10 +14,10 @@
     "icon": "i-lucide-activity",
     "children": [
       {
-        "label": "위치 / 이동 타임라인",
+        "label": "장소",
         "description": "GPS 방문 장소 및 이동 경로를 지도와 함께 검토",
         "icon": "i-lucide-map-pin",
-        "to": "/activity"
+        "to": "/activity/location"
       },
       {
         "label": "메시지 · 지출",

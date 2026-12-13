@@ -1,21 +1,11 @@
 <template>
-  <ActivityWorkspace mode="timeline" />
+  <div />
 </template>
 
 <script setup lang="ts">
 definePageMeta({
-  panels: {
-    left: { open: true, teleport: true, size: 400 },
-    right: false
-  }
+  middleware: [
+    to => navigateTo({ path: '/activity/location', query: to.query }, { replace: true })
+  ]
 });
-
-const route = useRoute();
-
-// 기존 ?tab=messages / ?tab=browse 북마크·링크 호환 리다이렉트
-if (route.query.tab === 'messages') {
-  await navigateTo({ path: '/activity/messages', query: { ...route.query, tab: undefined } }, { replace: true });
-} else if (route.query.tab === 'browse') {
-  await navigateTo({ path: '/activity/browse', query: { ...route.query, tab: undefined } }, { replace: true });
-}
 </script>

@@ -11,7 +11,7 @@
       "icon": "i-lucide-activity",
       "defaultOpen": true,
       "children": [
-        { "label": "위치 / 이동 타임라인", "icon": "i-lucide-map-pin", "to": "/activity" },
+        { "label": "장소", "icon": "i-lucide-map-pin", "to": "/activity/location" },
         { "label": "메시지 · 지출", "icon": "i-lucide-message-circle", "to": "/activity/messages" },
         { "label": "웹 브라우징 기록", "icon": "i-lucide-globe", "to": "/activity/browse" }
       ]

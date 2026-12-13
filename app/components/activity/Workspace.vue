@@ -1,249 +1,7 @@
 <template>
-  <div :class="mode === 'timeline' ? 'h-full overflow-hidden p-2 sm:p-3 flex flex-col' : ''">
-    <!-- Left 패널 콘텐츠 (nuxtbase v1.2.2 AppPanelTeleport 사용) -->
-    <AppPanelTeleport to="left">
-      <div
-        :class="mode === 'timeline' ? 'h-full flex flex-col overflow-hidden p-3 gap-3' : 'p-3 space-y-3'"
-      >
-        <!-- 좌측 상단 타이틀 + 핵심 동기화 버튼 -->
-        <div class="shrink-0 bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-2xl p-3 shadow-xs space-y-2.5">
-          <div class="flex items-center justify-between gap-2">
-            <div class="flex items-center gap-2 min-w-0">
-              <div
-                :class="[
-                  'w-7 h-7 rounded-lg flex items-center justify-center shrink-0',
-                  mode === 'timeline'
-                    ? 'bg-gof-50 dark:bg-gof-900/70 text-gof-700 dark:text-gof-300'
-                    : mode === 'messages'
-                      ? 'bg-primary-50 dark:bg-primary-950/70 text-primary-700 dark:text-primary-400'
-                      : 'bg-gof-50 dark:bg-gof-900/70 text-gof-700 dark:text-gof-300'
-                ]"
-              >
-                <UIcon
-                  :name="mode === 'timeline' ? 'i-lucide-map-pin' : mode === 'messages' ? 'i-lucide-message-circle' : 'i-lucide-globe'"
-                  class="text-sm"
-                />
-              </div>
-              <h1 class="text-sm font-bold text-zinc-800 dark:text-zinc-100 truncate">
-                {{ mode === 'timeline' ? '위치 / 이동 타임라인' : mode === 'messages' ? '메시지 · 지출' : '웹 브라우징' }}
-              </h1>
-            </div>
-
-            <div v-if="mode === 'timeline'" class="flex items-center gap-1 shrink-0">
-              <UButton
-                color="primary"
-                variant="solid"
-                size="xs"
-                class="h-7"
-                icon="i-lucide-satellite"
-                :loading="isSyncingRelay"
-                @click="triggerRelaySync()"
-                title="새로 쌓인 GPS 좌표를 동기화합니다"
-              >
-                GPS 동기화
-              </UButton>
-
-              <UDropdownMenu :items="timelineSyncMenuItems">
-                <UButton
-                  color="neutral"
-                  variant="outline"
-                  size="xs"
-                  class="h-7 w-7 justify-center"
-                  icon="i-lucide-ellipsis-vertical"
-                  square
-                  aria-label="추가 GPS 동기화"
-                  title="날짜별 GPS · 전체 재동기화"
-                />
-              </UDropdownMenu>
-            </div>
-
-            <div v-else-if="mode === 'messages'" class="flex items-center gap-1 shrink-0">
-              <UButton
-                color="primary"
-                variant="solid"
-                size="xs"
-                class="h-7"
-                icon="i-lucide-cloud-download"
-                :loading="isSyncingExpenseRelay"
-                @click="triggerExpenseRelaySync"
-                title="OCI 24시 중계기에 쌓인 카드/Pay 결제 푸시 내역을 동기화합니다"
-              >
-                결제 동기화
-              </UButton>
-            </div>
-
-            <div v-else class="flex items-center gap-1 shrink-0">
-              <UButton
-                color="primary"
-                variant="solid"
-                size="xs"
-                class="h-7"
-                icon="i-lucide-refresh-cw"
-                :loading="isSyncingChrome"
-                @click="triggerChromeSync"
-                :title="`상단 선택 날짜(${sharedDate})의 Chrome 방문 기록을 동기화합니다`"
-              >
-                웹 기록 동기화
-              </UButton>
-            </div>
-          </div>
-
-          <!-- 컴팩트 필터 · 사진 첨부 행 -->
-          <div class="flex flex-wrap items-center gap-1.5 pt-2 border-t border-zinc-100 dark:border-zinc-800 text-xs">
-            <select
-              v-if="(data?.familyMembers || []).length > 0"
-              v-model="selectedUserId"
-              class="flex-1 min-w-[100px] h-7 bg-zinc-50 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 rounded-md px-2 text-xs font-medium text-zinc-700 dark:text-zinc-200 focus:outline-none cursor-pointer"
-            >
-              <option value="all">전체 구성원</option>
-              <option
-                v-for="member in (data?.familyMembers || [])"
-                :key="member.id"
-                :value="member.id"
-              >
-                {{ member.name || member.email?.split('@')[0] }}
-              </option>
-              <option value="unassigned">미지정 기기</option>
-            </select>
-
-            <UButton
-              :color="showAllDates ? 'neutral' : 'primary'"
-              :variant="showAllDates ? 'outline' : 'soft'"
-              size="xs"
-              class="h-7"
-              icon="i-lucide-calendar"
-              @click="toggleAllDates"
-              :title="showAllDates ? '선택 날짜만 보기' : '전체 날짜 보기'"
-            >
-              {{ showAllDates ? '전체' : '당일' }}
-            </UButton>
-
-            <UButton
-              v-if="mode === 'timeline'"
-              color="neutral"
-              variant="outline"
-              size="xs"
-              class="h-7"
-              icon="i-lucide-images"
-              @click="isPhotoUploadModalOpen = true"
-              title="사진 EXIF(GPS·촬영시각)를 분석해 타임라인 장소에 자동 첨부합니다"
-            >
-              사진 첨부
-            </UButton>
-
-            <UButton
-              color="neutral"
-              variant="outline"
-              size="xs"
-              class="h-7 w-7 justify-center"
-              square
-              :icon="sortOrder === 'asc' ? 'i-lucide-arrow-up-narrow-wide' : 'i-lucide-arrow-down-wide-narrow'"
-              @click="toggleSortOrder"
-              :title="sortOrder === 'asc' ? '시간순 (오름차순)' : '최신순 (내림차순)'"
-            />
-          </div>
-        </div>
-
-        <!-- 메시지 · 지출 / 웹 브라우징: 좌측에는 동기화·요약만 표시 (목록은 Main에 유지) -->
-        <div
-          v-if="mode === 'messages'"
-          class="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-2xl p-3.5 shadow-xs space-y-2 text-xs"
-        >
-          <div class="flex items-center justify-between text-zinc-500 dark:text-zinc-400">
-            <span>조회된 기록</span>
-            <strong class="text-zinc-800 dark:text-zinc-100">{{ currentList.length }}건</strong>
-          </div>
-          <div class="flex items-center justify-between text-zinc-500 dark:text-zinc-400">
-            <span>총 지출 합계</span>
-            <strong class="font-mono text-amber-700 dark:text-amber-300">{{ messageSummary.totalExpense.toLocaleString() }}원</strong>
-          </div>
-          <div class="flex items-center justify-between text-zinc-500 dark:text-zinc-400">
-            <span>출처 분포</span>
-            <span class="font-semibold text-zinc-700 dark:text-zinc-200">
-              WA {{ messageSummary.whatsappCount }} · 결제 {{ messageSummary.cardCount }} · 수동 {{ messageSummary.manualCount }}
-            </span>
-          </div>
-          <div class="flex items-center justify-between text-zinc-500 dark:text-zinc-400">
-            <span>기준 날짜</span>
-            <strong class="font-mono text-zinc-700 dark:text-zinc-200">{{ sharedDate }}</strong>
-          </div>
-          <p class="text-[11px] text-zinc-500 dark:text-zinc-400 pt-2 border-t border-zinc-100 dark:border-zinc-800 leading-relaxed">
-            WhatsApp 메시지·사진과 카드/Pay 결제 내역을 검토해 일기에 반영합니다.
-          </p>
-        </div>
-
-        <div
-          v-else-if="mode === 'browse'"
-          class="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-2xl p-3.5 shadow-xs space-y-2 text-xs"
-        >
-          <div class="flex items-center justify-between text-zinc-500 dark:text-zinc-400">
-            <span>조회된 방문 기록</span>
-            <strong class="text-zinc-800 dark:text-zinc-100">{{ currentList.length }}건</strong>
-          </div>
-          <div class="flex items-center justify-between text-zinc-500 dark:text-zinc-400">
-            <span>동기화 기준 날짜</span>
-            <strong class="font-mono text-zinc-700 dark:text-zinc-200">{{ sharedDate }}</strong>
-          </div>
-          <p class="text-[11px] text-zinc-500 dark:text-zinc-400 pt-2 border-t border-zinc-100 dark:border-zinc-800 leading-relaxed">
-            로컬 PC의 Chrome History 파일을 읽어 선택된 날짜의 방문 기록을 동기화합니다.
-          </p>
-        </div>
-
-        <!-- 위치 / 이동 타임라인: 좌측 로딩/일괄작업/타임라인 목록 -->
-        <template v-else>
-          <div v-if="pending" class="py-12 text-center text-zinc-500 dark:text-zinc-400 bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-2xl">
-            <UIcon name="i-lucide-loader" class="animate-spin text-xl mb-1.5" />
-            <p class="text-xs font-medium">불러오는 중...</p>
-          </div>
-
-          <template v-else>
-            <ActivityBulkActionBar
-              class="shrink-0"
-              compact
-              show-long-stay-button
-              show-unreflected-toggle
-              :only-unreflected="onlyUnreflected"
-              :total-count="currentList.length"
-              :selected-count="selectedIds.length"
-              :long-stay-count="longStayVisitList.length"
-              :is-all-selected="isAllSelected"
-              :is-applying="isApplying"
-              :is-unapplying="isUnapplying"
-              :is-deleting="isDeleting"
-              @toggle-select-all="toggleSelectAll"
-              @toggle-unreflected="onlyUnreflected = !onlyUnreflected"
-              @select-long-stay="selectLongStayVisits"
-              @apply-selected="applySelectedToJournal"
-              @unapply-selected="unapplySelectedFromJournal"
-              @delete-selected="deleteSelectedItems"
-            />
-
-            <UContextMenu :items="bulkContextMenuItems">
-              <div class="flex-1 min-h-0 flex flex-col">
-                <ActivityTimelineList
-                  :items="currentList"
-                  v-model:selected-ids="selectedIds"
-                  :focused-item-id="focusedItemId"
-                  :route-index-map="routeIndexMap"
-                  :applying-item-id="applyingItemId"
-                  :unapplying-item-id="unapplyingItemId"
-                  :deleting-item-id="deletingItemId"
-                  :uploading-photo-item-id="uploadingPhotoItemId"
-                  @focus="selectItem"
-                  @apply="applySingleItem"
-                  @unapply="unapplySingleItem"
-                  @edit="openEditModal"
-                  @delete="deleteSingleItem"
-                  @attach-photo="triggerDirectPhotoUpload"
-                  @open-photo="openPhotoLightbox"
-                  @go-to-journal="goToJournal"
-                />
-              </div>
-            </UContextMenu>
-          </template>
-        </template>
-      </div>
-    </AppPanelTeleport>
+  <div :class="mode === 'timeline' ? 'h-full overflow-hidden p-2 lg:p-3 flex flex-col' : ''">
+    <!-- 페이지에서 직접 선언한 AppPanelTeleport 등의 슬롯 렌더링 -->
+    <slot />
 
     <!-- Main 영역: 타임라인은 지도 풀뷰, 메시지·지출/웹 브라우징은 전체 폭 목록 -->
     <div v-if="mode === 'timeline'" class="flex-1 min-h-0 w-full">
@@ -258,7 +16,7 @@
           @location-updated="handleLocationUpdated"
         />
         <template #fallback>
-          <div class="h-full bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-2xl flex flex-col items-center justify-center text-zinc-500 dark:text-zinc-400">
+          <div class="h-full flex flex-col items-center justify-center text-zinc-500 dark:text-zinc-400">
             <UIcon name="i-lucide-loader" class="animate-spin text-2xl mb-2" />
             <p class="text-xs font-medium">지도 컴포넌트를 불러오는 중입니다...</p>
           </div>
@@ -267,8 +25,8 @@
     </div>
 
     <!-- Main 영역 (메시지 · 지출): 전체 폭 목록 유지 -->
-    <div v-else-if="mode === 'messages'" class="max-w-5xl mx-auto p-3 sm:p-5 lg:p-6 space-y-4">
-      <div v-if="pending" class="py-16 text-center text-zinc-500 dark:text-zinc-400 bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-2xl">
+    <div v-else-if="mode === 'messages'" class="max-w-5xl mx-auto p-3 lg:p-6 space-y-3">
+      <div v-if="pending" class="py-16 text-center text-zinc-500 dark:text-zinc-400">
         <UIcon name="i-lucide-loader" class="animate-spin text-2xl mb-2" />
         <p class="text-sm font-medium">메시지·지출 기록을 불러오는 중입니다...</p>
       </div>
@@ -311,8 +69,8 @@
     </div>
 
     <!-- Main 영역 (웹 브라우징): 방문 기록 목록 유지 -->
-    <div v-else class="max-w-5xl mx-auto p-3 sm:p-5 lg:p-6 space-y-4">
-      <div v-if="pending" class="py-16 text-center text-zinc-500 dark:text-zinc-400 bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-2xl">
+    <div v-else class="max-w-5xl mx-auto p-3 lg:p-6 space-y-3">
+      <div v-if="pending" class="py-16 text-center text-zinc-500 dark:text-zinc-400">
         <UIcon name="i-lucide-loader" class="animate-spin text-2xl mb-2" />
         <p class="text-sm font-medium">방문 기록을 불러오는 중입니다...</p>
       </div>
@@ -399,6 +157,7 @@ import type {
   RouteNodeBadgeInfo
 } from '#shared/types/domain';
 import { getNodeColorInfo } from '~/utils/nodeColor';
+import { ACTIVITY_WORKSPACE_KEY } from '~/utils/activityWorkspaceContext';
 
 const props = defineProps<{
   mode: 'timeline' | 'messages' | 'browse';
@@ -676,7 +435,7 @@ const routeIndexMap = computed(() => {
     const lat = typeof item.lat === 'number' ? item.lat : Number(item.lat);
     const lng = typeof item.lng === 'number' ? item.lng : Number(item.lng);
     if (!isNaN(lat) && !isNaN(lng) && lat !== 0 && lng !== 0) {
-      const dateKey = item.journal_date || (item.timestamp ? item.timestamp.split('T')[0] : '');
+      const dateKey = item.journal_date || item.timestamp?.split('T')[0] || '';
       if (!groups.has(dateKey)) groups.set(dateKey, []);
       groups.get(dateKey)!.push(item);
     }
@@ -988,4 +747,53 @@ const onPhotoCaptionUpdated = async ({ id, caption }: { id: string; caption: str
   if (target) target.caption = caption;
   await refresh();
 };
+
+provide(ACTIVITY_WORKSPACE_KEY, {
+  mode: queryType,
+  sharedDate,
+  data,
+  pending,
+  currentList,
+  messageSummary,
+  selectedUserId,
+  showAllDates,
+  sortOrder,
+  onlyUnreflected,
+  selectedIds,
+  focusedItemId,
+  routeIndexMap,
+  longStayVisitList,
+  isAllSelected,
+  isSyncingRelay,
+  isSyncingChrome,
+  isSyncingExpenseRelay,
+  isApplying,
+  isUnapplying,
+  isDeleting,
+  applyingItemId,
+  unapplyingItemId,
+  deletingItemId,
+  uploadingPhotoItemId,
+  isPhotoUploadModalOpen,
+  timelineSyncMenuItems,
+  bulkContextMenuItems,
+  triggerRelaySync,
+  triggerChromeSync,
+  triggerExpenseRelaySync,
+  toggleAllDates,
+  toggleSortOrder,
+  toggleSelectAll,
+  selectLongStayVisits,
+  applySelectedToJournal,
+  unapplySelectedFromJournal,
+  deleteSelectedItems,
+  selectItem,
+  applySingleItem,
+  unapplySingleItem,
+  openEditModal,
+  deleteSingleItem,
+  triggerDirectPhotoUpload,
+  openPhotoLightbox,
+  goToJournal
+});
 </script>

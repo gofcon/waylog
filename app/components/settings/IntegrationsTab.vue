@@ -23,7 +23,7 @@
     </div>
 
     <!-- 0-A. 외부 지도 장소 가져오기 (네이버 MY플레이스 / 구글 지도 / 파일) -->
-    <div class="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-2xl p-5 shadow-xs space-y-3 text-xs">
+    <div class="pb-6 border-b border-zinc-200 dark:border-zinc-800 last:border-b-0 space-y-3 text-xs">
       <div class="flex flex-wrap items-center justify-between gap-2">
         <div class="flex items-center gap-2.5">
           <div class="w-8 h-8 rounded-xl bg-primary-50 dark:bg-primary-950/60 text-primary-700 dark:text-primary-400 flex items-center justify-center">
@@ -101,7 +101,7 @@
     </div>
 
     <!-- 0. 로컬 / Google Drive 사진 폴더 자동 연동 -->
-    <div class="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-2xl p-5 shadow-xs space-y-3">
+    <div class="pb-6 border-b border-zinc-200 dark:border-zinc-800 last:border-b-0 space-y-3">
       <div class="flex flex-wrap items-center justify-between gap-2">
         <div class="flex items-center gap-2.5">
           <div class="w-8 h-8 rounded-xl bg-primary-50 dark:bg-primary-950/60 text-primary-500 flex items-center justify-center">
@@ -157,7 +157,7 @@
     </div>
 
     <!-- 1. Google Chrome 방문 기록 설정 -->
-    <div class="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-2xl p-5 shadow-xs space-y-3">
+    <div class="pb-6 border-b border-zinc-200 dark:border-zinc-800 last:border-b-0 space-y-3">
       <div class="flex items-center justify-between">
         <div class="flex items-center gap-2.5">
           <div class="w-8 h-8 rounded-xl bg-gof-50 dark:bg-gof-900/60 text-gof-600 dark:text-gof-300 flex items-center justify-center">
@@ -204,7 +204,7 @@
     </div>
 
     <!-- 3. 카드 결제 / Pay 푸시 연동 (Android · iOS · OCI 중계기) -->
-    <div class="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-2xl p-5 shadow-xs space-y-4">
+    <div class="pb-6 border-b border-zinc-200 dark:border-zinc-800 last:border-b-0 space-y-4">
       <div class="flex flex-wrap items-center justify-between gap-2">
         <div class="flex items-center gap-2.5">
           <div class="w-8 h-8 rounded-xl bg-amber-50 dark:bg-amber-950/60 text-amber-500 flex items-center justify-center">
@@ -394,7 +394,7 @@
     </div>
 
     <!-- 4. Meta WhatsApp Cloud API 연동 -->
-    <div class="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-2xl p-5 shadow-xs space-y-4">
+    <div class="pb-6 border-b border-zinc-200 dark:border-zinc-800 last:border-b-0 space-y-4">
       <div class="flex flex-wrap items-center justify-between gap-2">
         <div class="flex items-center gap-2.5">
           <div class="w-8 h-8 rounded-xl bg-primary-50 dark:bg-primary-950/60 text-primary-700 dark:text-primary-400 flex items-center justify-center">

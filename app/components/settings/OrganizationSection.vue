@@ -80,7 +80,7 @@
     </div>
 
     <!-- 1. 활성 조직 개요 및 전환 카드 -->
-    <div class="p-5 rounded-2xl bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 shadow-xs space-y-4">
+    <div class="pb-6 border-b border-zinc-200 dark:border-zinc-800 last:border-b-0 space-y-4">
       <div class="flex flex-wrap items-center justify-between gap-3">
         <div class="flex items-center gap-3">
           <div class="w-11 h-11 rounded-2xl bg-gradient-to-br from-gof-500 to-gof-700 text-white flex items-center justify-center font-bold text-base shadow-sm">
@@ -209,7 +209,7 @@
     </div>
 
     <!-- 2. 활성 조직의 멤버 목록 -->
-    <div v-if="orgDetails.activeOrg" class="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-2xl p-5 shadow-xs space-y-4">
+    <div v-if="orgDetails.activeOrg" class="pb-6 border-b border-zinc-200 dark:border-zinc-800 last:border-b-0 space-y-4">
       <div class="flex items-center justify-between">
         <h4 class="font-bold text-sm text-zinc-800 dark:text-zinc-200 flex items-center gap-2">
           <UIcon name="i-lucide-users" class="text-primary-500" />

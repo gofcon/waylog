@@ -10,7 +10,7 @@
       </p>
     </div>
 
-    <div class="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-2xl p-5 shadow-xs space-y-4 text-xs">
+    <div class="pb-6 border-b border-zinc-200 dark:border-zinc-800 last:border-b-0 space-y-4 text-xs">
       <div class="flex items-center justify-between p-3.5 rounded-xl bg-zinc-50 dark:bg-zinc-800/60 border border-zinc-200/70 dark:border-zinc-800">
         <div>
           <p class="font-semibold text-zinc-700 dark:text-zinc-200">데이터베이스 연결 대상</p>

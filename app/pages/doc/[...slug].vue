@@ -1,5 +1,5 @@
 <template>
-  <div class="max-w-4xl mx-auto p-3 sm:p-5 lg:p-6">
+  <div class="max-w-4xl mx-auto px-4 py-4 lg:px-8 lg:py-6">
     <!-- Left 패널: 2단계 문서 트리 사이드바 -->
     <AppPanelTeleport to="left">
       <div class="p-3 space-y-4">
@@ -49,10 +49,12 @@
               @click="group.isOpen = !group.isOpen"
               class="w-full flex items-center justify-between px-2 py-1.5 rounded-lg text-xs font-bold text-zinc-700 dark:text-zinc-300 hover:bg-white/70 dark:hover:bg-zinc-800 transition-colors group cursor-pointer"
             >
-              <div class="flex items-center gap-2 truncate">
-                <UIcon :name="group.icon" class="text-gof-500 dark:text-gof-400 text-sm shrink-0" />
-                <span class="truncate">{{ group.title }}</span>
-              </div>
+              <IconText
+                :icon="group.icon"
+                :label="group.title"
+                icon-class="text-gof-500 dark:text-gof-400"
+                class="gap-2"
+              />
               <div class="flex items-center gap-1 shrink-0 text-zinc-500 dark:text-zinc-400 group-hover:text-zinc-600 dark:group-hover:text-zinc-200">
                 <span class="text-[10px] px-1.5 py-0.2 rounded-full bg-zinc-100 dark:bg-zinc-800 text-zinc-500 font-mono">
                   {{ group.items.length }}
@@ -93,10 +95,10 @@
       </div>
     </AppPanelTeleport>
 
-    <!-- Main 영역: 마크다운 문서 본문 -->
-    <main class="w-full bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-2xl p-5 sm:p-8 shadow-sm">
+    <!-- Main 영역: 마크다운 문서 본문 (카드 없이 플랫 구조) -->
+    <main class="w-full space-y-6">
         <!-- 상단 빵부스러기(Breadcrumb) 네비게이션 -->
-        <div class="flex items-center gap-1.5 text-xs text-zinc-500 dark:text-zinc-400 mb-4 flex-wrap">
+        <div class="flex items-center gap-1.5 text-xs text-zinc-500 dark:text-zinc-400 flex-wrap">
           <NuxtLink to="/doc" class="hover:text-zinc-700 dark:hover:text-zinc-200 transition-colors">
             기술 문서
           </NuxtLink>
@@ -140,7 +142,7 @@
                 {{ currentDocPath }}
               </span>
             </div>
-            <h1 class="text-2xl sm:text-3xl font-extrabold tracking-tight text-zinc-900 dark:text-zinc-100">
+            <h1 class="text-2xl lg:text-3xl font-extrabold tracking-tight text-zinc-900 dark:text-zinc-100">
               {{ page.title }}
             </h1>
             <p v-if="page.description" class="text-sm text-zinc-500 dark:text-zinc-400 mt-2 leading-relaxed">
@@ -153,32 +155,35 @@
             <ContentRenderer :value="page" />
           </div>
 
-          <!-- 하단 이전 / 다음 문서 네비게이션 카드 -->
-          <div class="pt-8 mt-10 border-t border-zinc-100 dark:border-zinc-800 grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <!-- 하단 이전 / 다음 문서 네비게이션 -->
+          <div class="pt-6 mt-8 border-t border-zinc-200 dark:border-zinc-800 grid grid-cols-1 lg:grid-cols-2 gap-4">
             <NuxtLink
               v-if="prevDoc"
               :to="prevDoc.path"
-              class="p-4 rounded-xl border border-zinc-200 dark:border-zinc-800 hover:border-primary-500 dark:hover:border-primary-500 bg-zinc-50/50 dark:bg-zinc-800/30 transition-all flex flex-col items-start gap-1 group"
+              class="py-2 flex flex-col items-start gap-1 group"
             >
-              <div class="flex items-center gap-1 text-[11px] font-semibold text-zinc-500 dark:text-zinc-400 group-hover:text-primary-600 dark:group-hover:text-primary-400">
-                <UIcon name="i-lucide-arrow-left" class="text-xs" />
-                <span>이전 문서</span>
-              </div>
+              <IconText
+                icon="i-lucide-arrow-left"
+                label="이전 문서"
+                class="gap-1 text-[11px] font-semibold text-zinc-500 dark:text-zinc-400 group-hover:text-primary-600 dark:group-hover:text-primary-400"
+              />
               <span class="text-xs font-bold text-zinc-800 dark:text-zinc-200 group-hover:text-primary-600 dark:group-hover:text-primary-400 truncate w-full">
                 {{ prevDoc.title }}
               </span>
             </NuxtLink>
-            <div v-else class="hidden sm:block"></div>
+            <div v-else class="hidden lg:block"></div>
 
             <NuxtLink
               v-if="nextDoc"
               :to="nextDoc.path"
-              class="p-4 rounded-xl border border-zinc-200 dark:border-zinc-800 hover:border-primary-500 dark:hover:border-primary-500 bg-zinc-50/50 dark:bg-zinc-800/30 transition-all flex flex-col items-end gap-1 group text-right ml-auto w-full"
+              class="py-2 flex flex-col items-end gap-1 group text-right ml-auto w-full"
             >
-              <div class="flex items-center gap-1 text-[11px] font-semibold text-zinc-500 dark:text-zinc-400 group-hover:text-primary-600 dark:group-hover:text-primary-400">
-                <span>다음 문서</span>
-                <UIcon name="i-lucide-arrow-right" class="text-xs" />
-              </div>
+              <IconText
+                icon="i-lucide-arrow-right"
+                icon-position="right"
+                label="다음 문서"
+                class="gap-1 text-[11px] font-semibold text-zinc-500 dark:text-zinc-400 group-hover:text-primary-600 dark:group-hover:text-primary-400"
+              />
               <span class="text-xs font-bold text-zinc-800 dark:text-zinc-200 group-hover:text-primary-600 dark:group-hover:text-primary-400 truncate w-full">
                 {{ nextDoc.title }}
               </span>
@@ -191,11 +196,15 @@
     <AppPanelTeleport to="right">
       <div class="p-3 space-y-3">
         <!-- TOC 헤더 -->
-        <div class="flex items-center gap-2 pb-2.5 border-b border-zinc-200/80 dark:border-zinc-800">
-          <UIcon name="i-lucide-align-left" class="text-primary-500 text-sm" />
-          <h3 class="text-xs font-bold uppercase tracking-wider text-zinc-700 dark:text-zinc-200">
+        <div class="pb-2.5 border-b border-zinc-200/80 dark:border-zinc-800">
+          <IconText
+            as="h3"
+            icon="i-lucide-align-left"
+            icon-class="text-primary-500"
+            class="text-xs font-bold uppercase tracking-wider text-zinc-700 dark:text-zinc-200"
+          >
             이 페이지의 목차
-          </h3>
+          </IconText>
         </div>
 
         <!-- 빈 TOC 안내 -->

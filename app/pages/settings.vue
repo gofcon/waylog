@@ -1,13 +1,17 @@
 <template>
   <div class="max-w-5xl mx-auto p-3 sm:p-5 lg:p-6 space-y-6">
-    <!-- Left 패널: 환경 설정 메뉴 네비게이션 (nuxtbase v1.2.2 AppPanelTeleport 사용) -->
+    <!-- Left 패널: 환경 설정 메뉴 네비게이션 (nuxtbase v1.2.3 AppPanelTeleport 사용) -->
     <AppPanelTeleport to="left">
       <nav class="p-3 space-y-4">
           <div class="px-2 pb-2 border-b border-zinc-200/80 dark:border-zinc-800">
-            <p class="text-xs font-bold text-zinc-800 dark:text-zinc-100 flex items-center gap-1.5">
-              <UIcon name="i-lucide-settings-2" class="text-primary-500 text-sm" />
-              <span>환경 설정 메뉴</span>
-            </p>
+            <IconText
+              as="h2"
+              icon="i-lucide-settings-2"
+              icon-class="text-primary-500"
+              class="text-xs font-bold text-zinc-800 dark:text-zinc-100"
+            >
+              환경 설정 메뉴
+            </IconText>
           </div>
 
           <div v-for="group in navGroups" :key="group.title" class="space-y-1">
@@ -27,10 +31,12 @@
                     : 'text-zinc-600 dark:text-zinc-400 hover:bg-white/60 dark:hover:bg-zinc-800/60 hover:text-zinc-900 dark:hover:text-zinc-200'
                 ]"
               >
-                <div class="flex items-center gap-2.5 truncate">
-                  <UIcon :name="item.icon" :class="activeTab === item.id ? 'text-primary-500' : 'text-zinc-500 dark:text-zinc-400'" class="text-base shrink-0" />
-                  <span class="truncate">{{ item.label }}</span>
-                </div>
+                <IconText
+                  :icon="item.icon"
+                  :label="item.label"
+                  :icon-class="activeTab === item.id ? 'text-primary-500 size-4' : 'text-zinc-500 dark:text-zinc-400 size-4'"
+                  class="gap-2.5"
+                />
                 <span
                   v-if="item.badge"
                   class="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-primary-100 dark:bg-primary-950 text-primary-700 dark:text-primary-400 shrink-0"

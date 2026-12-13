@@ -1,17 +1,34 @@
 <template>
-  <div class="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-2xl p-4 shadow-sm flex flex-col">
-    <div class="flex items-center justify-between pb-2 mb-2 border-b border-zinc-100 dark:border-zinc-800">
-      <div class="flex items-center gap-1.5">
-        <UIcon name="i-lucide-map" class="text-primary-500 text-base" />
-        <h3 class="font-bold text-sm">오늘의 동선 & 장소</h3>
+  <section class="flex flex-col gap-2 pb-4 border-b border-zinc-200 dark:border-zinc-800">
+    <div class="shrink-0 flex items-center justify-between gap-2">
+      <IconText
+        as="h3"
+        icon="i-lucide-map"
+        icon-class="text-primary-500"
+        class="font-bold text-sm"
+      >
+        오늘의 동선 & 장소
+      </IconText>
+      <div class="flex items-center gap-1.5 shrink-0">
+        <span class="text-xs text-zinc-500 dark:text-zinc-400">
+          {{ locationPoints.length }}곳
+        </span>
+        <UButton
+          v-if="locationPoints.length > 0"
+          size="xs"
+          color="neutral"
+          variant="subtle"
+          icon="i-lucide-maximize-2"
+          title="모든 이동 경로가 한눈에 보이도록 지도 맞추기"
+          @click="fitRouteBounds"
+        >
+          경로 맞춤
+        </UButton>
       </div>
-      <span class="text-xs text-zinc-500 dark:text-zinc-400">
-        {{ locationPoints.length }}개 위치 기록됨
-      </span>
     </div>
 
-    <!-- 지도 컨테이너 -->
-    <div class="relative w-full h-[220px] rounded-xl overflow-hidden border border-zinc-200 dark:border-zinc-800 z-0">
+    <!-- 지도 컨테이너 (남은 세로 공간 자동 확장, 최소 300px/340px 보장) -->
+    <div class="relative flex-1 min-h-[300px] lg:min-h-[340px] w-full rounded-lg overflow-hidden border border-zinc-200 dark:border-zinc-800 z-0">
       <div ref="mapContainerRef" class="w-full h-full"></div>
 
       <!-- 위치 기록 없음 오버레이 -->
@@ -24,7 +41,7 @@
         <p class="text-[10px] text-zinc-500 dark:text-zinc-400 mt-0.5">Google Timeline JSON을 업로드하거나 장소 이벤트를 추가해보세요.</p>
       </div>
     </div>
-  </div>
+  </section>
 </template>
 
 <script setup lang="ts">
@@ -34,7 +51,7 @@ import { getNodeColorInfo } from '~/utils/nodeColor';
 import { DEFAULT_MAP_CENTER, escapeMapHtml, useLeafletMap } from '~/composables/useLeafletMap';
 
 const { currentColor } = useActivityTheme();
-const { mapContainerRef, ensureMap, fitPoints } = useLeafletMap(13);
+const { mapContainerRef, ensureMap, getMap, fitPoints } = useLeafletMap(13);
 
 const props = defineProps<{
   events: TimelineEvent[];
@@ -52,6 +69,19 @@ const locationPoints = computed(() => {
     .filter(e => typeof e.lat === 'number' && typeof e.lng === 'number' && !isNaN(e.lat) && !isNaN(e.lng))
     .sort((a, b) => new Date(a.timestamp).getTime() - new Date(b.timestamp).getTime());
 });
+
+const fitRouteBounds = () => {
+  const map = getMap();
+  if (!map) return;
+  map.invalidateSize({ animate: false });
+  const points = locationPoints.value;
+  if (points.length === 0) {
+    map.setView(DEFAULT_MAP_CENTER, 12);
+    return;
+  }
+  const latLngs: LType.LatLngTuple[] = points.map(p => [p.lat as number, p.lng as number]);
+  fitPoints(latLngs, [30, 30], 15);
+};
 
 const initOrUpdateMap = async () => {
   const ctx = await ensureMap();
@@ -107,7 +137,7 @@ const initOrUpdateMap = async () => {
       iconAnchor: [10, 10]
     });
 
-    const time = escapeMapHtml(p.timestamp.includes('T') ? p.timestamp.split('T')[1].substring(0, 5) : p.timestamp);
+    const time = escapeMapHtml(p.timestamp.includes('T') ? (p.timestamp.split('T')[1]?.substring(0, 5) || p.timestamp) : p.timestamp);
     const safeTitle = escapeMapHtml(p.custom_title || p.title);
     const safeDescription = p.description ? escapeMapHtml(p.description) : '';
     const marker = L.marker(pos, {

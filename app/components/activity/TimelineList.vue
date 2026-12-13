@@ -1,25 +1,25 @@
 <template>
   <!-- 빈 목록 안내 -->
-  <div v-if="items.length === 0" class="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-2xl p-10 text-center text-zinc-500 dark:text-zinc-400">
+  <div v-if="items.length === 0" class="py-10 text-center text-zinc-500 dark:text-zinc-400">
     <UIcon name="i-lucide-map-pin-off" class="text-3xl mb-2 text-zinc-300 dark:text-zinc-600" />
     <p class="font-medium text-sm">해당 조건의 위치 기록이 없습니다.</p>
     <p class="text-xs text-zinc-500 mt-1">날짜 필터를 변경하거나 설정을 확인해보세요.</p>
   </div>
 
-  <!-- 사이드바 위치 카드 스크롤 목록 -->
-  <div v-else class="flex-1 min-h-0 overflow-y-auto pr-1 space-y-2.5 custom-scrollbar">
+  <!-- 사이드바 위치 스크롤 목록 (플랫 구분선 리스트) -->
+  <div v-else class="flex-1 min-h-0 overflow-y-auto pr-1 divide-y divide-zinc-200/80 dark:divide-zinc-800 custom-scrollbar">
     <div
       v-for="item in items"
       :key="item.id"
       :id="`activity-card-${item.id}`"
       @click="emit('focus', item)"
       :class="[
-        'bg-white dark:bg-zinc-900 border rounded-2xl p-3.5 shadow-sm cursor-pointer transition-all flex items-start gap-3',
+        'py-2.5 px-2 cursor-pointer transition-colors flex items-start gap-2.5 rounded-lg',
         focusedItemId === item.id
-          ? 'border-primary-500 ring-2 ring-primary-500/20 bg-primary-50/10 dark:bg-primary-950/20'
+          ? 'bg-primary-50/70 dark:bg-primary-950/40 ring-1 ring-inset ring-primary-500/40'
           : selectedIds.includes(item.id)
-          ? 'border-gof-300 dark:border-gof-700 bg-gof-50/10 dark:bg-gof-900/10'
-          : 'border-zinc-200 dark:border-zinc-800 hover:border-zinc-300 dark:hover:border-zinc-700'
+          ? 'bg-gof-50/60 dark:bg-gof-900/30'
+          : 'hover:bg-white/70 dark:hover:bg-zinc-900/60'
       ]"
     >
       <!-- 체크박스 -->

@@ -26,7 +26,7 @@
       </p>
     </div>
 
-    <div class="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-2xl p-5 shadow-xs space-y-4 text-xs">
+    <div class="pb-6 border-b border-zinc-200 dark:border-zinc-800 last:border-b-0 space-y-4 text-xs">
       <!-- 로컬 DB 저장된 위치 조회 및 편집 -->
       <div class="space-y-3.5">
         <!-- 검색 및 필터 바 -->

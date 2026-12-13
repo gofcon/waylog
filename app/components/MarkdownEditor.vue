@@ -1,7 +1,7 @@
 <template>
-  <div class="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-2xl p-4 sm:p-5 shadow-sm flex flex-col h-full">
+  <div class="flex flex-col h-full">
     <!-- 일기 메타데이터 바 (제목, 날씨, 기분, 저장 버튼) -->
-    <div class="flex flex-wrap items-center justify-between gap-3 pb-3 mb-3 border-b border-zinc-100 dark:border-zinc-800">
+    <div class="flex flex-wrap items-center justify-between gap-3 pb-3 mb-3 border-b border-zinc-200 dark:border-zinc-800">
       <!-- 제목 인풋 -->
       <div class="flex-1 min-w-[200px]">
         <input

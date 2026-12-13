@@ -1,5 +1,9 @@
 <template>
-  <ActivityWorkspace mode="browse" />
+  <ActivityWorkspace mode="browse">
+    <AppPanelTeleport to="left">
+      <ActivityWorkspaceLeft />
+    </AppPanelTeleport>
+  </ActivityWorkspace>
 </template>
 
 <script setup lang="ts">

@@ -1,5 +1,9 @@
 <template>
-  <ActivityWorkspace mode="messages" />
+  <ActivityWorkspace mode="messages">
+    <AppPanelTeleport to="left">
+      <ActivityWorkspaceLeft />
+    </AppPanelTeleport>
+  </ActivityWorkspace>
 </template>
 
 <script setup lang="ts">

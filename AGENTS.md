@@ -8,6 +8,7 @@ description: Waylog UI 레이아웃·반응형 원칙 및 프로젝트 개발 �
 - 불필요한 중첩 `div`와 과도한 카드형 UI(카드 안에 또 카드를 넣거나 모든 영역을 `rounded-2xl border shadow` 박스로 감싸는 패턴)를 지양한다.
 - 가능하면 `flex`와 `grid` 중심의 플랫한 구조를 사용하고, 영역 구분은 `gap-*`, `border-b`, `divide-x`, `divide-y` 등으로 간결하게 처리한다.
 - 고정 화면 레이아웃(`data-app-fixed`) 내부에서 이중 스크롤바나 요소 잘림이 생기지 않도록 `h-full flex flex-col`, `flex-1 min-h-0`, `auto-rows-fr` 패턴을 사용하고, 가변 텍스트/배지가 들어가는 그리드 셀에는 `min-w-0 min-h-0 overflow-hidden`을 적용한다.
+- **페이지 일관성 (`AppPanelTeleport` 배치)**: `definePageMeta({ panels })`와 `<AppPanelTeleport to="left|right">`는 항상 `app/pages/` 페이지 컴포넌트에 직접 배치하고, 하위 컴포넌트 내부에 숨기지 않는다.
 
 ## 2. 반응형 브레이크포인트 원칙 (2단계 기본)
 - 중간 브레이크포인트(`sm:`, `md:`)를 불필요하게 나누지 않고, **모바일(기본, 접두사 없음, `< 1024px`) 1개 + 데스크톱(`lg:`, `≥ 1024px`) 1개** 2단계를 기본 기준으로 적용한다.

@@ -1,7 +1,7 @@
 <template>
   <div class="space-y-6">
     <!-- 스마트폰 OwnTracks 기기 식별자 등록 폼 -->
-    <div class="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-2xl p-5 shadow-xs space-y-4">
+    <div class="pb-6 border-b border-zinc-200 dark:border-zinc-800 last:border-b-0 space-y-4">
       <div class="flex items-center justify-between">
         <h4 class="font-bold text-sm text-zinc-800 dark:text-zinc-200 flex items-center gap-1.5">
           <UIcon name="i-lucide-plus-circle" class="text-primary-500" />
@@ -164,7 +164,7 @@
     </div>
 
     <!-- 등록된 가족 기기 목록 -->
-    <div class="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-2xl p-5 shadow-xs space-y-3">
+    <div class="pb-6 border-b border-zinc-200 dark:border-zinc-800 last:border-b-0 space-y-3">
       <div class="flex items-center justify-between">
         <h4 class="font-bold text-sm text-zinc-700 dark:text-zinc-300 flex items-center gap-1.5">
           <UIcon name="i-lucide-smartphone" class="text-primary-500" />
@@ -241,7 +241,7 @@
     </div>
 
     <!-- 스마트폰 OwnTracks 앱 설정 안내 가이드 -->
-    <div class="p-4 rounded-2xl bg-gof-50/50 dark:bg-gof-900/20 border border-gof-100 dark:border-gof-700/40 space-y-2 text-xs text-gof-900 dark:text-gof-200">
+    <div class="p-3.5 rounded-xl bg-gof-50/50 dark:bg-gof-900/20 border border-gof-100 dark:border-gof-700/40 space-y-2 text-xs text-gof-900 dark:text-gof-200">
       <p class="font-bold flex items-center gap-1.5 text-xs">
         <UIcon name="i-lucide-help-circle" class="text-gof-600 dark:text-gof-300 text-sm" />
         <span>가족 스마트폰 OwnTracks 앱 설정 방법</span>
