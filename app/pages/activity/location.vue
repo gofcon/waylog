@@ -3,17 +3,14 @@
     <AppPanelTeleport to="left">
       <ActivityWorkspaceLeft />
     </AppPanelTeleport>
-    <AppPanelTeleport to="right">
-      <ActivityWorkspaceRight />
-    </AppPanelTeleport>
   </ActivityWorkspace>
 </template>
 
 <script setup lang="ts">
 definePageMeta({
   panels: {
-    left: { open: true, teleport: true, size: 280 },
-    right: { open: true, teleport: true, size: 400, minSize: 320, maxSize: 560 }
+    left: { open: true, teleport: true, size: 380, minSize: 300, maxSize: 520 },
+    right: false
   }
 });
 </script>

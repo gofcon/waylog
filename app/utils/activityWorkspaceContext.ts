@@ -1,5 +1,5 @@
 import type { ComputedRef, InjectionKey, Ref } from 'vue';
-import type { ContextMenuItem, DropdownMenuItem } from '@nuxt/ui';
+import type { ContextMenuItem } from '@nuxt/ui';
 import type {
   ActivitiesApiResponse,
   RefinedTimelineEvent,
@@ -7,6 +7,12 @@ import type {
 } from '#shared/types/domain';
 
 export type ActivityWorkspaceMode = 'timeline' | 'messages' | 'browse';
+export type ActivityMessageSourceFilter = 'all' | 'whatsapp' | 'card' | 'manual';
+
+export interface BrowseDomainSummary {
+  domain: string;
+  count: number;
+}
 
 export interface ActivityWorkspaceContext {
   mode: ComputedRef<ActivityWorkspaceMode>;
@@ -14,12 +20,16 @@ export interface ActivityWorkspaceContext {
   data: Ref<ActivitiesApiResponse | null | undefined>;
   pending: Ref<boolean>;
   currentList: ComputedRef<RefinedTimelineEvent[]>;
+  displayedList: ComputedRef<RefinedTimelineEvent[]>;
   messageSummary: ComputedRef<{
     totalExpense: number;
     whatsappCount: number;
     cardCount: number;
     manualCount: number;
   }>;
+  selectedMessageSource: Ref<ActivityMessageSourceFilter>;
+  browseDomains: ComputedRef<BrowseDomainSummary[]>;
+  selectedBrowseDomain: Ref<string>;
   selectedUserId: Ref<string>;
   showAllDates: Ref<boolean>;
   sortOrder: Ref<'asc' | 'desc'>;
@@ -29,9 +39,6 @@ export interface ActivityWorkspaceContext {
   routeIndexMap: ComputedRef<Map<string, RouteNodeBadgeInfo>>;
   longStayVisitList: ComputedRef<RefinedTimelineEvent[]>;
   isAllSelected: ComputedRef<boolean>;
-  isSyncingRelay: Ref<boolean>;
-  isSyncingChrome: Ref<boolean>;
-  isSyncingExpenseRelay: Ref<boolean>;
   isApplying: Ref<boolean>;
   isUnapplying: Ref<boolean>;
   isDeleting: Ref<boolean>;
@@ -39,12 +46,7 @@ export interface ActivityWorkspaceContext {
   unapplyingItemId: Ref<string | null>;
   deletingItemId: Ref<string | null>;
   uploadingPhotoItemId: Ref<string | null>;
-  isPhotoUploadModalOpen: Ref<boolean>;
-  timelineSyncMenuItems: ComputedRef<DropdownMenuItem[][]>;
   bulkContextMenuItems: ComputedRef<ContextMenuItem[][]>;
-  triggerRelaySync: (options?: { fullSync?: boolean; date?: string }) => Promise<void>;
-  triggerChromeSync: () => Promise<void>;
-  triggerExpenseRelaySync: () => Promise<void>;
   toggleAllDates: () => void;
   toggleSortOrder: () => void;
   toggleSelectAll: () => void;

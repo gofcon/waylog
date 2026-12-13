@@ -1,229 +1,197 @@
 <template>
-  <div class="h-full overflow-y-auto p-3 flex flex-col divide-y divide-zinc-200 dark:divide-zinc-800">
-    <!-- 공통 조회 필터 -->
-    <section class="pb-3 space-y-2">
-      <div class="flex items-center justify-between gap-2">
-        <IconText
-          as="h2"
-          icon="i-lucide-sliders-horizontal"
-          icon-class="text-gof-600 dark:text-gof-300"
-          class="text-xs font-bold uppercase tracking-wider text-zinc-600 dark:text-zinc-300"
-        >
-          조회 필터
-        </IconText>
-        <span class="text-[11px] font-mono text-zinc-500 dark:text-zinc-400">
-          {{ showAllDates ? '전체 기간' : sharedDate }}
-        </span>
-      </div>
-
-      <div class="flex flex-wrap items-center gap-1.5 text-xs">
-        <select
-          v-if="(data?.familyMembers || []).length > 0"
-          v-model="selectedUserId"
-          class="flex-1 min-w-[100px] h-7 bg-zinc-50 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 rounded-md px-2 text-xs font-medium text-zinc-700 dark:text-zinc-200 focus:outline-none cursor-pointer"
-        >
-          <option value="all">
-            전체 구성원
-          </option>
-          <option
-            v-for="member in (data?.familyMembers || [])"
-            :key="member.id"
-            :value="member.id"
-          >
-            {{ member.name || member.email?.split('@')[0] }}
-          </option>
-          <option value="unassigned">
-            미지정 기기
-          </option>
-        </select>
-
-        <UButton
-          :color="showAllDates ? 'neutral' : 'primary'"
-          :variant="showAllDates ? 'outline' : 'soft'"
-          size="xs"
-          class="h-7"
-          icon="i-lucide-calendar"
-          :title="showAllDates ? '선택 날짜만 보기' : '전체 날짜 보기'"
-          @click="toggleAllDates"
-        >
-          {{ showAllDates ? '전체' : '당일' }}
-        </UButton>
-
-        <UButton
-          color="neutral"
-          variant="outline"
-          size="xs"
-          class="h-7 w-7 justify-center"
-          square
-          :icon="sortOrder === 'asc' ? 'i-lucide-arrow-up-narrow-wide' : 'i-lucide-arrow-down-wide-narrow'"
-          :title="sortOrder === 'asc' ? '시간순 (오름차순)' : '최신순 (내림차순)'"
-          @click="toggleSortOrder"
-        />
-      </div>
-    </section>
-
-    <!-- 1. 장소 동기화 -->
-    <section class="py-3 space-y-2">
-      <div class="flex items-center justify-between gap-2">
-        <IconText
-          :as="NuxtLink"
-          to="/activity/location"
-          icon="i-lucide-map-pin"
-          :icon-class="mode === 'timeline' ? 'text-primary-600 dark:text-primary-400' : 'text-gof-600 dark:text-gof-300'"
-          :class="[
-            'text-sm font-bold transition-colors',
-            mode === 'timeline'
-              ? 'text-primary-700 dark:text-primary-400'
-              : 'text-zinc-800 dark:text-zinc-100 hover:text-primary-600 dark:hover:text-primary-400'
-          ]"
-        >
-          장소 동기화
-        </IconText>
-        <span
-          v-if="mode === 'timeline'"
-          class="text-xs font-semibold text-primary-700 dark:text-primary-400 tabular-nums shrink-0"
-        >
-          {{ currentList.length }}건
-        </span>
-      </div>
-
-      <div class="flex items-center gap-1.5">
-        <UButton
-          :color="mode === 'timeline' ? 'primary' : 'neutral'"
-          :variant="mode === 'timeline' ? 'solid' : 'soft'"
-          size="xs"
-          class="h-7 flex-1 justify-center"
-          icon="i-lucide-satellite"
-          :loading="isSyncingRelay"
-          title="새로 쌓인 GPS 좌표를 동기화합니다"
-          @click="triggerRelaySync()"
-        >
-          GPS 동기화
-        </UButton>
-
-        <UDropdownMenu :items="timelineSyncMenuItems">
-          <UButton
-            color="neutral"
-            variant="outline"
-            size="xs"
-            class="h-7 w-7 justify-center shrink-0"
-            icon="i-lucide-ellipsis-vertical"
-            square
-            aria-label="추가 GPS 동기화"
-            title="날짜별 GPS · 전체 재동기화 · 저장소 타임라인"
-          />
-        </UDropdownMenu>
-      </div>
-
-      <p class="text-[11px] text-zinc-500 dark:text-zinc-400 leading-relaxed">
-        GPS 이동 좌표와 저장소 타임라인을 동기화합니다.
-      </p>
-    </section>
-
-    <!-- 2. 메시지 · 지출 동기화 -->
-    <section class="py-3 space-y-2">
-      <div class="flex items-center justify-between gap-2">
-        <IconText
-          :as="NuxtLink"
-          to="/activity/messages"
-          icon="i-lucide-message-circle"
-          :icon-class="mode === 'messages' ? 'text-primary-600 dark:text-primary-400' : 'text-gof-600 dark:text-gof-300'"
-          :class="[
-            'text-sm font-bold transition-colors',
-            mode === 'messages'
-              ? 'text-primary-700 dark:text-primary-400'
-              : 'text-zinc-800 dark:text-zinc-100 hover:text-primary-600 dark:hover:text-primary-400'
-          ]"
-        >
-          메시지 · 지출 동기화
-        </IconText>
-        <span
-          v-if="mode === 'messages'"
-          class="text-xs font-semibold text-primary-700 dark:text-primary-400 tabular-nums shrink-0"
-        >
-          {{ currentList.length }}건
-        </span>
-      </div>
-
-      <UButton
-        :color="mode === 'messages' ? 'primary' : 'neutral'"
-        :variant="mode === 'messages' ? 'solid' : 'soft'"
-        size="xs"
-        class="h-7 w-full justify-center"
-        icon="i-lucide-cloud-download"
-        :loading="isSyncingExpenseRelay"
-        title="OCI 24시 중계기에 쌓인 카드/Pay 결제 푸시 내역을 동기화합니다"
-        @click="triggerExpenseRelaySync"
+  <div class="h-full flex flex-col overflow-hidden p-3 gap-2.5">
+    <!-- 공통 상단 헤더 -->
+    <div class="shrink-0 pb-2.5 border-b border-zinc-200 dark:border-zinc-800 flex items-center justify-between gap-2">
+      <IconText
+        as="h2"
+        :icon="mode === 'timeline' ? 'i-lucide-map-pin' : mode === 'messages' ? 'i-lucide-message-circle' : 'i-lucide-globe'"
+        icon-class="text-gof-600 dark:text-gof-300"
+        class="text-sm font-bold text-zinc-800 dark:text-zinc-100"
       >
-        결제 동기화
-      </UButton>
+        {{ mode === 'timeline' ? '장소 내역' : mode === 'messages' ? '메시지 · 지출' : '웹 브라우징' }}
+      </IconText>
 
-      <div v-if="mode === 'messages'" class="space-y-1 text-xs pt-0.5">
-        <div class="flex items-center justify-between text-zinc-500 dark:text-zinc-400">
-          <span>총 지출</span>
-          <strong class="font-mono text-amber-700 dark:text-amber-300">{{ messageSummary.totalExpense.toLocaleString() }}원</strong>
+      <span class="text-xs font-medium text-zinc-500 dark:text-zinc-400 tabular-nums shrink-0">
+        {{ displayedList.length }}건
+      </span>
+    </div>
+
+    <!-- 1. 장소 메뉴: 일괄 작업 바 + 타임라인 목록 -->
+    <template v-if="mode === 'timeline'">
+      <div v-if="pending" class="py-12 text-center text-zinc-500 dark:text-zinc-400">
+        <UIcon name="i-lucide-loader" class="animate-spin text-xl mb-1.5" />
+        <p class="text-xs font-medium">
+          불러오는 중...
+        </p>
+      </div>
+
+      <template v-else>
+        <ActivityBulkActionBar
+          class="shrink-0"
+          compact
+          show-long-stay-button
+          v-model:selected-user-id="selectedUserId"
+          :family-members="data?.familyMembers"
+          :only-unreflected="onlyUnreflected"
+          :sort-order="sortOrder"
+          :total-count="currentList.length"
+          :selected-count="selectedIds.length"
+          :long-stay-count="longStayVisitList.length"
+          :is-all-selected="isAllSelected"
+          :is-applying="isApplying"
+          :is-unapplying="isUnapplying"
+          :is-deleting="isDeleting"
+          @toggle-select-all="toggleSelectAll"
+          @toggle-unreflected="onlyUnreflected = !onlyUnreflected"
+          @select-long-stay="selectLongStayVisits"
+          @apply-selected="applySelectedToJournal"
+          @unapply-selected="unapplySelectedFromJournal"
+          @delete-selected="deleteSelectedItems"
+          @set-sort-order="sortOrder = $event"
+        />
+
+        <UContextMenu :items="bulkContextMenuItems">
+          <div class="flex-1 min-h-0 flex flex-col">
+            <ActivityTimelineList
+              v-model:selected-ids="selectedIds"
+              :items="currentList"
+              :focused-item-id="focusedItemId"
+              :route-index-map="routeIndexMap"
+              :applying-item-id="applyingItemId"
+              :unapplying-item-id="unapplyingItemId"
+              :deleting-item-id="deletingItemId"
+              :uploading-photo-item-id="uploadingPhotoItemId"
+              @focus="selectItem"
+              @apply="applySingleItem"
+              @unapply="unapplySingleItem"
+              @edit="openEditModal"
+              @delete="deleteSingleItem"
+              @attach-photo="triggerDirectPhotoUpload"
+              @open-photo="openPhotoLightbox"
+              @go-to-journal="goToJournal"
+            />
+          </div>
+        </UContextMenu>
+      </template>
+    </template>
+
+    <!-- 2. 메시지 · 지출 메뉴: 지출 요약 + 출처 필터 -->
+    <template v-else-if="mode === 'messages'">
+      <section class="shrink-0 pb-3 border-b border-zinc-200 dark:border-zinc-800 space-y-1.5">
+        <div class="flex items-baseline justify-between gap-2">
+          <span class="text-xs text-zinc-500 dark:text-zinc-400">총 지출 합계</span>
+          <strong class="text-base font-extrabold font-mono text-amber-700 dark:text-amber-300 tabular-nums">
+            {{ messageSummary.totalExpense.toLocaleString() }}원
+          </strong>
         </div>
-        <div class="flex items-center justify-between text-zinc-500 dark:text-zinc-400">
-          <span>출처 분포</span>
-          <span class="font-medium text-zinc-700 dark:text-zinc-200">
-            WA {{ messageSummary.whatsappCount }} · 결제 {{ messageSummary.cardCount }} · 수동 {{ messageSummary.manualCount }}
+        <div class="flex items-center justify-between text-xs text-zinc-500 dark:text-zinc-400">
+          <span>조회 기준</span>
+          <span class="font-mono text-zinc-700 dark:text-zinc-200">
+            {{ showAllDates ? '전체 기간' : sharedDate }}
           </span>
         </div>
-      </div>
+      </section>
 
-      <p v-else class="text-[11px] text-zinc-500 dark:text-zinc-400 leading-relaxed">
-        WhatsApp 메시지와 카드/Pay 결제 푸시를 동기화합니다.
-      </p>
-    </section>
+      <section class="flex-1 min-h-0 overflow-y-auto space-y-1">
+        <h3 class="px-1.5 pb-1 text-[11px] font-bold uppercase tracking-wider text-zinc-400 dark:text-zinc-500">
+          출처별 필터
+        </h3>
 
-    <!-- 3. 웹 브라우징 동기화 -->
-    <section class="pt-3 space-y-2">
-      <div class="flex items-center justify-between gap-2">
-        <IconText
-          :as="NuxtLink"
-          to="/activity/browse"
-          icon="i-lucide-globe"
-          :icon-class="mode === 'browse' ? 'text-primary-600 dark:text-primary-400' : 'text-gof-600 dark:text-gof-300'"
+        <button
+          v-for="filter in messageSourceFilters"
+          :key="filter.id"
+          type="button"
           :class="[
-            'text-sm font-bold transition-colors',
-            mode === 'browse'
-              ? 'text-primary-700 dark:text-primary-400'
-              : 'text-zinc-800 dark:text-zinc-100 hover:text-primary-600 dark:hover:text-primary-400'
+            'w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg text-xs transition-colors cursor-pointer text-left',
+            selectedMessageSource === filter.id
+              ? 'bg-primary-50 dark:bg-primary-950/60 text-primary-700 dark:text-primary-400 font-bold'
+              : 'text-zinc-600 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800/70'
           ]"
+          @click="selectedMessageSource = filter.id"
         >
-          브라우저 동기화
-        </IconText>
-        <span
-          v-if="mode === 'browse'"
-          class="text-xs font-semibold text-primary-700 dark:text-primary-400 tabular-nums shrink-0"
-        >
-          {{ currentList.length }}건
+          <IconText
+            :icon="filter.icon"
+            :label="filter.label"
+            :icon-class="selectedMessageSource === filter.id ? 'text-primary-600 dark:text-primary-400' : filter.iconClass"
+          />
+          <span class="text-[11px] font-mono tabular-nums shrink-0 opacity-80">
+            {{ filter.count }}
+          </span>
+        </button>
+      </section>
+    </template>
+
+    <!-- 3. 웹 브라우징 메뉴: 도메인별 묶음 필터 -->
+    <template v-else>
+      <div class="shrink-0 flex items-center justify-between text-xs text-zinc-500 dark:text-zinc-400 px-1">
+        <span class="font-bold uppercase tracking-wider text-[11px] text-zinc-400 dark:text-zinc-500">
+          도메인별 묶음
+        </span>
+        <span class="font-mono tabular-nums">
+          {{ browseDomains.length }}개 사이트
         </span>
       </div>
 
-      <UButton
-        :color="mode === 'browse' ? 'primary' : 'neutral'"
-        :variant="mode === 'browse' ? 'solid' : 'soft'"
-        size="xs"
-        class="h-7 w-full justify-center"
-        icon="i-lucide-refresh-cw"
-        :loading="isSyncingChrome"
-        :title="`상단 선택 날짜(${sharedDate})의 Chrome 방문 기록을 동기화합니다`"
-        @click="triggerChromeSync"
-      >
-        웹 기록 동기화
-      </UButton>
+      <section class="flex-1 min-h-0 overflow-y-auto space-y-0.5 pr-0.5 custom-scrollbar">
+        <button
+          type="button"
+          :class="[
+            'w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg text-xs transition-colors cursor-pointer text-left',
+            selectedBrowseDomain === 'all'
+              ? 'bg-primary-50 dark:bg-primary-950/60 text-primary-700 dark:text-primary-400 font-bold'
+              : 'text-zinc-600 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800/70'
+          ]"
+          @click="selectedBrowseDomain = 'all'"
+        >
+          <IconText
+            icon="i-lucide-layers"
+            label="전체 도메인"
+            :icon-class="selectedBrowseDomain === 'all' ? 'text-primary-600 dark:text-primary-400' : 'text-zinc-500 dark:text-zinc-400'"
+          />
+          <span class="text-[11px] font-mono tabular-nums shrink-0 opacity-80">
+            {{ currentList.length }}
+          </span>
+        </button>
 
-      <p class="text-[11px] text-zinc-500 dark:text-zinc-400 leading-relaxed">
-        선택 날짜({{ sharedDate }})의 Chrome 방문 기록을 동기화합니다.
-      </p>
-    </section>
+        <div
+          v-if="!pending && browseDomains.length === 0"
+          class="py-8 text-center text-xs text-zinc-500 dark:text-zinc-400"
+        >
+          방문한 도메인 기록이 없습니다.
+        </div>
+
+        <button
+          v-for="item in browseDomains"
+          :key="item.domain"
+          type="button"
+          :class="[
+            'w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg text-xs transition-colors cursor-pointer text-left',
+            selectedBrowseDomain === item.domain
+              ? 'bg-primary-50 dark:bg-primary-950/60 text-primary-700 dark:text-primary-400 font-bold'
+              : 'text-zinc-600 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800/70'
+          ]"
+          :title="item.domain"
+          @click="selectedBrowseDomain = item.domain"
+        >
+          <IconText
+            icon="i-lucide-globe"
+            :label="item.domain"
+            :icon-class="selectedBrowseDomain === item.domain ? 'text-primary-600 dark:text-primary-400' : 'text-gof-500 dark:text-gof-400'"
+          />
+          <span class="text-[11px] font-mono tabular-nums shrink-0 opacity-80">
+            {{ item.count }}
+          </span>
+        </button>
+      </section>
+    </template>
   </div>
 </template>
 
 <script setup lang="ts">
-import { NuxtLink } from '#components';
-import { ACTIVITY_WORKSPACE_KEY } from '~/utils/activityWorkspaceContext';
+import {
+  ACTIVITY_WORKSPACE_KEY,
+  type ActivityMessageSourceFilter
+} from '~/utils/activityWorkspaceContext';
 
 const ctx = inject(ACTIVITY_WORKSPACE_KEY);
 if (!ctx) {
@@ -234,19 +202,79 @@ const {
   mode,
   sharedDate,
   data,
+  pending,
   currentList,
+  displayedList,
   messageSummary,
+  selectedMessageSource,
+  browseDomains,
+  selectedBrowseDomain,
   selectedUserId,
   showAllDates,
   sortOrder,
-  isSyncingRelay,
-  isSyncingChrome,
-  isSyncingExpenseRelay,
-  timelineSyncMenuItems,
-  triggerRelaySync,
-  triggerChromeSync,
-  triggerExpenseRelaySync,
-  toggleAllDates,
-  toggleSortOrder
+  onlyUnreflected,
+  selectedIds,
+  focusedItemId,
+  routeIndexMap,
+  longStayVisitList,
+  isAllSelected,
+  isApplying,
+  isUnapplying,
+  isDeleting,
+  applyingItemId,
+  unapplyingItemId,
+  deletingItemId,
+  uploadingPhotoItemId,
+  bulkContextMenuItems,
+  toggleSelectAll,
+  selectLongStayVisits,
+  applySelectedToJournal,
+  unapplySelectedFromJournal,
+  deleteSelectedItems,
+  selectItem,
+  applySingleItem,
+  unapplySingleItem,
+  openEditModal,
+  deleteSingleItem,
+  triggerDirectPhotoUpload,
+  openPhotoLightbox,
+  goToJournal
 } = ctx;
+
+const messageSourceFilters = computed<Array<{
+  id: ActivityMessageSourceFilter;
+  label: string;
+  icon: string;
+  iconClass: string;
+  count: number;
+}>>(() => [
+  {
+    id: 'all',
+    label: '전체 기록',
+    icon: 'i-lucide-layers',
+    iconClass: 'text-zinc-500 dark:text-zinc-400',
+    count: currentList.value.length
+  },
+  {
+    id: 'whatsapp',
+    label: 'WhatsApp',
+    icon: 'i-lucide-message-circle',
+    iconClass: 'text-emerald-600 dark:text-emerald-400',
+    count: messageSummary.value.whatsappCount
+  },
+  {
+    id: 'card',
+    label: '카드 · Pay 결제',
+    icon: 'i-lucide-credit-card',
+    iconClass: 'text-amber-600 dark:text-amber-400',
+    count: messageSummary.value.cardCount
+  },
+  {
+    id: 'manual',
+    label: '수동 기록',
+    icon: 'i-lucide-pen-line',
+    iconClass: 'text-gof-600 dark:text-gof-300',
+    count: messageSummary.value.manualCount
+  }
+]);
 </script>

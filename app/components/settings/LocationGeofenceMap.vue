@@ -4,18 +4,13 @@
     <div class="lg:col-span-8 flex flex-col gap-2">
       <!-- 지도 상단 툴바 -->
       <div class="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-xl bg-zinc-50 dark:bg-zinc-800/50 border border-zinc-200/80 dark:border-zinc-800 text-xs">
-        <div class="flex flex-wrap items-center gap-2">
-          <span class="font-semibold text-zinc-700 dark:text-zinc-200 flex items-center gap-1.5">
-            <UIcon name="i-lucide-map" class="text-gof-600 dark:text-gof-300 text-sm" />
-            <span>표시 위치 {{ items.length }}곳</span>
-          </span>
-          <span class="hidden sm:inline-flex items-center gap-2 text-[10px] text-zinc-500 dark:text-zinc-400">
-            <span class="inline-flex items-center gap-1"><i class="w-2 h-2 rounded-full bg-primary-600 inline-block" />내 커스텀</span>
-            <span class="inline-flex items-center gap-1"><i class="w-2 h-2 rounded-full bg-gof-600 inline-block" />커스텀</span>
-            <span class="inline-flex items-center gap-1"><i class="w-2 h-2 rounded-full bg-primary-500 inline-block" />네이버</span>
-            <span class="inline-flex items-center gap-1"><i class="w-2 h-2 rounded-full bg-amber-500 inline-block" />카카오</span>
-          </span>
-        </div>
+        <IconText
+          icon="i-lucide-map"
+          icon-class="text-gof-600 dark:text-gof-300"
+          class="font-semibold text-zinc-700 dark:text-zinc-200"
+        >
+          표시 위치 {{ items.length }}곳
+        </IconText>
 
         <div class="flex items-center gap-1.5">
           <UButton

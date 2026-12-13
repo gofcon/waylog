@@ -1,5 +1,5 @@
 <template>
-  <div class="max-w-5xl mx-auto p-3 sm:p-5 lg:p-6 space-y-6">
+  <div class="max-w-5xl mx-auto p-3 lg:p-6 space-y-6">
     <!-- Left 패널: 환경 설정 메뉴 네비게이션 (nuxtbase v1.2.3 AppPanelTeleport 사용) -->
     <AppPanelTeleport to="left">
       <nav class="p-3 space-y-4">

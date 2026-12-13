@@ -2,116 +2,76 @@
   <div class="space-y-5">
     <div class="pb-3 border-b border-zinc-200 dark:border-zinc-800">
       <div class="flex flex-wrap items-center justify-between gap-2">
-        <h2 class="text-lg font-bold text-zinc-800 dark:text-zinc-100 flex items-center gap-2">
-          <UIcon name="i-lucide-navigation" class="text-gof-600 dark:text-gof-300" />
-          <span>저장된 위치 & 지오펜스</span>
-        </h2>
+        <IconText
+          as="h2"
+          icon="i-lucide-navigation"
+          icon-class="text-gof-600 dark:text-gof-300"
+          class="text-base lg:text-lg font-bold text-zinc-800 dark:text-zinc-100"
+        >
+          저장된 위치 & 지오펜스
+        </IconText>
         <span
           v-if="isAdmin"
-          class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-gof-50 dark:bg-gof-900/60 text-gof-700 dark:text-gof-300 border border-gof-200 dark:border-gof-700"
+          class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-gof-50 dark:bg-gof-900/60 text-gof-700 dark:text-gof-300 border border-gof-200 dark:border-gof-700 shrink-0"
           title="user.admin_yn = 'Y' 관리자 계정으로 시스템 공용 위치를 관리합니다"
         >
-          관리자 · 시스템 공용 관리
+          관리자 · 공용
         </span>
         <span
           v-else-if="isAuthenticated"
-          class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-primary-50 dark:bg-primary-950/60 text-primary-700 dark:text-primary-300 border border-primary-200 dark:border-primary-800"
+          class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-primary-50 dark:bg-primary-950/60 text-primary-700 dark:text-primary-300 border border-primary-200 dark:border-primary-800 shrink-0"
           title="시스템 공용 위치와 반경이 겹칠 때 본인의 개인 커스텀 위치가 최우선으로 적용됩니다"
         >
-          개인 커스텀 우선 적용
+          개인 커스텀 우선
         </span>
       </div>
-      <p class="text-xs text-zinc-500 mt-0.5">
+      <p class="text-xs text-zinc-500 dark:text-zinc-400 mt-1 leading-relaxed">
         GPS 위도·경도 기준으로 저장된 위치명과 반경(지오펜스)을 관리합니다. 시스템 공용 위치와 반경이 겹치면 <strong>내 커스텀</strong> 위치가 최우선으로 적용됩니다.
       </p>
     </div>
 
     <div class="pb-6 border-b border-zinc-200 dark:border-zinc-800 last:border-b-0 space-y-4 text-xs">
       <!-- 로컬 DB 저장된 위치 조회 및 편집 -->
-      <div class="space-y-3.5">
-        <!-- 검색 및 필터 바 -->
-        <div class="flex flex-wrap items-center justify-between gap-2.5 p-3 rounded-xl bg-zinc-50 dark:bg-zinc-800/40 border border-zinc-200/70 dark:border-zinc-800 text-xs">
-          <div class="flex flex-wrap items-center gap-2 flex-1 min-w-[240px]">
-            <div class="relative flex-1 max-w-sm">
+      <div class="space-y-3">
+        <!-- 검색 · 필터 · 액션 바 (모바일 2줄 컴팩트 / 데스크톱 전체 노출) -->
+        <div class="space-y-2 pb-3 border-b border-zinc-200 dark:border-zinc-800 text-xs">
+          <!-- 1줄: 검색 입력 + 목록/지도 보기 전환 -->
+          <div class="flex items-center gap-2">
+            <div class="relative flex-1 min-w-0">
               <UIcon name="i-lucide-search" class="absolute left-2.5 top-1/2 -translate-y-1/2 text-zinc-500 dark:text-zinc-400 text-xs pointer-events-none" />
               <input
                 type="text"
                 v-model="cacheSearchQuery"
                 placeholder="장소명 또는 주소 검색..."
-                class="w-full h-7 bg-white dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-700 rounded-lg pl-8 pr-3 text-xs focus:outline-none focus:ring-1 focus:ring-primary-500"
+                class="w-full h-8 lg:h-7 bg-white dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-700 rounded-lg pl-8 pr-3 text-xs focus:outline-none focus:ring-1 focus:ring-primary-500"
               />
             </div>
 
-            <div v-if="isAuthenticated && !isAdmin" class="relative group/scopefilter">
-              <select
-                v-model="cacheScopeFilter"
-                @change="cacheCurrentPage = 1"
-                aria-label="범위 필터"
-                class="h-7 bg-white dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-700 rounded-lg px-2 text-[11px] font-medium text-zinc-700 dark:text-zinc-200 focus:outline-none focus:ring-1 focus:ring-primary-500 cursor-pointer"
-              >
-                <option value="all">전체 범위</option>
-                <option value="personal">내 커스텀</option>
-                <option value="system">시스템 공용</option>
-              </select>
-              <div
-                role="tooltip"
-                class="pointer-events-none absolute bottom-full left-0 mb-2 w-60 rounded-xl bg-zinc-900 dark:bg-zinc-800 text-white px-3 py-2 text-[11px] leading-relaxed shadow-lg border border-zinc-700/80 opacity-0 invisible group-hover/scopefilter:opacity-100 group-hover/scopefilter:visible transition-all duration-150 z-30"
-              >
-                <p class="font-bold text-primary-300 mb-0.5">개인 / 시스템 범위 필터</p>
-                <p class="text-zinc-200">
-                  나에게만 우선 적용되는 <strong>내 커스텀</strong>과 전체 공용 <strong>시스템</strong> 위치를 구분해 조회합니다.
-                </p>
-              </div>
-            </div>
-
-            <div class="relative group/sourcefilter">
-              <select
-                v-model="cacheSourceFilter"
-                @change="cacheCurrentPage = 1"
-                aria-label="출처 필터"
-                class="h-7 bg-white dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-700 rounded-lg px-2 text-[11px] font-medium text-zinc-700 dark:text-zinc-200 focus:outline-none focus:ring-1 focus:ring-primary-500 cursor-pointer"
-              >
-                <option v-for="src in sourceFilterOptions" :key="src.id" :value="src.id">
-                  {{ src.label }}
-                </option>
-              </select>
-              <div
-                role="tooltip"
-                class="pointer-events-none absolute bottom-full left-0 mb-2 w-56 rounded-xl bg-zinc-900 dark:bg-zinc-800 text-white px-3 py-2 text-[11px] leading-relaxed shadow-lg border border-zinc-700/80 opacity-0 invisible group-hover/sourcefilter:opacity-100 group-hover/sourcefilter:visible transition-all duration-150 z-30"
-              >
-                <p class="font-bold text-gof-300 mb-0.5">저장된 위치 출처 필터</p>
-                <p class="text-zinc-200">
-                  커스텀·네이버·카카오·구글·OSM 등 위치 출처별로 목록을 필터링합니다.
-                </p>
-              </div>
-            </div>
-          </div>
-
-          <div class="flex flex-wrap items-center gap-2 shrink-0">
             <!-- 테이블 / 지도 보기 전환 토글 -->
-            <div class="inline-flex items-center p-0.5 rounded-lg bg-zinc-200/70 dark:bg-zinc-800 border border-zinc-300/70 dark:border-zinc-700 h-7">
+            <div class="inline-flex items-center p-0.5 rounded-lg bg-zinc-200/70 dark:bg-zinc-800 border border-zinc-300/70 dark:border-zinc-700 h-8 lg:h-7 shrink-0">
               <button
                 type="button"
                 @click="switchToTableView()"
                 :class="[
-                  'inline-flex items-center gap-1 px-2 h-6 rounded-md text-[11px] font-semibold transition-all cursor-pointer',
+                  'inline-flex items-center gap-1 px-2 h-full rounded-md text-[11px] font-semibold transition-all cursor-pointer',
                   viewMode === 'table'
                     ? 'bg-white dark:bg-zinc-900 text-zinc-800 dark:text-zinc-100 shadow-xs'
-                    : 'text-zinc-500 hover:text-zinc-800 dark:hover:text-zinc-200'
+                    : 'text-zinc-500 dark:text-zinc-400 hover:text-zinc-800 dark:hover:text-zinc-200'
                 ]"
-                title="테이블 트리 형태로 조회·일괄 관리"
+                title="목록/테이블 형태로 조회·일괄 관리"
               >
                 <UIcon name="i-lucide-table-2" class="text-xs" />
-                <span>테이블</span>
+                <span class="hidden lg:inline">테이블</span>
+                <span class="lg:hidden">목록</span>
               </button>
               <button
                 type="button"
                 @click="switchToMapView()"
                 :class="[
-                  'inline-flex items-center gap-1 px-2 h-6 rounded-md text-[11px] font-semibold transition-all cursor-pointer',
+                  'inline-flex items-center gap-1 px-2 h-full rounded-md text-[11px] font-semibold transition-all cursor-pointer',
                   viewMode === 'map'
                     ? 'bg-white dark:bg-zinc-900 text-gof-700 dark:text-gof-300 shadow-xs'
-                    : 'text-zinc-500 hover:text-zinc-800 dark:hover:text-zinc-200'
+                    : 'text-zinc-500 dark:text-zinc-400 hover:text-zinc-800 dark:hover:text-zinc-200'
                 ]"
                 title="지도 위에서 핀 드래그·반경 원 크기를 보며 직관적으로 편집"
               >
@@ -119,91 +79,164 @@
                 <span>지도</span>
               </button>
             </div>
+          </div>
 
-            <UButton
-              v-if="viewMode === 'table' && hasAnyGroupedRows"
-              size="xs"
-              color="neutral"
-              variant="ghost"
-              :icon="areAllGroupsExpanded ? 'i-lucide-chevrons-down-up' : 'i-lucide-chevrons-up-down'"
-              class="h-7"
-              @click="toggleExpandAllGroups"
-              title="반경이 겹치는 위치 트리를 모두 펼치거나 접습니다"
-            >
-              <span>{{ areAllGroupsExpanded ? '트리 접기' : '트리 펼치기' }}</span>
-            </UButton>
-
-            <UButton
-              size="xs"
-              color="neutral"
-              variant="outline"
-              icon="i-lucide-plus"
-              class="h-7"
-              @click="showManualAddForm = !showManualAddForm"
-              title="세부 위도·경도·반경으로 저장된 위치를 직접 추가합니다 (ID 자동 채번)"
-            >
-              <span>위치 추가</span>
-            </UButton>
-
-            <div class="relative group/regeocode">
-              <UButton
-                size="xs"
-                color="primary"
-                variant="outline"
-                icon="i-lucide-map-pinned"
-                class="h-7"
-                :loading="isReGeocoding"
-                @click="runReGeocode"
-              >
-                <span>장소명 일괄 반영</span>
-              </UButton>
-              <div
-                role="tooltip"
-                class="pointer-events-none absolute bottom-full right-0 sm:left-1/2 sm:-translate-x-1/2 mb-2 w-72 rounded-xl bg-zinc-900 dark:bg-zinc-800 text-white px-3 py-2.5 text-[11px] leading-relaxed shadow-lg border border-zinc-700/80 opacity-0 invisible group-hover/regeocode:opacity-100 group-hover/regeocode:visible group-focus-within/regeocode:opacity-100 group-focus-within/regeocode:visible transition-all duration-150 z-30"
-              >
-                <p class="font-bold text-gof-300 mb-1">기존 타임라인 장소명 일괄 반영</p>
-                <p class="text-zinc-200">
-                  과거 타임라인의 방문 기록들을 현재 <strong>저장된 위치</strong>(커스텀·반경 포함) 기준으로 한꺼번에 갱신합니다. 이동/경로 노드와 개별 수정 제목은 보호됩니다.
-                </p>
+          <!-- 2줄: 필터 셀렉트 + 액션 버튼 -->
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <!-- 필터 셀렉트 그룹 -->
+            <div class="flex items-center gap-1.5 flex-1 lg:flex-initial min-w-0">
+              <div v-if="isAuthenticated && !isAdmin" class="relative group/scopefilter flex-1 lg:flex-initial min-w-0">
+                <select
+                  v-model="cacheScopeFilter"
+                  @change="cacheCurrentPage = 1"
+                  aria-label="범위 필터"
+                  class="w-full lg:w-auto h-7 bg-white dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-700 rounded-lg px-2 text-[11px] font-medium text-zinc-700 dark:text-zinc-200 focus:outline-none focus:ring-1 focus:ring-primary-500 cursor-pointer"
+                >
+                  <option value="all">전체 범위</option>
+                  <option value="personal">내 커스텀</option>
+                  <option value="system">시스템 공용</option>
+                </select>
+                <div
+                  role="tooltip"
+                  class="hidden lg:block pointer-events-none absolute bottom-full left-0 mb-2 w-60 rounded-xl bg-zinc-900 dark:bg-zinc-800 text-white px-3 py-2 text-[11px] leading-relaxed shadow-lg border border-zinc-700/80 opacity-0 invisible group-hover/scopefilter:opacity-100 group-hover/scopefilter:visible transition-all duration-150 z-30"
+                >
+                  <p class="font-bold text-primary-300 mb-0.5">개인 / 시스템 범위 필터</p>
+                  <p class="text-zinc-200">
+                    나에게만 우선 적용되는 <strong>내 커스텀</strong>과 전체 공용 <strong>시스템</strong> 위치를 구분해 조회합니다.
+                  </p>
+                </div>
               </div>
+
+              <div class="relative group/sourcefilter flex-1 lg:flex-initial min-w-0">
+                <select
+                  v-model="cacheSourceFilter"
+                  @change="cacheCurrentPage = 1"
+                  aria-label="출처 필터"
+                  class="w-full lg:w-auto h-7 bg-white dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-700 rounded-lg px-2 text-[11px] font-medium text-zinc-700 dark:text-zinc-200 focus:outline-none focus:ring-1 focus:ring-primary-500 cursor-pointer"
+                >
+                  <option v-for="src in sourceFilterOptions" :key="src.id" :value="src.id">
+                    {{ src.label }}
+                  </option>
+                </select>
+                <div
+                  role="tooltip"
+                  class="hidden lg:block pointer-events-none absolute bottom-full left-0 mb-2 w-56 rounded-xl bg-zinc-900 dark:bg-zinc-800 text-white px-3 py-2 text-[11px] leading-relaxed shadow-lg border border-zinc-700/80 opacity-0 invisible group-hover/sourcefilter:opacity-100 group-hover/sourcefilter:visible transition-all duration-150 z-30"
+                >
+                  <p class="font-bold text-gof-300 mb-0.5">저장된 위치 출처 필터</p>
+                  <p class="text-zinc-200">
+                    커스텀·네이버·카카오·구글·OSM 등 위치 출처별로 목록을 필터링합니다.
+                  </p>
+                </div>
+              </div>
+
+              <select
+                v-model.number="cachePageLimit"
+                aria-label="페이지당 표시 개수"
+                class="h-7 bg-white dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-700 rounded-lg px-2 text-[11px] text-zinc-700 dark:text-zinc-200 focus:outline-none focus:ring-1 focus:ring-primary-500 cursor-pointer shrink-0"
+              >
+                <option :value="10">10개</option>
+                <option :value="25">25개</option>
+                <option :value="50">50개</option>
+                <option :value="100">100개</option>
+              </select>
             </div>
 
-            <UButton
-              size="xs"
-              color="error"
-              variant="outline"
-              icon="i-lucide-trash-2"
-              class="h-7"
-              :disabled="selectedCacheIds.length === 0"
-              :loading="isDeletingSelectedCache"
-              @click="deleteSelectedCacheRows"
-              title="선택한 장소들을 저장된 위치에서 삭제"
-            >
-              <span>선택 {{ selectedCacheIds.length > 0 ? selectedCacheIds.length + '개 ' : '' }}삭제</span>
-            </UButton>
+            <!-- 액션 그룹 -->
+            <div class="flex items-center gap-1.5 shrink-0">
+              <UButton
+                size="xs"
+                color="neutral"
+                variant="outline"
+                icon="i-lucide-plus"
+                class="h-7"
+                @click="showManualAddForm = !showManualAddForm"
+                title="세부 위도·경도·반경으로 저장된 위치를 직접 추가합니다 (ID 자동 채번)"
+              >
+                <span class="hidden lg:inline">위치 추가</span>
+                <span class="lg:hidden">추가</span>
+              </UButton>
 
-            <UButton
-              size="xs"
-              color="primary"
-              variant="solid"
-              icon="i-lucide-download"
-              class="h-7"
-              :disabled="selectedCacheIds.length === 0"
-              @click="exportSelectedCacheToOwnTracks"
-              title="선택한 장소들을 스마트폰 OwnTracks 지오펜스(Regions) 가져오기 파일(.otrw)로 다운로드"
-            >
-              <span>내보내기</span>
-            </UButton>
+              <!-- 모바일(< lg) 전용: 보조·일괄 작업 더보기 드롭다운 -->
+              <UDropdownMenu :items="mobileActionMenuItems" class="lg:hidden">
+                <UButton
+                  size="xs"
+                  :color="selectedCacheIds.length > 0 ? 'primary' : 'neutral'"
+                  :variant="selectedCacheIds.length > 0 ? 'soft' : 'outline'"
+                  icon="i-lucide-ellipsis-vertical"
+                  class="h-7 w-7 justify-center lg:hidden"
+                  square
+                  :loading="isReGeocoding || isDeletingSelectedCache"
+                  aria-label="일괄 작업 메뉴"
+                  title="트리 펼치기 · 장소명 일괄 반영 · 선택 삭제 · 내보내기"
+                />
+              </UDropdownMenu>
 
-            <select
-              v-model.number="cachePageLimit"
-              class="h-7 bg-white dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-700 rounded-lg px-2 text-[11px] text-zinc-700 dark:text-zinc-200 focus:outline-none focus:ring-1 focus:ring-primary-500 cursor-pointer"
-            >
-              <option :value="10">10개씩</option>
-              <option :value="25">25개씩</option>
-              <option :value="50">50개씩</option>
-              <option :value="100">100개씩</option>
-            </select>
+              <!-- 데스크톱(lg 이상) 전용: 개별 액션 버튼 -->
+              <div class="hidden lg:flex items-center gap-1.5">
+                <UButton
+                  v-if="viewMode === 'table' && hasAnyGroupedRows"
+                  size="xs"
+                  color="neutral"
+                  variant="ghost"
+                  :icon="areAllGroupsExpanded ? 'i-lucide-chevrons-down-up' : 'i-lucide-chevrons-up-down'"
+                  class="h-7"
+                  @click="toggleExpandAllGroups"
+                  title="반경이 겹치는 위치 트리를 모두 펼치거나 접습니다"
+                >
+                  <span>{{ areAllGroupsExpanded ? '트리 접기' : '트리 펼치기' }}</span>
+                </UButton>
+
+                <div class="relative group/regeocode">
+                  <UButton
+                    size="xs"
+                    color="primary"
+                    variant="outline"
+                    icon="i-lucide-map-pinned"
+                    class="h-7"
+                    :loading="isReGeocoding"
+                    @click="runReGeocode"
+                  >
+                    <span>장소명 일괄 반영</span>
+                  </UButton>
+                  <div
+                    role="tooltip"
+                    class="pointer-events-none absolute bottom-full right-0 mb-2 w-72 rounded-xl bg-zinc-900 dark:bg-zinc-800 text-white px-3 py-2.5 text-[11px] leading-relaxed shadow-lg border border-zinc-700/80 opacity-0 invisible group-hover/regeocode:opacity-100 group-hover/regeocode:visible group-focus-within/regeocode:opacity-100 group-focus-within/regeocode:visible transition-all duration-150 z-30"
+                  >
+                    <p class="font-bold text-gof-300 mb-1">기존 타임라인 장소명 일괄 반영</p>
+                    <p class="text-zinc-200">
+                      과거 타임라인의 방문 기록들을 현재 <strong>저장된 위치</strong>(커스텀·반경 포함) 기준으로 한꺼번에 갱신합니다. 이동/경로 노드와 개별 수정 제목은 보호됩니다.
+                    </p>
+                  </div>
+                </div>
+
+                <UButton
+                  size="xs"
+                  color="error"
+                  variant="outline"
+                  icon="i-lucide-trash-2"
+                  class="h-7"
+                  :disabled="selectedCacheIds.length === 0"
+                  :loading="isDeletingSelectedCache"
+                  @click="deleteSelectedCacheRows"
+                  title="선택한 장소들을 저장된 위치에서 삭제"
+                >
+                  <span>선택 {{ selectedCacheIds.length > 0 ? selectedCacheIds.length + '개 ' : '' }}삭제</span>
+                </UButton>
+
+                <UButton
+                  size="xs"
+                  color="primary"
+                  variant="solid"
+                  icon="i-lucide-download"
+                  class="h-7"
+                  :disabled="selectedCacheIds.length === 0"
+                  @click="exportSelectedCacheToOwnTracks"
+                  title="선택한 장소들을 스마트폰 OwnTracks 지오펜스(Regions) 가져오기 파일(.otrw)로 다운로드"
+                >
+                  <span>내보내기</span>
+                </UButton>
+              </div>
+            </div>
           </div>
         </div>
 
@@ -317,12 +350,307 @@
           </ClientOnly>
         </div>
 
-        <!-- 저장된 위치 테이블 -->
-        <div v-else class="overflow-x-auto border border-zinc-200 dark:border-zinc-800 rounded-xl">
+        <!-- 저장된 위치 목록 (모바일: 컴팩트 리스트 + 아코디언 편집 / 데스크톱: 7컬럼 테이블) -->
+        <template v-else>
+          <!-- 모바일(< lg) 전용: 컴팩트 읽기 전용 행 + 탭/편집 아코디언 -->
+          <div class="lg:hidden border border-zinc-200 dark:border-zinc-800 rounded-xl overflow-hidden bg-white dark:bg-zinc-900">
+            <!-- 모바일 전체 선택 헤더 -->
+            <div class="px-3 py-2 bg-zinc-50 dark:bg-zinc-800/70 border-b border-zinc-200 dark:border-zinc-800 flex items-center justify-between text-xs">
+              <label class="inline-flex items-center gap-2 font-semibold text-zinc-700 dark:text-zinc-200 cursor-pointer">
+                <input
+                  type="checkbox"
+                  :checked="isAllCacheSelected"
+                  @change="toggleAllCacheSelection"
+                  class="w-4 h-4 rounded text-primary-600 focus:ring-primary-500 cursor-pointer"
+                />
+                <span>전체 선택</span>
+              </label>
+              <span class="text-[11px] text-zinc-500 dark:text-zinc-400">
+                행을 탭하여 이름·반경 편집
+              </span>
+            </div>
+
+            <div v-if="isCacheLoading" class="p-8 text-center text-xs text-zinc-500 dark:text-zinc-400">
+              <UIcon name="i-lucide-loader" class="animate-spin text-xl inline-block mb-1" />
+              <p>저장된 위치 목록을 불러오는 중...</p>
+            </div>
+
+            <div v-else-if="!cacheTableData?.list || cacheTableData.list.length === 0" class="p-8 text-center text-xs text-zinc-500 dark:text-zinc-400">
+              <UIcon name="i-lucide-map-pin-off" class="text-2xl inline-block mb-1 text-zinc-300 dark:text-zinc-600" />
+              <p>검색 조건에 일치하는 저장된 위치가 없습니다.</p>
+            </div>
+
+            <div v-else class="divide-y divide-zinc-200 dark:divide-zinc-800">
+              <template v-for="row in cacheTableData.list" :key="`mobile-${row.id}`">
+                <!-- 대표(부모) 위치 요약 + 아코디언 편집 -->
+                <div
+                  :class="[
+                    'transition-colors',
+                    selectedCacheIds.includes(row.id) ? 'bg-gof-50/40 dark:bg-gof-900/20' : ''
+                  ]"
+                >
+                  <div
+                    class="px-3 py-2.5 flex items-start gap-2.5 cursor-pointer"
+                    @click="toggleMobileEdit(row.id)"
+                  >
+                    <input
+                      type="checkbox"
+                      :checked="selectedCacheIds.includes(row.id)"
+                      @click.stop
+                      @change="toggleSelectCacheRow(row.id)"
+                      class="mt-0.5 w-4 h-4 rounded text-primary-600 focus:ring-primary-500 shrink-0 cursor-pointer"
+                    />
+
+                    <div class="flex-1 min-w-0 space-y-1">
+                      <div class="flex items-center gap-1.5 min-w-0">
+                        <span class="font-bold text-xs text-zinc-900 dark:text-zinc-50 truncate">
+                          {{ getRowEditTitle(row.id, row.title) || '이름 없음' }}
+                        </span>
+                        <span class="text-[10px] font-mono text-zinc-500 dark:text-zinc-400 shrink-0">
+                          {{ getRowRadius(row.id, row.radius) }}m
+                        </span>
+                        <span
+                          :class="['text-[10px] font-bold px-1.5 py-0.5 rounded border shrink-0', getSourceBadgeInfo(row).class]"
+                        >
+                          {{ getSourceBadgeInfo(row).label }}
+                        </span>
+                        <button
+                          v-if="row.children && row.children.length > 0"
+                          type="button"
+                          @click.stop="toggleGroupExpand(row.id)"
+                          class="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-gof-50 dark:bg-gof-900/70 text-gof-700 dark:text-gof-300 border border-gof-200 dark:border-gof-700 shrink-0 cursor-pointer"
+                        >
+                          +{{ row.children.length }}
+                        </button>
+                      </div>
+
+                      <p class="text-[11px] text-zinc-500 dark:text-zinc-400 truncate">
+                        {{ row.address || '주소 정보 없음' }}
+                      </p>
+                    </div>
+
+                    <button
+                      type="button"
+                      class="p-1 rounded-md text-zinc-500 dark:text-zinc-400 hover:text-zinc-800 dark:hover:text-zinc-100 shrink-0 cursor-pointer"
+                      :aria-label="mobileEditingId === row.id ? '편집 닫기' : '위치 편집'"
+                      @click.stop="toggleMobileEdit(row.id)"
+                    >
+                      <UIcon
+                        :name="mobileEditingId === row.id ? 'i-lucide-chevron-up' : 'i-lucide-pencil'"
+                        class="size-3.5"
+                      />
+                    </button>
+                  </div>
+
+                  <!-- 펼쳐진 인라인 편집 영역 -->
+                  <div
+                    v-if="mobileEditingId === row.id"
+                    class="px-3 pb-3 pt-2 bg-zinc-50/90 dark:bg-zinc-800/60 border-t border-zinc-200/80 dark:border-zinc-700/80 space-y-2.5 text-xs"
+                  >
+                    <div class="space-y-1">
+                      <label class="block text-[11px] font-semibold text-zinc-600 dark:text-zinc-300">
+                        표시명 (#{{ row.id }})
+                      </label>
+                      <input
+                        type="text"
+                        :value="getRowEditTitle(row.id, row.title)"
+                        @input="setRowEditTitle(row.id, ($event.target as HTMLInputElement).value)"
+                        placeholder="지오펜스 표시명 입력..."
+                        class="w-full h-8 bg-white dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-700 rounded-lg px-2.5 text-xs font-semibold text-zinc-800 dark:text-zinc-100 focus:outline-none focus:ring-1 focus:ring-primary-500"
+                      />
+                    </div>
+
+                    <div class="flex items-center justify-between gap-2">
+                      <div class="flex items-center gap-1.5">
+                        <label class="text-[11px] font-semibold text-zinc-600 dark:text-zinc-300 shrink-0">반경(m)</label>
+                        <input
+                          type="number"
+                          min="10"
+                          max="1000"
+                          step="10"
+                          :value="getRowRadius(row.id, row.radius)"
+                          @input="setRowRadius(row.id, parseInt(($event.target as HTMLInputElement).value, 10) || DEFAULT_RADIUS_METERS)"
+                          class="w-20 h-8 text-center bg-white dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-700 rounded-lg px-2 text-xs font-mono focus:outline-none focus:ring-1 focus:ring-primary-500"
+                        />
+                      </div>
+
+                      <button
+                        type="button"
+                        @click="openLocationOnMap(row.id)"
+                        class="inline-flex items-center gap-1 font-mono text-[11px] text-gof-600 dark:text-gof-300 hover:underline cursor-pointer truncate"
+                      >
+                        <UIcon name="i-lucide-map-pin" class="size-3 shrink-0" />
+                        <span>{{ row.lat.toFixed(5) }}, {{ row.lng.toFixed(5) }}</span>
+                      </button>
+                    </div>
+
+                    <div class="flex items-center justify-between gap-2 pt-1">
+                      <UButton
+                        size="xs"
+                        color="error"
+                        variant="ghost"
+                        icon="i-lucide-trash"
+                        :disabled="!canDeleteRow(row)"
+                        @click="deleteSingleCacheRow(row)"
+                      >
+                        삭제
+                      </UButton>
+
+                      <div class="flex items-center gap-1.5">
+                        <UButton
+                          size="xs"
+                          color="neutral"
+                          variant="outline"
+                          icon="i-lucide-copy-plus"
+                          @click="prefillManualFromRow(row)"
+                        >
+                          복사 추가
+                        </UButton>
+                        <UButton
+                          size="xs"
+                          color="primary"
+                          variant="solid"
+                          icon="i-lucide-save"
+                          :loading="cacheSavingId === row.id"
+                          @click="saveCacheTitle(row)"
+                        >
+                          저장
+                        </UButton>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- 모바일 인접(자식) 위치 행 -->
+                <div
+                  v-for="child in (row.children && isGroupExpanded(row.id) ? row.children : [])"
+                  :key="`mobile-child-${child.id}`"
+                  :class="[
+                    'pl-6 bg-zinc-50/60 dark:bg-zinc-800/30 border-l-2 border-gof-300 dark:border-gof-700',
+                    selectedCacheIds.includes(child.id) ? 'bg-gof-50/50 dark:bg-gof-900/30' : ''
+                  ]"
+                >
+                  <div
+                    class="px-3 py-2 flex items-start gap-2 cursor-pointer"
+                    @click="toggleMobileEdit(child.id)"
+                  >
+                    <input
+                      type="checkbox"
+                      :checked="selectedCacheIds.includes(child.id)"
+                      @click.stop
+                      @change="toggleSelectCacheRow(child.id)"
+                      class="mt-0.5 w-4 h-4 rounded text-primary-600 focus:ring-primary-500 shrink-0 cursor-pointer"
+                    />
+
+                    <div class="flex-1 min-w-0 space-y-0.5">
+                      <div class="flex items-center gap-1.5 min-w-0">
+                        <span class="text-[10px] font-mono px-1 py-0.5 rounded bg-zinc-200/70 dark:bg-zinc-700 text-zinc-600 dark:text-zinc-300 shrink-0">
+                          {{ child.distance_from_parent ?? 0 }}m
+                        </span>
+                        <span class="font-semibold text-xs text-zinc-800 dark:text-zinc-100 truncate">
+                          {{ getRowEditTitle(child.id, child.title) || '이름 없음' }}
+                        </span>
+                        <span
+                          :class="['text-[10px] font-bold px-1.5 py-0.5 rounded border shrink-0', getSourceBadgeInfo(child).class]"
+                        >
+                          {{ getSourceBadgeInfo(child).label }}
+                        </span>
+                      </div>
+                      <p class="text-[11px] text-zinc-500 dark:text-zinc-400 truncate">
+                        {{ child.address || '주소 정보 없음' }}
+                      </p>
+                    </div>
+
+                    <button
+                      type="button"
+                      class="p-1 rounded-md text-zinc-500 dark:text-zinc-400 shrink-0 cursor-pointer"
+                      @click.stop="toggleMobileEdit(child.id)"
+                    >
+                      <UIcon
+                        :name="mobileEditingId === child.id ? 'i-lucide-chevron-up' : 'i-lucide-pencil'"
+                        class="size-3.5"
+                      />
+                    </button>
+                  </div>
+
+                  <div
+                    v-if="mobileEditingId === child.id"
+                    class="px-3 pb-3 pt-2 bg-zinc-100/70 dark:bg-zinc-800/70 border-t border-zinc-200/80 dark:border-zinc-700/80 space-y-2.5 text-xs"
+                  >
+                    <input
+                      type="text"
+                      :value="getRowEditTitle(child.id, child.title)"
+                      @input="setRowEditTitle(child.id, ($event.target as HTMLInputElement).value)"
+                      placeholder="지오펜스 표시명 입력..."
+                      class="w-full h-8 bg-white dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-700 rounded-lg px-2.5 text-xs font-medium text-zinc-800 dark:text-zinc-100 focus:outline-none focus:ring-1 focus:ring-primary-500"
+                    />
+                    <div class="flex items-center justify-between gap-2">
+                      <div class="flex items-center gap-1.5">
+                        <label class="text-[11px] font-semibold text-zinc-600 dark:text-zinc-300 shrink-0">반경(m)</label>
+                        <input
+                          type="number"
+                          min="10"
+                          max="1000"
+                          step="10"
+                          :value="getRowRadius(child.id, child.radius)"
+                          @input="setRowRadius(child.id, parseInt(($event.target as HTMLInputElement).value, 10) || DEFAULT_RADIUS_METERS)"
+                          class="w-20 h-8 text-center bg-white dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-700 rounded-lg px-2 text-xs font-mono focus:outline-none focus:ring-1 focus:ring-primary-500"
+                        />
+                      </div>
+                      <button
+                        type="button"
+                        @click="openLocationOnMap(child.id)"
+                        class="inline-flex items-center gap-1 font-mono text-[11px] text-gof-600 dark:text-gof-300 hover:underline cursor-pointer"
+                      >
+                        <UIcon name="i-lucide-map-pin" class="size-3 shrink-0" />
+                        <span>{{ child.lat.toFixed(5) }}, {{ child.lng.toFixed(5) }}</span>
+                      </button>
+                    </div>
+                    <div class="flex items-center justify-between gap-2 pt-1">
+                      <UButton
+                        size="xs"
+                        color="error"
+                        variant="ghost"
+                        icon="i-lucide-trash"
+                        :disabled="!canDeleteRow(child)"
+                        @click="deleteSingleCacheRow(child)"
+                      >
+                        삭제
+                      </UButton>
+                      <div class="flex items-center gap-1.5">
+                        <UButton
+                          size="xs"
+                          color="neutral"
+                          variant="outline"
+                          icon="i-lucide-copy-plus"
+                          @click="prefillManualFromRow(child)"
+                        >
+                          복사 추가
+                        </UButton>
+                        <UButton
+                          size="xs"
+                          color="primary"
+                          variant="solid"
+                          icon="i-lucide-save"
+                          :loading="cacheSavingId === child.id"
+                          @click="saveCacheTitle(child)"
+                        >
+                          저장
+                        </UButton>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </template>
+            </div>
+          </div>
+
+          <!-- 데스크톱(lg 이상) 전용: 7컬럼 테이블 -->
+          <div class="hidden lg:block overflow-x-auto border border-zinc-200 dark:border-zinc-800 rounded-xl">
           <table class="w-full text-left text-xs divide-y divide-zinc-200 dark:divide-zinc-800">
             <thead class="bg-zinc-50 dark:bg-zinc-800/70 text-zinc-600 dark:text-zinc-300 font-semibold">
               <tr>
-                <th class="p-3 w-10 text-center">
+                <th class="px-2 py-2.5 w-9 text-center">
                   <input
                     type="checkbox"
                     :checked="isAllCacheSelected"
@@ -330,24 +658,23 @@
                     class="w-4 h-4 rounded text-primary-600 focus:ring-primary-500 cursor-pointer"
                   />
                 </th>
-                <th class="p-3 w-14 text-center">ID</th>
-                <th class="p-3 min-w-[210px]">표시명 (지오펜스 이름 / 수정 가능)</th>
-                <th class="p-3 min-w-[240px]">상세 도로명 주소</th>
-                <th class="p-3 w-36">좌표 (위도, 경도)</th>
-                <th class="p-3 w-24 text-center">반경 (m)</th>
-                <th class="p-3 w-28 text-center">구분 / 출처</th>
-                <th class="p-3 w-24 text-center">관리</th>
+                <th class="px-2 py-2.5 w-12 text-center">ID</th>
+                <th class="px-2.5 py-2.5 min-w-[180px]">표시명 (수정 가능)</th>
+                <th class="px-2.5 py-2.5 min-w-[200px]">주소 / 좌표</th>
+                <th class="px-2 py-2.5 w-20 text-center whitespace-nowrap">반경 (m)</th>
+                <th class="px-2 py-2.5 w-20 text-center whitespace-nowrap">구분</th>
+                <th class="px-2 py-2.5 w-24 text-center whitespace-nowrap">관리</th>
               </tr>
             </thead>
             <tbody class="divide-y divide-zinc-100 dark:divide-zinc-800/60 bg-white dark:bg-zinc-900">
               <tr v-if="isCacheLoading">
-                <td colspan="8" class="p-8 text-center text-zinc-500 dark:text-zinc-400">
+                <td colspan="7" class="p-8 text-center text-zinc-500 dark:text-zinc-400">
                   <UIcon name="i-lucide-loader" class="animate-spin text-xl inline-block mb-1" />
                   <p>저장된 위치 목록을 불러오는 중...</p>
                 </td>
               </tr>
               <tr v-else-if="!cacheTableData?.list || cacheTableData.list.length === 0">
-                <td colspan="8" class="p-8 text-center text-zinc-500 dark:text-zinc-400">
+                <td colspan="7" class="p-8 text-center text-zinc-500 dark:text-zinc-400">
                   <UIcon name="i-lucide-map-pin-off" class="text-2xl inline-block mb-1 text-zinc-300 dark:text-zinc-600" />
                   <p>검색 조건에 일치하는 저장된 위치가 없습니다.</p>
                 </td>
@@ -364,7 +691,7 @@
                     selectedCacheIds.includes(row.id) ? 'bg-gof-50/40 dark:bg-gof-900/20' : ''
                   ]"
                 >
-                  <td class="p-3 text-center">
+                  <td class="px-2 py-2.5 text-center">
                     <input
                       type="checkbox"
                       :checked="selectedCacheIds.includes(row.id)"
@@ -373,11 +700,11 @@
                     />
                   </td>
 
-                  <td class="p-3 text-center font-mono text-[11px] text-zinc-500 dark:text-zinc-400 whitespace-nowrap">
+                  <td class="px-2 py-2.5 text-center font-mono text-[11px] text-zinc-500 dark:text-zinc-400 whitespace-nowrap">
                     #{{ row.id }}
                   </td>
 
-                  <td class="p-3">
+                  <td class="px-2.5 py-2.5">
                     <div class="flex items-center gap-1.5">
                       <button
                         v-if="row.children && row.children.length > 0"
@@ -397,7 +724,7 @@
                         :value="getRowEditTitle(row.id, row.title)"
                         @input="setRowEditTitle(row.id, ($event.target as HTMLInputElement).value)"
                         placeholder="지오펜스 표시명 입력..."
-                        class="w-full bg-zinc-50 dark:bg-zinc-800 border border-zinc-300 dark:border-zinc-700 rounded-lg px-2.5 py-1 text-xs font-semibold text-zinc-800 dark:text-zinc-100 focus:outline-none focus:ring-1 focus:ring-gof-500 focus:bg-white dark:focus:bg-zinc-900 transition-all"
+                        class="w-full min-w-0 bg-zinc-50 dark:bg-zinc-800 border border-zinc-300 dark:border-zinc-700 rounded-lg px-2 py-1 text-xs font-semibold text-zinc-800 dark:text-zinc-100 focus:outline-none focus:ring-1 focus:ring-gof-500 focus:bg-white dark:focus:bg-zinc-900 transition-all"
                       />
 
                       <button
@@ -412,25 +739,22 @@
                     </div>
                   </td>
 
-                  <td class="p-3">
-                    <p class="text-xs text-zinc-600 dark:text-zinc-300 truncate max-w-[260px]" :title="row.address">
+                  <td class="px-2.5 py-2.5 max-w-[260px]">
+                    <p class="text-xs text-zinc-700 dark:text-zinc-200 truncate" :title="row.address">
                       {{ row.address || '주소 정보 없음' }}
                     </p>
-                  </td>
-
-                  <td class="p-3 font-mono text-[11px] text-zinc-500 dark:text-zinc-400 whitespace-nowrap">
                     <button
                       type="button"
                       @click="openLocationOnMap(row.id)"
-                      class="inline-flex items-center gap-1 hover:text-gof-600 dark:hover:text-gof-400 transition-colors cursor-pointer"
+                      class="mt-0.5 inline-flex items-center gap-1 font-mono text-[11px] text-zinc-500 dark:text-zinc-400 hover:text-gof-600 dark:hover:text-gof-300 transition-colors cursor-pointer whitespace-nowrap"
                       :title="`지도에서 위치·반경 보기 및 편집 (위도: ${row.lat}, 경도: ${row.lng})`"
                     >
-                      <UIcon name="i-lucide-map-pin" class="text-[11px] text-gof-600 dark:text-gof-300" />
+                      <UIcon name="i-lucide-map-pin" class="text-[11px] text-gof-600 dark:text-gof-300 shrink-0" />
                       <span class="underline decoration-dotted underline-offset-2">{{ row.lat.toFixed(5) }}, {{ row.lng.toFixed(5) }}</span>
                     </button>
                   </td>
 
-                  <td class="p-3 text-center">
+                  <td class="px-2 py-2.5 text-center">
                     <input
                       type="number"
                       min="10"
@@ -443,7 +767,7 @@
                     />
                   </td>
 
-                  <td class="p-3 text-center whitespace-nowrap">
+                  <td class="px-2 py-2.5 text-center whitespace-nowrap">
                     <span
                       v-if="isPersonalRow(row)"
                       class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-primary-50 dark:bg-primary-950/60 text-primary-700 dark:text-primary-300 border border-primary-200 dark:border-primary-800"
@@ -488,7 +812,7 @@
                     </span>
                   </td>
 
-                  <td class="p-3 text-center whitespace-nowrap">
+                  <td class="px-2 py-2.5 text-center whitespace-nowrap">
                     <div class="flex items-center justify-center gap-0.5">
                       <UButton
                         size="xs"
@@ -529,7 +853,7 @@
                     selectedCacheIds.includes(child.id) ? 'bg-gof-50/50 dark:bg-gof-900/30' : ''
                   ]"
                 >
-                  <td class="p-2.5 text-center">
+                  <td class="px-2 py-2 text-center">
                     <input
                       type="checkbox"
                       :checked="selectedCacheIds.includes(child.id)"
@@ -538,11 +862,11 @@
                     />
                   </td>
 
-                  <td class="p-2.5 text-center font-mono text-[11px] text-zinc-500 dark:text-zinc-400 whitespace-nowrap">
+                  <td class="px-2 py-2 text-center font-mono text-[11px] text-zinc-500 dark:text-zinc-400 whitespace-nowrap">
                     #{{ child.id }}
                   </td>
 
-                  <td class="p-2.5 pl-6">
+                  <td class="px-2.5 py-2 pl-5">
                     <div class="flex items-center gap-1.5">
                       <span class="text-zinc-300 dark:text-zinc-600 font-mono select-none shrink-0">└</span>
                       <span
@@ -556,30 +880,27 @@
                         :value="getRowEditTitle(child.id, child.title)"
                         @input="setRowEditTitle(child.id, ($event.target as HTMLInputElement).value)"
                         placeholder="지오펜스 표시명 입력..."
-                        class="w-full bg-white dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-700 rounded-lg px-2.5 py-1 text-xs font-medium text-zinc-700 dark:text-zinc-200 focus:outline-none focus:ring-1 focus:ring-gof-500 transition-all"
+                        class="w-full min-w-0 bg-white dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-700 rounded-lg px-2 py-1 text-xs font-medium text-zinc-700 dark:text-zinc-200 focus:outline-none focus:ring-1 focus:ring-gof-500 transition-all"
                       />
                     </div>
                   </td>
 
-                  <td class="p-2.5">
-                    <p class="text-xs text-zinc-500 dark:text-zinc-400 truncate max-w-[260px]" :title="child.address">
+                  <td class="px-2.5 py-2 max-w-[260px]">
+                    <p class="text-xs text-zinc-600 dark:text-zinc-300 truncate" :title="child.address">
                       {{ child.address || '주소 정보 없음' }}
                     </p>
-                  </td>
-
-                  <td class="p-2.5 font-mono text-[11px] text-zinc-500 dark:text-zinc-400 whitespace-nowrap">
                     <button
                       type="button"
                       @click="openLocationOnMap(child.id)"
-                      class="inline-flex items-center gap-1 hover:text-gof-600 dark:hover:text-gof-400 transition-colors cursor-pointer"
+                      class="mt-0.5 inline-flex items-center gap-1 font-mono text-[11px] text-zinc-500 dark:text-zinc-400 hover:text-gof-600 dark:hover:text-gof-300 transition-colors cursor-pointer whitespace-nowrap"
                       :title="`지도에서 위치·반경 보기 및 편집 (위도: ${child.lat}, 경도: ${child.lng})`"
                     >
-                      <UIcon name="i-lucide-map-pin" class="text-[10px] text-gof-600 dark:text-gof-300" />
+                      <UIcon name="i-lucide-map-pin" class="text-[10px] text-gof-600 dark:text-gof-300 shrink-0" />
                       <span class="underline decoration-dotted underline-offset-2">{{ child.lat.toFixed(5) }}, {{ child.lng.toFixed(5) }}</span>
                     </button>
                   </td>
 
-                  <td class="p-2.5 text-center">
+                  <td class="px-2 py-2 text-center">
                     <input
                       type="number"
                       min="10"
@@ -591,7 +912,7 @@
                     />
                   </td>
 
-                  <td class="p-2.5 text-center whitespace-nowrap">
+                  <td class="px-2 py-2 text-center whitespace-nowrap">
                     <span
                       v-if="isPersonalRow(child)"
                       class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-primary-50 dark:bg-primary-950/60 text-primary-700 dark:text-primary-300 border border-primary-200 dark:border-primary-800"
@@ -670,7 +991,8 @@
               </template>
             </tbody>
           </table>
-        </div>
+          </div>
+        </template>
 
         <!-- 하단 페이지네이션 컨트롤 -->
         <div v-if="viewMode === 'table' && cacheTableData && cacheTableData.totalPages > 1" class="flex flex-wrap items-center justify-between gap-3 pt-2 text-xs">
@@ -711,6 +1033,7 @@
 </template>
 
 <script setup lang="ts">
+import type { DropdownMenuItem } from '@nuxt/ui';
 import type { LocationCacheItem, LocationCachePageResponse, LocationCacheStats } from '#shared/types/domain';
 import { getTodayKst } from '#shared/utils/date';
 
@@ -856,6 +1179,84 @@ const getSaveButtonTooltip = (row: LocationCacheItem) => {
 const cachedItemMap = new Map<number, LocationCacheItem>();
 const editableCacheRows = ref<Map<number, { editTitle: string; radius: number }>>(new Map());
 const expandedGroupIds = ref<number[]>([]);
+const mobileEditingId = ref<number | null>(null);
+
+const toggleMobileEdit = (id: number) => {
+  mobileEditingId.value = mobileEditingId.value === id ? null : id;
+};
+
+const mobileActionMenuItems = computed<DropdownMenuItem[][]>(() => {
+  const firstGroup: DropdownMenuItem[] = [
+    {
+      label: '장소명 일괄 반영',
+      icon: 'i-lucide-map-pinned',
+      disabled: isReGeocoding.value,
+      onSelect: () => runReGeocode()
+    }
+  ];
+  if (viewMode.value === 'table' && hasAnyGroupedRows.value) {
+    firstGroup.unshift({
+      label: areAllGroupsExpanded.value ? '인접 위치 트리 접기' : '인접 위치 트리 펼치기',
+      icon: areAllGroupsExpanded.value ? 'i-lucide-chevrons-down-up' : 'i-lucide-chevrons-up-down',
+      onSelect: () => toggleExpandAllGroups()
+    });
+  }
+  return [
+    firstGroup,
+    [
+      {
+        label: `OwnTracks 내보내기 (${selectedCacheIds.value.length}개)`,
+        icon: 'i-lucide-download',
+        disabled: selectedCacheIds.value.length === 0,
+        onSelect: () => exportSelectedCacheToOwnTracks()
+      },
+      {
+        label: `선택 삭제 (${selectedCacheIds.value.length}개)`,
+        icon: 'i-lucide-trash-2',
+        color: 'error',
+        disabled: selectedCacheIds.value.length === 0 || isDeletingSelectedCache.value,
+        onSelect: () => deleteSelectedCacheRows()
+      }
+    ]
+  ];
+});
+
+const getSourceBadgeInfo = (row: LocationCacheItem): { label: string; class: string } => {
+  if (isPersonalRow(row)) {
+    return {
+      label: getPersonalBadgeLabel(row),
+      class: 'bg-primary-50 dark:bg-primary-950/60 text-primary-700 dark:text-primary-300 border-primary-200 dark:border-primary-800'
+    };
+  }
+  if (row.source === 'custom') {
+    return {
+      label: '커스텀',
+      class: 'bg-gof-50 dark:bg-gof-900/60 text-gof-700 dark:text-gof-300 border-gof-200 dark:border-gof-700'
+    };
+  }
+  if (row.source === 'naver') {
+    return {
+      label: '네이버',
+      class: 'bg-primary-50 dark:bg-primary-950/60 text-primary-700 dark:text-primary-300 border-primary-200 dark:border-primary-800'
+    };
+  }
+  if (row.source === 'google') {
+    return {
+      label: '구글',
+      class: 'bg-gof-50 dark:bg-gof-900/60 text-gof-700 dark:text-gof-300 border-gof-200 dark:border-gof-700'
+    };
+  }
+  if (row.source === 'kakao') {
+    return {
+      label: '카카오',
+      class: 'bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-800'
+    };
+  }
+  return {
+    label: row.source ? row.source.toUpperCase() : '기타',
+    class: 'bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-300 border-zinc-200 dark:border-zinc-700'
+  };
+};
 
 const registerEditableItem = (item: LocationCacheItem, force = false) => {
   cachedItemMap.set(item.id, item);

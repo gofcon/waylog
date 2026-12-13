@@ -58,11 +58,16 @@ definePageMeta({
 });
 
 const { selectedDate: currentDate } = useSelectedDate();
+const { syncVersion } = useActivitySync();
 
 const { data, pending, refresh } = useLazyFetch<{
   journal: Journal;
   events: TimelineEvent[];
 }>(() => `/api/journal/${currentDate.value}`, { watch: [currentDate] });
+
+watch(syncVersion, () => {
+  refresh();
+});
 
 const journalData = computed<Partial<Journal>>(() => data.value?.journal || {});
 const eventsList = computed<TimelineEvent[]>(() => data.value?.events || []);

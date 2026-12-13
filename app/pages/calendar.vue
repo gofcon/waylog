@@ -161,9 +161,14 @@ watch(selectedDate, (newDate) => {
 });
 
 // 요약 데이터 조회 (비차단)
-const { data: summaryData } = useLazyFetch<{ summary: any[] }>(
+const { syncVersion } = useActivitySync();
+const { data: summaryData, refresh } = useLazyFetch<{ summary: any[] }>(
   "/api/calendar/summary",
 );
+
+watch(syncVersion, () => {
+  refresh();
+});
 
 const summaryMap = computed(() => {
   const map = new Map<string, any>();

@@ -149,7 +149,7 @@
       <!-- 새 조직 만들기 입력 폼 -->
       <div
         v-if="showCreateOrgForm && orgDetails.createdCount < 3"
-        class="p-4 rounded-xl bg-zinc-50 dark:bg-zinc-800/60/70 border border-zinc-200 dark:border-zinc-700/80 space-y-3 text-xs"
+        class="p-4 rounded-xl bg-zinc-50 dark:bg-zinc-800/80 border border-zinc-200 dark:border-zinc-700 space-y-3 text-xs"
       >
         <div class="flex items-center justify-between pb-2 border-b border-zinc-200 dark:border-zinc-800">
           <h4 class="font-bold text-xs text-zinc-800 dark:text-zinc-200 flex items-center gap-1.5">
@@ -225,11 +225,11 @@
         </button>
       </div>
 
-      <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-3">
         <div
           v-for="member in orgDetails.members"
           :key="member.id"
-          class="p-3.5 rounded-xl border border-zinc-200/80 dark:border-zinc-800 bg-zinc-50/50 dark:bg-zinc-800/60/50 flex items-center justify-between gap-3 shadow-2xs"
+          class="p-3.5 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800/80 flex items-center justify-between gap-3"
         >
           <div class="flex items-center gap-3 min-w-0">
             <img
@@ -249,16 +249,16 @@
                 <span
                   class="text-[9px] px-1.5 py-0.2 rounded-full font-mono uppercase"
                   :class="[
-                    member.role === 'owner' ? 'bg-amber-100 dark:bg-amber-950 text-amber-700 dark:text-amber-300 font-bold' :
-                    member.role === 'admin' ? 'bg-gof-100 dark:bg-gof-900 text-gof-700 dark:text-gof-300 font-bold' :
-                    'bg-zinc-200 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-400'
+                    member.role === 'owner' ? 'bg-amber-100 dark:bg-amber-900/60 text-amber-700 dark:text-amber-300 font-bold' :
+                    member.role === 'admin' ? 'bg-gof-100 dark:bg-gof-800 text-gof-700 dark:text-gof-200 font-bold' :
+                    'bg-zinc-200 dark:bg-zinc-700 text-zinc-700 dark:text-zinc-200'
                   ]"
                 >
                   {{ member.role }}
                 </span>
               </div>
-              <div class="text-[11px] text-zinc-500 dark:text-zinc-400 font-mono truncate mt-0.5">
-                {{ member.email }} • 연동 기기: <strong>{{ member.device_count || 0 }}</strong>대
+              <div class="text-[11px] text-zinc-600 dark:text-zinc-300 font-mono truncate mt-0.5">
+                {{ member.email }} • 연동 기기: <strong class="text-zinc-800 dark:text-zinc-100">{{ member.device_count || 0 }}</strong>대
               </div>
             </div>
           </div>

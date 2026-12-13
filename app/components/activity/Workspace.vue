@@ -1,5 +1,5 @@
 <template>
-  <div :class="mode === 'timeline' ? 'h-full overflow-hidden p-2 lg:p-3 flex flex-col' : ''">
+  <div :class="mode === 'timeline' ? 'h-full overflow-hidden flex flex-col' : ''">
     <!-- 페이지에서 직접 선언한 AppPanelTeleport 등의 슬롯 렌더링 -->
     <slot />
 
@@ -33,9 +33,11 @@
 
       <template v-else>
         <ActivityBulkActionBar
-          show-unreflected-toggle
+          v-model:selected-user-id="selectedUserId"
+          :family-members="data?.familyMembers"
           :only-unreflected="onlyUnreflected"
-          :total-count="currentList.length"
+          :sort-order="sortOrder"
+          :total-count="displayedList.length"
           :selected-count="selectedIds.length"
           :is-all-selected="isAllSelected"
           :is-applying="isApplying"
@@ -46,11 +48,12 @@
           @apply-selected="applySelectedToJournal"
           @unapply-selected="unapplySelectedFromJournal"
           @delete-selected="deleteSelectedItems"
+          @set-sort-order="sortOrder = $event"
         />
 
         <UContextMenu :items="bulkContextMenuItems">
           <ActivityMessageList
-            :items="currentList"
+            :items="displayedList"
             v-model:selected-ids="selectedIds"
             :applying-item-id="applyingItemId"
             :unapplying-item-id="unapplyingItemId"
@@ -77,9 +80,11 @@
 
       <template v-else>
         <ActivityBulkActionBar
-          show-unreflected-toggle
+          v-model:selected-user-id="selectedUserId"
+          :family-members="data?.familyMembers"
           :only-unreflected="onlyUnreflected"
-          :total-count="currentList.length"
+          :sort-order="sortOrder"
+          :total-count="displayedList.length"
           :selected-count="selectedIds.length"
           :is-all-selected="isAllSelected"
           :is-applying="isApplying"
@@ -90,11 +95,12 @@
           @apply-selected="applySelectedToJournal"
           @unapply-selected="unapplySelectedFromJournal"
           @delete-selected="deleteSelectedItems"
+          @set-sort-order="sortOrder = $event"
         />
 
         <UContextMenu :items="bulkContextMenuItems">
           <ActivityBrowseList
-            :items="currentList"
+            :items="displayedList"
             v-model:selected-ids="selectedIds"
             :applying-item-id="applyingItemId"
             :unapplying-item-id="unapplyingItemId"
@@ -126,14 +132,6 @@
       @change="handleDirectPhotoSelected"
     />
 
-    <ActivityPhotoAutoUploadModal
-      :is-open="isPhotoUploadModalOpen"
-      :current-date="effectiveDate"
-      :events="currentList"
-      @close="isPhotoUploadModalOpen = false"
-      @uploaded="refresh"
-    />
-
     <PhotoLightboxModal
       :is-open="lightboxState.isOpen"
       :photos="lightboxState.photos"
@@ -148,16 +146,19 @@
 
 <script setup lang="ts">
 import dayjs from 'dayjs';
-import type { ContextMenuItem, DropdownMenuItem } from '@nuxt/ui';
+import type { ContextMenuItem } from '@nuxt/ui';
 import type {
   ActivitiesApiResponse,
   EventPhoto,
   RefinedTimelineEvent,
-  RelaySyncResponse,
   RouteNodeBadgeInfo
 } from '#shared/types/domain';
 import { getNodeColorInfo } from '~/utils/nodeColor';
-import { ACTIVITY_WORKSPACE_KEY } from '~/utils/activityWorkspaceContext';
+import {
+  ACTIVITY_WORKSPACE_KEY,
+  type ActivityMessageSourceFilter,
+  type BrowseDomainSummary
+} from '~/utils/activityWorkspaceContext';
 
 const props = defineProps<{
   mode: 'timeline' | 'messages' | 'browse';
@@ -168,6 +169,7 @@ const router = useRouter();
 const { currentColor } = useActivityTheme();
 const { notifySuccess, notifyError, confirmAction } = useAppFeedback();
 const { selectedDate: sharedDate, setDate: setSharedDate } = useSelectedDate();
+const { syncVersion } = useActivitySync();
 
 const queryType = computed(() => props.mode);
 const queryToday = computed(() => dayjs().format('YYYY-MM-DD'));
@@ -181,6 +183,8 @@ watch(sharedDate, () => {
 const onlyUnreflected = ref(false);
 const sortOrder = ref<'asc' | 'desc'>('asc');
 const selectedUserId = ref('all');
+const selectedMessageSource = ref<ActivityMessageSourceFilter>('all');
+const selectedBrowseDomain = ref('all');
 
 const selectedIds = ref<string[]>([]);
 const focusedItemId = ref<string | null>(null);
@@ -191,9 +195,6 @@ const isUnapplying = ref(false);
 const unapplyingItemId = ref<string | null>(null);
 const deletingItemId = ref<string | null>(null);
 const isDeleting = ref(false);
-const isSyncingRelay = ref(false);
-const isSyncingChrome = ref(false);
-const isSyncingExpenseRelay = ref(false);
 
 const { data, pending, refresh } = useLazyFetch<ActivitiesApiResponse>(() => '/api/activities', {
   query: {
@@ -205,6 +206,10 @@ const { data, pending, refresh } = useLazyFetch<ActivitiesApiResponse>(() => '/a
     userId: selectedUserId
   },
   watch: [queryType, queryDate, onlyUnreflected, sortOrder, selectedUserId]
+});
+
+watch(syncVersion, () => {
+  refresh();
 });
 
 const effectiveDate = computed(() => {
@@ -233,129 +238,6 @@ const getErrorMessage = (err: unknown, fallback = '알 수 없는 오류'): stri
   return e?.data?.statusMessage || e?.data?.message || e?.message || fallback;
 };
 
-const triggerRelaySync = async (options?: { fullSync?: boolean; date?: string }) => {
-  if (options?.fullSync) {
-    const confirmed = await confirmAction({
-      title: '전체 GPS 재동기화',
-      message: '수집된 전체 위치 데이터를 처음부터 분할 재동기화할까요?\n이미 등록된 항목은 중복 저장되지 않고 건너뜁니다.',
-      confirmLabel: '전체 재동기화'
-    });
-    if (!confirmed) return;
-  }
-
-  isSyncingRelay.value = true;
-  try {
-    const res = await $fetch<RelaySyncResponse>('/api/sync/relay', {
-      method: 'POST',
-      body: {
-        fullSync: Boolean(options?.fullSync),
-        date: options?.date || undefined
-      }
-    });
-    notifySuccess('GPS 동기화 완료', res.message);
-    if (options?.date) {
-      showAllDates.value = false;
-      setSharedDate(options.date);
-    } else if (res.totalPoints > 0 && !options?.fullSync) {
-      showAllDates.value = false;
-      setSharedDate(dayjs().format('YYYY-MM-DD'));
-    }
-    await refresh();
-  } catch (err) {
-    notifyError('GPS 동기화 실패', getErrorMessage(err, '서버 연결 오류'));
-  } finally {
-    isSyncingRelay.value = false;
-  }
-};
-
-const triggerChromeSync = async () => {
-  isSyncingChrome.value = true;
-  try {
-    const targetDate = sharedDate.value || dayjs().format('YYYY-MM-DD');
-    const res = await $fetch<{ success: boolean; message: string; importedCount?: number }>('/api/sync/chrome', {
-      method: 'POST',
-      body: { date: targetDate }
-    });
-    if (res.success) {
-      notifySuccess('웹 기록 동기화 완료', res.message);
-      await refresh();
-    } else {
-      notifyError('웹 기록 동기화 실패', res.message);
-    }
-  } catch (err) {
-    notifyError('웹 기록 동기화 실패', getErrorMessage(err, 'Chrome 동기화 오류'));
-  } finally {
-    isSyncingChrome.value = false;
-  }
-};
-
-const triggerExpenseRelaySync = async () => {
-  isSyncingExpenseRelay.value = true;
-  try {
-    const res = await $fetch<{ success: boolean; message: string }>('/api/sync/expense-relay', {
-      method: 'POST'
-    });
-    notifySuccess('결제 푸시 동기화 완료', res.message);
-    await refresh();
-  } catch (err) {
-    notifyError('결제 푸시 동기화 실패', getErrorMessage(err, 'OCI 결제 중계기 연결 오류'));
-  } finally {
-    isSyncingExpenseRelay.value = false;
-  }
-};
-
-const triggerTimelineStorageSync = async (options?: { date?: string; days?: number }) => {
-  isSyncingRelay.value = true;
-  try {
-    const res = await $fetch<{
-      success: boolean;
-      importedCount: number;
-      skippedCount: number;
-      message: string;
-    }>('/api/sync/timeline-storage', {
-      method: 'POST',
-      body: {
-        date: options?.date || undefined,
-        days: options?.days || undefined,
-        limit: 150
-      }
-    });
-    notifySuccess('타임라인 저장소 동기화 완료', res.message);
-    await refresh();
-  } catch (err) {
-    notifyError('타임라인 저장소 동기화 실패', getErrorMessage(err, '저장소 연결 오류'));
-  } finally {
-    isSyncingRelay.value = false;
-  }
-};
-
-const timelineSyncMenuItems = computed<DropdownMenuItem[][]>(() => [
-  [
-    {
-      label: `선택 날짜(${sharedDate.value}) GPS 동기화`,
-      icon: 'i-lucide-calendar-search',
-      onSelect: () => triggerRelaySync({ date: sharedDate.value })
-    },
-    {
-      label: '전체 GPS 재동기화',
-      icon: 'i-lucide-history',
-      onSelect: () => triggerRelaySync({ fullSync: true })
-    }
-  ],
-  [
-    {
-      label: `저장소 타임라인 동기화 (${sharedDate.value})`,
-      icon: 'i-lucide-hard-drive-download',
-      onSelect: () => triggerTimelineStorageSync({ date: sharedDate.value })
-    },
-    {
-      label: '저장소 타임라인 최근 7일 동기화',
-      icon: 'i-lucide-cloud-download',
-      onSelect: () => triggerTimelineStorageSync({ days: 7 })
-    }
-  ]
-]);
-
 const bulkContextMenuItems = computed<ContextMenuItem[][]>(() => [
   [
     {
@@ -369,15 +251,35 @@ const bulkContextMenuItems = computed<ContextMenuItem[][]>(() => [
       icon: 'i-lucide-undo-2',
       disabled: selectedIds.value.length === 0 || isUnapplying.value,
       onSelect: () => unapplySelectedFromJournal()
-    }
-  ],
-  [
+    },
     {
       label: '선택 항목 삭제',
       icon: 'i-lucide-trash-2',
       color: 'error',
       disabled: selectedIds.value.length === 0 || isDeleting.value,
       onSelect: () => deleteSelectedItems()
+    }
+  ],
+  [
+    {
+      label: '미반영 항목만 보기',
+      icon: onlyUnreflected.value ? 'i-lucide-check' : 'i-lucide-filter',
+      color: onlyUnreflected.value ? 'primary' : undefined,
+      onSelect: () => { onlyUnreflected.value = !onlyUnreflected.value; }
+    }
+  ],
+  [
+    {
+      label: '시간순 (오름차순)',
+      icon: sortOrder.value === 'asc' ? 'i-lucide-check' : 'i-lucide-arrow-up-narrow-wide',
+      color: sortOrder.value === 'asc' ? 'primary' : undefined,
+      onSelect: () => { sortOrder.value = 'asc'; }
+    },
+    {
+      label: '최신순 (내림차순)',
+      icon: sortOrder.value === 'desc' ? 'i-lucide-check' : 'i-lucide-arrow-down-wide-narrow',
+      color: sortOrder.value === 'desc' ? 'primary' : undefined,
+      onSelect: () => { sortOrder.value = 'desc'; }
     }
   ]
 ]);
@@ -404,6 +306,64 @@ const messageSummary = computed(() => {
   }
   return { totalExpense, whatsappCount, cardCount, manualCount };
 });
+
+const extractDomain = (url?: string | null): string => {
+  if (!url) return '기타';
+  try {
+    const parsed = new URL(url);
+    return parsed.hostname.replace(/^www\./, '') || '기타';
+  } catch {
+    return '기타';
+  }
+};
+
+const browseDomains = computed<BrowseDomainSummary[]>(() => {
+  if (props.mode !== 'browse') return [];
+  const counts = new Map<string, number>();
+  for (const item of currentList.value) {
+    const domain = extractDomain(item.description);
+    counts.set(domain, (counts.get(domain) || 0) + 1);
+  }
+  return Array.from(counts.entries())
+    .map(([domain, count]) => ({ domain, count }))
+    .sort((a, b) => b.count - a.count || a.domain.localeCompare(b.domain));
+});
+
+const displayedList = computed<RefinedTimelineEvent[]>(() => {
+  if (props.mode === 'messages' && selectedMessageSource.value !== 'all') {
+    if (selectedMessageSource.value === 'whatsapp') {
+      return currentList.value.filter(item => item.source === 'whatsapp');
+    }
+    if (selectedMessageSource.value === 'card') {
+      return currentList.value.filter(item => item.source === 'card');
+    }
+    return currentList.value.filter(item => item.source !== 'whatsapp' && item.source !== 'card');
+  }
+  if (props.mode === 'browse' && selectedBrowseDomain.value !== 'all') {
+    return currentList.value.filter(item => extractDomain(item.description) === selectedBrowseDomain.value);
+  }
+  return currentList.value;
+});
+
+watch(
+  () => browseDomains.value,
+  (domains) => {
+    if (
+      selectedBrowseDomain.value !== 'all'
+      && !domains.some(d => d.domain === selectedBrowseDomain.value)
+    ) {
+      selectedBrowseDomain.value = 'all';
+    }
+  }
+);
+
+watch(
+  () => [selectedMessageSource.value, selectedBrowseDomain.value],
+  () => {
+    const validIds = new Set(displayedList.value.map(item => item.id));
+    selectedIds.value = selectedIds.value.filter(id => validIds.has(id));
+  }
+);
 
 const longStayVisitList = computed(() => {
   return currentList.value.filter(item => {
@@ -492,12 +452,12 @@ const handleMapSelect = (itemId: string) => {
 };
 
 const isAllSelected = computed(() => {
-  if (currentList.value.length === 0) return false;
-  return currentList.value.every(item => selectedIds.value.includes(item.id));
+  if (displayedList.value.length === 0) return false;
+  return displayedList.value.every(item => selectedIds.value.includes(item.id));
 });
 
 const toggleSelectAll = () => {
-  selectedIds.value = isAllSelected.value ? [] : currentList.value.map(item => item.id);
+  selectedIds.value = isAllSelected.value ? [] : displayedList.value.map(item => item.id);
 };
 
 const applySingleItem = async (item: RefinedTimelineEvent) => {
@@ -681,8 +641,7 @@ const deleteSelectedItems = async () => {
   }
 };
 
-// 사진 직접 첨부 / EXIF 자동 매칭 / 라이트박스
-const isPhotoUploadModalOpen = ref(false);
+// 사진 직접 첨부 / 라이트박스
 const directPhotoInputRef = ref<HTMLInputElement | null>(null);
 const directPhotoTargetItem = ref<RefinedTimelineEvent | null>(null);
 const uploadingPhotoItemId = ref<string | null>(null);
@@ -754,7 +713,11 @@ provide(ACTIVITY_WORKSPACE_KEY, {
   data,
   pending,
   currentList,
+  displayedList,
   messageSummary,
+  selectedMessageSource,
+  browseDomains,
+  selectedBrowseDomain,
   selectedUserId,
   showAllDates,
   sortOrder,
@@ -764,9 +727,6 @@ provide(ACTIVITY_WORKSPACE_KEY, {
   routeIndexMap,
   longStayVisitList,
   isAllSelected,
-  isSyncingRelay,
-  isSyncingChrome,
-  isSyncingExpenseRelay,
   isApplying,
   isUnapplying,
   isDeleting,
@@ -774,12 +734,7 @@ provide(ACTIVITY_WORKSPACE_KEY, {
   unapplyingItemId,
   deletingItemId,
   uploadingPhotoItemId,
-  isPhotoUploadModalOpen,
-  timelineSyncMenuItems,
   bulkContextMenuItems,
-  triggerRelaySync,
-  triggerChromeSync,
-  triggerExpenseRelaySync,
   toggleAllDates,
   toggleSortOrder,
   toggleSelectAll,

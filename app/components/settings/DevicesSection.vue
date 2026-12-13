@@ -184,11 +184,11 @@
         등록된 기기가 없습니다. 위 양식에서 첫 번째 스마트폰을 등록해주세요.
       </div>
 
-      <div v-else class="grid grid-cols-1 md:grid-cols-2 gap-3">
+      <div v-else class="grid grid-cols-1 lg:grid-cols-2 gap-3">
         <div
           v-for="dev in allFamilyDevices"
           :key="dev.id"
-          class="p-3.5 rounded-xl border border-zinc-200/80 dark:border-zinc-800 bg-zinc-50/50 dark:bg-zinc-800/60/50 flex items-center justify-between gap-3 shadow-2xs"
+          class="p-3.5 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800/80 flex items-center justify-between gap-3"
         >
           <div class="flex items-center gap-3 min-w-0">
             <div
@@ -197,15 +197,15 @@
             >
               {{ (dev.tracker_id || dev.owntracks_username || 'D').slice(0, 2).toUpperCase() }}
             </div>
-            <div class="min-w-0 space-y-0.5">
-              <div class="flex items-center gap-2 flex-wrap">
-                <span class="font-bold text-xs text-zinc-800 dark:text-zinc-100 truncate">{{ dev.device_name }}</span>
-                <span class="text-[10px] px-1.5 py-0.5 rounded bg-zinc-200 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-400 font-mono">
+            <div class="min-w-0 space-y-1">
+              <div class="flex items-center gap-1.5 flex-wrap">
+                <span class="font-bold text-xs text-zinc-900 dark:text-zinc-50 truncate">{{ dev.device_name }}</span>
+                <span class="text-[10px] px-1.5 py-0.5 rounded bg-zinc-200/80 dark:bg-zinc-700 text-zinc-700 dark:text-zinc-200 border border-zinc-300/60 dark:border-zinc-600 font-mono">
                   TID: {{ dev.tracker_id || '없음' }}
                 </span>
                 <span
                   v-if="getDeviceSignal(dev)"
-                  class="inline-flex items-center gap-1 text-[10px] px-1.5 py-0.5 rounded font-medium bg-primary-50 dark:bg-primary-950/40 text-primary-700 dark:text-primary-400 border border-primary-200 dark:border-primary-800"
+                  class="inline-flex items-center gap-1 text-[10px] px-1.5 py-0.5 rounded font-medium bg-primary-50 dark:bg-primary-900/50 text-primary-700 dark:text-primary-300 border border-primary-200 dark:border-primary-700"
                   :title="`최근 신호: ${getDeviceSignal(dev)?.timeAgo} (${getDeviceSignal(dev)?.timestampKst}) / 배터리 ${getDeviceSignal(dev)?.battery ?? '?'}%`"
                 >
                   <span class="w-1.5 h-1.5 rounded-full bg-primary-500 animate-pulse"></span>
@@ -213,17 +213,17 @@
                 </span>
                 <span
                   v-else
-                  class="inline-flex items-center gap-1 text-[10px] px-1.5 py-0.5 rounded font-medium bg-zinc-100 dark:bg-zinc-800 text-zinc-500 dark:text-zinc-400 border border-zinc-200 dark:border-zinc-700"
+                  class="inline-flex items-center gap-1 text-[10px] px-1.5 py-0.5 rounded font-medium bg-zinc-200/70 dark:bg-zinc-700/80 text-zinc-600 dark:text-zinc-200 border border-zinc-300/70 dark:border-zinc-600"
                   title="최근 48시간 내 중계 서버에 수신된 신호가 없습니다. 스마트폰 OwnTracks 앱의 Tracker ID 설정을 확인해주세요."
                 >
-                  <span class="w-1.5 h-1.5 rounded-full bg-zinc-400"></span>
+                  <span class="w-1.5 h-1.5 rounded-full bg-zinc-400 dark:bg-zinc-300"></span>
                   <span>신호 대기</span>
                 </span>
               </div>
-              <div class="flex items-center gap-2 text-[11px] text-zinc-500 dark:text-zinc-400 font-mono truncate">
-                <span>user: <strong>{{ dev.owntracks_username || dev.user_name || '미지정' }}</strong></span>
-                <span>•</span>
-                <span>device: <strong>{{ dev.device_id || 'me' }}</strong></span>
+              <div class="flex items-center gap-2 text-[11px] text-zinc-600 dark:text-zinc-300 font-mono truncate">
+                <span>user: <strong class="text-zinc-800 dark:text-zinc-100">{{ dev.owntracks_username || dev.user_name || '미지정' }}</strong></span>
+                <span class="text-zinc-400 dark:text-zinc-500">•</span>
+                <span>device: <strong class="text-zinc-800 dark:text-zinc-100">{{ dev.device_id || 'me' }}</strong></span>
               </div>
             </div>
           </div>
@@ -231,7 +231,7 @@
           <button
             type="button"
             @click="handleDeleteDevice(dev.id, dev.device_name)"
-            class="p-1.5 rounded-lg text-zinc-500 dark:text-zinc-400 hover:text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors shrink-0 cursor-pointer"
+            class="p-1.5 rounded-lg text-zinc-500 dark:text-zinc-300 hover:text-rose-500 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/60 transition-colors shrink-0 cursor-pointer"
             title="기기 삭제"
           >
             <UIcon name="i-lucide-trash-2" class="text-sm" />
