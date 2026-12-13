@@ -155,6 +155,34 @@ export async function putS3Object(
   }
 }
 
+export async function getS3ObjectText(
+  cfg: S3Config,
+  key: string
+): Promise<{ text: string; sizeBytes: number; lastModified: string | null }> {
+  const url = presignS3Url(cfg, 'GET', key, { expiresIn: 300 });
+  const res = await fetch(url, { method: 'GET' });
+  if (res.status === 404) {
+    throw createError({
+      statusCode: 404,
+      statusMessage: `스토리지 버킷(${cfg.bucket})에서 파일을 찾을 수 없습니다: ${key}`
+    });
+  }
+  if (!res.ok) {
+    const errText = await res.text().catch(() => '');
+    throw createError({
+      statusCode: 502,
+      statusMessage: `스토리지 파일 조회 실패 (${res.status}): ${errText.slice(0, 200)}`
+    });
+  }
+  const text = await res.text();
+  const contentLength = Number(res.headers.get('content-length'));
+  return {
+    text,
+    sizeBytes: Number.isFinite(contentLength) && contentLength > 0 ? contentLength : Buffer.byteLength(text, 'utf8'),
+    lastModified: res.headers.get('last-modified')
+  };
+}
+
 export async function deleteS3Object(cfg: S3Config, key: string): Promise<void> {
   const url = presignS3Url(cfg, 'DELETE', key, { expiresIn: 300 });
   const res = await fetch(url, { method: 'DELETE' });

@@ -258,6 +258,7 @@ export interface SettingsFormState {
   relay_token: string;
   relay_last_synced_at: string;
   relay_last_sync_count: string;
+  timeline_storage_key: string;
   photo_library_paths: string;
   whatsapp_verify_token: string;
   whatsapp_app_secret: string;

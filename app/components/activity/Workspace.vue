@@ -548,6 +548,31 @@ const triggerExpenseRelaySync = async () => {
   }
 };
 
+const triggerTimelineStorageSync = async (options?: { date?: string; days?: number }) => {
+  isSyncingRelay.value = true;
+  try {
+    const res = await $fetch<{
+      success: boolean;
+      importedCount: number;
+      skippedCount: number;
+      message: string;
+    }>('/api/sync/timeline-storage', {
+      method: 'POST',
+      body: {
+        date: options?.date || undefined,
+        days: options?.days || undefined,
+        limit: 150
+      }
+    });
+    notifySuccess('타임라인 저장소 동기화 완료', res.message);
+    await refresh();
+  } catch (err) {
+    notifyError('타임라인 저장소 동기화 실패', getErrorMessage(err, '저장소 연결 오류'));
+  } finally {
+    isSyncingRelay.value = false;
+  }
+};
+
 const timelineSyncMenuItems = computed<DropdownMenuItem[][]>(() => [
   [
     {
@@ -559,6 +584,18 @@ const timelineSyncMenuItems = computed<DropdownMenuItem[][]>(() => [
       label: '전체 GPS 재동기화',
       icon: 'i-lucide-history',
       onSelect: () => triggerRelaySync({ fullSync: true })
+    }
+  ],
+  [
+    {
+      label: `저장소 타임라인 동기화 (${sharedDate.value})`,
+      icon: 'i-lucide-hard-drive-download',
+      onSelect: () => triggerTimelineStorageSync({ date: sharedDate.value })
+    },
+    {
+      label: '저장소 타임라인 최근 7일 동기화',
+      icon: 'i-lucide-cloud-download',
+      onSelect: () => triggerTimelineStorageSync({ days: 7 })
     }
   ]
 ]);
