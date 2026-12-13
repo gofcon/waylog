@@ -7,13 +7,13 @@
         <button
           type="button"
           @click="toggleOrgDropdown"
-          class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 transition-colors border border-white/20 text-xs font-semibold text-white cursor-pointer"
+          class="flex items-center gap-1.5 px-2 sm:px-2.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 transition-colors border border-white/20 text-xs font-semibold text-white cursor-pointer"
           :title="activeOrg ? `${activeOrg.name} (${activeOrg.role})` : '조직 선택'"
         >
           <div class="w-4 h-4 rounded bg-primary-500 text-white flex items-center justify-center text-[10px] font-bold shrink-0">
             {{ activeOrg ? activeOrg.name.slice(0, 1) : 'O' }}
           </div>
-          <span class="max-w-[95px] truncate text-white">
+          <span class="hidden sm:inline max-w-[95px] truncate text-white">
             {{ activeOrg ? activeOrg.name : '조직 없음' }}
           </span>
           <span
