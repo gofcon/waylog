@@ -61,9 +61,9 @@ const handleToggleMenu = () => {
       </template>
     </UFooter>
 
-    <!-- 모바일(< lg): 좌/우 패널 컨트롤 버튼 + 중앙 햄버거 메뉴 바 -->
+    <!-- 모바일(< lg): 헤더와 동일한 gof-header 배경 + 좌/우 패널 컨트롤 버튼 및 중앙 햄버거 메뉴 바 -->
     <footer
-      class="lg:hidden border-t border-default bg-default/95 backdrop-blur-sm px-4 py-2 pb-[calc(0.5rem+env(safe-area-inset-bottom))]"
+      class="gof-header lg:hidden border-t border-default bg-default px-4 py-2 pb-[calc(0.5rem+env(safe-area-inset-bottom))]"
       aria-label="모바일 패널 및 메뉴 컨트롤"
     >
       <div class="flex items-center justify-between gap-2">
@@ -72,9 +72,10 @@ const handleToggleMenu = () => {
           <UButton
             v-if="showControllers && page.enabled('left')"
             color="primary"
-            :variant="leftVisible ? 'solid' : 'soft'"
+            variant="solid"
             size="sm"
-            class="rounded-full px-3"
+            class="rounded-full px-3 text-white"
+            :class="leftVisible ? '[--ui-primary:var(--ui-color-primary-500)] ring-2 ring-white/40' : '[--ui-primary:var(--ui-color-primary-600)]'"
             :aria-label="leftVisible ? '좌측 패널 닫기' : '좌측 패널 열기'"
             :aria-expanded="leftVisible"
             @click="handleToggleLeft"
@@ -82,7 +83,7 @@ const handleToggleMenu = () => {
             <Icon
               :name="leftVisible ? 'i-lucide-chevron-left' : 'i-lucide-chevron-right'"
               mode="svg"
-              class="size-4 [&_path]:stroke-3"
+              class="size-4 [&_path]:stroke-3 text-white"
             />
             <span class="text-xs font-semibold">좌측</span>
           </UButton>

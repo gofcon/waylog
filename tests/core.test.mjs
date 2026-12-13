@@ -45,7 +45,8 @@ import {
 import {
   generateTimelineEventId,
   parseGoogleTimelineSegments,
-  parseLatLngStr
+  parseLatLngStr,
+  summarizeTimelineEntries
 } from '../shared/utils/timelineParser.mjs';
 
 test('date utils convert UTC timestamps to KST accurately', () => {
@@ -101,6 +102,78 @@ test('timelineParser parses visits and activities consistently', () => {
     generateTimelineEventId('timeline', entries[0].timestamp, entries[0].title, entries[0].lat, entries[0].lng).length,
     32
   );
+});
+
+test('timelineParser supports geo: strings, Takeout E7 timelineObjects, Records.json, and date ranges', () => {
+  assert.deepEqual(parseLatLngStr('geo:37.5665,126.9780'), { lat: 37.5665, lng: 126.978 });
+  assert.deepEqual(parseLatLngStr({ latitudeE7: 375665000, longitudeE7: 1269780000 }), { lat: 37.5665, lng: 126.978 });
+
+  // Takeout Semantic Location History (timelineObjects + E7)
+  const takeoutEntries = parseGoogleTimelineSegments({
+    timelineObjects: [
+      {
+        placeVisit: {
+          location: {
+            latitudeE7: 374979000,
+            longitudeE7: 1270276000,
+            name: '강남역',
+            address: '서울특별시 강남구',
+            placeId: 'p-gn'
+          },
+          duration: {
+            startTimestamp: '2026-12-06T16:00:00.000Z', // KST 2026-12-07 01:00
+            endTimestamp: '2026-12-06T17:00:00.000Z'
+          }
+        }
+      },
+      {
+        activitySegment: {
+          startLocation: { latitudeE7: 374979000, longitudeE7: 1270276000 },
+          duration: {
+            startTimestamp: '2026-12-08T01:00:00.000Z', // KST 2026-12-08 10:00
+            endTimestamp: '2026-12-08T01:30:00.000Z'
+          },
+          activityType: 'WALKING',
+          distance: 1250
+        }
+      }
+    ]
+  });
+
+  assert.equal(takeoutEntries.length, 2);
+  assert.equal(takeoutEntries[0].journalDate, '2026-12-07');
+  assert.equal(takeoutEntries[0].title, '강남역');
+  assert.equal(takeoutEntries[0].lat, 37.4979);
+  assert.equal(takeoutEntries[1].journalDate, '2026-12-08');
+  assert.equal(takeoutEntries[1].title, '도보 이동');
+  assert.equal(takeoutEntries[1].description, '1.3km 이동');
+
+  // 기간 필터링 및 요약
+  const filtered = parseGoogleTimelineSegments(
+    {
+      semanticSegments: [
+        {
+          startTime: '2026-12-01T09:00:00+09:00',
+          visit: { topCandidate: { placeLocation: 'geo:37.5,127.0' } }
+        },
+        {
+          startTime: '2026-12-10T09:00:00+09:00',
+          visit: { topCandidate: { placeLocation: 'geo:37.51,127.01', semanticType: 'INFERRED_WORK' } }
+        }
+      ]
+    },
+    { fromDate: '2026-12-05', toDate: '2026-12-12' }
+  );
+  assert.equal(filtered.length, 1);
+  assert.equal(filtered[0].title, '직장');
+  assert.equal(filtered[0].lat, 37.51);
+
+  const summary = summarizeTimelineEntries(takeoutEntries);
+  assert.equal(summary.totalCount, 2);
+  assert.equal(summary.visitCount, 1);
+  assert.equal(summary.activityCount, 1);
+  assert.equal(summary.minDate, '2026-12-07');
+  assert.equal(summary.maxDate, '2026-12-08');
 });
 
 test('journalSync preserves user-written prose while removing auto-reflected lines', () => {
