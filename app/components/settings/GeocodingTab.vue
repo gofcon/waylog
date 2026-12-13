@@ -730,7 +730,9 @@ const sourceFilterOptions = [
 const isReGeocoding = ref(false);
 const reGeocodeMsg = ref('');
 
-const { refresh: refreshCacheStats } = await useFetch<LocationCacheStats>('/api/settings/cache-stats');
+const { refresh: refreshCacheStats } = useLazyFetch<LocationCacheStats>('/api/settings/cache-stats', {
+  immediate: false
+});
 
 const cacheSearchQuery = ref('');
 const cacheSourceFilter = ref('all');
@@ -754,7 +756,7 @@ const manualForm = reactive({
 
 const isDeletingSelectedCache = ref(false);
 
-const { data: cacheTableData, pending: isCacheLoading, refresh: refreshCacheTable } = await useFetch<LocationCachePageResponse>(
+const { data: cacheTableData, pending: isCacheLoading, refresh: refreshCacheTable } = useLazyFetch<LocationCachePageResponse>(
   () => '/api/settings/location-cache',
   {
     query: {

@@ -277,7 +277,7 @@ const emit = defineEmits<{
 
 const { notifySuccess, notifyError, notifyWarning, confirmAction } = useAppFeedback();
 
-const { data: signalsData, refresh: refreshSignals, status: signalsStatus } = await useFetch<DeviceSignalsApiResponse>('/api/user/devices/signals');
+const { data: signalsData, refresh: refreshSignals, status: signalsStatus } = useLazyFetch<DeviceSignalsApiResponse>('/api/user/devices/signals');
 
 const detectedSignals = computed<DeviceSignal[]>(() => signalsData.value?.signals || []);
 const isLoadingSignals = computed(() => signalsStatus.value === 'pending');

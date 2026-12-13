@@ -196,8 +196,8 @@ watch(selectedDate, (newDate) => {
   }
 });
 
-// 요약 데이터 조회
-const { data: summaryData, refresh } = await useFetch<{ summary: any[] }>('/api/calendar/summary');
+// 요약 데이터 조회 (비차단)
+const { data: summaryData } = useLazyFetch<{ summary: any[] }>('/api/calendar/summary');
 
 const summaryMap = computed(() => {
   const map = new Map<string, any>();
@@ -311,8 +311,4 @@ const openDay = (dateStr: string) => {
   setDate(dateStr);
   router.push(`/?date=${dateStr}`);
 };
-
-onMounted(() => {
-  refresh();
-});
 </script>

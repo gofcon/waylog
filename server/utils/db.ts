@@ -179,7 +179,28 @@ export async function getDb(): Promise<WaylogDb> {
   return dbInitPromise;
 }
 
+const SCHEMA_FAST_VERSION = '20261213_schema_composite_idx_v1';
+
 async function initializeSchema(db: WaylogDb) {
+  // Fast-path: 최신 스키마 버전이 이미 적용된 DB(특히 Turso Cloud 콜드 스타트)는
+  // 22회 직렬 DDL/PRAGMA/마이그레이션 왕복 대신 단 1회 SELECT로 즉시 통과
+  try {
+    const ready = await db.get<{ ok: number }>(
+      'SELECT 1 as ok FROM schema_migrations WHERE id = ?',
+      [SCHEMA_FAST_VERSION]
+    );
+    if (ready) {
+      if (!db.isCloud) {
+        try {
+          await db.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;');
+        } catch {}
+      }
+      return;
+    }
+  } catch {
+    // 최초 빈 DB 등 schema_migrations 테이블이 아직 없는 경우 아래 전체 초기화 진행
+  }
+
   if (!db.isCloud) {
     try {
       await db.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;');
@@ -399,42 +420,62 @@ async function initializeSchema(db: WaylogDb) {
     CREATE INDEX IF NOT EXISTS idx_owntracks_points_device ON owntracks_points(device_id);
   `);
 
-  const ensureColumn = async (table: string, column: string, definition: string) => {
-    const cols = await db.all<{ name: string }>(`PRAGMA table_info(${table})`);
-    if (!cols.some(c => c.name === column)) {
-      await db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${definition};`);
-    }
-  };
+  // 테이블당 1회씩 병렬로 PRAGMA table_info 조회 (기존 13회 직렬 왕복 제거)
+  const requiredColumns: Array<{ table: string; column: string; definition: string }> = [
+    { table: 'user', column: 'admin_yn', definition: "TEXT NOT NULL DEFAULT 'N'" },
+    { table: 'session', column: 'activeOrganizationId', definition: 'TEXT DEFAULT NULL' },
+    { table: 'user_devices', column: 'organization_id', definition: 'TEXT DEFAULT NULL' },
+    { table: 'timeline_events', column: 'is_hidden', definition: 'INTEGER DEFAULT 0' },
+    { table: 'timeline_events', column: 'custom_title', definition: 'TEXT DEFAULT NULL' },
+    { table: 'timeline_events', column: 'user_id', definition: 'TEXT DEFAULT NULL' },
+    { table: 'timeline_events', column: 'device_id', definition: 'TEXT DEFAULT NULL' },
+    { table: 'timeline_events', column: 'is_applied', definition: 'INTEGER DEFAULT 0' },
+    { table: 'journals', column: 'user_id', definition: 'TEXT DEFAULT NULL' },
+    { table: 'location_cache', column: 'radius', definition: 'INTEGER DEFAULT 30' },
+    { table: 'location_cache', column: 'user_id', definition: "TEXT NOT NULL DEFAULT 'system'" },
+    { table: 'event_photos', column: 'storage_type', definition: "TEXT DEFAULT 'local_upload'" },
+    { table: 'event_photos', column: 'external_path', definition: 'TEXT DEFAULT NULL' }
+  ];
 
-  await ensureColumn('user', 'admin_yn', "TEXT NOT NULL DEFAULT 'N'");
-  await ensureColumn('session', 'activeOrganizationId', 'TEXT DEFAULT NULL');
-  await ensureColumn('user_devices', 'organization_id', 'TEXT DEFAULT NULL');
-  await ensureColumn('timeline_events', 'is_hidden', 'INTEGER DEFAULT 0');
-  await ensureColumn('timeline_events', 'custom_title', 'TEXT DEFAULT NULL');
-  await ensureColumn('timeline_events', 'user_id', 'TEXT DEFAULT NULL');
-  await ensureColumn('timeline_events', 'device_id', 'TEXT DEFAULT NULL');
-  await ensureColumn('timeline_events', 'is_applied', 'INTEGER DEFAULT 0');
-  await ensureColumn('journals', 'user_id', 'TEXT DEFAULT NULL');
-  await ensureColumn('location_cache', 'radius', 'INTEGER DEFAULT 30');
-  await ensureColumn('location_cache', 'user_id', "TEXT NOT NULL DEFAULT 'system'");
-  await ensureColumn('event_photos', 'storage_type', "TEXT DEFAULT 'local_upload'");
-  await ensureColumn('event_photos', 'external_path', 'TEXT DEFAULT NULL');
+  const uniqueTables = Array.from(new Set(requiredColumns.map(c => c.table)));
+  const tableColEntries = await Promise.all(
+    uniqueTables.map(async (table) => {
+      const cols = await db.all<{ name: string }>(`PRAGMA table_info(${table})`);
+      return [table, new Set(cols.map(c => c.name))] as const;
+    })
+  );
+  const tableColMap = new Map<string, Set<string>>(tableColEntries);
+
+  const alterStatements: string[] = [];
+  for (const { table, column, definition } of requiredColumns) {
+    if (!tableColMap.get(table)?.has(column)) {
+      alterStatements.push(`ALTER TABLE ${table} ADD COLUMN ${column} ${definition};`);
+    }
+  }
+  if (alterStatements.length > 0) {
+    await db.exec(alterStatements.join('\n'));
+  }
 
   await db.exec(`
     CREATE INDEX IF NOT EXISTS idx_user_devices_org ON user_devices(organization_id);
     CREATE INDEX IF NOT EXISTS idx_events_user ON timeline_events(user_id);
     CREATE INDEX IF NOT EXISTS idx_events_device ON timeline_events(device_id);
     CREATE INDEX IF NOT EXISTS idx_events_applied ON timeline_events(is_applied);
+    CREATE INDEX IF NOT EXISTS idx_events_date_ts ON timeline_events(journal_date, timestamp);
+    CREATE INDEX IF NOT EXISTS idx_events_source_date ON timeline_events(source, journal_date);
     CREATE INDEX IF NOT EXISTS idx_event_photos_external ON event_photos(external_path);
     CREATE INDEX IF NOT EXISTS idx_location_cache_user ON location_cache(user_id);
   `);
 
+  const appliedMigrationRows = await db.all<{ id: string }>('SELECT id FROM schema_migrations');
+  const appliedMigrations = new Set(appliedMigrationRows.map(r => r.id));
+
   const runMigrationOnce = async (migrationId: string, migrateFn: () => Promise<void>) => {
-    const exists = await db.get('SELECT 1 FROM schema_migrations WHERE id = ?', [migrationId]);
-    if (exists) return;
+    if (appliedMigrations.has(migrationId)) return;
 
     await migrateFn();
     await db.run('INSERT OR IGNORE INTO schema_migrations (id) VALUES (?)', [migrationId]);
+    appliedMigrations.add(migrationId);
   };
 
   await runMigrationOnce('20261207_backfill_is_applied_v1', async () => {
@@ -577,6 +618,8 @@ async function initializeSchema(db: WaylogDb) {
   if (!db.isCloud) {
     await seedSampleDataIfEmpty(db);
   }
+
+  await db.run('INSERT OR IGNORE INTO schema_migrations (id) VALUES (?)', [SCHEMA_FAST_VERSION]);
 }
 
 async function seedSampleDataIfEmpty(db: WaylogDb) {

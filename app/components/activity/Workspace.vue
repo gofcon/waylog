@@ -439,7 +439,7 @@ const isSyncingRelay = ref(false);
 const isSyncingChrome = ref(false);
 const isSyncingExpenseRelay = ref(false);
 
-const { data, pending, refresh } = await useFetch<ActivitiesApiResponse>(() => '/api/activities', {
+const { data, pending, refresh } = useLazyFetch<ActivitiesApiResponse>(() => '/api/activities', {
   query: {
     type: queryType,
     date: queryDate,

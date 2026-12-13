@@ -71,7 +71,7 @@ const { leftTarget, rightTarget } = usePanelTargets();
 const { selectedDate: currentDate } = useSelectedDate();
 const isAddModalOpen = ref(false);
 
-const { data, pending, refresh } = await useFetch<{ journal: Journal; events: TimelineEvent[] }>(
+const { data, pending, refresh } = useLazyFetch<{ journal: Journal; events: TimelineEvent[] }>(
   () => `/api/journal/${currentDate.value}`,
   { watch: [currentDate] }
 );

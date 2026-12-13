@@ -167,10 +167,14 @@ const EMPTY_ORG_DETAILS: OrganizationDetails = {
   receivedInvitations: []
 };
 
-const { data: orgData, refresh: refreshOrgData } = await useFetch<OrganizationDetails>('/api/organization/details');
+const { data: orgData, refresh: refreshOrgData } = useLazyFetch<OrganizationDetails>('/api/organization/details', {
+  key: 'waylog-org-details'
+});
 const orgDetails = computed<OrganizationDetails>(() => orgData.value || EMPTY_ORG_DETAILS);
 
-const { data: devicesData, refresh: refreshDevices } = await useFetch<DevicesApiResponse>('/api/user/devices');
+const { data: devicesData, refresh: refreshDevices } = useLazyFetch<DevicesApiResponse>('/api/user/devices', {
+  key: 'waylog-user-devices'
+});
 const allFamilyDevices = computed<UserDevice[]>(() => devicesData.value?.allDevices || []);
 
 // 탭 상태 및 URL 쿼리 연동
@@ -318,53 +322,62 @@ const envStatus = reactive<EnvStatusState>({
   whatsapp_user_map: false
 });
 
-const { data: initialSettings } = await useFetch<{
+const { data: initialSettings } = useLazyFetch<{
   settings: Record<string, string>;
   secretStatus?: Partial<SecretStatusState>;
   envStatus?: Partial<EnvStatusState>;
   runtimeInfo?: Partial<RuntimeInfoState>;
-}>('/api/settings');
+}>('/api/settings', {
+  key: 'waylog-settings'
+});
 
-if (initialSettings.value?.settings) {
-  const s = initialSettings.value.settings;
-  settings.chrome_path = s.chrome_path || '';
-  settings.chrome_enabled = s.chrome_enabled !== 'false';
-  settings.kakao_api_key = '';
-  settings.expense_webhook_token = s.expense_webhook_token || '';
-  settings.owntracks_ingest_token = s.owntracks_ingest_token || '';
-  settings.relay_url = s.relay_url || '';
-  settings.relay_token = '';
-  settings.relay_last_synced_at = s.relay_last_synced_at || '';
-  settings.relay_last_sync_count = s.relay_last_sync_count || '';
-  settings.photo_library_paths = s.photo_library_paths || '';
-  settings.whatsapp_verify_token = s.whatsapp_verify_token || '';
-  settings.whatsapp_app_secret = '';
-  settings.whatsapp_access_token = '';
-  settings.whatsapp_allowed_numbers = s.whatsapp_allowed_numbers || '';
-  settings.whatsapp_user_map = s.whatsapp_user_map || '';
-  if (s.activity_color) {
-    activityTheme.setColor(s.activity_color, false);
-  }
-}
-if (initialSettings.value?.runtimeInfo) {
-  Object.assign(runtimeInfo, initialSettings.value.runtimeInfo);
-}
-if (initialSettings.value?.secretStatus) {
-  secretStatus.kakao_api_key = Boolean(initialSettings.value.secretStatus.kakao_api_key);
-  secretStatus.relay_token = Boolean(initialSettings.value.secretStatus.relay_token);
-  secretStatus.whatsapp_app_secret = Boolean(initialSettings.value.secretStatus.whatsapp_app_secret);
-  secretStatus.whatsapp_access_token = Boolean(initialSettings.value.secretStatus.whatsapp_access_token);
-}
-if (initialSettings.value?.envStatus) {
-  envStatus.kakao_api_key = Boolean(initialSettings.value.envStatus.kakao_api_key);
-  envStatus.relay_url = Boolean(initialSettings.value.envStatus.relay_url);
-  envStatus.relay_token = Boolean(initialSettings.value.envStatus.relay_token);
-  envStatus.whatsapp_verify_token = Boolean(initialSettings.value.envStatus.whatsapp_verify_token);
-  envStatus.whatsapp_app_secret = Boolean(initialSettings.value.envStatus.whatsapp_app_secret);
-  envStatus.whatsapp_access_token = Boolean(initialSettings.value.envStatus.whatsapp_access_token);
-  envStatus.whatsapp_allowed_numbers = Boolean(initialSettings.value.envStatus.whatsapp_allowed_numbers);
-  envStatus.whatsapp_user_map = Boolean(initialSettings.value.envStatus.whatsapp_user_map);
-}
+watch(
+  initialSettings,
+  (val) => {
+    if (!val) return;
+    if (val.settings) {
+      const s = val.settings;
+      settings.chrome_path = s.chrome_path || '';
+      settings.chrome_enabled = s.chrome_enabled !== 'false';
+      settings.kakao_api_key = '';
+      settings.expense_webhook_token = s.expense_webhook_token || '';
+      settings.owntracks_ingest_token = s.owntracks_ingest_token || '';
+      settings.relay_url = s.relay_url || '';
+      settings.relay_token = '';
+      settings.relay_last_synced_at = s.relay_last_synced_at || '';
+      settings.relay_last_sync_count = s.relay_last_sync_count || '';
+      settings.photo_library_paths = s.photo_library_paths || '';
+      settings.whatsapp_verify_token = s.whatsapp_verify_token || '';
+      settings.whatsapp_app_secret = '';
+      settings.whatsapp_access_token = '';
+      settings.whatsapp_allowed_numbers = s.whatsapp_allowed_numbers || '';
+      settings.whatsapp_user_map = s.whatsapp_user_map || '';
+      if (s.activity_color) {
+        activityTheme.setColor(s.activity_color, false);
+      }
+    }
+    if (val.runtimeInfo) {
+      Object.assign(runtimeInfo, val.runtimeInfo);
+    }
+    if (val.secretStatus) {
+      secretStatus.kakao_api_key = Boolean(val.secretStatus.kakao_api_key);
+      secretStatus.relay_token = Boolean(val.secretStatus.relay_token);
+      secretStatus.whatsapp_app_secret = Boolean(val.secretStatus.whatsapp_app_secret);
+      secretStatus.whatsapp_access_token = Boolean(val.secretStatus.whatsapp_access_token);
+    }
+    if (val.envStatus) {
+      envStatus.kakao_api_key = Boolean(val.envStatus.kakao_api_key);
+      envStatus.relay_url = Boolean(val.envStatus.relay_url);
+      envStatus.relay_token = Boolean(val.envStatus.relay_token);
+      envStatus.whatsapp_verify_token = Boolean(val.envStatus.whatsapp_verify_token);
+      envStatus.whatsapp_app_secret = Boolean(val.envStatus.whatsapp_app_secret);
+      envStatus.whatsapp_access_token = Boolean(val.envStatus.whatsapp_access_token);
+      envStatus.whatsapp_allowed_numbers = Boolean(val.envStatus.whatsapp_allowed_numbers);
+      envStatus.whatsapp_user_map = Boolean(val.envStatus.whatsapp_user_map);
+    }
+  },
+  { immediate: true }
+);
 
 const saveSettings = async () => {
   isSavingSettings.value = true;

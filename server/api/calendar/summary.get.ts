@@ -1,11 +1,8 @@
 export default defineEventHandler(async (event) => {
-  const db = await getDb();
-  let session: any = null;
-  try {
-    session = await auth.api.getSession({ headers: event.headers });
-  } catch {
-    session = null;
-  }
+  const [db, session] = await Promise.all([
+    getDb(),
+    auth.api.getSession({ headers: event.headers }).catch(() => null)
+  ]);
   const activeOrgId = session?.session?.activeOrganizationId || null;
 
   // 1. 이벤트 집계 (날짜별 이벤트 건수 및 지출 합계 - 활성 조직 및 미숨김 항목)
@@ -29,23 +26,24 @@ export default defineEventHandler(async (event) => {
   }
   eventSql += ` GROUP BY journal_date`;
 
-  const eventStats = await db.all<{ date: string; event_count: number; total_expense: number }>(eventSql, params);
+  // 이벤트 집계와 일기 요약을 병렬 조회
+  const [eventStats, journals] = await Promise.all([
+    db.all<{ date: string; event_count: number; total_expense: number }>(eventSql, params),
+    db.all<{ date: string; title: string; mood: string; weather: string; has_content: number }>(`
+      SELECT 
+        date,
+        title,
+        mood,
+        weather,
+        (CASE WHEN LENGTH(TRIM(content)) > 0 THEN 1 ELSE 0 END) as has_content
+      FROM journals
+    `)
+  ]);
 
   const eventMap = new Map<string, { event_count: number; total_expense: number }>();
   for (const e of eventStats) {
     eventMap.set(e.date, { event_count: e.event_count, total_expense: e.total_expense });
   }
-
-  // 2. 일기 정보 (날짜, 제목, 본문 작성 여부, 기분, 날씨)
-  const journals = await db.all<{ date: string; title: string; mood: string; weather: string; has_content: number }>(`
-    SELECT 
-      date,
-      title,
-      mood,
-      weather,
-      (CASE WHEN LENGTH(TRIM(content)) > 0 THEN 1 ELSE 0 END) as has_content
-    FROM journals
-  `);
 
   const journalMap = new Map<string, typeof journals[0]>();
   for (const j of journals) {

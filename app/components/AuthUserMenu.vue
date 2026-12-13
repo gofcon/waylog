@@ -442,19 +442,30 @@ import { authClient } from '~/utils/auth-client';
 const session = authClient.useSession();
 const user = computed(() => session.value?.data?.user || null);
 
-// 조직 상세 정보 및 초대장 상태 조회
-const { data: orgData, refresh: refreshOrgData } = await useFetch<any>('/api/organization/details');
+// 조직 상세 정보 및 초대장 상태 조회 (초기 렌더링 비차단, 설정 페이지와 캐시 키 공유)
+const { data: orgData, refresh: refreshOrgData } = useLazyFetch<any>('/api/organization/details', {
+  key: 'waylog-org-details'
+});
 const activeOrg = computed(() => orgData.value?.activeOrg || null);
 const myOrgs = computed(() => orgData.value?.organizations || []);
 const receivedInvites = computed(() => orgData.value?.receivedInvitations || []);
 
-// Google OAuth 설정 여부 및 리디렉션 URI 조회
-const { data: authStatus } = await useFetch<{ isGoogleConfigured: boolean; redirectUri: string }>('/api/auth/status');
+// Google OAuth 설정 여부 및 리디렉션 URI는 로그인 모달을 열 때만 지연 조회
+const { data: authStatus, execute: fetchAuthStatus } = useLazyFetch<{ isGoogleConfigured: boolean; redirectUri: string }>('/api/auth/status', {
+  key: 'waylog-auth-status',
+  immediate: false
+});
 
 const isDropdownOpen = ref(false);
 const isOrgDropdownOpen = ref(false);
 const isLoginModalOpen = ref(false);
 const activeTab = ref<'google' | 'email'>('google');
+
+watch(isLoginModalOpen, (open) => {
+  if (open && !authStatus.value) {
+    fetchAuthStatus();
+  }
+});
 
 const toggleOrgDropdown = () => {
   isOrgDropdownOpen.value = !isOrgDropdownOpen.value;
@@ -602,16 +613,24 @@ const handleEmailSignUp = async () => {
 };
 
 // 외부 클릭 감지 시 드롭다운 닫기
+const handleOutsideClick = (e: MouseEvent) => {
+  const target = e.target as HTMLElement;
+  if (!target.closest('.relative.inline-block')) {
+    isDropdownOpen.value = false;
+    isOrgDropdownOpen.value = false;
+    isLoginModalOpen.value = false;
+  }
+};
+
 onMounted(() => {
   if (typeof window !== 'undefined') {
-    window.addEventListener('click', (e: MouseEvent) => {
-      const target = e.target as HTMLElement;
-      if (!target.closest('.relative.inline-block')) {
-        isDropdownOpen.value = false;
-        isOrgDropdownOpen.value = false;
-        isLoginModalOpen.value = false;
-      }
-    });
+    window.addEventListener('click', handleOutsideClick);
+  }
+});
+
+onBeforeUnmount(() => {
+  if (typeof window !== 'undefined') {
+    window.removeEventListener('click', handleOutsideClick);
   }
 });
 </script>

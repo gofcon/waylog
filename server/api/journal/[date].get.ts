@@ -7,11 +7,42 @@ export default defineEventHandler(async (event) => {
     throw createError({ statusCode: 400, statusMessage: 'Date parameter is required' });
   }
 
-  const db = await getDb();
+  const [db, session] = await Promise.all([
+    getDb(),
+    auth.api.getSession({ headers: event.headers }).catch(() => null)
+  ]);
 
-  // 일기 조회
-  let journal = await db.get<any>('SELECT * FROM journals WHERE date = ?', [date]);
+  const activeOrgId = session?.session?.activeOrganizationId || null;
 
+  // 타임라인 이벤트 목록 조회 (당일 전체 조회 후 숨김 항목은 메모리에서 제외 — 위치 순번 산출용 중복 쿼리 제거)
+  let eventsSql = `
+    SELECT 
+      e.*,
+      u.name as user_name,
+      u.image as user_image
+    FROM timeline_events e
+    LEFT JOIN user u ON e.user_id = u.id
+    WHERE e.journal_date = ?
+  `;
+  const eventParams: any[] = [date];
+  if (activeOrgId) {
+    eventsSql += ` AND (
+      e.user_id IN (SELECT userId FROM member WHERE organizationId = ?)
+      OR e.user_id IS NULL
+      OR (e.device_id IS NOT NULL AND e.device_id != '' AND e.device_id IN (SELECT device_id FROM user_devices WHERE organization_id = ?))
+      OR (e.device_id IS NOT NULL AND e.device_id != '' AND LOWER(e.device_id) IN (SELECT LOWER(tracker_id) FROM user_devices WHERE organization_id = ? AND tracker_id IS NOT NULL AND tracker_id != ''))
+    )`;
+    eventParams.push(activeOrgId, activeOrgId, activeOrgId);
+  }
+  eventsSql += ` ORDER BY e.timestamp ASC`;
+
+  // 일기 조회와 당일 타임라인 이벤트 조회를 병렬 실행
+  const [journalRow, events] = await Promise.all([
+    db.get<any>('SELECT * FROM journals WHERE date = ?', [date]),
+    db.all<any>(eventsSql, eventParams)
+  ]);
+
+  let journal = journalRow;
   if (!journal) {
     // 저장된 일기가 없으면 기본 객체 반환
     journal = {
@@ -27,59 +58,17 @@ export default defineEventHandler(async (event) => {
     journal.isNew = false;
   }
 
-  let session: any = null;
-  try {
-    session = await auth.api.getSession({ headers: event.headers });
-  } catch {
-    session = null;
-  }
-  const activeOrgId = session?.session?.activeOrganizationId || null;
-
-  // 타임라인 이벤트 목록 조회 (숨김/제외 처리되지 않은 이벤트만 시간순 정렬)
-  let eventsSql = `
-    SELECT 
-      e.*,
-      u.name as user_name,
-      u.image as user_image
-    FROM timeline_events e
-    LEFT JOIN user u ON e.user_id = u.id
-    WHERE e.journal_date = ? AND (e.is_hidden IS NULL OR e.is_hidden = 0)
-  `;
-  const eventParams: any[] = [date];
-  if (activeOrgId) {
-    eventsSql += ` AND (
-      e.user_id IN (SELECT userId FROM member WHERE organizationId = ?)
-      OR e.user_id IS NULL
-      OR (e.device_id IS NOT NULL AND e.device_id != '' AND e.device_id IN (SELECT device_id FROM user_devices WHERE organization_id = ?))
-      OR (e.device_id IS NOT NULL AND e.device_id != '' AND LOWER(e.device_id) IN (SELECT LOWER(tracker_id) FROM user_devices WHERE organization_id = ? AND tracker_id IS NOT NULL AND tracker_id != ''))
-    )`;
-    eventParams.push(activeOrgId, activeOrgId, activeOrgId);
-  }
-  eventsSql += ` ORDER BY e.timestamp ASC`;
-
-  const events = await db.all<any>(eventsSql, eventParams);
-  await attachDeviceMetaToEvents(db, events);
-
   const journalContent = journal?.content || '';
 
-  // 해당 일자의 전체 위치 활동 순번 맵 (Activity 화면 및 전체 지도와 100% 동일한 순번)
-  let locSql = `
-    SELECT *
-    FROM timeline_events
-    WHERE journal_date = ? AND (source = 'timeline' OR source = 'owntracks') AND lat IS NOT NULL AND lng IS NOT NULL AND lat != 0 AND lng != 0
-  `;
-  const locParams: any[] = [date];
-  if (activeOrgId) {
-    locSql += ` AND (
-      user_id IN (SELECT userId FROM member WHERE organizationId = ?)
-      OR user_id IS NULL
-      OR device_id IN (SELECT device_id FROM user_devices WHERE organization_id = ?)
-    )`;
-    locParams.push(activeOrgId, activeOrgId);
-  }
-  locSql += ` ORDER BY timestamp ASC`;
-
-  const allDayLocationRows = await db.all<any>(locSql, locParams);
+  // 해당 일자의 전체 위치 활동 순번 맵 (Activity 화면 및 전체 지도와 100% 동일한 순번 — 이미 조회한 events 재사용)
+  const allDayLocationRows = events.filter(
+    (e) =>
+      (e.source === 'timeline' || e.source === 'owntracks') &&
+      e.lat != null &&
+      e.lng != null &&
+      Number(e.lat) !== 0 &&
+      Number(e.lng) !== 0
+  );
 
   const refinedDayLocations = refineTimelineEvents(allDayLocationRows);
   const totalLoc = refinedDayLocations.length;
@@ -169,7 +158,10 @@ export default defineEventHandler(async (event) => {
       return false;
     });
 
-  await attachPhotosToEvents(db, appliedEvents);
+  await Promise.all([
+    attachDeviceMetaToEvents(db, appliedEvents),
+    attachPhotosToEvents(db, appliedEvents)
+  ]);
 
   return {
     journal,
