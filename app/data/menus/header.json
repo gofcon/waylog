@@ -1,15 +1,5 @@
 [
   {
-    "label": "Diary",
-    "icon": "i-lucide-book-open",
-    "to": "/"
-  },
-  {
-    "label": "Calendar",
-    "icon": "i-lucide-calendar-days",
-    "to": "/calendar"
-  },
-  {
     "label": "Activity",
     "icon": "i-lucide-activity",
     "children": [
@@ -33,6 +23,17 @@
       }
     ]
   },
+  {
+    "label": "Diary",
+    "icon": "i-lucide-book-open",
+    "to": "/"
+  },
+  {
+    "label": "Calendar",
+    "icon": "i-lucide-calendar-days",
+    "to": "/calendar"
+  },
+
   {
     "label": "Doc",
     "icon": "i-lucide-file-text",

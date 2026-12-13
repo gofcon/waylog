@@ -10,12 +10,12 @@
               <UIcon name="i-lucide-book-open" class="text-base" />
             </div>
             <div>
-              <h2 class="text-sm font-bold text-zinc-900 dark:text-zinc-100">Technical Docs</h2>
-              <p class="text-[11px] text-zinc-500 dark:text-zinc-400">시스템 설계 & API 레퍼런스</p>
+              <h2 class="text-sm font-bold text-zinc-900 dark:text-zinc-100">GLog Docs</h2>
+              <p class="text-[11px] text-zinc-500 dark:text-zinc-400">시스템 설계 · 운영 · API 레퍼런스</p>
             </div>
           </div>
           <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-300">
-            v1.0
+            v2.0
           </span>
         </div>
 
@@ -302,10 +302,11 @@ const isMobileMenuOpen = ref(false);
 // 카테고리 메타데이터 정의 (1단계 분류)
 const categoryMetaMap: Record<string, { title: string; icon: string; order: number }> = {
   overview: { title: '1. 개요 & 아키텍처', icon: 'i-lucide-layout-dashboard', order: 1 },
-  pipeline: { title: '2. 위치 데이터 파이프라인', icon: 'i-lucide-satellite', order: 2 },
-  'journal-core': { title: '3. 일기 & 타임라인 코어', icon: 'i-lucide-book-open', order: 3 },
-  features: { title: '4. 기능 & 조직 관리', icon: 'i-lucide-shield-check', order: 4 },
-  'api-reference': { title: '5. API 레퍼런스', icon: 'i-lucide-code-2', order: 5 }
+  pipeline: { title: '2. 위치 & 동기화 파이프라인', icon: 'i-lucide-satellite', order: 2 },
+  'journal-core': { title: '3. 일기 · 캘린더 · 활동', icon: 'i-lucide-book-open', order: 3 },
+  features: { title: '4. 연동 · 조직 · 설정', icon: 'i-lucide-shield-check', order: 4 },
+  'api-reference': { title: '5. API 레퍼런스', icon: 'i-lucide-code-2', order: 5 },
+  deployment: { title: '6. 배포 & 운영', icon: 'i-lucide-cloud', order: 6 }
 };
 
 interface CategoryGroup {
