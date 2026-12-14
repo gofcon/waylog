@@ -2,56 +2,29 @@
   <UContextMenu :items="contextMenuItems">
     <div
       :class="[
-        'border-b border-zinc-200 dark:border-zinc-800 flex flex-wrap items-center justify-between',
+        'border-b border-default flex flex-wrap items-center justify-between',
         compact ? 'pb-2 gap-1.5' : 'pb-3 gap-3'
       ]"
     >
       <div class="flex items-center gap-2 flex-wrap min-w-0">
-        <label
-          class="flex items-center gap-1.5 text-xs font-semibold text-zinc-600 dark:text-zinc-300 cursor-pointer shrink-0"
-        >
-          <input
-            type="checkbox"
-            :checked="isAllSelected"
-            class="w-4 h-4 rounded text-primary-600 focus:ring-primary-500 cursor-pointer"
-            @change="emit('toggleSelectAll')"
-          >
-          <span>{{
-            compact
-              ? `전체 (${totalCount}건)`
-              : `전체 선택 (총 ${totalCount}건)`
-          }}</span>
-        </label>
+        <UCheckbox
+          :model-value="isAllSelected"
+          :label="compact ? $t('activity.bulk.selectAllCompact', { count: totalCount }) : $t('activity.bulk.selectAllFull', { count: totalCount })"
+          :ui="{ label: 'text-xs font-semibold text-toned cursor-pointer' }"
+          class="shrink-0"
+          @update:model-value="emit('toggleSelectAll')"
+        />
 
-        <select
+        <USelect
           v-if="(familyMembers || []).length > 0"
-          :value="selectedUserId"
-          :class="[
-            'bg-zinc-50 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 rounded-md px-2 text-xs font-medium text-zinc-700 dark:text-zinc-200 focus:outline-none cursor-pointer',
-            compact ? 'h-7 max-w-[120px]' : 'h-8 max-w-[150px]'
-          ]"
-          aria-label="구성원 필터"
-          @change="
-            emit(
-              'update:selectedUserId',
-              ($event.target as HTMLSelectElement).value
-            )
-          "
-        >
-          <option value="all">
-            전체 구성원
-          </option>
-          <option
-            v-for="member in familyMembers || []"
-            :key="member.id"
-            :value="member.id"
-          >
-            {{ member.name || member.email?.split("@")[0] }}
-          </option>
-          <option value="unassigned">
-            미지정 기기
-          </option>
-        </select>
+          :model-value="selectedUserId || 'all'"
+          :items="memberSelectItems"
+          :size="compact ? 'xs' : 'sm'"
+          :class="compact ? 'h-7 max-w-[120px]' : 'h-8 max-w-[150px]'"
+          :ui="{ content: 'min-w-(--reka-select-trigger-width) w-auto' }"
+          :aria-label="$t('activity.bulk.memberFilterAria')"
+          @update:model-value="val => emit('update:selectedUserId', String(val || 'all'))"
+        />
       </div>
 
       <div class="flex items-center gap-1.5 shrink-0">
@@ -65,7 +38,9 @@
           @click="emit('applySelected')"
         >
           {{
-            compact ? "선택 반영" : `선택한 ${selectedCount}개 항목 일기 반영`
+            compact
+              ? $t('activity.bulk.applyCompact')
+              : $t('activity.bulk.applyFull', { count: selectedCount })
           }}
         </UButton>
 
@@ -80,11 +55,11 @@
             "
             square
             :loading="isUnapplying || isDeleting"
-            aria-label="필터 · 정렬 · 선택 작업 메뉴"
+            :aria-label="$t('activity.bulk.menuAria')"
             :title="
               onlyUnreflected
-                ? '미반영 필터 적용 중 · 필터/정렬/작업 메뉴'
-                : '필터 · 정렬 · 선택 작업 메뉴'
+                ? $t('activity.bulk.menuTooltipFiltered')
+                : $t('activity.bulk.menuTooltip')
             "
           />
         </UDropdownMenu>
@@ -96,6 +71,8 @@
 <script setup lang="ts">
 import type { ContextMenuItem, DropdownMenuItem } from '@nuxt/ui'
 import type { FamilyMember } from '#shared/types/domain'
+
+const { t } = useI18n()
 
 const props = defineProps<{
   totalCount: number
@@ -124,23 +101,34 @@ const emit = defineEmits<{
   'update:selectedUserId': [userId: string]
 }>()
 
+const memberSelectItems = computed(() => [
+  { label: t('activity.bulk.allMembers'), value: 'all' },
+  ...(props.familyMembers || [])
+    .filter(member => Boolean(member.id))
+    .map(member => ({
+      label: member.name || member.email?.split('@')[0] || member.id,
+      value: member.id
+    })),
+  { label: t('activity.bulk.unassignedDevice'), value: 'unassigned' }
+])
+
 const contextMenuItems = computed<(ContextMenuItem & DropdownMenuItem)[][]>(
   () => [
     [
       {
-        label: `선택 반영 (${props.selectedCount}개)`,
+        label: t('activity.bulk.menuApplySelected', { count: props.selectedCount }),
         icon: 'i-lucide-sparkles',
         disabled: props.selectedCount === 0 || props.isApplying,
         onSelect: () => emit('applySelected')
       },
       {
-        label: '선택 항목 반영 취소',
+        label: t('activity.bulk.menuUnapplySelected'),
         icon: 'i-lucide-undo-2',
         disabled: props.selectedCount === 0 || props.isUnapplying,
         onSelect: () => emit('unapplySelected')
       },
       {
-        label: '선택 항목 삭제',
+        label: t('activity.bulk.menuDeleteSelected'),
         icon: 'i-lucide-trash-2',
         color: 'error',
         disabled: props.selectedCount === 0 || props.isDeleting,
@@ -149,7 +137,7 @@ const contextMenuItems = computed<(ContextMenuItem & DropdownMenuItem)[][]>(
     ],
     [
       {
-        label: '미반영 항목만 보기',
+        label: t('activity.bulk.menuOnlyUnreflected'),
         icon: props.onlyUnreflected ? 'i-lucide-check' : 'i-lucide-filter',
         color: props.onlyUnreflected ? 'primary' : undefined,
         onSelect: () => emit('toggleUnreflected')
@@ -157,7 +145,7 @@ const contextMenuItems = computed<(ContextMenuItem & DropdownMenuItem)[][]>(
     ],
     [
       {
-        label: '시간순 (오름차순)',
+        label: t('activity.bulk.menuSortAsc'),
         icon:
           props.sortOrder === 'asc'
             ? 'i-lucide-check'
@@ -166,7 +154,7 @@ const contextMenuItems = computed<(ContextMenuItem & DropdownMenuItem)[][]>(
         onSelect: () => emit('setSortOrder', 'asc')
       },
       {
-        label: '최신순 (내림차순)',
+        label: t('activity.bulk.menuSortDesc'),
         icon:
           props.sortOrder === 'desc'
             ? 'i-lucide-check'

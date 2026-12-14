@@ -3,14 +3,14 @@
     <!-- 좌측: 인터랙티브 지오펜스 지도 -->
     <div class="lg:col-span-8 flex flex-col gap-2">
       <!-- 지도 상단 툴바 -->
-      <div class="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-xl bg-zinc-50 dark:bg-zinc-800/50 border border-zinc-200/80 dark:border-zinc-800 text-xs">
-        <IconText
+      <div class="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-xl bg-muted border border-default/80 text-xs">
+        <GIconText
           icon="i-lucide-map"
           icon-class="text-gof-600 dark:text-gof-300"
-          class="font-semibold text-zinc-700 dark:text-zinc-200"
+          class="font-semibold text-default"
         >
-          표시 위치 {{ items.length }}곳
-        </IconText>
+          {{ $t('settings.geofenceMap.visibleCount', { count: f.number(items.length) }) }}
+        </GIconText>
 
         <div class="flex items-center gap-1.5">
           <UButton
@@ -18,20 +18,20 @@
             :color="isAddMode ? 'primary' : 'neutral'"
             :variant="isAddMode ? 'solid' : 'outline'"
             icon="i-lucide-map-pin-plus"
-            title="지도의 원하는 지점을 클릭해 새 저장 위치를 바로 등록합니다"
+            :title="$t('settings.geofenceMap.addModeTitle')"
             @click="toggleAddMode"
           >
-            {{ isAddMode ? '지도 클릭 대기 중...' : '지도 클릭 추가' }}
+            {{ isAddMode ? $t('settings.geofenceMap.waitingMapClick') : $t('settings.geofenceMap.addByMapClick') }}
           </UButton>
           <UButton
             size="xs"
             color="neutral"
             variant="ghost"
             icon="i-lucide-maximize-2"
-            title="표시된 모든 위치가 보이도록 지도 맞춤"
+            :title="$t('settings.geofenceMap.fitAllTitle')"
             @click="fitAllMarkers"
           >
-            전체 보기
+            {{ $t('settings.geofenceMap.fitAll') }}
           </UButton>
         </div>
       </div>
@@ -42,28 +42,31 @@
           'relative w-full h-[520px] rounded-xl overflow-hidden border z-0 transition-colors',
           isAddMode
             ? 'border-gof-500 ring-2 ring-gof-500/30 cursor-crosshair'
-            : 'border-zinc-200 dark:border-zinc-800'
+            : 'border-default'
         ]"
       >
         <div ref="mapContainerRef" class="w-full h-full" />
 
         <!-- 추가 모드 안내 배너 -->
-        <div
+        <GIconText
           v-if="isAddMode"
-          class="absolute top-3 left-1/2 -translate-x-1/2 z-[400] px-3 py-1.5 rounded-full bg-gof-600 text-white text-[11px] font-semibold shadow-md flex items-center gap-1.5 pointer-events-none"
+          as="div"
+          icon="i-lucide-crosshair"
+          icon-class="text-xs"
+          class="absolute top-3 left-1/2 -translate-x-1/2 z-[400] px-3 py-1.5 rounded-full bg-gof-600 text-white text-[11px] font-semibold shadow-md pointer-events-none"
+          :truncate="false"
         >
-          <UIcon name="i-lucide-crosshair" class="text-xs" />
-          <span>지도의 원하는 위치를 클릭하세요 (ESC 또는 버튼 재클릭으로 취소)</span>
-        </div>
+          {{ $t('settings.geofenceMap.addModeBanner') }}
+        </GIconText>
 
         <!-- 로딩 오버레이 -->
-        <div
+        <GLoading
           v-if="loading"
-          class="absolute inset-0 z-[400] bg-white/60 dark:bg-zinc-950/60 backdrop-blur-[1px] flex items-center justify-center text-xs text-zinc-600 dark:text-zinc-300"
-        >
-          <UIcon name="i-lucide-loader" class="animate-spin text-lg mr-2" />
-          <span>지도 위치를 불러오는 중...</span>
-        </div>
+          variant="overlay"
+          size="sm"
+          :label="$t('settings.geofenceMap.loadingLocations')"
+          class="z-[400]"
+        />
       </div>
     </div>
 
@@ -75,87 +78,98 @@
         class="p-4 rounded-xl bg-gof-50/70 dark:bg-gof-900/30 border border-gof-300 dark:border-gof-700 space-y-3 text-xs"
       >
         <div class="flex items-center justify-between">
-          <span class="font-bold text-gof-800 dark:text-gof-200 flex items-center gap-1.5">
-            <UIcon name="i-lucide-map-pin-plus" class="text-sm" />
-            <span>새 위치 등록 ({{ isAdmin ? '시스템 공용' : '내 커스텀' }})</span>
-          </span>
-          <button
-            type="button"
-            class="text-zinc-500 dark:text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-200 cursor-pointer"
-            @click="cancelDraftNew"
+          <GIconText
+            icon="i-lucide-map-pin-plus"
+            icon-class="text-sm"
+            class="font-bold text-gof-800 dark:text-gof-200"
+            :truncate="false"
           >
-            <UIcon name="i-lucide-x" class="text-sm" />
-          </button>
+            {{ $t('settings.geofenceMap.newPoint.title', { scope: isAdmin ? $t('settings.geofenceMap.scope.system') : $t('settings.geofenceMap.scope.personal') }) }}
+          </GIconText>
+          <UButton
+            size="xs"
+            color="neutral"
+            variant="ghost"
+            icon="i-lucide-x"
+            square
+            class="p-0.5 text-muted hover:text-toned"
+            :aria-label="$t('settings.geofenceMap.actions.cancel')"
+            @click="cancelDraftNew"
+          />
         </div>
 
         <div class="space-y-2.5">
           <div>
-            <label class="block font-semibold text-zinc-600 dark:text-zinc-300 mb-1">표시명 *</label>
-            <input
+            <label class="block font-semibold text-toned mb-1">{{ $t('settings.geofenceMap.form.titleRequiredLabel') }}</label>
+            <UInput
               v-model="draftNewPoint.title"
-              type="text"
-              placeholder="예: 우리 집, 단골 카페"
-              class="w-full bg-white dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-700 rounded-lg px-2.5 py-1.5 text-xs focus:outline-none focus:ring-1 focus:ring-gof-500"
-            >
+              size="xs"
+              :placeholder="$t('settings.geofenceMap.form.titlePlaceholder')"
+              class="w-full"
+            />
           </div>
 
           <div>
-            <label class="block font-semibold text-zinc-600 dark:text-zinc-300 mb-1">상세 주소 (선택)</label>
-            <input
+            <label class="block font-semibold text-toned mb-1">{{ $t('settings.geofenceMap.form.addressOptionalLabel') }}</label>
+            <UInput
               v-model="draftNewPoint.address"
-              type="text"
-              placeholder="도로명 또는 지번 주소"
-              class="w-full bg-white dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-700 rounded-lg px-2.5 py-1.5 text-xs focus:outline-none focus:ring-1 focus:ring-gof-500"
-            >
+              size="xs"
+              :placeholder="$t('settings.geofenceMap.form.addressPlaceholder')"
+              class="w-full"
+            />
           </div>
 
           <div class="grid grid-cols-2 gap-2">
             <div>
-              <label class="block text-[11px] text-zinc-500 mb-0.5">위도 (lat)</label>
-              <input
+              <label class="block text-[11px] text-muted mb-0.5">{{ $t('settings.geofenceMap.form.latLabel') }}</label>
+              <UInput
                 v-model.number="draftNewPoint.lat"
                 type="number"
                 step="0.00001"
-                class="w-full bg-white dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-700 rounded-lg px-2 py-1 text-[11px] font-mono"
-                @input="updateDraftCircle"
-              >
+                size="xs"
+                class="w-full font-mono"
+                @update:model-value="updateDraftCircle"
+              />
             </div>
             <div>
-              <label class="block text-[11px] text-zinc-500 mb-0.5">경도 (lng)</label>
-              <input
+              <label class="block text-[11px] text-muted mb-0.5">{{ $t('settings.geofenceMap.form.lngLabel') }}</label>
+              <UInput
                 v-model.number="draftNewPoint.lng"
                 type="number"
                 step="0.00001"
-                class="w-full bg-white dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-700 rounded-lg px-2 py-1 text-[11px] font-mono"
-                @input="updateDraftCircle"
-              >
+                size="xs"
+                class="w-full font-mono"
+                @update:model-value="updateDraftCircle"
+              />
             </div>
           </div>
 
           <div>
             <div class="flex items-center justify-between mb-1">
-              <label class="font-semibold text-zinc-600 dark:text-zinc-300">지오펜스 반경</label>
+              <label class="font-semibold text-toned">{{ $t('settings.geofenceMap.form.radiusLabel') }}</label>
               <span class="font-mono font-bold text-gof-700 dark:text-gof-300">{{ draftNewPoint.radius }}m</span>
             </div>
-            <input
-              v-model.number="draftNewPoint.radius"
-              type="range"
-              min="10"
-              max="500"
-              step="10"
-              class="w-full accent-teal-600 cursor-pointer"
-              @input="updateDraftCircle"
-            >
+            <USlider
+              v-model="draftNewPoint.radius"
+              :min="10"
+              :max="500"
+              :step="10"
+              size="sm"
+              class="my-2"
+              @update:model-value="updateDraftCircle"
+            />
             <div class="flex items-center gap-1 mt-1">
-              <button
+              <UButton
                 v-for="preset in [30, 50, 100, 200]"
                 :key="preset"
-                type="button"
-                class="px-2 py-0.5 rounded bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700 text-[10px] font-mono hover:border-gof-500 cursor-pointer"
+                size="xs"
+                color="neutral"
+                variant="outline"
+                class="px-2 py-0.5 rounded bg-default border border-default text-[10px] font-mono hover:border-gof-500"
                 @click="draftNewPoint.radius = preset; updateDraftCircle()"
               >
                 {{ preset }}m
-              </button>
+              </UButton>
             </div>
           </div>
 
@@ -166,7 +180,7 @@
               variant="ghost"
               @click="cancelDraftNew"
             >
-              취소
+              {{ $t('settings.geofenceMap.actions.cancel') }}
             </UButton>
             <UButton
               size="xs"
@@ -175,7 +189,7 @@
               :loading="isCreating"
               @click="submitDraftNew"
             >
-              등록
+              {{ $t('settings.geofenceMap.actions.create') }}
             </UButton>
           </div>
         </div>
@@ -184,106 +198,109 @@
       <!-- 선택된 기존 위치 편집 폼 -->
       <div
         v-else-if="selectedItem"
-        class="p-4 rounded-xl bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 shadow-xs space-y-3 text-xs"
+        class="p-4 rounded-xl bg-default border border-default shadow-xs space-y-3 text-xs"
       >
-        <div class="flex items-center justify-between gap-2 pb-2 border-b border-zinc-100 dark:border-zinc-800">
+        <div class="flex items-center justify-between gap-2 pb-2 border-b border-muted">
           <div class="flex items-center gap-1.5 min-w-0">
-            <span class="font-mono text-[11px] text-zinc-500 dark:text-zinc-400">#{{ selectedItem.id }}</span>
-            <span
-              :class="[
-                'text-[10px] font-bold px-1.5 py-0.5 rounded border shrink-0',
-                isPersonalItem(selectedItem)
-                  ? 'bg-primary-50 dark:bg-primary-950/60 text-primary-700 dark:text-primary-300 border-primary-200 dark:border-primary-800'
-                  : 'bg-gof-50 dark:bg-gof-900/60 text-gof-700 dark:text-gof-300 border-gof-200 dark:border-gof-700'
-              ]"
-            >
-              {{ isPersonalItem(selectedItem) ? '내 커스텀' : getSystemSourceLabel(selectedItem.source) }}
-            </span>
+            <span class="font-mono text-[11px] text-muted">#{{ selectedItem.id }}</span>
+            <GBadge
+              :value="getLocationSourceBadgeKey(selectedItem)"
+              :map="locationSourceBadges"
+              size="xs"
+              class="shrink-0"
+            />
           </div>
-          <span class="text-[10px] text-zinc-500 dark:text-zinc-400">핀 드래그로 좌표 이동 가능</span>
+          <span class="text-[10px] text-muted">{{ $t('settings.geofenceMap.edit.dragPinHint') }}</span>
         </div>
 
         <div class="space-y-2.5">
           <div>
-            <label class="block font-semibold text-zinc-600 dark:text-zinc-300 mb-1">표시명 (지오펜스 이름)</label>
-            <input
+            <label class="block font-semibold text-toned mb-1">{{ $t('settings.geofenceMap.form.titleEditLabel') }}</label>
+            <UInput
               v-model="editForm.title"
-              type="text"
-              class="w-full bg-zinc-50 dark:bg-zinc-800 border border-zinc-300 dark:border-zinc-700 rounded-lg px-2.5 py-1.5 text-xs font-semibold focus:outline-none focus:ring-1 focus:ring-gof-500"
-            >
+              size="xs"
+              class="w-full"
+              :ui="{ base: 'font-semibold' }"
+            />
           </div>
 
           <div>
-            <label class="block font-semibold text-zinc-600 dark:text-zinc-300 mb-1">상세 주소</label>
-            <input
+            <label class="block font-semibold text-toned mb-1">{{ $t('settings.geofenceMap.form.addressLabel') }}</label>
+            <UInput
               v-model="editForm.address"
-              type="text"
-              class="w-full bg-zinc-50 dark:bg-zinc-800 border border-zinc-300 dark:border-zinc-700 rounded-lg px-2.5 py-1.5 text-xs focus:outline-none focus:ring-1 focus:ring-gof-500"
-            >
+              size="xs"
+              class="w-full"
+            />
           </div>
 
           <div class="grid grid-cols-2 gap-2">
             <div>
-              <label class="block text-[11px] text-zinc-500 mb-0.5">위도 (lat)</label>
-              <input
+              <label class="block text-[11px] text-muted mb-0.5">{{ $t('settings.geofenceMap.form.latLabel') }}</label>
+              <UInput
                 v-model.number="editForm.lat"
                 type="number"
                 step="0.00001"
-                class="w-full bg-zinc-50 dark:bg-zinc-800 border border-zinc-300 dark:border-zinc-700 rounded-lg px-2 py-1 text-[11px] font-mono"
-                @input="syncSelectedOverlay"
-              >
+                size="xs"
+                class="w-full font-mono"
+                @update:model-value="syncSelectedOverlay"
+              />
             </div>
             <div>
-              <label class="block text-[11px] text-zinc-500 mb-0.5">경도 (lng)</label>
-              <input
+              <label class="block text-[11px] text-muted mb-0.5">{{ $t('settings.geofenceMap.form.lngLabel') }}</label>
+              <UInput
                 v-model.number="editForm.lng"
                 type="number"
                 step="0.00001"
-                class="w-full bg-zinc-50 dark:bg-zinc-800 border border-zinc-300 dark:border-zinc-700 rounded-lg px-2 py-1 text-[11px] font-mono"
-                @input="syncSelectedOverlay"
-              >
+                size="xs"
+                class="w-full font-mono"
+                @update:model-value="syncSelectedOverlay"
+              />
             </div>
           </div>
 
           <div>
             <div class="flex items-center justify-between mb-1">
-              <label class="font-semibold text-zinc-600 dark:text-zinc-300">지오펜스 반경</label>
+              <label class="font-semibold text-toned">{{ $t('settings.geofenceMap.form.radiusLabel') }}</label>
               <div class="flex items-center gap-1">
-                <input
+                <UInput
                   v-model.number="editForm.radius"
                   type="number"
                   min="10"
                   max="1000"
                   step="10"
-                  class="w-16 text-center bg-zinc-50 dark:bg-zinc-800 border border-zinc-300 dark:border-zinc-700 rounded-md px-1 py-0.5 text-[11px] font-mono font-bold text-gof-700 dark:text-gof-300"
-                  @input="syncSelectedOverlay"
-                >
-                <span class="text-[11px] text-zinc-500 dark:text-zinc-400">m</span>
+                  size="xs"
+                  class="w-16 font-mono"
+                  :ui="{ base: 'text-center font-bold text-gof-700 dark:text-gof-300' }"
+                  @update:model-value="syncSelectedOverlay"
+                />
+                <span class="text-[11px] text-muted">m</span>
               </div>
             </div>
-            <input
-              v-model.number="editForm.radius"
-              type="range"
-              min="10"
-              max="500"
-              step="10"
-              class="w-full accent-teal-600 cursor-pointer"
-              @input="syncSelectedOverlay"
-            >
+            <USlider
+              v-model="editForm.radius"
+              :min="10"
+              :max="500"
+              :step="10"
+              size="sm"
+              class="my-2"
+              @update:model-value="syncSelectedOverlay"
+            />
             <div class="flex items-center gap-1 mt-1">
-              <button
+              <UButton
                 v-for="preset in [30, 50, 100, 200, 300]"
                 :key="preset"
-                type="button"
-                class="px-2 py-0.5 rounded bg-zinc-100 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 text-[10px] font-mono hover:border-gof-500 cursor-pointer"
+                size="xs"
+                color="neutral"
+                variant="outline"
+                class="px-2 py-0.5 rounded bg-elevated border border-default text-[10px] font-mono hover:border-gof-500"
                 @click="editForm.radius = preset; syncSelectedOverlay()"
               >
                 {{ preset }}m
-              </button>
+              </UButton>
             </div>
           </div>
 
-          <div class="flex items-center justify-between gap-1.5 pt-2 border-t border-zinc-100 dark:border-zinc-800">
+          <div class="flex items-center justify-between gap-1.5 pt-2 border-t border-muted">
             <UButton
               size="xs"
               color="error"
@@ -291,10 +308,10 @@
               icon="i-lucide-trash"
               :disabled="!canDeleteItem(selectedItem)"
               :loading="isDeleting"
-              :title="canDeleteItem(selectedItem) ? '이 위치 삭제' : '시스템 공용 위치는 관리자만 삭제할 수 있습니다'"
+              :title="canDeleteItem(selectedItem) ? $t('settings.geofenceMap.edit.deleteTitle') : $t('settings.geofenceMap.edit.deleteAdminOnlyTitle')"
               @click="deleteSelected"
             >
-              삭제
+              {{ $t('settings.geofenceMap.actions.delete') }}
             </UButton>
 
             <UButton
@@ -304,7 +321,7 @@
               :loading="isSaving"
               @click="saveSelected"
             >
-              {{ !isPersonalItem(selectedItem) && !isAdmin ? '내 커스텀으로 저장' : '변경사항 저장' }}
+              {{ !isPersonalItem(selectedItem) && !isAdmin ? $t('settings.geofenceMap.actions.saveAsPersonal') : $t('settings.geofenceMap.actions.saveChanges') }}
             </UButton>
           </div>
         </div>
@@ -312,26 +329,29 @@
         <!-- 같은 반경 내 겹치는 위치 목록 -->
         <div
           v-if="nearbyOverlappingItems.length > 0"
-          class="pt-2.5 border-t border-zinc-100 dark:border-zinc-800 space-y-1.5"
+          class="pt-2.5 border-t border-muted space-y-1.5"
         >
-          <p class="text-[11px] font-semibold text-zinc-500 dark:text-zinc-400">
-            인접/반경 중복 위치 ({{ nearbyOverlappingItems.length }}개)
+          <p class="text-[11px] font-semibold text-muted">
+            {{ $t('settings.geofenceMap.nearby.title', { count: f.number(nearbyOverlappingItems.length) }) }}
           </p>
           <div class="max-h-36 overflow-y-auto space-y-1 pr-0.5">
-            <button
+            <UButton
               v-for="nb in nearbyOverlappingItems"
               :key="nb.item.id"
-              type="button"
-              class="w-full text-left px-2.5 py-1.5 rounded-lg bg-zinc-50 dark:bg-zinc-800/60 hover:bg-gof-50 dark:hover:bg-gof-950/40 border border-zinc-200/70 dark:border-zinc-700 flex items-center justify-between gap-2 transition-colors cursor-pointer"
+              size="xs"
+              color="neutral"
+              variant="ghost"
+              block
+              class="justify-between text-left px-2.5 py-1.5 rounded-lg bg-muted hover:bg-gof-50 dark:hover:bg-gof-950/40 border border-default/70 gap-2 font-normal"
               @click="selectLocation(nb.item, true)"
             >
-              <span class="truncate font-medium text-zinc-700 dark:text-zinc-200">
+              <span class="truncate font-medium text-default">
                 #{{ nb.item.id }} {{ nb.item.title }}
               </span>
-              <span class="text-[10px] font-mono text-zinc-500 dark:text-zinc-400 shrink-0">
+              <span class="text-[10px] font-mono text-muted shrink-0">
                 {{ nb.dist }}m · {{ nb.item.radius ?? 30 }}m
               </span>
-            </button>
+            </UButton>
           </div>
         </div>
       </div>
@@ -339,33 +359,36 @@
       <!-- 미선택 안내 상태 -->
       <div
         v-else
-        class="p-5 rounded-xl bg-zinc-50 dark:bg-zinc-800/40 border border-zinc-200/80 dark:border-zinc-800 text-center space-y-2 text-xs text-zinc-500"
+        class="p-5 rounded-xl bg-muted border border-default/80 text-center space-y-2 text-xs text-muted"
       >
         <UIcon name="i-lucide-mouse-pointer-click" class="text-2xl text-gof-600 dark:text-gof-300 mx-auto" />
-        <p class="font-semibold text-zinc-700 dark:text-zinc-200">
-          지도에서 위치를 클릭해 편집하세요
+        <p class="font-semibold text-default">
+          {{ $t('settings.geofenceMap.empty.title') }}
         </p>
-        <p class="text-[11px] text-zinc-500 dark:text-zinc-400 leading-relaxed">
-          핀을 클릭하면 이름·주소·반경 원 크기를 실시간으로 조절하고, 핀을 드래그해 정확한 GPS 좌표로 옮길 수 있습니다.
+        <p class="text-[11px] text-muted leading-relaxed">
+          {{ $t('settings.geofenceMap.empty.description') }}
         </p>
       </div>
 
       <!-- 빠른 위치 이동 목록 (현재 필터된 위치) -->
-      <div class="flex-1 min-h-0 bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl p-3 flex flex-col gap-2 text-xs">
+      <div class="flex-1 min-h-0 bg-default border border-default rounded-xl p-3 flex flex-col gap-2 text-xs">
         <div class="flex items-center justify-between">
-          <span class="font-semibold text-zinc-600 dark:text-zinc-300 text-[11px]">위치 목록 ({{ items.length }})</span>
-          <span class="text-[10px] text-zinc-500 dark:text-zinc-400">클릭 시 지도 이동</span>
+          <span class="font-semibold text-toned text-[11px]">{{ $t('settings.geofenceMap.list.title', { count: f.number(items.length) }) }}</span>
+          <span class="text-[10px] text-muted">{{ $t('settings.geofenceMap.list.clickToPanHint') }}</span>
         </div>
         <div class="max-h-[210px] overflow-y-auto space-y-1 pr-0.5">
-          <button
+          <UButton
             v-for="item in items"
             :key="item.id"
-            type="button"
+            size="xs"
+            color="neutral"
+            variant="ghost"
+            block
             :class="[
-              'w-full text-left px-2.5 py-1.5 rounded-lg border flex items-center justify-between gap-2 transition-colors cursor-pointer',
+              'justify-between text-left px-2.5 py-1.5 rounded-lg border gap-2 font-normal',
               selectedItem?.id === item.id
-                ? 'bg-gof-50 dark:bg-gof-900/50 border-gof-400 dark:border-gof-700 text-gof-800 dark:text-gof-200'
-                : 'bg-zinc-50/70 dark:bg-zinc-800/40 border-transparent hover:border-zinc-200 dark:hover:border-zinc-700 text-zinc-700 dark:text-zinc-300'
+                ? 'bg-gof-50 dark:bg-gof-900/50 border-gof-400 dark:border-gof-700 text-gof-800 dark:text-gof-200 hover:bg-gof-50 dark:hover:bg-gof-900/50'
+                : 'bg-muted/70 border-transparent hover:border-default hover:bg-muted/70 text-default'
             ]"
             @click="selectLocation(item, true)"
           >
@@ -376,10 +399,10 @@
               />
               <span class="truncate font-medium">{{ item.title }}</span>
             </div>
-            <span class="text-[10px] font-mono text-zinc-500 dark:text-zinc-400 shrink-0">
+            <span class="text-[10px] font-mono text-muted shrink-0">
               {{ item.radius ?? 30 }}m
             </span>
-          </button>
+          </UButton>
         </div>
       </div>
     </div>
@@ -405,7 +428,10 @@ const emit = defineEmits<{
   clearFocus: []
 }>()
 
-const { notifySuccess, notifyError, notifyWarning, confirmAction } = useAppFeedback()
+const { t } = useI18n()
+const notify = useNotify()
+const confirm = useConfirm()
+const f = useFormat()
 const { mapContainerRef, ensureMap, getMap, fitPoints } = useLeafletMap(13)
 
 const selectedItem = ref<LocationCacheItem | null>(null)
@@ -445,17 +471,6 @@ const canDeleteItem = (item: LocationCacheItem) => {
   return isPersonalItem(item) || props.isAdmin
 }
 
-const getSystemSourceLabel = (source?: string) => {
-  switch (source) {
-    case 'custom': return '커스텀'
-    case 'naver': return '네이버'
-    case 'google': return '구글'
-    case 'kakao': return '카카오'
-    case 'osm': return 'OSM'
-    default: return source ? source.toUpperCase() : '기타'
-  }
-}
-
 const getPinColor = (item: LocationCacheItem): string => {
   if (isPersonalItem(item)) return '#00a155' // primary-600 (내 커스텀)
   switch (item.source) {
@@ -492,11 +507,6 @@ const nearbyOverlappingItems = computed(() => {
     .filter(entry => entry.dist <= Math.max(entry.maxR, 60))
     .sort((a, b) => a.dist - b.dist)
 })
-
-const getErrorMessage = (err: unknown): string => {
-  const e = err as { data?: { statusMessage?: string, message?: string }, message?: string }
-  return e?.data?.statusMessage || e?.data?.message || e?.message || '알 수 없는 오류'
-}
 
 const toggleAddMode = () => {
   isAddMode.value = !isAddMode.value
@@ -713,7 +723,7 @@ const saveSelected = async () => {
   if (!cur) return
   const trimmedTitle = editForm.title.trim()
   if (!trimmedTitle) {
-    notifyWarning('표시명 입력 필요', '장소 표시명을 입력해주세요.')
+    notify.warning(t('settings.geofenceMap.toast.titleRequiredTitle'), t('settings.geofenceMap.toast.titleRequiredDesc'))
     return
   }
 
@@ -739,10 +749,13 @@ const saveSelected = async () => {
         radius: Math.max(10, Math.min(1000, Math.round(Number(editForm.radius) || DEFAULT_RADIUS_METERS)))
       }
     })
-    notifySuccess('저장 완료', res.message || `#${res.id} "${res.title}" 저장되었습니다.`)
+    notify.success(
+      t('settings.geofenceMap.toast.saveSuccessTitle'),
+      res.message || t('settings.geofenceMap.toast.saveSuccessFallback', { id: res.id, title: res.title })
+    )
     emit('refresh')
   } catch (err) {
-    notifyError('저장 실패', getErrorMessage(err))
+    notify.fromError(err, t('settings.geofenceMap.toast.saveFailedTitle'))
   } finally {
     isSaving.value = false
   }
@@ -752,7 +765,7 @@ const submitDraftNew = async () => {
   if (!draftNewPoint.value) return
   const title = draftNewPoint.value.title.trim()
   if (!title) {
-    notifyWarning('표시명 입력 필요', '장소 표시명을 입력해주세요.')
+    notify.warning(t('settings.geofenceMap.toast.titleRequiredTitle'), t('settings.geofenceMap.toast.titleRequiredDesc'))
     return
   }
 
@@ -768,11 +781,11 @@ const submitDraftNew = async () => {
         radius: Math.max(10, Math.min(1000, Math.round(Number(draftNewPoint.value.radius) || DEFAULT_RADIUS_METERS)))
       }
     })
-    notifySuccess('위치 등록 완료', res.message)
+    notify.success(t('settings.geofenceMap.toast.createSuccessTitle'), res.message)
     cancelDraftNew()
     emit('refresh')
   } catch (err) {
-    notifyError('위치 등록 실패', getErrorMessage(err))
+    notify.fromError(err, t('settings.geofenceMap.toast.createFailedTitle'))
   } finally {
     isCreating.value = false
   }
@@ -781,10 +794,10 @@ const submitDraftNew = async () => {
 const deleteSelected = async () => {
   const cur = selectedItem.value
   if (!cur || !canDeleteItem(cur)) return
-  const ok = await confirmAction({
-    title: '저장된 위치 삭제',
-    message: `#${cur.id} "${cur.title}" 항목을 삭제하시겠습니까?`,
-    confirmLabel: '삭제',
+  const ok = await confirm({
+    title: t('settings.geofenceMap.confirm.deleteTitle'),
+    description: t('settings.geofenceMap.confirm.deleteMessage', { id: cur.id, title: cur.title }),
+    confirmLabel: t('settings.geofenceMap.actions.delete'),
     destructive: true
   })
   if (!ok) return
@@ -795,12 +808,12 @@ const deleteSelected = async () => {
       method: 'DELETE',
       body: { id: cur.id }
     })
-    notifySuccess('삭제 완료', res.message)
+    notify.success(t('settings.geofenceMap.toast.deleteSuccessTitle'), res.message)
     selectedItem.value = null
     activeLayer?.clearLayers()
     emit('refresh')
   } catch (err) {
-    notifyError('삭제 실패', getErrorMessage(err))
+    notify.fromError(err, t('settings.geofenceMap.toast.deleteFailedTitle'))
   } finally {
     isDeleting.value = false
   }

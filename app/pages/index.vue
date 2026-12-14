@@ -20,15 +20,12 @@
       :total-expense="totalDailyExpense"
     /> -->
 
-    <div
+    <GLoading
       v-if="pending"
-      class="flex-1 flex flex-col items-center justify-center text-zinc-500 dark:text-zinc-400"
-    >
-      <UIcon name="i-lucide-loader" class="animate-spin text-2xl mb-2" />
-      <p class="text-sm font-medium">
-        데이터를 불러오는 중입니다...
-      </p>
-    </div>
+      variant="block"
+      :label="$t('diary.home.loading')"
+      class="flex-1"
+    />
 
     <div v-else class="flex-1 min-h-0 flex flex-col">
       <MarkdownEditor

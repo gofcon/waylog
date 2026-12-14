@@ -4,42 +4,45 @@
     <AppPanelTeleport to="left">
       <div class="p-3 space-y-4">
         <!-- 문서 헤더 타이틀 -->
-        <div class="flex items-center justify-between border-b border-zinc-200/80 dark:border-zinc-800 pb-3">
+        <div class="flex items-center justify-between border-b border-default/80 pb-3">
           <div class="flex items-center gap-2">
             <div class="w-8 h-8 rounded-xl bg-gof-50 dark:bg-gof-900/70 text-gof-700 dark:text-gof-300 flex items-center justify-center">
               <UIcon name="i-lucide-book-open" class="text-base" />
             </div>
             <div>
-              <h2 class="text-sm font-bold text-zinc-900 dark:text-zinc-100">
-                GLog Docs
+              <h2 class="text-sm font-bold text-highlighted">
+                {{ $t('doc.sidebar.title') }}
               </h2>
-              <p class="text-[11px] text-zinc-500 dark:text-zinc-400">
-                시스템 설계 · 운영 · API 레퍼런스
+              <p class="text-[11px] text-muted">
+                {{ $t('doc.sidebar.subtitle') }}
               </p>
             </div>
           </div>
-          <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-300">
+          <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-elevated text-toned">
             v2.0
           </span>
         </div>
 
         <!-- 문서 검색 필터 입력창 -->
-        <div class="relative">
-          <UIcon name="i-lucide-search" class="absolute left-3 top-2.5 text-zinc-500 dark:text-zinc-400 text-xs" />
-          <input
-            v-model="searchQuery"
-            type="text"
-            placeholder="문서 제목 검색..."
-            class="w-full pl-8 pr-3 py-1.5 bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700/80 rounded-xl text-xs focus:outline-none focus:ring-1 focus:ring-primary-500 text-zinc-800 dark:text-zinc-200 placeholder-zinc-400"
-          >
-          <button
-            v-if="searchQuery"
-            class="absolute right-2.5 top-2.5 text-zinc-500 dark:text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-200 text-xs"
-            @click="searchQuery = ''"
-          >
-            <UIcon name="i-lucide-x" class="text-xs" />
-          </button>
-        </div>
+        <UInput
+          v-model="searchQuery"
+          icon="i-lucide-search"
+          size="xs"
+          :placeholder="$t('doc.sidebar.searchPlaceholder')"
+          class="w-full"
+          :ui="{ trailing: 'pe-1' }"
+        >
+          <template v-if="searchQuery" #trailing>
+            <UButton
+              size="xs"
+              color="neutral"
+              variant="link"
+              icon="i-lucide-x"
+              :aria-label="$t('doc.sidebar.clearSearch')"
+              @click="searchQuery = ''"
+            />
+          </template>
+        </UInput>
 
         <!-- 2단계 트리 네비게이션 목록 -->
         <nav class="space-y-4">
@@ -49,18 +52,22 @@
             class="space-y-1"
           >
             <!-- 1단계: 카테고리 헤더 (대분류 폴더) -->
-            <button
-              class="w-full flex items-center justify-between px-2 py-1.5 rounded-lg text-xs font-bold text-zinc-700 dark:text-zinc-300 hover:bg-white/70 dark:hover:bg-zinc-800 transition-colors group cursor-pointer"
+            <UButton
+              size="xs"
+              color="neutral"
+              variant="ghost"
+              block
+              class="justify-between text-left px-2 py-1.5 rounded-lg text-xs font-bold text-default hover:bg-default/70 group"
               @click="group.isOpen = !group.isOpen"
             >
-              <IconText
+              <GIconText
                 :icon="group.icon"
                 :label="group.title"
                 icon-class="text-gof-500 dark:text-gof-400"
                 class="gap-2"
               />
-              <div class="flex items-center gap-1 shrink-0 text-zinc-500 dark:text-zinc-400 group-hover:text-zinc-600 dark:group-hover:text-zinc-200">
-                <span class="text-[10px] px-1.5 py-0.5 rounded-full bg-zinc-100 dark:bg-zinc-800 text-zinc-500 font-mono">
+              <div class="flex items-center gap-1 shrink-0 text-muted group-hover:text-toned">
+                <span class="text-[10px] px-1.5 py-0.5 rounded-full bg-elevated text-muted font-mono">
                   {{ group.items.length }}
                 </span>
                 <UIcon
@@ -68,30 +75,28 @@
                   class="text-xs transition-transform"
                 />
               </div>
-            </button>
+            </UButton>
 
             <!-- 2단계: 카테고리 내부 문서 링크 목록 -->
-            <div v-show="group.isOpen" class="pl-2 space-y-0.5 border-l-2 border-zinc-200/70 dark:border-zinc-800/80 ml-3 mt-1">
+            <div v-show="group.isOpen" class="pl-2 space-y-0.5 border-l-2 border-default/70 ml-3 mt-1">
               <NuxtLink
                 v-for="item in group.items"
                 :key="item.id"
                 :to="item.path"
                 :class="[
-                  'flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-xs transition-all',
+                  'flex items-center px-2.5 py-1.5 rounded-lg text-xs transition-all',
                   isCurrentDoc(item.path)
-                    ? 'bg-white dark:bg-zinc-900 text-primary-700 dark:text-primary-400 font-bold border-l-2 border-primary-500 -ml-[2px] shadow-2xs'
-                    : 'text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-200 hover:bg-white/60 dark:hover:bg-zinc-800/60'
+                    ? 'bg-default text-primary-700 dark:text-primary-400 font-bold border-l-2 border-primary-500 -ml-[2px] shadow-2xs'
+                    : 'text-toned hover:text-highlighted hover:bg-default/60'
                 ]"
                 @click="isMobileMenuOpen = false"
               >
-                <UIcon
-                  :name="isCurrentDoc(item.path) ? 'i-lucide-file-check' : 'i-lucide-file-text'"
-                  :class="[
-                    'text-xs shrink-0',
-                    isCurrentDoc(item.path) ? 'text-primary-500' : 'text-zinc-500 dark:text-zinc-400'
-                  ]"
+                <GIconText
+                  :icon="isCurrentDoc(item.path) ? 'i-lucide-file-check' : 'i-lucide-file-text'"
+                  :icon-class="isCurrentDoc(item.path) ? 'text-primary-500' : 'text-muted'"
+                  :label="item.title"
+                  class="gap-2 w-full"
                 />
-                <span class="truncate">{{ item.title }}</span>
               </NuxtLink>
             </div>
           </div>
@@ -102,12 +107,12 @@
     <!-- Main 영역: 마크다운 문서 본문 (카드 없이 플랫 구조) -->
     <main class="w-full space-y-6">
       <!-- 상단 빵부스러기(Breadcrumb) 네비게이션 -->
-      <div class="flex items-center gap-1.5 text-xs text-zinc-500 dark:text-zinc-400 flex-wrap">
-        <NuxtLink to="/doc" class="hover:text-zinc-700 dark:hover:text-zinc-200 transition-colors">
-          기술 문서
+      <div class="flex items-center gap-1.5 text-xs text-muted flex-wrap">
+        <NuxtLink to="/doc" class="hover:text-default transition-colors">
+          {{ $t('doc.breadcrumb.root') }}
         </NuxtLink>
         <UIcon name="i-lucide-chevron-right" class="text-[10px]" />
-        <span class="font-medium text-zinc-600 dark:text-zinc-300">
+        <span class="font-medium text-toned">
           {{ currentCategoryTitle }}
         </span>
         <UIcon name="i-lucide-chevron-right" class="text-[10px]" />
@@ -117,21 +122,21 @@
       </div>
 
       <!-- 로딩 상태 -->
-      <div v-if="pageStatus === 'pending'" class="py-16 text-center text-zinc-500 dark:text-zinc-400">
-        <UIcon name="i-lucide-loader" class="animate-spin text-2xl mb-2" />
-        <p class="text-xs font-medium">
-          문서를 불러오는 중입니다...
-        </p>
-      </div>
+      <GLoading
+        v-if="pageStatus === 'pending'"
+        variant="block"
+        :label="$t('doc.state.loading')"
+        class="py-16"
+      />
 
       <!-- 404 상태 -->
-      <div v-else-if="!page" class="py-16 text-center text-zinc-500 dark:text-zinc-400 space-y-3">
-        <UIcon name="i-lucide-file-x" class="text-4xl text-zinc-300 dark:text-zinc-600" />
-        <p class="font-bold text-sm text-zinc-700 dark:text-zinc-300">
-          요청하신 문서를 찾을 수 없습니다.
+      <div v-else-if="!page" class="py-16 text-center text-muted space-y-3">
+        <UIcon name="i-lucide-file-x" class="text-4xl text-dimmed" />
+        <p class="font-bold text-sm text-default">
+          {{ $t('doc.state.notFoundTitle') }}
         </p>
-        <p class="text-xs text-zinc-500 dark:text-zinc-400">
-          좌측 메뉴에서 다른 문서를 선택해주세요.
+        <p class="text-xs text-muted">
+          {{ $t('doc.state.notFoundDesc') }}
         </p>
         <NuxtLink to="/doc/overview/introduction">
           <UButton
@@ -140,7 +145,7 @@
             variant="subtle"
             icon="i-lucide-arrow-left"
           >
-            첫 문서로 이동
+            {{ $t('doc.state.goFirstDoc') }}
           </UButton>
         </NuxtLink>
       </div>
@@ -148,19 +153,19 @@
       <!-- 문서 본문 렌더링 -->
       <article v-else class="space-y-6">
         <!-- 문서 머리말 배너 -->
-        <div class="border-b border-zinc-100 dark:border-zinc-800 pb-5">
+        <div class="border-b border-muted pb-5">
           <div class="flex items-center gap-2 mb-2">
             <span class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-gof-50 dark:bg-gof-900/70 text-gof-700 dark:text-gof-300 border border-gof-200 dark:border-gof-700/60">
               {{ currentCategoryTitle }}
             </span>
-            <span class="text-xs text-zinc-500 dark:text-zinc-400 font-mono">
+            <span class="text-xs text-muted font-mono">
               {{ currentDocPath }}
             </span>
           </div>
-          <h1 class="text-2xl lg:text-3xl font-extrabold tracking-tight text-zinc-900 dark:text-zinc-100">
+          <h1 class="text-2xl lg:text-3xl font-extrabold tracking-tight text-highlighted">
             {{ page.title }}
           </h1>
-          <p v-if="page.description" class="text-sm text-zinc-500 dark:text-zinc-400 mt-2 leading-relaxed">
+          <p v-if="page.description" class="text-sm text-muted mt-2 leading-relaxed">
             {{ page.description }}
           </p>
         </div>
@@ -171,18 +176,18 @@
         </div>
 
         <!-- 하단 이전 / 다음 문서 네비게이션 -->
-        <div class="pt-6 mt-8 border-t border-zinc-200 dark:border-zinc-800 grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <div class="pt-6 mt-8 border-t border-default grid grid-cols-1 lg:grid-cols-2 gap-4">
           <NuxtLink
             v-if="prevDoc"
             :to="prevDoc.path"
             class="py-2 flex flex-col items-start gap-1 group"
           >
-            <IconText
+            <GIconText
               icon="i-lucide-arrow-left"
-              label="이전 문서"
-              class="gap-1 text-[11px] font-semibold text-zinc-500 dark:text-zinc-400 group-hover:text-primary-600 dark:group-hover:text-primary-400"
+              :label="$t('doc.nav.prev')"
+              class="gap-1 text-[11px] font-semibold text-muted group-hover:text-primary-600 dark:group-hover:text-primary-400"
             />
-            <span class="text-xs font-bold text-zinc-800 dark:text-zinc-200 group-hover:text-primary-600 dark:group-hover:text-primary-400 truncate w-full">
+            <span class="text-xs font-bold text-default group-hover:text-primary-600 dark:group-hover:text-primary-400 truncate w-full">
               {{ prevDoc.title }}
             </span>
           </NuxtLink>
@@ -193,13 +198,13 @@
             :to="nextDoc.path"
             class="py-2 flex flex-col items-end gap-1 group text-right ml-auto w-full"
           >
-            <IconText
+            <GIconText
               icon="i-lucide-arrow-right"
               icon-position="right"
-              label="다음 문서"
-              class="gap-1 text-[11px] font-semibold text-zinc-500 dark:text-zinc-400 group-hover:text-primary-600 dark:group-hover:text-primary-400"
+              :label="$t('doc.nav.next')"
+              class="gap-1 text-[11px] font-semibold text-muted group-hover:text-primary-600 dark:group-hover:text-primary-400"
             />
-            <span class="text-xs font-bold text-zinc-800 dark:text-zinc-200 group-hover:text-primary-600 dark:group-hover:text-primary-400 truncate w-full">
+            <span class="text-xs font-bold text-default group-hover:text-primary-600 dark:group-hover:text-primary-400 truncate w-full">
               {{ nextDoc.title }}
             </span>
           </NuxtLink>
@@ -211,20 +216,20 @@
     <AppPanelTeleport to="right">
       <div class="p-3 space-y-3">
         <!-- TOC 헤더 -->
-        <div class="pb-2.5 border-b border-zinc-200/80 dark:border-zinc-800">
-          <IconText
+        <div class="pb-2.5 border-b border-default/80">
+          <GIconText
             as="h3"
             icon="i-lucide-align-left"
             icon-class="text-primary-500"
-            class="text-xs font-bold uppercase tracking-wider text-zinc-700 dark:text-zinc-200"
+            class="text-xs font-bold uppercase tracking-wider text-default"
           >
-            이 페이지의 목차
-          </IconText>
+            {{ $t('doc.toc.title') }}
+          </GIconText>
         </div>
 
         <!-- 빈 TOC 안내 -->
-        <div v-if="tocLinks.length === 0" class="text-xs text-zinc-500 dark:text-zinc-400 py-4 text-center">
-          <p>문서에 하위 섹션이 없습니다.</p>
+        <div v-if="tocLinks.length === 0" class="text-xs text-muted py-4 text-center">
+          <p>{{ $t('doc.toc.empty') }}</p>
         </div>
 
         <!-- TOC 링크 네비게이션 -->
@@ -236,8 +241,8 @@
               :class="[
                 'block py-1.5 px-2 rounded-lg text-xs transition-all truncate',
                 activeHeadingId === link.id
-                  ? 'font-bold text-primary-700 dark:text-primary-400 bg-white dark:bg-zinc-900 border-l-2 border-primary-500 shadow-2xs'
-                  : 'text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100 hover:bg-white/60 dark:hover:bg-zinc-800/60'
+                  ? 'font-bold text-primary-700 dark:text-primary-400 bg-default border-l-2 border-primary-500 shadow-2xs'
+                  : 'text-toned hover:text-highlighted hover:bg-default/60'
               ]"
               :title="link.text"
               @click.prevent="scrollToHeading(link.id)"
@@ -248,7 +253,7 @@
             <!-- H3 소제목 링크 (들여쓰기) -->
             <div
               v-if="link.children && link.children.length > 0"
-              class="pl-2 space-y-0.5 border-l border-zinc-200/70 dark:border-zinc-800 ml-2 my-0.5"
+              class="pl-2 space-y-0.5 border-l border-default/70 ml-2 my-0.5"
             >
               <a
                 v-for="sub in link.children"
@@ -257,8 +262,8 @@
                 :class="[
                   'block py-1 px-2 rounded-md text-[11px] transition-all truncate',
                   activeHeadingId === sub.id
-                    ? 'font-bold text-primary-700 dark:text-primary-400 bg-white dark:bg-zinc-900'
-                    : 'text-zinc-500 dark:text-zinc-400 hover:text-zinc-800 dark:hover:text-zinc-200 hover:bg-white/50 dark:hover:bg-zinc-800/50'
+                    ? 'font-bold text-primary-700 dark:text-primary-400 bg-default'
+                    : 'text-muted hover:text-default hover:bg-default/50'
                 ]"
                 :title="sub.text"
                 @click.prevent="scrollToHeading(sub.id)"
@@ -281,6 +286,7 @@ definePageMeta({
   }
 })
 
+const { t } = useI18n()
 const route = useRoute()
 
 // 1. 대상 문서 경로 산출 (/doc 으로 진입 시 첫 문서 /doc/overview/introduction 로 안내)
@@ -315,14 +321,14 @@ const searchQuery = ref('')
 const isMobileMenuOpen = ref(false)
 
 // 카테고리 메타데이터 정의 (1단계 분류)
-const categoryMetaMap: Record<string, { title: string, icon: string, order: number }> = {
-  'overview': { title: '1. 개요 & 아키텍처', icon: 'i-lucide-layout-dashboard', order: 1 },
-  'pipeline': { title: '2. 위치 & 동기화 파이프라인', icon: 'i-lucide-satellite', order: 2 },
-  'journal-core': { title: '3. 일기 · 캘린더 · 활동', icon: 'i-lucide-book-open', order: 3 },
-  'features': { title: '4. 연동 · 조직 · 설정', icon: 'i-lucide-shield-check', order: 4 },
-  'api-reference': { title: '5. API 레퍼런스', icon: 'i-lucide-code-2', order: 5 },
-  'deployment': { title: '6. 배포 & 운영', icon: 'i-lucide-cloud', order: 6 }
-}
+const categoryMetaMap = computed<Record<string, { title: string, icon: string, order: number }>>(() => ({
+  'overview': { title: t('doc.categories.overview'), icon: 'i-lucide-layout-dashboard', order: 1 },
+  'pipeline': { title: t('doc.categories.pipeline'), icon: 'i-lucide-satellite', order: 2 },
+  'journal-core': { title: t('doc.categories.journalCore'), icon: 'i-lucide-book-open', order: 3 },
+  'features': { title: t('doc.categories.features'), icon: 'i-lucide-shield-check', order: 4 },
+  'api-reference': { title: t('doc.categories.apiReference'), icon: 'i-lucide-code-2', order: 5 },
+  'deployment': { title: t('doc.categories.deployment'), icon: 'i-lucide-cloud', order: 6 }
+}))
 
 interface CategoryGroup {
   key: string
@@ -352,7 +358,7 @@ const categoryGroups = computed<CategoryGroup[]>(() => {
     const cleanKey = folderName.replace(/^\d+\./, '')
 
     if (!map.has(cleanKey)) {
-      const meta = categoryMetaMap[cleanKey] || {
+      const meta = categoryMetaMap.value[cleanKey] || {
         title: folderName,
         icon: 'i-lucide-folder',
         order: 99
@@ -369,7 +375,7 @@ const categoryGroups = computed<CategoryGroup[]>(() => {
 
     map.get(cleanKey)!.items.push({
       id: doc.id,
-      title: doc.title || (parts[parts.length - 1] || '제목 없음'),
+      title: doc.title || (parts[parts.length - 1] || t('doc.state.untitled')),
       description: doc.description,
       path: doc.path,
       stem: doc.stem
@@ -410,7 +416,7 @@ const currentCategoryTitle = computed(() => {
       return g.title
     }
   }
-  return '기술 문서'
+  return t('doc.breadcrumb.root')
 })
 
 // 현재 활성 문서 여부 검사

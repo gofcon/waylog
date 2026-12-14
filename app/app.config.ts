@@ -5,6 +5,16 @@ export default defineAppConfig({
     //   gof: 'gof',
     //   neutral: 'slate'
     // },
+    colors: {
+      primary: 'green',
+      secondary: 'blue',
+      success: 'green',
+      info: 'blue',
+      warning: 'amber', // 이후 amber-* 대신 warning-* 사용
+      error: 'rose', // 이후 rose-* 대신 error-* 사용 (red 유지 원하면 'red')
+      gof: 'gof',
+      neutral: 'zinc'
+    }
   },
 
   site: {

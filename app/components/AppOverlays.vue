@@ -1,6 +1,4 @@
 <template>
-  <AppConfirmModal />
-
   <!-- 전역 동기화 액션: 데스크톱 header(#header-actions) / 모바일 footer(#footer-actions) 자동 배치 -->
   <AppActions>
     <GlobalSyncMenu />

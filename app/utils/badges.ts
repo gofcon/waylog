@@ -1,0 +1,110 @@
+export const orgRoleBadges = defineBadgeMap({
+  owner: { label: 'settings.organization.roleBadges.owner', color: 'warning' },
+  admin: { label: 'settings.organization.roleBadges.admin', color: 'info' },
+  member: { label: 'settings.organization.roleBadges.member', color: 'neutral' }
+})
+
+export const locationSourceBadges = defineBadgeMap({
+  'personal': {
+    label: 'settings.geocoding.scope.personal',
+    color: 'primary',
+    title: 'settings.geocoding.sourceBadgeTitle.personal'
+  },
+  'personal:naver': {
+    label: 'settings.geocoding.personalSources.naver',
+    color: 'primary',
+    title: 'settings.geocoding.sourceBadgeTitle.personal'
+  },
+  'personal:google': {
+    label: 'settings.geocoding.personalSources.google',
+    color: 'primary',
+    title: 'settings.geocoding.sourceBadgeTitle.personal'
+  },
+  'personal:kakao': {
+    label: 'settings.geocoding.personalSources.kakao',
+    color: 'primary',
+    title: 'settings.geocoding.sourceBadgeTitle.personal'
+  },
+  'personal:osm': {
+    label: 'settings.geocoding.personalSources.osm',
+    color: 'primary',
+    title: 'settings.geocoding.sourceBadgeTitle.personal'
+  },
+  'personal:csv': {
+    label: 'settings.geocoding.personalSources.csv',
+    color: 'primary',
+    title: 'settings.geocoding.sourceBadgeTitle.personal'
+  },
+  'personal:import': {
+    label: 'settings.geocoding.personalSources.import',
+    color: 'primary',
+    title: 'settings.geocoding.sourceBadgeTitle.personal'
+  },
+  'custom': {
+    label: 'settings.geocoding.sources.custom',
+    color: 'info',
+    title: 'settings.geocoding.sourceBadgeTitle.systemCustom'
+  },
+  'naver': {
+    label: 'settings.geocoding.sources.naver',
+    color: 'primary',
+    title: 'settings.geocoding.sourceBadgeTitle.naver'
+  },
+  'google': {
+    label: 'settings.geocoding.sources.google',
+    color: 'info',
+    title: 'settings.geocoding.sourceBadgeTitle.google'
+  },
+  'kakao': {
+    label: 'settings.geocoding.sources.kakao',
+    color: 'warning',
+    title: 'settings.geocoding.sourceBadgeTitle.kakao'
+  },
+  'other': {
+    label: 'settings.geocoding.sources.other',
+    color: 'neutral',
+    title: 'settings.geocoding.sourceBadgeTitle.system'
+  }
+})
+
+export function getLocationSourceBadgeKey(row: {
+  scope?: 'personal' | 'system' | string | null
+  owner_admin_yn?: string | null
+  source?: string | null
+}): string {
+  const isPersonal = row.scope === 'personal' || (row.scope !== 'system' && row.owner_admin_yn === 'N')
+  const src = (row.source || '').trim()
+
+  if (isPersonal) {
+    if (!src || src === 'custom') return 'personal'
+    const key = `personal:${src}`
+    return key in locationSourceBadges ? key : 'personal'
+  }
+
+  if (!src) return 'other'
+  return src in locationSourceBadges ? src : src.toUpperCase()
+}
+
+export const messageSourceBadges = defineBadgeMap({
+  'whatsapp-media': { label: 'activity.messageList.sourceWhatsappPhoto', color: 'primary' },
+  'whatsapp-location': { label: 'activity.messageList.sourceWhatsappLocation', color: 'primary' },
+  'whatsapp': { label: 'activity.messageList.sourceWhatsapp', color: 'primary' },
+  'card': { label: 'activity.messageList.sourceCard', color: 'warning' },
+  'expense': { label: 'activity.messageList.sourceManual', color: 'warning' },
+  'manual': { label: 'activity.messageList.sourceManual', color: 'neutral' }
+})
+
+export function getMessageSourceBadgeKey(item: {
+  source?: string | null
+  category?: string | null
+  amount?: number | null
+}): string {
+  if (item.source === 'whatsapp') {
+    if (item.category === 'media') return 'whatsapp-media'
+    if (item.category === 'location') return 'whatsapp-location'
+    return 'whatsapp'
+  }
+  if (item.source === 'card') return 'card'
+  if (item.amount) return 'expense'
+  return 'manual'
+}

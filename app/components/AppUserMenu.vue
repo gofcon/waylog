@@ -3,28 +3,26 @@
     <!-- 1. 로그인 상태일 때: 프로필 버튼 -->
     <div v-if="user" class="flex items-center">
       <!-- 프로필 아바타 및 계정 메뉴 버튼 -->
-      <button
+      <UButton
         type="button"
-        class="h-[30px] flex items-center gap-1.5 pl-1 pr-2 rounded-lg bg-white/10 hover:bg-white/20 transition-colors border border-white/20 text-white cursor-pointer"
+        color="neutral"
+        variant="ghost"
+        size="xs"
+        class="h-[30px] gap-1.5 pl-1 pr-2 py-0 rounded-lg bg-white/10 hover:bg-white/20 active:bg-white/20 transition-colors border border-white/20 text-white hover:text-white cursor-pointer"
         @click="toggleProfileDropdown"
       >
-        <img
-          v-if="user.image"
-          :src="user.image"
-          alt="Profile"
-          class="size-5 rounded-md object-cover ring-1 ring-white/30"
-        >
-        <div
-          v-else
-          class="size-5 rounded-md bg-gradient-to-br from-primary-500 to-primary-700 text-white flex items-center justify-center font-bold text-[11px] shadow-sm"
-        >
-          {{ user.name ? user.name.slice(0, 1) : 'U' }}
-        </div>
+        <UAvatar
+          :src="user.image || undefined"
+          :alt="user.name || user.email || 'U'"
+          size="2xs"
+          class="rounded-md ring-1 ring-white/30 bg-gradient-to-br from-primary-500 to-primary-700 shadow-sm"
+          :ui="{ fallback: 'text-white font-bold text-[11px]' }"
+        />
         <span class="text-xs font-semibold text-white hidden lg:inline max-w-[90px] truncate">
           {{ user.name || user.email?.split('@')[0] }}
         </span>
         <UIcon name="i-lucide-chevron-down" class="text-xs text-white/70" />
-      </button>
+      </UButton>
 
       <!-- 닫기용 투명 백드롭 -->
       <div
@@ -36,26 +34,21 @@
       <!-- 사용자 드롭다운 팝오버 -->
       <div
         v-if="isDropdownOpen"
-        class="gof-popup absolute top-full right-0 mt-2 w-64 rounded-2xl bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 shadow-xl p-3 z-50 space-y-3 text-zinc-800 dark:text-zinc-100"
+        class="gof-popup absolute top-full right-0 mt-2 w-64 rounded-2xl bg-default border border-default shadow-xl p-3 z-50 space-y-3 text-highlighted"
       >
-        <div class="flex items-center gap-3 pb-2.5 border-b border-zinc-100 dark:border-zinc-800">
-          <img
-            v-if="user.image"
-            :src="user.image"
-            alt="Profile"
-            class="w-10 h-10 rounded-xl object-cover"
-          >
-          <div
-            v-else
-            class="w-10 h-10 rounded-xl bg-gradient-to-br from-gof-500 to-gof-700 text-white flex items-center justify-center font-bold text-sm"
-          >
-            {{ user.name ? user.name.slice(0, 1) : 'U' }}
-          </div>
+        <div class="flex items-center gap-3 pb-2.5 border-b border-muted">
+          <UAvatar
+            :src="user.image || undefined"
+            :alt="user.name || user.email || 'U'"
+            size="md"
+            class="size-10 rounded-xl bg-gradient-to-br from-gof-500 to-gof-700"
+            :ui="{ fallback: 'text-white font-bold text-sm' }"
+          />
           <div class="flex-1 min-w-0">
-            <p class="text-xs font-bold text-zinc-800 dark:text-zinc-100 truncate">
+            <p class="text-xs font-bold text-highlighted truncate">
               {{ user.name }}
             </p>
-            <p class="text-[11px] text-zinc-500 dark:text-zinc-400 truncate">
+            <p class="text-[11px] text-muted truncate">
               {{ user.email }}
             </p>
             <p v-if="activeOrg" class="text-[10px] text-primary-700 dark:text-primary-400 font-semibold truncate mt-0.5">
@@ -67,16 +60,18 @@
         <div class="space-y-1 text-xs">
           <NuxtLink
             to="/settings?tab=family"
-            class="flex items-center justify-between px-2.5 py-2 rounded-lg text-zinc-600 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors"
+            class="flex items-center justify-between px-2.5 py-2 rounded-lg text-toned hover:bg-elevated transition-colors"
             @click="isDropdownOpen = false"
           >
-            <div class="flex items-center gap-2">
-              <UIcon name="i-lucide-building" class="text-primary-500" />
-              <span>{{ $t('user.orgManage') }}</span>
-            </div>
+            <GIconText
+              icon="i-lucide-building"
+              icon-class="text-primary-500"
+              :label="$t('user.orgManage')"
+              class="gap-2"
+            />
             <span
               v-if="receivedInvites.length > 0"
-              class="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-amber-100 dark:bg-amber-950 text-amber-700 dark:text-amber-300"
+              class="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-warning-100 dark:bg-warning-950 text-warning-700 dark:text-warning-300"
             >
               {{ receivedInvites.length }}
             </span>
@@ -84,65 +79,84 @@
 
           <NuxtLink
             to="/settings?tab=family"
-            class="flex items-center gap-2 px-2.5 py-2 rounded-lg text-zinc-600 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors"
+            class="flex items-center px-2.5 py-2 rounded-lg text-toned hover:bg-elevated transition-colors"
             @click="isDropdownOpen = false"
           >
-            <UIcon name="i-lucide-smartphone" class="text-primary-500" />
-            <span>{{ $t('user.deviceManage') }}</span>
+            <GIconText
+              icon="i-lucide-smartphone"
+              icon-class="text-primary-500"
+              :label="$t('user.deviceManage')"
+              class="gap-2"
+            />
           </NuxtLink>
         </div>
 
         <!-- 언어 선택 (nuxtbase i18n 연동, 쿠키 i18n_locale 자동 저장) -->
-        <div class="pt-2 border-t border-zinc-100 dark:border-zinc-800">
+        <div class="pt-2 border-t border-muted">
           <div class="flex items-center justify-between gap-2 px-2.5 py-1">
-            <span class="flex items-center gap-1.5 text-xs text-zinc-500 dark:text-zinc-400">
-              <UIcon name="i-lucide-languages" class="size-3.5 text-primary-500" />
-              <span>{{ $t('nuxtbase.user.language') }}</span>
-            </span>
+            <GIconText
+              icon="i-lucide-languages"
+              icon-class="size-3.5 text-primary-500"
+              :label="$t('nuxtbase.user.language')"
+              class="text-xs text-muted"
+            />
             <div class="inline-flex items-center gap-1">
-              <button
+              <UButton
                 v-for="item in localeOptions"
                 :key="item.code"
                 type="button"
+                size="xs"
+                :color="locale === item.code ? 'primary' : 'neutral'"
+                :variant="locale === item.code ? 'solid' : 'ghost'"
                 :class="[
-                  'px-2 py-0.5 rounded-md text-[11px] font-medium transition-colors cursor-pointer',
+                  'px-2 py-0.5 rounded-md text-[11px] font-medium cursor-pointer',
                   locale === item.code
-                    ? 'bg-primary text-white'
-                    : 'text-zinc-600 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800'
+                    ? 'text-white'
+                    : 'text-toned hover:bg-elevated'
                 ]"
                 @click="setLocale(item.code)"
               >
                 {{ item.name }}
-              </button>
+              </UButton>
             </div>
           </div>
         </div>
 
-        <div class="pt-2 border-t border-zinc-100 dark:border-zinc-800">
-          <button
+        <div class="pt-2 border-t border-muted">
+          <UButton
             type="button"
-            :disabled="isSigningOut"
-            class="w-full flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium text-rose-700 dark:text-rose-300 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors cursor-pointer"
+            color="error"
+            variant="ghost"
+            size="xs"
+            icon="i-lucide-log-out"
+            block
+            :loading="isSigningOut"
             @click="handleSignOut"
           >
-            <UIcon name="i-lucide-log-out" class="text-xs" />
-            <span>{{ isSigningOut ? $t('user.signingOut') : $t('nuxtbase.user.logout') }}</span>
-          </button>
+            {{ isSigningOut ? $t('user.signingOut') : $t('nuxtbase.user.logout') }}
+          </UButton>
         </div>
       </div>
     </div>
 
     <!-- 2. 미로그인 상태일 때 로그인 버튼 및 팝업창 -->
     <div v-else class="relative inline-block">
-      <button
+      <UButton
         type="button"
-        class="h-[30px] inline-flex items-center gap-1.5 px-2.5 rounded-lg bg-white/15 hover:bg-white/25 border border-white/25 text-white text-xs font-semibold transition-colors cursor-pointer"
+        color="neutral"
+        variant="ghost"
+        size="xs"
+        class="h-[30px] px-2.5 py-0 rounded-lg bg-white/15 hover:bg-white/25 active:bg-white/25 border border-white/25 text-white hover:text-white text-xs font-semibold transition-colors cursor-pointer"
         :aria-label="$t('nuxtbase.user.login')"
         @click="isLoginModalOpen = !isLoginModalOpen"
       >
-        <UIcon name="i-lucide-log-in" class="size-3.5" />
-        <span class="hidden lg:inline">{{ $t('nuxtbase.user.login') }}</span>
-      </button>
+        <GIconText
+          icon="i-lucide-log-in"
+          icon-class="size-3.5"
+          label-class="sr-only lg:not-sr-only"
+          :label="$t('nuxtbase.user.login')"
+        />
+      </UButton>
 
       <!-- 닫기용 투명 백드롭 -->
       <div
@@ -154,7 +168,7 @@
       <!-- 3. 로그인 팝업창 -->
       <div
         v-if="isLoginModalOpen"
-        class="gof-popup absolute top-full right-0 mt-2 w-[340px] sm:w-[400px] max-w-[calc(100vw-2rem)] bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-3xl p-5 shadow-2xl z-50 space-y-4 text-zinc-800 dark:text-zinc-100"
+        class="gof-popup absolute top-full right-0 mt-2 w-[340px] lg:w-[400px] max-w-[calc(100vw-2rem)] bg-default border border-default rounded-3xl p-5 shadow-2xl z-50 space-y-4 text-highlighted"
       >
         <!-- 모달 헤더 -->
         <div class="flex items-center justify-between">
@@ -163,51 +177,59 @@
               <UIcon name="i-lucide-users" class="text-lg" />
             </div>
             <div>
-              <h3 class="font-bold text-base text-zinc-800 dark:text-zinc-100">
+              <h3 class="font-bold text-base text-highlighted">
                 {{ $t('user.loginModalTitle') }}
               </h3>
-              <p class="text-xs text-zinc-500 dark:text-zinc-400">
+              <p class="text-xs text-muted">
                 {{ $t('user.loginModalDesc') }}
               </p>
             </div>
           </div>
-          <button
+          <UButton
             type="button"
-            class="text-zinc-500 dark:text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-200 p-1.5 rounded-lg"
+            color="neutral"
+            variant="ghost"
+            size="sm"
+            square
+            icon="i-lucide-x"
+            class="text-muted hover:text-toned rounded-lg cursor-pointer"
+            :aria-label="$t('user.close')"
             @click="isLoginModalOpen = false"
-          >
-            <UIcon name="i-lucide-x" class="text-lg" />
-          </button>
+          />
         </div>
 
         <!-- 탭 버튼 -->
-        <div class="flex p-1 bg-zinc-100 dark:bg-zinc-800/80 rounded-xl text-xs font-semibold">
-          <button
+        <div class="flex p-1 bg-elevated rounded-xl text-xs font-semibold">
+          <UButton
             type="button"
+            color="neutral"
+            variant="ghost"
+            size="xs"
             :class="[
-              'flex-1 py-1.5 rounded-lg transition-colors flex items-center justify-center gap-1.5',
+              'flex-1 justify-center py-1.5 rounded-lg text-xs font-semibold cursor-pointer',
               activeTab === 'google'
-                ? 'bg-white dark:bg-zinc-900 text-zinc-800 dark:text-zinc-100 shadow-sm'
-                : 'text-zinc-500 hover:text-zinc-700 dark:hover:text-zinc-300'
+                ? 'bg-default hover:bg-default text-highlighted shadow-sm'
+                : 'text-muted hover:text-default hover:bg-transparent'
             ]"
             @click="activeTab = 'google'"
           >
-            <UIcon name="i-lucide-mail" />
-            <span>{{ $t('user.tabGoogle') }}</span>
-          </button>
-          <button
+            <GIconText icon="i-lucide-mail" :label="$t('user.tabGoogle')" />
+          </UButton>
+          <UButton
             type="button"
+            color="neutral"
+            variant="ghost"
+            size="xs"
             :class="[
-              'flex-1 py-1.5 rounded-lg transition-colors flex items-center justify-center gap-1.5',
+              'flex-1 justify-center py-1.5 rounded-lg text-xs font-semibold cursor-pointer',
               activeTab === 'email'
-                ? 'bg-white dark:bg-zinc-900 text-zinc-800 dark:text-zinc-100 shadow-sm'
-                : 'text-zinc-500 hover:text-zinc-700 dark:hover:text-zinc-300'
+                ? 'bg-default hover:bg-default text-highlighted shadow-sm'
+                : 'text-muted hover:text-default hover:bg-transparent'
             ]"
             @click="activeTab = 'email'"
           >
-            <UIcon name="i-lucide-key-round" />
-            <span>{{ $t('user.tabEmail') }}</span>
-          </button>
+            <GIconText icon="i-lucide-key-round" :label="$t('user.tabEmail')" />
+          </UButton>
         </div>
 
         <!-- 탭 1: Google 로그인 -->
@@ -215,19 +237,26 @@
           <!-- A: Google OAuth가 설정되어 있는 경우 (정식 Google OAuth) -->
           <div v-if="authStatus && authStatus.isGoogleConfigured" class="space-y-4">
             <div class="p-4 rounded-2xl bg-gof-50/50 dark:bg-gof-900/20 border border-gof-100 dark:border-gof-700/40 text-xs text-gof-700 dark:text-gof-300">
-              <p class="font-medium mb-1 flex items-center gap-1.5">
-                <UIcon name="i-lucide-info" />
-                <span>Google (Gmail) 원클릭 소셜 로그인</span>
-              </p>
-              <p class="text-[11px] text-zinc-500 dark:text-zinc-400">
-                Google 계정으로 로그인 후 설정 화면에서 스마트폰 OwnTracks의 <strong>사용자 이름(Username)</strong>을 등록하시면 GPS 데이터가 해당 구성원에게 자동으로 매핑됩니다.
+              <GIconText
+                as="p"
+                icon="i-lucide-info"
+                :truncate="false"
+                class="font-medium mb-1"
+              >
+                {{ $t('user.googleOneClickTitle') }}
+              </GIconText>
+              <p class="text-[11px] text-muted">
+                {{ $t('user.googleOneClickDesc') }}
               </p>
             </div>
 
-            <button
+            <UButton
               type="button"
+              color="neutral"
+              variant="outline"
+              block
               :disabled="isGoogleLoading"
-              class="w-full py-3 px-4 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 hover:bg-zinc-50 dark:hover:bg-zinc-800 text-zinc-700 dark:text-zinc-200 font-semibold text-xs flex items-center justify-center gap-2.5 shadow-sm transition-colors cursor-pointer"
+              class="py-3 px-4 rounded-xl bg-default hover:bg-muted text-default font-semibold text-xs justify-center gap-2.5 shadow-sm transition-colors cursor-pointer"
               @click="handleGoogleSignIn"
             >
               <!-- Google 컬러 G 로고 SVG -->
@@ -237,19 +266,24 @@
                 <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l2.85-2.22.81-.63z" />
                 <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z" />
               </svg>
-              <span>{{ isGoogleLoading ? 'Google 연결 중...' : 'Google 계정으로 계속하기' }}</span>
-            </button>
+              <span>{{ isGoogleLoading ? $t('user.googleConnecting') : $t('user.googleContinue') }}</span>
+            </UButton>
           </div>
 
           <!-- B: Google OAuth가 아직 미설정된 경우 -->
           <div v-else class="space-y-3.5">
-            <div class="p-3.5 rounded-2xl bg-amber-50/70 dark:bg-amber-950/30 border border-amber-200/80 dark:border-amber-900/50 text-xs text-amber-800 dark:text-amber-200">
-              <p class="font-bold mb-1 flex items-center gap-1.5">
-                <UIcon name="i-lucide-shield-alert" class="text-amber-500 text-sm" />
-                <span>Google OAuth가 아직 설정되지 않았습니다</span>
-              </p>
-              <p class="text-[11px] text-zinc-600 dark:text-zinc-400 leading-relaxed">
-                보안을 위해 비밀번호 없는 자동 로그인은 비활성화되었습니다. <code>.env</code>에 Google OAuth 키를 등록하거나, 우측 <strong>[이메일 로그인]</strong> 탭에서 개별 비밀번호로 계정을 생성해 주세요.
+            <div class="p-3.5 rounded-2xl bg-warning-50/70 dark:bg-warning-950/30 border border-warning-200/80 dark:border-warning-900/50 text-xs text-warning-800 dark:text-warning-200">
+              <GIconText
+                as="p"
+                icon="i-lucide-shield-alert"
+                icon-class="text-warning-500 text-sm"
+                :truncate="false"
+                class="font-bold mb-1"
+              >
+                {{ $t('user.googleNotConfiguredTitle') }}
+              </GIconText>
+              <p class="text-[11px] text-toned leading-relaxed">
+                {{ $t('user.googleNotConfiguredDesc') }}
               </p>
             </div>
 
@@ -261,37 +295,42 @@
               class="w-full justify-center"
               @click="activeTab = 'email'"
             >
-              이메일 & 비밀번호로 로그인 / 회원가입
+              {{ $t('user.switchToEmailAuth') }}
             </UButton>
 
             <!-- 공식 Google Cloud OAuth 가이드 (아코디언) -->
-            <div class="pt-2 border-t border-zinc-100 dark:border-zinc-800 text-xs">
-              <button
+            <div class="pt-2 border-t border-muted text-xs">
+              <UButton
                 type="button"
-                class="w-full flex items-center justify-between py-1 text-zinc-500 dark:text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-200 transition-colors"
+                color="neutral"
+                variant="ghost"
+                size="xs"
+                block
+                class="justify-between px-0 py-1 text-muted hover:text-toned hover:bg-transparent transition-colors cursor-pointer"
                 @click="showOAuthGuide = !showOAuthGuide"
               >
-                <span class="text-[11px] flex items-center gap-1">
-                  <UIcon name="i-lucide-help-circle" />
-                  <span>실제 Google OAuth 팝업 연동을 원하시나요?</span>
-                </span>
+                <GIconText
+                  icon="i-lucide-help-circle"
+                  :label="$t('user.oauthGuideToggle')"
+                  class="text-[11px] gap-1"
+                />
                 <UIcon :name="showOAuthGuide ? 'i-lucide-chevron-up' : 'i-lucide-chevron-down'" class="text-xs" />
-              </button>
+              </UButton>
 
-              <div v-if="showOAuthGuide" class="mt-2 p-3 rounded-xl bg-zinc-50 dark:bg-zinc-800/80 border border-zinc-200 dark:border-zinc-700 text-[11px] space-y-2 text-zinc-600 dark:text-zinc-300">
-                <p class="font-medium text-zinc-700 dark:text-zinc-200">
-                  Google Cloud Console에서 OAuth 키를 등록하면 공식 구글 로그인 창이 활성화됩니다:
+              <div v-if="showOAuthGuide" class="mt-2 p-3 rounded-xl bg-muted border border-default text-[11px] space-y-2 text-toned">
+                <p class="font-medium text-default">
+                  {{ $t('user.oauthGuideIntro') }}
                 </p>
-                <ol class="list-decimal list-inside space-y-1 text-zinc-500 dark:text-zinc-400 pl-1">
-                  <li>Google Cloud Console &gt; API 및 서비스 &gt; 사용자 인증 정보</li>
-                  <li>OAuth 클라이언트 ID 만들기 (웹 애플리케이션)</li>
+                <ol class="list-decimal list-inside space-y-1 text-muted pl-1">
+                  <li>{{ $t('user.oauthGuideStep1') }}</li>
+                  <li>{{ $t('user.oauthGuideStep2') }}</li>
                   <li>
-                    승인된 리디렉션 URI 등록:
-                    <div class="mt-1 p-1.5 bg-white dark:bg-zinc-900 rounded font-mono text-[10px] text-primary-700 dark:text-primary-400 select-all break-all">
+                    {{ $t('user.oauthGuideStep3') }}
+                    <div class="mt-1 p-1.5 bg-default rounded font-mono text-[10px] text-primary-700 dark:text-primary-400 select-all break-all">
                       {{ authStatus?.redirectUri || 'http://localhost:3000/api/auth/callback/google' }}
                     </div>
                   </li>
-                  <li><code>.env</code> 파일에 <code>GOOGLE_CLIENT_ID</code> 및 <code>GOOGLE_CLIENT_SECRET</code> 입력</li>
+                  <li>{{ $t('user.oauthGuideStep4') }}</li>
                 </ol>
               </div>
             </div>
@@ -300,38 +339,41 @@
 
         <!-- 탭 2: 이메일 로그인 / 회원가입 -->
         <div v-else class="space-y-3 pt-1 text-xs">
-          <p class="text-[11px] text-zinc-500 dark:text-zinc-400">
-            이메일과 8자리 이상의 비밀번호로 로컬 계정에 로그인하거나 새 계정을 생성합니다.
+          <p class="text-[11px] text-muted">
+            {{ $t('user.emailAuthDesc') }}
           </p>
 
           <div class="pt-1 space-y-2">
             <div>
-              <label class="block font-medium text-zinc-600 dark:text-zinc-300 mb-1 text-[11px]">이름 (회원가입 시)</label>
-              <input
+              <label class="block font-medium text-toned mb-1 text-[11px]">{{ $t('user.nameLabel') }}</label>
+              <UInput
                 v-model="customName"
                 type="text"
-                placeholder="예: 홍길동"
-                class="w-full bg-zinc-50 dark:bg-zinc-800 border border-zinc-300 dark:border-zinc-700 rounded-lg px-3 py-1.5 text-xs focus:outline-none focus:ring-1 focus:ring-primary-500"
-              >
+                size="sm"
+                :placeholder="$t('user.namePlaceholder')"
+                class="w-full"
+              />
             </div>
             <div>
-              <label class="block font-medium text-zinc-600 dark:text-zinc-300 mb-1 text-[11px]">이메일 주소</label>
-              <input
+              <label class="block font-medium text-toned mb-1 text-[11px]">{{ $t('user.emailLabel') }}</label>
+              <UInput
                 v-model="customEmail"
                 type="email"
-                placeholder="user@example.com"
-                class="w-full bg-zinc-50 dark:bg-zinc-800 border border-zinc-300 dark:border-zinc-700 rounded-lg px-3 py-1.5 text-xs focus:outline-none focus:ring-1 focus:ring-primary-500"
-              >
+                size="sm"
+                :placeholder="$t('user.emailPlaceholder')"
+                class="w-full"
+              />
             </div>
             <div>
-              <label class="block font-medium text-zinc-600 dark:text-zinc-300 mb-1 text-[11px]">비밀번호</label>
-              <input
+              <label class="block font-medium text-toned mb-1 text-[11px]">{{ $t('user.passwordLabel') }}</label>
+              <UInput
                 v-model="customPassword"
                 type="password"
-                placeholder="8자리 이상 비밀번호"
-                class="w-full bg-zinc-50 dark:bg-zinc-800 border border-zinc-300 dark:border-zinc-700 rounded-lg px-3 py-1.5 text-xs focus:outline-none focus:ring-1 focus:ring-primary-500"
+                size="sm"
+                :placeholder="$t('user.passwordPlaceholder')"
+                class="w-full"
                 @keyup.enter="handleEmailSignIn"
-              >
+              />
             </div>
 
             <div class="flex gap-2 pt-1">
@@ -343,7 +385,7 @@
                 :loading="isEmailLoading"
                 @click="handleEmailSignIn"
               >
-                로그인
+                {{ $t('user.signIn') }}
               </UButton>
               <UButton
                 size="sm"
@@ -353,38 +395,43 @@
                 :loading="isEmailLoading"
                 @click="handleEmailSignUp"
               >
-                회원가입
+                {{ $t('user.signUp') }}
               </UButton>
             </div>
           </div>
         </div>
 
         <!-- 에러 메시지 알림 -->
-        <div v-if="authError" class="p-2.5 rounded-xl bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800 text-xs">
+        <div v-if="authError" class="p-2.5 rounded-xl bg-error-50 dark:bg-error-950/40 text-error-700 dark:text-error-300 border border-error-200 dark:border-error-800 text-xs">
           {{ authError }}
         </div>
 
         <!-- 언어 선택 -->
-        <div class="pt-3 border-t border-zinc-100 dark:border-zinc-800 flex items-center justify-between gap-2">
-          <span class="flex items-center gap-1.5 text-xs text-zinc-500 dark:text-zinc-400">
-            <UIcon name="i-lucide-languages" class="size-3.5 text-primary-500" />
-            <span>{{ $t('nuxtbase.user.language') }}</span>
-          </span>
+        <div class="pt-3 border-t border-muted flex items-center justify-between gap-2">
+          <GIconText
+            icon="i-lucide-languages"
+            icon-class="size-3.5 text-primary-500"
+            :label="$t('nuxtbase.user.language')"
+            class="text-xs text-muted"
+          />
           <div class="inline-flex items-center gap-1">
-            <button
+            <UButton
               v-for="item in localeOptions"
               :key="item.code"
               type="button"
+              size="xs"
+              :color="locale === item.code ? 'primary' : 'neutral'"
+              :variant="locale === item.code ? 'solid' : 'ghost'"
               :class="[
-                'px-2 py-0.5 rounded-md text-[11px] font-medium transition-colors cursor-pointer',
+                'px-2 py-0.5 rounded-md text-[11px] font-medium cursor-pointer',
                 locale === item.code
-                  ? 'bg-primary text-white'
-                  : 'text-zinc-600 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800'
+                  ? 'text-white'
+                  : 'text-toned hover:bg-elevated'
               ]"
               @click="setLocale(item.code)"
             >
               {{ item.name }}
-            </button>
+            </UButton>
           </div>
         </div>
       </div>
@@ -398,13 +445,22 @@ import { authClient } from '~/utils/auth-client'
 
 const session = authClient.useSession()
 const user = computed(() => session.value?.data?.user || null)
-const { locale, locales, setLocale } = useI18n()
+const { t, locale, locales, setLocale } = useI18n()
+
+const LOCALE_FLAGS: Record<string, string> = {
+  ko: '🇰🇷',
+  en: '🇺🇸'
+}
 
 const localeOptions = computed(() =>
-  locales.value.map(item => ({
-    code: item.code,
-    name: item.name ?? item.code
-  }))
+  locales.value.map((item) => {
+    const flag = LOCALE_FLAGS[item.code]
+    const name = item.name ?? item.code
+    return {
+      code: item.code,
+      name: flag ? `${flag} ${name}` : name
+    }
+  })
 )
 
 // 조직 상세 정보 및 초대장 상태는 프로필 드롭다운을 열 때만 지연 조회 (설정 페이지와 캐시 키 공유)
@@ -441,7 +497,7 @@ const toggleProfileDropdown = () => {
   isDropdownOpen.value = !isDropdownOpen.value
 }
 
-const { notifyError } = useAppFeedback()
+const notify = useNotify()
 
 const isGoogleLoading = ref(false)
 const isEmailLoading = ref(false)
@@ -456,7 +512,7 @@ const customPassword = ref('')
 // Google 소셜 로그인 실행
 const handleGoogleSignIn = async () => {
   if (authStatus.value && !authStatus.value.isGoogleConfigured) {
-    authError.value = 'Google OAuth 키가 설정되지 않았습니다. .env에 GOOGLE_CLIENT_ID / SECRET을 입력하시거나 [이메일 / 테스트] 탭으로 로그인해주세요.'
+    authError.value = t('user.error.googleNotConfigured')
     return
   }
   isGoogleLoading.value = true
@@ -468,13 +524,13 @@ const handleGoogleSignIn = async () => {
     })
     if (res?.error) {
       if (res.error.message?.includes('provider') || res.error.status === 404) {
-        authError.value = '서버에 Google OAuth가 설정되지 않았습니다. .env 파일을 확인해주세요.'
+        authError.value = t('user.error.googleServerNotConfigured')
       } else {
-        authError.value = res.error.message || 'Google 로그인에 실패했습니다. (.env의 GOOGLE_CLIENT_ID를 확인해주세요)'
+        authError.value = res.error.message || t('user.error.googleFailed')
       }
     }
   } catch (err: unknown) {
-    authError.value = getErrorMessage(err, 'Google 로그인 중 오류가 발생했습니다.')
+    authError.value = toErrorMessage(err, t('user.error.googleGeneric')) ?? t('user.error.googleGeneric')
   } finally {
     isGoogleLoading.value = false
   }
@@ -487,7 +543,7 @@ const handleSignOut = async () => {
     await authClient.signOut()
     isDropdownOpen.value = false
   } catch (err: unknown) {
-    notifyError('로그아웃 실패', getErrorMessage(err))
+    notify.fromError(err, t('user.error.signOutFailedTitle'))
   } finally {
     isSigningOut.value = false
   }
@@ -496,7 +552,7 @@ const handleSignOut = async () => {
 // 이메일 로그인
 const handleEmailSignIn = async () => {
   if (!customEmail.value.trim() || !customPassword.value) {
-    authError.value = '이메일과 비밀번호를 입력해주세요.'
+    authError.value = t('user.error.emailPasswordRequired')
     return
   }
   isEmailLoading.value = true
@@ -507,13 +563,13 @@ const handleEmailSignIn = async () => {
       password: customPassword.value
     })
     if (res?.error) {
-      authError.value = res.error.message || '이메일 또는 비밀번호가 올바르지 않습니다.'
+      authError.value = res.error.message || t('user.error.invalidCredentials')
     } else {
       customPassword.value = ''
       isLoginModalOpen.value = false
     }
   } catch (err: unknown) {
-    authError.value = getErrorMessage(err, '로그인 실패')
+    authError.value = toErrorMessage(err, t('user.error.signInFailed')) ?? t('user.error.signInFailed')
   } finally {
     isEmailLoading.value = false
   }
@@ -522,11 +578,11 @@ const handleEmailSignIn = async () => {
 // 이메일 회원가입
 const handleEmailSignUp = async () => {
   if (!customEmail.value.trim() || !customPassword.value) {
-    authError.value = '이메일과 비밀번호를 입력해주세요.'
+    authError.value = t('user.error.emailPasswordRequired')
     return
   }
   if (customPassword.value.length < 8) {
-    authError.value = '비밀번호는 최소 8자리 이상이어야 합니다.'
+    authError.value = t('user.error.passwordMinLength')
     return
   }
   isEmailLoading.value = true
@@ -538,13 +594,13 @@ const handleEmailSignUp = async () => {
       password: customPassword.value
     })
     if (res?.error) {
-      authError.value = res.error.message || '회원가입 실패'
+      authError.value = res.error.message || t('user.error.signUpFailed')
     } else {
       customPassword.value = ''
       isLoginModalOpen.value = false
     }
   } catch (err: unknown) {
-    authError.value = getErrorMessage(err, '회원가입 실패')
+    authError.value = toErrorMessage(err, t('user.error.signUpFailed')) ?? t('user.error.signUpFailed')
   } finally {
     isEmailLoading.value = false
   }

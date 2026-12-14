@@ -1,17 +1,17 @@
 <template>
   <!-- 빈 목록 안내 -->
-  <div v-if="items.length === 0" class="py-12 text-center text-zinc-500 dark:text-zinc-400">
-    <UIcon name="i-lucide-message-circle" class="text-3xl mb-2 text-zinc-300 dark:text-zinc-600" />
+  <div v-if="items.length === 0" class="py-12 text-center text-muted">
+    <UIcon name="i-lucide-message-circle" class="text-3xl mb-2 text-dimmed" />
     <p class="font-medium text-sm">
-      해당 조건의 메시지·지출 기록이 없습니다.
+      {{ $t('activity.messageList.emptyTitle') }}
     </p>
-    <p class="text-xs text-zinc-500 mt-1">
-      WhatsApp 메시지, 카드/Pay 결제 내역, 수동 기록이 이곳에 먼저 모입니다.
+    <p class="text-xs text-muted mt-1">
+      {{ $t('activity.messageList.emptyDesc') }}
     </p>
   </div>
 
   <!-- 메시지 / 지출 플랫 목록 -->
-  <div v-else class="divide-y divide-zinc-200 dark:divide-zinc-800">
+  <div v-else class="divide-y divide-default">
     <div
       v-for="item in items"
       :key="item.id"
@@ -22,18 +22,17 @@
           ? 'bg-primary-50/60 dark:bg-primary-950/40 ring-1 ring-inset ring-primary-500/40'
           : selectedIds.includes(item.id)
             ? 'bg-primary-50/30 dark:bg-primary-950/20'
-            : 'hover:bg-zinc-50 dark:hover:bg-zinc-900/60'
+            : 'hover:bg-muted'
       ]"
       @click="emit('focus', item)"
     >
       <div class="flex items-start gap-2.5 flex-1 min-w-0">
-        <input
-          type="checkbox"
-          :checked="selectedIds.includes(item.id)"
-          class="w-4 h-4 mt-1 rounded text-primary-600 focus:ring-primary-500 shrink-0 cursor-pointer"
-          @click.stop
-          @change="toggleSelection(item.id)"
-        >
+        <div class="mt-0.5 shrink-0" @click.stop>
+          <UCheckbox
+            :model-value="selectedIds.includes(item.id)"
+            @update:model-value="toggleSelection(item.id)"
+          />
+        </div>
 
         <div
           :class="[
@@ -46,64 +45,66 @@
 
         <div class="flex-1 min-w-0">
           <div class="flex items-center gap-1.5 flex-wrap">
-            <span class="text-xs font-mono font-bold text-zinc-500 dark:text-zinc-400">
+            <span class="text-xs font-mono font-bold text-muted">
               {{ formatTime(item.timestamp) }}
             </span>
-            <span class="text-[10px] px-1.5 py-0.5 rounded bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-300 border border-zinc-200 dark:border-zinc-700">
+            <span class="text-[10px] px-1.5 py-0.5 rounded bg-elevated text-toned border border-default">
               {{ item.journal_date }}
             </span>
 
-            <span
-              :class="[
-                'text-[10px] font-bold px-1.5 py-0.5 rounded border',
-                getSourceBadgeClass(item)
-              ]"
-            >
-              {{ getSourceLabel(item) }}
-            </span>
+            <GBadge
+              :value="getMessageSourceBadgeKey(item)"
+              :map="messageSourceBadges"
+              size="xs"
+            />
 
             <span
               v-if="item.amount"
-              class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800 font-mono"
+              class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-warning-50 dark:bg-warning-950/60 text-warning-700 dark:text-warning-300 border border-warning-200 dark:border-warning-800 font-mono"
             >
-              {{ Number(item.amount).toLocaleString() }}원
+              {{ $t('activity.messageList.currencyAmount', { amount: f.number(Number(item.amount)) }) }}
             </span>
 
-            <span
+            <GIconText
               v-if="item.user_name || getWhatsAppSender(item)"
-              class="text-[10px] font-bold px-1.5 py-0.5 rounded text-white inline-flex items-center gap-1 shadow-xs"
+              icon="i-lucide-user"
+              icon-class="size-[10px]"
+              :truncate="false"
+              class="text-[10px] font-bold px-1.5 py-0.5 rounded text-white gap-1 shadow-xs"
               :style="{ backgroundColor: item.device_color || '#0d9488' }"
             >
-              <UIcon name="i-lucide-user" class="text-[10px]" />
-              <span>{{ item.user_name || getWhatsAppSender(item) }}</span>
-            </span>
+              {{ item.user_name || getWhatsAppSender(item) }}
+            </GIconText>
 
-            <span
+            <GIconText
               v-if="item.isIncludedInJournal"
-              class="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-primary-50 dark:bg-primary-950/70 text-primary-700 dark:text-primary-400 border border-primary-200 dark:border-primary-800"
+              icon="i-lucide-check-circle-2"
+              icon-class="size-3"
+              :truncate="false"
+              class="gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-primary-50 dark:bg-primary-950/70 text-primary-700 dark:text-primary-400 border border-primary-200 dark:border-primary-800"
             >
-              <UIcon name="i-lucide-check-circle-2" class="text-xs" /> 일기 반영됨
-            </span>
+              {{ $t('activity.messageList.reflected') }}
+            </GIconText>
             <span
               v-else
-              class="inline-flex items-center gap-1 text-[10px] font-medium px-2 py-0.5 rounded-full bg-zinc-100 dark:bg-zinc-800 text-zinc-500 border border-zinc-200 dark:border-zinc-700"
+              class="inline-flex items-center gap-1 text-[10px] font-medium px-2 py-0.5 rounded-full bg-elevated text-muted border border-default"
             >
-              미반영
+              {{ $t('activity.messageList.unreflected') }}
             </span>
           </div>
 
           <div class="mt-1.5">
-            <p class="font-bold text-sm text-zinc-900 dark:text-zinc-100 break-words">
+            <p class="font-bold text-sm text-highlighted break-words">
               {{ item.custom_title || item.title }}
             </p>
-            <p v-if="item.custom_title && item.custom_title !== item.title" class="text-[10px] text-zinc-500 dark:text-zinc-400 truncate">
-              (원본: {{ item.title }})
+            <p v-if="item.custom_title && item.custom_title !== item.title" class="text-[10px] text-muted truncate">
+              {{ $t('activity.messageList.originalTitle', { title: item.title }) }}
             </p>
           </div>
 
           <p
             v-if="item.description && item.description !== (item.custom_title || item.title)"
-            class="text-xs text-zinc-600 dark:text-zinc-400 mt-1 whitespace-pre-line break-words"
+            class="text-xs text-toned mt-1 whitespace-pre-line break-words"
           >
             {{ item.description }}
           </p>
@@ -113,27 +114,29 @@
             v-if="item.photos && item.photos.length > 0"
             class="flex items-center gap-1.5 mt-2 overflow-x-auto pb-0.5"
           >
-            <button
+            <UButton
               v-for="(photo, pIdx) in item.photos.slice(0, 6)"
               :key="photo.id"
-              type="button"
-              class="relative w-14 h-14 rounded-lg overflow-hidden border border-zinc-200 dark:border-zinc-700 hover:ring-2 hover:ring-primary-500 shrink-0 transition-all cursor-pointer"
+              color="neutral"
+              variant="ghost"
+              class="relative w-14 h-14 p-0 rounded-lg overflow-hidden border border-default hover:ring-2 hover:ring-primary-500 shrink-0 transition-all cursor-pointer"
               :title="photo.caption || photo.original_name"
               @click="emit('openPhoto', item, pIdx)"
             >
-              <img
+              <NuxtImg
+                provider="none"
                 :src="photo.url"
                 :alt="photo.original_name"
                 class="w-full h-full object-cover"
                 loading="lazy"
-              >
+              />
               <span
                 v-if="pIdx === 5 && item.photos.length > 6"
-                class="absolute inset-0 bg-zinc-950/60 text-white text-[10px] font-bold flex items-center justify-center"
+                class="absolute inset-0 bg-black/60 text-white text-[10px] font-bold flex items-center justify-center"
               >
                 +{{ item.photos.length - 5 }}
               </span>
-            </button>
+            </UButton>
           </div>
         </div>
       </div>
@@ -142,7 +145,7 @@
       <div
         :class="[
           'flex items-center gap-1 shrink-0',
-          compact ? 'justify-end pt-1.5 border-t border-zinc-100 dark:border-zinc-800/80' : 'self-end sm:self-start gap-1.5'
+          compact ? 'justify-end pt-1.5 border-t border-muted' : 'self-end lg:self-start gap-1.5'
         ]"
       >
         <UButton
@@ -152,10 +155,10 @@
           variant="subtle"
           icon="i-lucide-plus"
           :loading="applyingItemId === item.id"
-          title="이 항목을 해당 날짜의 일기 본문에 추가"
+          :title="$t('activity.messageList.applyTooltip')"
           @click.stop="emit('apply', item)"
         >
-          {{ compact ? '반영' : '일기 반영' }}
+          {{ compact ? $t('activity.messageList.applyShort') : $t('activity.messageList.apply') }}
         </UButton>
 
         <UButton
@@ -165,10 +168,10 @@
           variant="outline"
           icon="i-lucide-undo-2"
           :loading="unapplyingItemId === item.id"
-          title="이 항목을 일기 및 타임라인에서 제외(반영 취소)"
+          :title="$t('activity.messageList.unapplyTooltip')"
           @click.stop="emit('unapply', item)"
         >
-          {{ compact ? '취소' : '반영 취소' }}
+          {{ compact ? $t('activity.messageList.unapplyShort') : $t('activity.messageList.unapply') }}
         </UButton>
 
         <UButton
@@ -177,7 +180,7 @@
           variant="ghost"
           icon="i-lucide-camera"
           :loading="uploadingPhotoItemId === item.id"
-          title="이 항목에 사진 직접 첨부"
+          :title="$t('activity.messageList.attachPhotoTooltip')"
           @click.stop="emit('attachPhoto', item)"
         />
 
@@ -186,10 +189,10 @@
           color="neutral"
           variant="ghost"
           icon="i-lucide-pencil"
-          title="정보 수정"
+          :title="$t('activity.messageList.editTooltip')"
           @click.stop="emit('edit', item)"
         >
-          <span v-if="!compact">수정</span>
+          <span v-if="!compact">{{ $t('activity.messageList.edit') }}</span>
         </UButton>
 
         <UButton
@@ -198,7 +201,7 @@
           variant="ghost"
           icon="i-lucide-trash-2"
           :loading="deletingItemId === item.id"
-          title="항목 삭제"
+          :title="$t('activity.messageList.deleteTooltip')"
           @click.stop="emit('delete', item)"
         />
 
@@ -208,10 +211,10 @@
           color="neutral"
           variant="ghost"
           icon="i-lucide-arrow-right"
-          title="해당 날짜 일기 화면으로 이동"
+          :title="$t('activity.messageList.goToJournalTooltip')"
           @click.stop="emit('goToJournal', item.journal_date)"
         >
-          일기 보기
+          {{ $t('activity.messageList.viewJournal') }}
         </UButton>
       </div>
     </div>
@@ -221,6 +224,8 @@
 <script setup lang="ts">
 import dayjs from 'dayjs'
 import type { RefinedTimelineEvent } from '#shared/types/domain'
+
+const f = useFormat()
 
 const props = defineProps<{
   items: RefinedTimelineEvent[]
@@ -269,32 +274,12 @@ const getSourceIcon = (item: RefinedTimelineEvent) => {
 
 const getSourceIconClass = (item: RefinedTimelineEvent) => {
   if (item.source === 'card' || item.amount) {
-    return 'bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300'
+    return 'bg-warning-50 dark:bg-warning-950/60 text-warning-700 dark:text-warning-300'
   }
   if (item.source === 'whatsapp') {
     return 'bg-primary-50 dark:bg-primary-950/60 text-primary-700 dark:text-primary-400'
   }
-  return 'bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-300'
-}
-
-const getSourceBadgeClass = (item: RefinedTimelineEvent) => {
-  if (item.source === 'card' || item.amount) {
-    return 'bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-800'
-  }
-  if (item.source === 'whatsapp') {
-    return 'bg-primary-50 dark:bg-primary-950/60 text-primary-700 dark:text-primary-300 border-primary-200 dark:border-primary-800'
-  }
-  return 'bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-300 border-zinc-200 dark:border-zinc-700'
-}
-
-const getSourceLabel = (item: RefinedTimelineEvent) => {
-  if (item.source === 'whatsapp') {
-    if (item.category === 'media') return 'WhatsApp 사진'
-    if (item.category === 'location') return 'WhatsApp 위치'
-    return 'WhatsApp'
-  }
-  if (item.source === 'card') return '결제 / Pay'
-  return '직접 기록'
+  return 'bg-elevated text-toned'
 }
 
 const getWhatsAppSender = (item: RefinedTimelineEvent): string => {

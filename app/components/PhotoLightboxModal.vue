@@ -2,23 +2,27 @@
   <Teleport to="body">
     <div
       v-if="isOpen && currentPhoto"
-      class="fixed inset-0 z-50 bg-zinc-950/90 backdrop-blur-sm flex items-center justify-center p-4"
+      class="fixed inset-0 z-50 bg-black/90 backdrop-blur-sm flex items-center justify-center p-4"
       @click.self="emit('close')"
     >
-      <div class="relative w-full max-w-4xl bg-zinc-900 border border-zinc-800 rounded-2xl overflow-hidden shadow-2xl flex flex-col max-h-[92vh]">
+      <div class="relative w-full max-w-4xl bg-neutral-900 border border-neutral-800 rounded-2xl overflow-hidden shadow-2xl flex flex-col max-h-[92vh]">
         <!-- 상단 헤더 -->
-        <div class="flex items-center justify-between gap-3 px-4 py-3 border-b border-zinc-800 text-zinc-200 text-xs">
+        <div class="flex items-center justify-between gap-3 px-4 py-3 border-b border-neutral-800 text-neutral-200 text-xs">
           <div class="flex items-center gap-2 min-w-0">
-            <UIcon name="i-lucide-image" class="text-primary-400 shrink-0" />
-            <span class="font-bold truncate">{{ placeTitle || currentPhoto.original_name }}</span>
+            <GIconText
+              icon="i-lucide-image"
+              icon-class="text-primary-400"
+              :label="placeTitle || currentPhoto.original_name"
+              class="font-bold gap-2"
+            />
             <span
               v-if="currentPhoto.storage_type === 'external_ref'"
               class="px-1.5 py-0.5 rounded bg-primary-950/80 text-primary-300 border border-primary-800 text-[10px] font-semibold shrink-0"
-              :title="currentPhoto.external_path || '외부 폴더 원본 참조'"
+              :title="currentPhoto.external_path || $t('diary.photoModal.externalRefTooltip')"
             >
-              외부 폴더 참조
+              {{ $t('diary.photoModal.externalRefBadge') }}
             </span>
-            <span v-if="photos.length > 1" class="px-1.5 py-0.5 rounded bg-zinc-800 text-zinc-300 font-mono text-[10px]">
+            <span v-if="photos.length > 1" class="px-1.5 py-0.5 rounded bg-neutral-800 text-neutral-300 font-mono text-[10px]">
               {{ currentIndex + 1 }} / {{ photos.length }}
             </span>
           </div>
@@ -30,54 +34,61 @@
               variant="ghost"
               icon="i-lucide-trash-2"
               :loading="isDeleting"
-              title="이 사진 삭제"
+              :title="$t('diary.photoModal.deleteTooltip')"
               @click="handleDelete"
             >
-              삭제
+              {{ $t('diary.photoModal.delete') }}
             </UButton>
-            <button
-              type="button"
-              class="p-1.5 rounded-lg text-zinc-500 dark:text-zinc-400 hover:text-white hover:bg-zinc-800 cursor-pointer"
-              aria-label="닫기"
+            <UButton
+              icon="i-lucide-x"
+              color="neutral"
+              variant="ghost"
+              size="sm"
+              square
+              class="p-1.5 rounded-lg text-muted dark:text-neutral-400 hover:text-white hover:bg-neutral-800 cursor-pointer"
+              :aria-label="$t('diary.photoModal.close')"
               @click="emit('close')"
-            >
-              <UIcon name="i-lucide-x" class="text-base" />
-            </button>
+            />
           </div>
         </div>
 
         <!-- 이미지 뷰어 영역 -->
         <div class="relative flex-1 bg-black flex items-center justify-center min-h-[320px] max-h-[68vh] overflow-hidden select-none">
-          <img
+          <NuxtImg
+            provider="none"
             :src="currentPhoto.url"
             :alt="currentPhoto.caption || currentPhoto.original_name"
             class="max-w-full max-h-[68vh] object-contain"
-          >
+          />
 
-          <button
+          <UButton
             v-if="photos.length > 1"
-            type="button"
-            class="absolute left-3 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full bg-zinc-900/75 hover:bg-zinc-800 text-white flex items-center justify-center shadow-md cursor-pointer"
-            aria-label="이전 사진"
+            icon="i-lucide-chevron-left"
+            color="neutral"
+            variant="ghost"
+            size="md"
+            square
+            class="absolute left-3 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full bg-neutral-900/75 hover:bg-neutral-800 text-white hover:text-white justify-center shadow-md cursor-pointer"
+            :aria-label="$t('diary.photoModal.prevPhoto')"
             @click="prevPhoto"
-          >
-            <UIcon name="i-lucide-chevron-left" class="text-lg" />
-          </button>
+          />
 
-          <button
+          <UButton
             v-if="photos.length > 1"
-            type="button"
-            class="absolute right-3 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full bg-zinc-900/75 hover:bg-zinc-800 text-white flex items-center justify-center shadow-md cursor-pointer"
-            aria-label="다음 사진"
+            icon="i-lucide-chevron-right"
+            color="neutral"
+            variant="ghost"
+            size="md"
+            square
+            class="absolute right-3 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full bg-neutral-900/75 hover:bg-neutral-800 text-white hover:text-white justify-center shadow-md cursor-pointer"
+            :aria-label="$t('diary.photoModal.nextPhoto')"
             @click="nextPhoto"
-          >
-            <UIcon name="i-lucide-chevron-right" class="text-lg" />
-          </button>
+          />
         </div>
 
         <!-- 하단 메타데이터 & 캡션 편집 -->
-        <div class="p-3.5 bg-zinc-900 border-t border-zinc-800 space-y-2.5 text-xs">
-          <div class="flex flex-wrap items-center gap-3 text-[11px] text-zinc-500 dark:text-zinc-400">
+        <div class="p-3.5 bg-neutral-900 border-t border-neutral-800 space-y-2.5 text-xs">
+          <div class="flex flex-wrap items-center gap-3 text-[11px] text-muted dark:text-neutral-400">
             <span class="truncate max-w-[220px]" :title="currentPhoto.original_name">
               📄 {{ currentPhoto.original_name }}
             </span>
@@ -90,13 +101,15 @@
           </div>
 
           <div class="flex items-center gap-2">
-            <input
+            <UInput
               v-model="captionInput"
               type="text"
-              placeholder="사진 메모(캡션) 입력..."
-              class="flex-1 bg-zinc-800 border border-zinc-700 rounded-lg px-3 py-1.5 text-xs text-zinc-100 placeholder-zinc-500 focus:outline-none focus:ring-1 focus:ring-primary-500"
+              size="xs"
+              :placeholder="$t('diary.photoModal.captionPlaceholder')"
+              class="flex-1"
+              :ui="{ base: 'bg-neutral-800 border-neutral-700 ring-neutral-700 text-neutral-100 placeholder:text-neutral-500' }"
               @keyup.enter="saveCaption"
-            >
+            />
             <UButton
               size="xs"
               color="primary"
@@ -105,7 +118,7 @@
               :loading="isSavingCaption"
               @click="saveCaption"
             >
-              메모 저장
+              {{ $t('diary.photoModal.saveCaption') }}
             </UButton>
           </div>
         </div>
@@ -130,7 +143,9 @@ const emit = defineEmits<{
   (e: 'updated', payload: { id: string, caption: string }): void
 }>()
 
-const { notifySuccess, notifyError, confirmAction } = useAppFeedback()
+const { t } = useI18n()
+const notify = useNotify()
+const confirm = useConfirm()
 
 const currentIndex = ref(0)
 const captionInput = ref('')
@@ -184,9 +199,9 @@ const saveCaption = async () => {
       body: { caption: captionInput.value }
     })
     emit('updated', { id: currentPhoto.value.id, caption: captionInput.value })
-    notifySuccess('사진 메모 저장', '사진 메모가 저장되었습니다.')
+    notify.success(t('diary.photoModal.toast.captionSavedTitle'), t('diary.photoModal.toast.captionSavedDesc'))
   } catch (err: unknown) {
-    notifyError('메모 저장 실패', getErrorMessage(err, '오류가 발생했습니다.'))
+    notify.error(t('diary.photoModal.toast.captionSaveFailTitle'), toErrorMessage(err, t('diary.photoModal.toast.genericError')))
   } finally {
     isSavingCaption.value = false
   }
@@ -195,12 +210,12 @@ const saveCaption = async () => {
 const handleDelete = async () => {
   if (!currentPhoto.value) return
   const isExternalRef = currentPhoto.value.storage_type === 'external_ref'
-  const ok = await confirmAction({
-    title: isExternalRef ? '사진 연결 해제' : '사진 삭제',
-    message: isExternalRef
-      ? `"${currentPhoto.value.original_name}" 사진의 타임라인 연결을 해제하시겠습니까?\n(외부 폴더의 원본 사진 파일은 삭제되지 않습니다.)`
-      : `"${currentPhoto.value.original_name}" 사진을 삭제하시겠습니까?`,
-    confirmLabel: isExternalRef ? '연결 해제' : '삭제',
+  const ok = await confirm({
+    title: isExternalRef ? t('diary.photoModal.confirm.unlinkTitle') : t('diary.photoModal.confirm.deleteTitle'),
+    description: isExternalRef
+      ? t('diary.photoModal.confirm.unlinkMessage', { name: currentPhoto.value.original_name })
+      : t('diary.photoModal.confirm.deleteMessage', { name: currentPhoto.value.original_name }),
+    confirmLabel: isExternalRef ? t('diary.photoModal.confirm.unlinkLabel') : t('diary.photoModal.confirm.deleteLabel'),
     destructive: true
   })
   if (!ok) return
@@ -209,7 +224,10 @@ const handleDelete = async () => {
   const targetId = currentPhoto.value.id
   try {
     const res = await $fetch<{ success: boolean, message?: string }>(`/api/photos/${targetId}`, { method: 'DELETE' })
-    notifySuccess(isExternalRef ? '사진 연결 해제 완료' : '사진 삭제 완료', res.message || '처리되었습니다.')
+    notify.success(
+      isExternalRef ? t('diary.photoModal.toast.unlinkSuccessTitle') : t('diary.photoModal.toast.deleteSuccessTitle'),
+      res.message || t('diary.photoModal.toast.processedFallback')
+    )
     emit('deleted', targetId)
     if (props.photos.length <= 1) {
       emit('close')
@@ -217,7 +235,7 @@ const handleDelete = async () => {
       currentIndex.value = Math.max(0, currentIndex.value - 1)
     }
   } catch (err: unknown) {
-    notifyError('사진 삭제 실패', getErrorMessage(err, '오류가 발생했습니다.'))
+    notify.error(t('diary.photoModal.toast.deleteFailTitle'), toErrorMessage(err, t('diary.photoModal.toast.genericError')))
   } finally {
     isDeleting.value = false
   }

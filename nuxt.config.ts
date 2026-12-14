@@ -1,6 +1,6 @@
 // https://nuxt.com/docs/api/configuration/nuxt-config
 export default defineNuxtConfig({
-  extends: ['github:gofcon/nuxtbase#v1.3.1'],
+  extends: ['github:gofcon/nuxtbase#v1.5.0'],
   modules: ['@nuxt/content', '@nuxt/eslint'],
   ssr: false,
   app: {
@@ -23,14 +23,6 @@ export default defineNuxtConfig({
     'leaflet/dist/leaflet.css',
     '~/assets/css/main.css'
   ],
-  ui: {
-    eslint: {
-      rules: {
-        // 기존 팔레트 색상(zinc/amber/rose 등)은 경고로 띄워 시맨틱 토큰으로 점진적 전환
-        'no-palette-colors': 'warn'
-      }
-    }
-  },
   routeRules: {
     // nuxtbase 기본 '/' prerender를 비활성화하여 동적 SPA 일기 홈 유지
     '/': { prerender: false }
@@ -72,9 +64,13 @@ export default defineNuxtConfig({
     ]
   },
   i18n: {
+    defaultLocale: 'ko',
     locales: [
       { code: 'ko', language: 'ko-KR', name: '한국어', file: 'ko.json' },
       { code: 'en', language: 'en-US', name: 'English', file: 'en.json' }
-    ]
+    ],
+    detectBrowserLanguage: {
+      fallbackLocale: 'ko'
+    }
   }
 })

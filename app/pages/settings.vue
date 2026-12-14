@@ -3,92 +3,88 @@
     <!-- Left 패널: 환경 설정 메뉴 네비게이션 (nuxtbase v1.2.3 AppPanelTeleport 사용) -->
     <AppPanelTeleport to="left">
       <nav class="p-3 space-y-4">
-        <div class="px-2 pb-2 border-b border-zinc-200/80 dark:border-zinc-800">
-          <IconText
+        <div class="px-2 pb-2 border-b border-default/80">
+          <GIconText
             as="h2"
             icon="i-lucide-settings-2"
             icon-class="text-primary-500"
-            class="text-xs font-bold text-zinc-800 dark:text-zinc-100"
+            class="text-xs font-bold text-highlighted"
           >
-            환경 설정 메뉴
-          </IconText>
+            {{ $t('settings.nav.menuTitle') }}
+          </GIconText>
         </div>
 
         <div v-for="group in navGroups" :key="group.title" class="space-y-1">
-          <h3 class="px-2 text-[11px] font-bold text-zinc-400 dark:text-zinc-500 uppercase tracking-wider">
+          <h3 class="px-2 text-[11px] font-bold text-dimmed uppercase tracking-wider">
             {{ group.title }}
           </h3>
           <div class="space-y-0.5">
-            <button
+            <UButton
               v-for="item in group.items"
               :key="item.id"
-              type="button"
+              variant="ghost"
+              color="neutral"
+              block
               :class="[
-                'w-full flex items-center justify-between px-2.5 py-2 rounded-xl text-xs font-medium transition-all text-left cursor-pointer',
-                activeTab === item.id
-                  ? 'bg-white dark:bg-zinc-900 text-primary-700 dark:text-primary-400 font-bold shadow-xs border border-zinc-200/80 dark:border-zinc-800'
-                  : 'text-zinc-600 dark:text-zinc-400 hover:bg-white/60 dark:hover:bg-zinc-800/60 hover:text-zinc-900 dark:hover:text-zinc-200'
+                'justify-between px-2.5 py-2 rounded-xl text-xs font-medium transition-all text-left',
+                activeSection === item.id
+                  ? 'bg-default hover:bg-default text-primary-700 dark:text-primary-400 font-bold shadow-xs border border-default/80'
+                  : 'text-toned hover:bg-default/60 hover:text-highlighted'
               ]"
-              @click="setTab(item.id)"
+              @click="setSection(item.id)"
             >
-              <IconText
+              <GIconText
                 :icon="item.icon"
                 :label="item.label"
-                :icon-class="activeTab === item.id ? 'text-primary-500 size-4' : 'text-zinc-500 dark:text-zinc-400 size-4'"
+                :icon-class="activeSection === item.id ? 'text-primary-500 size-4' : 'text-muted size-4'"
                 class="gap-2.5"
               />
-              <span
+              <UBadge
                 v-if="item.badge"
-                class="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-primary-100 dark:bg-primary-950 text-primary-700 dark:text-primary-400 shrink-0"
+                color="primary"
+                variant="subtle"
+                size="xs"
+                class="rounded-full shrink-0"
               >
                 {{ item.badge }}
-              </span>
-              <span
+              </UBadge>
+              <UBadge
                 v-else-if="item.tag"
-                class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-primary-100 dark:bg-primary-950 text-primary-700 dark:text-primary-400 shrink-0"
+                color="primary"
+                variant="subtle"
+                size="xs"
+                class="shrink-0"
               >
                 {{ item.tag }}
-              </span>
-            </button>
+              </UBadge>
+            </UButton>
           </div>
         </div>
       </nav>
     </AppPanelTeleport>
 
     <!-- 모바일 설정 하위 메뉴 선택 -->
-    <div class="lg:hidden flex items-center gap-2 pb-3 border-b border-zinc-200 dark:border-zinc-800">
-      <IconText
+    <div class="lg:hidden flex items-center gap-2 pb-3 border-b border-default">
+      <GIconText
         icon="i-lucide-settings-2"
         icon-class="text-primary-500"
-        class="text-xs font-bold text-zinc-700 dark:text-zinc-200 shrink-0"
+        class="text-xs font-bold text-default shrink-0"
       >
-        설정 메뉴
-      </IconText>
-      <select
-        :value="activeTab"
-        aria-label="설정 하위 메뉴 선택"
-        class="flex-1 min-w-0 h-8 bg-zinc-50 dark:bg-zinc-800 border border-zinc-300 dark:border-zinc-700 rounded-lg px-2.5 text-xs font-semibold text-zinc-800 dark:text-zinc-100 focus:outline-none focus:ring-1 focus:ring-primary-500 cursor-pointer"
-        @change="setTab(($event.target as HTMLSelectElement).value as TabId)"
-      >
-        <optgroup
-          v-for="group in navGroups"
-          :key="group.title"
-          :label="group.title"
-        >
-          <option
-            v-for="item in group.items"
-            :key="item.id"
-            :value="item.id"
-          >
-            {{ item.label }}
-          </option>
-        </optgroup>
-      </select>
+        {{ $t('settings.nav.mobileMenuLabel') }}
+      </GIconText>
+      <USelect
+        :model-value="activeSection"
+        :items="sectionSelectItems"
+        size="sm"
+        :aria-label="$t('settings.nav.mobileSelectAria')"
+        class="flex-1 min-w-0"
+        @update:model-value="(val) => setSection(String(val) as SectionId)"
+      />
     </div>
 
     <!-- 메인 설정 컨텐츠 영역 -->
     <main class="w-full space-y-6">
-      <div v-if="activeTab === 'family'" class="space-y-6">
+      <div v-if="activeSection === 'family'" class="space-y-6">
         <SettingsOrganizationSection
           :org-details="orgDetails"
           :current-user="currentUser"
@@ -105,14 +101,14 @@
         />
       </div>
 
-      <SettingsAppearanceTab
-        v-else-if="activeTab === 'appearance'"
+      <SettingsAppearanceSection
+        v-else-if="activeSection === 'appearance'"
         :is-saving="isSavingSettings"
         @save="saveSettings"
       />
 
-      <SettingsRelayTab
-        v-else-if="activeTab === 'relay'"
+      <SettingsRelaySection
+        v-else-if="activeSection === 'relay'"
         :settings="settings"
         :secret-status="secretStatus"
         :env-status="envStatus"
@@ -122,10 +118,10 @@
         @save="saveSettings"
       />
 
-      <SettingsGeocodingTab v-else-if="activeTab === 'geocoding'" />
+      <SettingsGeocodingSection v-else-if="activeSection === 'geocoding'" />
 
-      <SettingsIntegrationsTab
-        v-else-if="activeTab === 'integrations'"
+      <SettingsIntegrationsSection
+        v-else-if="activeSection === 'integrations'"
         :settings="settings"
         :secret-status="secretStatus"
         :env-status="envStatus"
@@ -133,10 +129,10 @@
         @save="saveSettings"
       />
 
-      <SettingsExportTab v-else-if="activeTab === 'export'" />
+      <SettingsExportSection v-else-if="activeSection === 'export'" />
 
-      <SettingsDatabaseTab
-        v-else-if="activeTab === 'database'"
+      <SettingsDatabaseSection
+        v-else-if="activeSection === 'database'"
         :runtime-info="runtimeInfo"
       />
     </main>
@@ -144,6 +140,7 @@
 </template>
 
 <script setup lang="ts">
+import type { SelectItem } from '@nuxt/ui'
 import type {
   DevicesApiResponse,
   EnvStatusState,
@@ -164,8 +161,9 @@ definePageMeta({
 
 const route = useRoute()
 const router = useRouter()
+const { t } = useI18n()
 const activityTheme = useActivityTheme()
-const { notifySuccess, notifyError } = useAppFeedback()
+const notify = useNotify()
 
 const session = authClient.useSession()
 const currentUser = computed(() => session.value?.data?.user || null)
@@ -194,30 +192,30 @@ const { data: devicesData, refresh: refreshDevices } = useLazyFetch<DevicesApiRe
 })
 const allFamilyDevices = computed<UserDevice[]>(() => devicesData.value?.allDevices || [])
 
-// 탭 상태 및 URL 쿼리 연동
-const validTabs = ['family', 'appearance', 'geocoding', 'relay', 'integrations', 'export', 'database'] as const
-type TabId = typeof validTabs[number]
+// 설정 섹션 상태 및 URL 쿼리 연동 (?tab= 호환 유지)
+const validSections = ['family', 'appearance', 'geocoding', 'relay', 'integrations', 'export', 'database'] as const
+type SectionId = typeof validSections[number]
 
-const activeTab = ref<TabId>(
-  validTabs.includes(route.query.tab as TabId) ? (route.query.tab as TabId) : 'family'
+const activeSection = ref<SectionId>(
+  validSections.includes(route.query.tab as SectionId) ? (route.query.tab as SectionId) : 'family'
 )
 
 watch(
   () => route.query.tab,
-  (newTab) => {
-    if (newTab && validTabs.includes(newTab as TabId)) {
-      activeTab.value = newTab as TabId
+  (newSection) => {
+    if (newSection && validSections.includes(newSection as SectionId)) {
+      activeSection.value = newSection as SectionId
     }
   }
 )
 
-const setTab = (tabId: TabId) => {
-  activeTab.value = tabId
-  router.replace({ query: { ...route.query, tab: tabId } })
+const setSection = (sectionId: SectionId) => {
+  activeSection.value = sectionId
+  router.replace({ query: { ...route.query, tab: sectionId } })
 }
 
 interface NavItem {
-  id: TabId
+  id: SectionId
   label: string
   icon: string
   badge?: string
@@ -226,68 +224,81 @@ interface NavItem {
 
 const navGroups = computed<{ title: string, items: NavItem[] }[]>(() => [
   {
-    title: '조직 및 계정',
+    title: t('settings.nav.groups.organization'),
     items: [
       {
         id: 'family',
-        label: '조직 & 멤버 관리',
+        label: t('settings.nav.items.family'),
         icon: 'i-lucide-building-2',
-        badge: orgDetails.value.organizations?.length ? `${orgDetails.value.organizations.length}개 조직` : undefined
+        badge: orgDetails.value.organizations?.length
+          ? t('settings.nav.orgCountBadge', { count: orgDetails.value.organizations.length })
+          : undefined
       }
     ]
   },
   {
-    title: '환경 설정',
+    title: t('settings.nav.groups.preferences'),
     items: [
       {
         id: 'appearance',
-        label: '화면 및 테마',
+        label: t('settings.nav.items.appearance'),
         icon: 'i-lucide-palette'
       }
     ]
   },
   {
-    title: '위치 관리',
+    title: t('settings.nav.groups.location'),
     items: [
       {
         id: 'geocoding',
-        label: '저장된 위치 & 지오펜스',
+        label: t('settings.nav.items.geocoding'),
         icon: 'i-lucide-navigation'
       }
     ]
   },
   {
-    title: '동기화 및 연동',
+    title: t('settings.nav.groups.sync'),
     items: [
       {
         id: 'relay',
-        label: '24시 GPS 수신 설정',
+        label: t('settings.nav.items.relay'),
         icon: 'i-lucide-satellite',
-        tag: '24h'
+        tag: t('settings.nav.tags.alwaysOn')
       },
       {
         id: 'integrations',
-        label: '외부 데이터 연동',
+        label: t('settings.nav.items.integrations'),
         icon: 'i-lucide-plug'
       }
     ]
   },
   {
-    title: '시스템',
+    title: t('settings.nav.groups.system'),
     items: [
       {
         id: 'export',
-        label: 'MD 내보내기',
+        label: t('settings.nav.items.export'),
         icon: 'i-lucide-download'
       },
       {
         id: 'database',
-        label: '데이터베이스 및 백업',
+        label: t('settings.nav.items.database'),
         icon: 'i-lucide-database'
       }
     ]
   }
 ])
+
+const sectionSelectItems = computed<SelectItem[][]>(() =>
+  navGroups.value.map(group => [
+    { type: 'label' as const, label: group.title },
+    ...group.items.map(item => ({
+      value: item.id,
+      label: item.label,
+      icon: item.icon
+    }))
+  ])
+)
 
 // 공용 설정 폼 상태
 const isSavingSettings = ref(false)
@@ -435,10 +446,9 @@ const saveSettings = async () => {
       secretStatus.whatsapp_access_token = true
       settings.whatsapp_access_token = ''
     }
-    notifySuccess('설정 저장 완료', '설정이 로컬 데이터베이스에 저장되었습니다.')
+    notify.success(t('settings.page.saveSuccessTitle'), t('settings.page.saveSuccessDesc'))
   } catch (err: unknown) {
-    const msg = err instanceof Error ? err.message : '알 수 없는 오류'
-    notifyError('설정 저장 실패', msg)
+    notify.fromError(err, t('settings.page.saveFailedTitle'))
   } finally {
     isSavingSettings.value = false
   }

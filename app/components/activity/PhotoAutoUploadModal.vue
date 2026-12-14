@@ -2,33 +2,36 @@
   <Teleport to="body">
     <div
       v-if="isOpen"
-      class="fixed inset-0 z-50 bg-zinc-950/60 backdrop-blur-xs flex items-center justify-center p-4"
+      class="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4"
       @click.self="closeModal"
     >
-      <div class="w-full max-w-2xl bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[88vh]">
+      <div class="w-full max-w-2xl bg-default border border-default rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[88vh]">
         <!-- 헤더 -->
-        <div class="flex items-center justify-between px-5 py-4 border-b border-zinc-200 dark:border-zinc-800">
+        <div class="flex items-center justify-between px-5 py-4 border-b border-default">
           <div class="flex items-center gap-2.5">
             <div class="w-8 h-8 rounded-xl bg-primary-50 dark:bg-primary-950 text-primary-700 dark:text-primary-400 flex items-center justify-center">
               <UIcon name="i-lucide-images" class="text-base" />
             </div>
             <div>
-              <h3 class="font-bold text-sm text-zinc-800 dark:text-zinc-100">
-                사진 위치 자동 매칭 업로드
+              <h3 class="font-bold text-sm text-highlighted">
+                {{ $t('activity.photoModal.title') }}
               </h3>
-              <p class="text-[11px] text-zinc-500 dark:text-zinc-400">
-                사진의 EXIF(GPS 위도·경도 + 촬영 시각)를 분석해 동일한 위치의 타임라인 장소에 자동으로 첨부합니다.
+              <p class="text-[11px] text-muted">
+                {{ $t('activity.photoModal.subtitle') }}
               </p>
             </div>
           </div>
 
-          <button
-            type="button"
-            class="p-1.5 rounded-lg text-zinc-500 dark:text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-200 cursor-pointer"
+          <UButton
+            icon="i-lucide-x"
+            color="neutral"
+            variant="ghost"
+            size="sm"
+            square
+            class="text-muted hover:text-toned cursor-pointer"
+            :aria-label="$t('activity.photoModal.close')"
             @click="closeModal"
-          >
-            <UIcon name="i-lucide-x" class="text-base" />
-          </button>
+          />
         </div>
 
         <!-- 본문 -->
@@ -36,12 +39,16 @@
           <!-- 로컬 / Google Drive 지정 폴더 스캔 바 -->
           <div class="flex flex-wrap items-center justify-between gap-2.5 p-3 rounded-xl bg-primary-50/70 dark:bg-primary-950/30 border border-primary-200/70 dark:border-primary-900">
             <div class="min-w-0">
-              <p class="font-bold text-primary-800 dark:text-primary-200 flex items-center gap-1.5">
-                <UIcon name="i-lucide-folder-search" class="text-sm shrink-0" />
-                <span>로컬 / Google Drive 사진 폴더에서 자동 가져오기</span>
-              </p>
+              <GIconText
+                as="p"
+                icon="i-lucide-folder-search"
+                :truncate="false"
+                class="font-bold text-primary-800 dark:text-primary-200"
+              >
+                {{ $t('activity.photoModal.folderTitle') }}
+              </GIconText>
               <p class="text-[11px] text-primary-700/80 dark:text-primary-300/80 mt-0.5">
-                설정에 등록된 사진 폴더에서 <strong>{{ currentDate || '전체 날짜' }}</strong> 사진을 복사 없이 EXIF 매칭합니다.
+                {{ $t('activity.photoModal.folderDesc', { date: currentDate || $t('activity.photoModal.allDates') }) }}
               </p>
             </div>
             <div class="flex items-center gap-1.5 shrink-0">
@@ -53,21 +60,21 @@
                 :loading="isScanningFolder"
                 @click="scanConfiguredPhotoFolder"
               >
-                폴더 스캔
+                {{ $t('activity.photoModal.scanFolder') }}
               </UButton>
               <NuxtLink
                 to="/settings?tab=integrations"
                 class="text-[11px] px-2 py-1 rounded-lg border border-primary-300 dark:border-primary-800 text-primary-700 dark:text-primary-300 hover:bg-primary-100/70 dark:hover:bg-primary-900/50 transition-colors"
                 @click="closeModal"
               >
-                폴더 설정
+                {{ $t('activity.photoModal.folderSettings') }}
               </NuxtLink>
             </div>
           </div>
 
           <div
             v-if="folderScanMessage"
-            class="px-3 py-2 rounded-xl bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-200 text-[11px] font-medium"
+            class="px-3 py-2 rounded-xl bg-elevated text-default text-[11px] font-medium"
           >
             {{ folderScanMessage }}
           </div>
@@ -78,7 +85,7 @@
               'border-2 border-dashed rounded-2xl p-6 text-center transition-all cursor-pointer',
               isDragging
                 ? 'border-primary-500 bg-primary-50/50 dark:bg-primary-950/30'
-                : 'border-zinc-300 dark:border-zinc-700 hover:border-primary-400 bg-zinc-50/60 dark:bg-zinc-800/40'
+                : 'border-accented hover:border-primary-400 bg-muted/60'
             ]"
             @dragover.prevent="isDragging = true"
             @dragleave.prevent="isDragging = false"
@@ -93,40 +100,58 @@
               class="hidden"
               @change="handleFileSelect"
             >
-            <UIcon
-              :name="isUploading ? 'i-lucide-loader' : 'i-lucide-camera'"
-              :class="['text-3xl mb-2 inline-block', isUploading ? 'animate-spin text-primary-500' : 'text-zinc-500 dark:text-zinc-400']"
+            <GLoading
+              v-if="isUploading"
+              class="py-1"
+              :label="$t('activity.photoModal.uploadingText')"
+              :ui="{ icon: 'text-primary-500', label: 'font-semibold text-default' }"
             />
-            <p class="font-semibold text-zinc-700 dark:text-zinc-200">
-              {{ isUploading ? '사진 EXIF 분석 및 동일 위치 매칭 중...' : '여기에 사진을 드래그하거나 클릭하여 선택하세요 (최대 30장)' }}
-            </p>
-            <p class="text-[11px] text-zinc-500 dark:text-zinc-400 mt-1">
-              JPG(EXIF GPS 포함 권장), PNG, WebP, GIF · 기준 날짜: <strong class="font-mono">{{ currentDate || 'EXIF 날짜 자동 감지' }}</strong>
+            <template v-else>
+              <UIcon
+                name="i-lucide-camera"
+                class="text-3xl mb-2 inline-block text-muted"
+              />
+              <p class="font-semibold text-default">
+                {{ $t('activity.photoModal.dropzoneText') }}
+              </p>
+            </template>
+            <p class="text-[11px] text-muted mt-1">
+              {{ $t('activity.photoModal.dropzoneHint') }} <strong class="font-mono">{{ currentDate || $t('activity.photoModal.exifDateAuto') }}</strong>
             </p>
           </div>
 
           <!-- 자동 매칭 첨부 성공 목록 -->
           <div v-if="attachedItems.length > 0" class="space-y-2">
-            <h4 class="font-bold text-primary-700 dark:text-primary-400 flex items-center gap-1.5">
-              <UIcon name="i-lucide-check-circle-2" />
-              동일 위치 자동 첨부 완료 ({{ attachedItems.length }}장)
-            </h4>
+            <GIconText
+              as="h4"
+              icon="i-lucide-check-circle-2"
+              :truncate="false"
+              class="font-bold text-primary-700 dark:text-primary-400"
+            >
+              {{ $t('activity.photoModal.attachedHeading', { count: attachedItems.length }) }}
+            </GIconText>
             <div class="space-y-1.5 max-h-48 overflow-y-auto pr-1">
               <div
                 v-for="item in attachedItems"
                 :key="item.photo.id"
                 class="flex items-center gap-3 p-2 rounded-xl bg-primary-50/60 dark:bg-primary-950/20 border border-primary-200/70 dark:border-primary-900"
               >
-                <img
+                <NuxtImg
+                  provider="none"
                   :src="item.photo.url"
                   :alt="item.fileName"
-                  class="w-11 h-11 rounded-lg object-cover shrink-0 border border-zinc-200 dark:border-zinc-700"
-                >
+                  class="w-11 h-11 rounded-lg object-cover shrink-0 border border-default"
+                />
                 <div class="flex-1 min-w-0">
-                  <p class="font-semibold text-zinc-800 dark:text-zinc-100 truncate">
-                    📍 {{ item.eventTitle }}
-                  </p>
-                  <p class="text-[11px] text-zinc-500 dark:text-zinc-400 truncate">
+                  <GIconText
+                    as="p"
+                    icon="i-lucide-map-pin"
+                    icon-class="text-primary-600 dark:text-primary-400"
+                    class="font-semibold text-highlighted max-w-full"
+                  >
+                    {{ item.eventTitle }}
+                  </GIconText>
+                  <p class="text-[11px] text-muted truncate">
                     {{ item.fileName }} · {{ item.journalDate }}
                   </p>
                 </div>
@@ -139,48 +164,51 @@
 
           <!-- 미매칭 사진 -> 수동 장소 지정 첨부 -->
           <div v-if="unmatchedItems.length > 0" class="space-y-2">
-            <h4 class="font-bold text-amber-700 dark:text-amber-300 flex items-center gap-1.5">
-              <UIcon name="i-lucide-alert-circle" />
-              수동 위치 선택 필요 ({{ unmatchedItems.length }}장)
-            </h4>
-            <p class="text-[11px] text-zinc-500">
-              EXIF GPS 정보가 없거나 반경 내 방문지가 없는 사진입니다. 아래에서 첨부할 장소를 직접 선택하세요.
+            <GIconText
+              as="h4"
+              icon="i-lucide-alert-circle"
+              :truncate="false"
+              class="font-bold text-warning-700 dark:text-warning-300"
+            >
+              {{ $t('activity.photoModal.unmatchedHeading', { count: unmatchedItems.length }) }}
+            </GIconText>
+            <p class="text-[11px] text-muted">
+              {{ $t('activity.photoModal.unmatchedDesc') }}
             </p>
             <div class="space-y-2 max-h-56 overflow-y-auto pr-1">
               <div
                 v-for="(item, idx) in unmatchedItems"
                 :key="item.fileName + idx"
-                class="p-2.5 rounded-xl bg-amber-50/50 dark:bg-amber-950/20 border border-amber-200/70 dark:border-amber-900 space-y-2"
+                class="p-2.5 rounded-xl bg-warning-50/50 dark:bg-warning-950/20 border border-warning-200/70 dark:border-warning-900 space-y-2"
               >
                 <div class="flex items-center gap-2.5">
-                  <img
+                  <NuxtImg
                     v-if="item.previewUrl"
+                    provider="none"
                     :src="item.previewUrl"
                     :alt="item.fileName"
                     class="w-10 h-10 rounded-lg object-cover shrink-0"
-                  >
+                  />
                   <div class="flex-1 min-w-0">
-                    <p class="font-semibold text-zinc-800 dark:text-zinc-100 truncate">
+                    <p class="font-semibold text-highlighted truncate">
                       {{ item.fileName }}
                     </p>
-                    <p class="text-[10px] text-zinc-500 truncate">
+                    <p class="text-[10px] text-muted truncate">
                       {{ item.reason }}
                     </p>
                   </div>
                 </div>
 
                 <div class="flex items-center gap-2">
-                  <select
-                    v-model="item.selectedEventId"
-                    class="flex-1 h-7 bg-white dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-700 rounded-lg px-2 text-[11px] text-zinc-700 dark:text-zinc-200 focus:outline-none"
-                  >
-                    <option value="">
-                      첨부할 장소를 선택하세요...
-                    </option>
-                    <option v-for="ev in selectablePlaces" :key="ev.id" :value="ev.id">
-                      [{{ formatTime(ev.timestamp) }}] {{ ev.custom_title || ev.title }} ({{ ev.journal_date }})
-                    </option>
-                  </select>
+                  <USelect
+                    :model-value="item.selectedEventId || undefined"
+                    :items="selectablePlaceItems"
+                    :placeholder="$t('activity.photoModal.selectPlacePlaceholder')"
+                    size="xs"
+                    :ui="{ content: 'z-[60]' }"
+                    class="flex-1 min-w-0 h-7"
+                    @update:model-value="val => { item.selectedEventId = val ? String(val) : '' }"
+                  />
                   <UButton
                     size="xs"
                     color="primary"
@@ -189,7 +217,7 @@
                     :loading="item.isAssigning"
                     @click="assignManualPhoto(idx)"
                   >
-                    첨부
+                    {{ $t('activity.photoModal.attachButton') }}
                   </UButton>
                 </div>
               </div>
@@ -197,25 +225,25 @@
           </div>
 
           <!-- 에러 목록 -->
-          <div v-if="uploadErrors.length > 0" class="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-900 space-y-1">
-            <p class="font-bold text-rose-700 dark:text-rose-300">
-              업로드 제외 ({{ uploadErrors.length }}건)
+          <div v-if="uploadErrors.length > 0" class="p-3 rounded-xl bg-error-50 dark:bg-error-950/30 border border-error-200 dark:border-error-900 space-y-1">
+            <p class="font-bold text-error-700 dark:text-error-300">
+              {{ $t('activity.photoModal.uploadExcludedHeading', { count: uploadErrors.length }) }}
             </p>
-            <p v-for="err in uploadErrors" :key="err.fileName" class="text-[11px] text-rose-500">
+            <p v-for="err in uploadErrors" :key="err.fileName" class="text-[11px] text-error-500">
               • {{ err.fileName }}: {{ err.message }}
             </p>
           </div>
         </div>
 
         <!-- 하단 버튼 -->
-        <div class="px-5 py-3 border-t border-zinc-200 dark:border-zinc-800 flex items-center justify-end gap-2 bg-zinc-50/70 dark:bg-zinc-900">
+        <div class="px-5 py-3 border-t border-default flex items-center justify-end gap-2 bg-muted/70">
           <UButton
             size="sm"
             color="neutral"
             variant="outline"
             @click="closeModal"
           >
-            닫기
+            {{ $t('activity.photoModal.close') }}
           </UButton>
         </div>
       </div>
@@ -265,7 +293,8 @@ const emit = defineEmits<{
   uploaded: []
 }>()
 
-const { notifySuccess, notifyError } = useAppFeedback()
+const { t } = useI18n()
+const notify = useNotify()
 const { uploadPhotos, completePresignedPhotoToEvent } = usePhotoUpload()
 
 const fileInputRef = ref<HTMLInputElement | null>(null)
@@ -323,12 +352,15 @@ const scanConfiguredPhotoFolder = async () => {
       }))
       attachedItems.value = [...mapped, ...attachedItems.value]
       emit('uploaded')
-      notifySuccess('폴더 사진 자동 연결 완료', res.message)
+      notify.success(t('activity.photoModal.folderLinkSuccessTitle'), res.message)
     } else {
-      notifySuccess('폴더 스캔 완료', res.message)
+      notify.success(t('activity.photoModal.folderScanSuccessTitle'), res.message)
     }
   } catch (err: unknown) {
-    notifyError('폴더 스캔 실패', getErrorMessage(err, '폴더 경로를 확인해주세요.'))
+    notify.error(
+      t('activity.photoModal.folderScanFailTitle'),
+      toErrorMessage(err, t('activity.photoModal.folderScanFailFallback'))
+    )
   } finally {
     isScanningFolder.value = false
   }
@@ -336,6 +368,15 @@ const scanConfiguredPhotoFolder = async () => {
 
 const selectablePlaces = computed(() =>
   props.events.filter(e => !e.is_activity)
+)
+
+const selectablePlaceItems = computed(() =>
+  selectablePlaces.value
+    .filter(ev => Boolean(ev.id))
+    .map(ev => ({
+      label: `[${formatTime(ev.timestamp)}] ${ev.custom_title || ev.title} (${ev.journal_date})`,
+      value: ev.id
+    }))
 )
 
 const triggerPicker = () => {
@@ -348,10 +389,18 @@ const formatTime = (ts: string) => {
 }
 
 const formatMatchBadge = (reason: string, dist: number | null) => {
-  if (reason === 'gps_and_time') return dist !== null ? `GPS+시간 (${dist}m)` : 'GPS+시간'
-  if (reason === 'gps_only') return dist !== null ? `GPS 일치 (${dist}m)` : 'GPS 일치'
-  if (reason === 'time_only') return '촬영시각 일치'
-  return '수동 지정'
+  if (reason === 'gps_and_time') {
+    return dist !== null
+      ? t('activity.photoModal.matchGpsAndTimeDist', { dist })
+      : t('activity.photoModal.matchGpsAndTime')
+  }
+  if (reason === 'gps_only') {
+    return dist !== null
+      ? t('activity.photoModal.matchGpsOnlyDist', { dist })
+      : t('activity.photoModal.matchGpsOnly')
+  }
+  if (reason === 'time_only') return t('activity.photoModal.matchTimeOnly')
+  return t('activity.photoModal.matchManual')
 }
 
 const processFiles = async (fileList: FileList | File[]) => {
@@ -405,10 +454,13 @@ const processFiles = async (fileList: FileList | File[]) => {
     }
 
     if (res.attachedCount > 0) {
-      notifySuccess('사진 자동 첨부 완료', res.message)
+      notify.success(t('activity.photoModal.autoAttachSuccessTitle'), res.message)
     }
   } catch (err: unknown) {
-    notifyError('사진 업로드 실패', getErrorMessage(err, '오류가 발생했습니다.'))
+    notify.error(
+      t('activity.photoModal.uploadFailTitle'),
+      toErrorMessage(err, t('activity.photoModal.genericError'))
+    )
   } finally {
     isUploading.value = false
   }
@@ -455,11 +507,14 @@ const assignManualPhoto = async (idx: number) => {
       attachedItems.value = [...res.attached, ...attachedItems.value]
       if (item.previewUrl) URL.revokeObjectURL(item.previewUrl)
       unmatchedItems.value.splice(idx, 1)
-      notifySuccess('사진 첨부 완료', res.message)
+      notify.success(t('activity.photoModal.manualAttachSuccessTitle'), res.message)
       emit('uploaded')
     }
   } catch (err: unknown) {
-    notifyError('수동 첨부 실패', getErrorMessage(err, '오류가 발생했습니다.'))
+    notify.error(
+      t('activity.photoModal.manualAttachFailTitle'),
+      toErrorMessage(err, t('activity.photoModal.genericError'))
+    )
   } finally {
     if (unmatchedItems.value[idx]) {
       unmatchedItems.value[idx].isAssigning = false

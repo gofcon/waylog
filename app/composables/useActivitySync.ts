@@ -14,7 +14,8 @@ import type {
 export const useActivitySync = () => {
   const { t } = useI18n()
   const { selectedDate, setDate } = useSelectedDate()
-  const { notifySuccess, notifyError, confirmAction } = useAppFeedback()
+  const notify = useNotify()
+  const confirm = useConfirm()
 
   const isSyncingRelay = useState<boolean>('activity-sync-relay', () => false)
   const isSyncingExpenseRelay = useState<boolean>('activity-sync-expense-relay', () => false)
@@ -33,9 +34,9 @@ export const useActivitySync = () => {
 
   const triggerRelaySync = async (options?: { fullSync?: boolean, date?: string }) => {
     if (options?.fullSync) {
-      const confirmed = await confirmAction({
+      const confirmed = await confirm({
         title: t('sync.gpsFullConfirmTitle'),
-        message: t('sync.gpsFullConfirmMessage'),
+        description: t('sync.gpsFullConfirmMessage'),
         confirmLabel: t('sync.gpsFullConfirmLabel')
       })
       if (!confirmed) return
@@ -50,7 +51,7 @@ export const useActivitySync = () => {
           date: options?.date || undefined
         }
       })
-      notifySuccess(t('sync.gpsSuccess'), res.message)
+      notify.success(t('sync.gpsSuccess'), res.message)
       if (options?.date) {
         setDate(options.date)
       } else if (res.totalPoints > 0 && !options?.fullSync) {
@@ -58,7 +59,7 @@ export const useActivitySync = () => {
       }
       notifySyncCompleted()
     } catch (err) {
-      notifyError(t('sync.gpsFailed'), getErrorMessage(err, '서버 연결 오류'))
+      notify.error(t('sync.gpsFailed'), toErrorMessage(err, '서버 연결 오류'))
     } finally {
       isSyncingRelay.value = false
     }
@@ -80,10 +81,10 @@ export const useActivitySync = () => {
           limit: 150
         }
       })
-      notifySuccess(t('sync.storageSuccess'), res.message)
+      notify.success(t('sync.storageSuccess'), res.message)
       notifySyncCompleted()
     } catch (err) {
-      notifyError(t('sync.storageFailed'), getErrorMessage(err, '저장소 연결 오류'))
+      notify.error(t('sync.storageFailed'), toErrorMessage(err, '저장소 연결 오류'))
     } finally {
       isSyncingRelay.value = false
     }
@@ -95,10 +96,10 @@ export const useActivitySync = () => {
       const res = await $fetch<{ success: boolean, message: string }>('/api/sync/expense-relay', {
         method: 'POST'
       })
-      notifySuccess(t('sync.expenseSuccess'), res.message)
+      notify.success(t('sync.expenseSuccess'), res.message)
       notifySyncCompleted()
     } catch (err) {
-      notifyError(t('sync.expenseFailed'), getErrorMessage(err, 'OCI 결제 중계기 연결 오류'))
+      notify.error(t('sync.expenseFailed'), toErrorMessage(err, 'OCI 결제 중계기 연결 오류'))
     } finally {
       isSyncingExpenseRelay.value = false
     }
@@ -113,13 +114,13 @@ export const useActivitySync = () => {
         body: { date: targetDate }
       })
       if (res.success) {
-        notifySuccess(t('sync.chromeSuccess'), res.message)
+        notify.success(t('sync.chromeSuccess'), res.message)
         notifySyncCompleted()
       } else {
-        notifyError(t('sync.chromeFailed'), res.message)
+        notify.error(t('sync.chromeFailed'), res.message)
       }
     } catch (err) {
-      notifyError(t('sync.chromeFailed'), getErrorMessage(err, 'Chrome 동기화 오류'))
+      notify.error(t('sync.chromeFailed'), toErrorMessage(err, 'Chrome 동기화 오류'))
     } finally {
       isSyncingChrome.value = false
     }

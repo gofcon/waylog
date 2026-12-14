@@ -1,17 +1,17 @@
 <template>
   <!-- 빈 목록 안내 -->
-  <div v-if="items.length === 0" class="py-12 text-center text-zinc-500 dark:text-zinc-400">
-    <UIcon name="i-lucide-globe" class="text-3xl mb-2 text-zinc-300 dark:text-zinc-600" />
+  <div v-if="items.length === 0" class="py-12 text-center text-muted">
+    <UIcon name="i-lucide-globe" class="text-3xl mb-2 text-dimmed" />
     <p class="font-medium text-sm">
-      해당 조건의 웹 브라우징 기록이 없습니다.
+      {{ $t('activity.browseList.emptyTitle') }}
     </p>
-    <p class="text-xs text-zinc-500 mt-1">
-      크롬 동기화를 진행하거나 다른 날짜 필터를 확인해보세요.
+    <p class="text-xs text-muted mt-1">
+      {{ $t('activity.browseList.emptyDesc') }}
     </p>
   </div>
 
   <!-- 웹 탐색 항목 플랫 목록 -->
-  <div v-else class="divide-y divide-zinc-200 dark:divide-zinc-800">
+  <div v-else class="divide-y divide-default">
     <div
       v-for="item in items"
       :key="item.id"
@@ -19,16 +19,16 @@
         'py-3 px-2.5 flex items-start justify-between gap-3 transition-colors rounded-lg',
         selectedIds.includes(item.id)
           ? 'bg-primary-50/40 dark:bg-primary-950/30'
-          : 'hover:bg-zinc-50 dark:hover:bg-zinc-900/60'
+          : 'hover:bg-muted'
       ]"
     >
       <div class="flex items-start gap-3 flex-1 min-w-0">
-        <input
-          type="checkbox"
-          :checked="selectedIds.includes(item.id)"
-          class="w-4 h-4 mt-1 rounded text-primary-600 focus:ring-primary-500 shrink-0 cursor-pointer"
-          @change="toggleSelection(item.id)"
-        >
+        <UCheckbox
+          :model-value="selectedIds.includes(item.id)"
+          class="mt-0.5 shrink-0"
+          @update:model-value="toggleSelection(item.id)"
+          @click.stop
+        />
 
         <div class="w-8 h-8 rounded-xl bg-gof-50 dark:bg-gof-900/60 text-gof-700 dark:text-gof-300 flex items-center justify-center shrink-0 text-sm mt-0.5">
           <UIcon name="i-lucide-globe" />
@@ -36,46 +36,51 @@
 
         <div class="flex-1 min-w-0">
           <div class="flex items-center gap-2 flex-wrap">
-            <span class="text-xs font-mono font-bold text-zinc-500 dark:text-zinc-400">
+            <span class="text-xs font-mono font-bold text-muted">
               {{ formatTime(item.timestamp) }}
             </span>
-            <span class="text-[10px] px-1.5 py-0.5 rounded bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-300 border border-zinc-200 dark:border-zinc-700">
+            <span class="text-[10px] px-1.5 py-0.5 rounded bg-elevated text-toned border border-default">
               {{ item.journal_date }}
             </span>
 
-            <span
+            <GIconText
               v-if="item.isIncludedInJournal"
-              class="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-primary-50 dark:bg-primary-950/70 text-primary-700 dark:text-primary-400 border border-primary-200 dark:border-primary-800"
+              icon="i-lucide-check-circle-2"
+              icon-class="size-3"
+              :truncate="false"
+              class="gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-primary-50 dark:bg-primary-950/70 text-primary-700 dark:text-primary-400 border border-primary-200 dark:border-primary-800"
             >
-              <UIcon name="i-lucide-check-circle-2" class="text-xs" /> 일기 반영됨
-            </span>
+              {{ $t('activity.browseList.reflected') }}
+            </GIconText>
             <span
               v-else
-              class="inline-flex items-center gap-1 text-[10px] font-medium px-2 py-0.5 rounded-full bg-zinc-100 dark:bg-zinc-800 text-zinc-500 border border-zinc-200 dark:border-zinc-700"
+              class="inline-flex items-center gap-1 text-[10px] font-medium px-2 py-0.5 rounded-full bg-elevated text-muted border border-default"
             >
-              미반영
+              {{ $t('activity.browseList.unreflected') }}
             </span>
           </div>
 
           <div class="mt-1">
-            <p class="font-bold text-sm text-zinc-900 dark:text-zinc-100 truncate">
+            <p class="font-bold text-sm text-highlighted truncate">
               {{ item.custom_title || item.title }}
             </p>
-            <p v-if="item.custom_title && item.custom_title !== item.title" class="text-[10px] text-zinc-500 dark:text-zinc-400 truncate">
-              (원본: {{ item.title }})
+            <p v-if="item.custom_title && item.custom_title !== item.title" class="text-[10px] text-muted truncate">
+              {{ $t('activity.browseList.originalTitle', { title: item.title }) }}
             </p>
           </div>
 
-          <div v-if="item.description" class="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5 truncate">
-            <a
+          <div v-if="item.description" class="text-xs text-muted mt-0.5 truncate">
+            <GIconText
+              as="a"
               :href="item.description"
               target="_blank"
               rel="noopener noreferrer"
-              class="hover:underline text-gof-600 dark:text-gof-300 truncate inline-flex items-center gap-1"
+              icon="i-lucide-external-link"
+              icon-class="size-[10px]"
+              class="hover:underline text-gof-600 dark:text-gof-300 gap-1 max-w-full"
             >
-              <UIcon name="i-lucide-external-link" class="text-[10px] shrink-0" />
-              <span class="truncate">{{ item.description }}</span>
-            </a>
+              {{ item.description }}
+            </GIconText>
           </div>
         </div>
       </div>
@@ -89,10 +94,10 @@
           variant="subtle"
           icon="i-lucide-plus"
           :loading="applyingItemId === item.id"
-          title="이 항목을 해당 날짜의 일기 본문에 추가"
+          :title="$t('activity.browseList.applyTooltip')"
           @click="emit('apply', item)"
         >
-          일기 반영
+          {{ $t('activity.browseList.apply') }}
         </UButton>
 
         <UButton
@@ -102,10 +107,10 @@
           variant="outline"
           icon="i-lucide-undo-2"
           :loading="unapplyingItemId === item.id"
-          title="이 항목을 일기 및 타임라인에서 제외(반영 취소)"
+          :title="$t('activity.browseList.unapplyTooltip')"
           @click="emit('unapply', item)"
         >
-          반영 취소
+          {{ $t('activity.browseList.unapply') }}
         </UButton>
 
         <UButton
@@ -113,10 +118,10 @@
           color="neutral"
           variant="ghost"
           icon="i-lucide-pencil"
-          title="정보 수정"
+          :title="$t('activity.browseList.editTooltip')"
           @click.stop="emit('edit', item)"
         >
-          수정
+          {{ $t('activity.browseList.edit') }}
         </UButton>
 
         <UButton
@@ -125,7 +130,7 @@
           variant="ghost"
           icon="i-lucide-trash-2"
           :loading="deletingItemId === item.id"
-          title="항목 삭제"
+          :title="$t('activity.browseList.deleteTooltip')"
           @click.stop="emit('delete', item)"
         />
 
@@ -134,10 +139,10 @@
           color="neutral"
           variant="ghost"
           icon="i-lucide-arrow-right"
-          title="해당 날짜 일기 화면으로 이동"
+          :title="$t('activity.browseList.goToJournalTooltip')"
           @click="emit('goToJournal', item.journal_date)"
         >
-          일기 보기
+          {{ $t('activity.browseList.viewJournal') }}
         </UButton>
       </div>
     </div>

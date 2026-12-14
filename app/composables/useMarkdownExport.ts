@@ -1,8 +1,9 @@
 import { getTodayKst } from '#shared/utils/date'
 
 export function useMarkdownExport() {
+  const { t } = useI18n()
   const isExporting = ref(false)
-  const { notifySuccess, notifyWarning, notifyError } = useAppFeedback()
+  const notify = useNotify()
 
   const exportMarkdownAll = async () => {
     isExporting.value = true
@@ -10,7 +11,7 @@ export function useMarkdownExport() {
       const response = await fetch('/api/export/markdown?format=zip')
 
       if (response.status === 404) {
-        notifyWarning('내보낼 일기 없음', '저장된 일기가 아직 없습니다.')
+        notify.warning(t('settings.export.toast.emptyTitle'), t('settings.export.toast.emptyDesc'))
         return
       }
 
@@ -32,11 +33,12 @@ export function useMarkdownExport() {
       document.body.removeChild(a)
       URL.revokeObjectURL(url)
 
-      const countDesc = countHeader ? `총 ${countHeader}개의 마크다운 일기가 ` : '모든 일기가 '
-      notifySuccess('ZIP 내보내기 완료', `${countDesc}${filename} 파일로 다운로드되었습니다. (Obsidian 호환)`)
+      const description = countHeader
+        ? t('settings.export.toast.successDescWithCount', { count: countHeader, filename })
+        : t('settings.export.toast.successDescAll', { filename })
+      notify.success(t('settings.export.toast.successTitle'), description)
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : '알 수 없는 오류'
-      notifyError('내보내기 실패', msg)
+      notify.fromError(err, t('settings.export.toast.failedTitle'))
     } finally {
       isExporting.value = false
     }

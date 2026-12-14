@@ -1,17 +1,17 @@
 <template>
   <!-- 빈 목록 안내 -->
-  <div v-if="items.length === 0" class="py-10 text-center text-zinc-500 dark:text-zinc-400">
-    <UIcon name="i-lucide-map-pin-off" class="text-3xl mb-2 text-zinc-300 dark:text-zinc-600" />
+  <div v-if="items.length === 0" class="py-10 text-center text-muted">
+    <UIcon name="i-lucide-map-pin-off" class="text-3xl mb-2 text-dimmed" />
     <p class="font-medium text-sm">
-      해당 조건의 위치 기록이 없습니다.
+      {{ $t('activity.timelineList.emptyTitle') }}
     </p>
-    <p class="text-xs text-zinc-500 mt-1">
-      날짜 필터를 변경하거나 설정을 확인해보세요.
+    <p class="text-xs text-muted mt-1">
+      {{ $t('activity.timelineList.emptyDesc') }}
     </p>
   </div>
 
   <!-- 사이드바 위치 스크롤 목록 (플랫 구분선 리스트) -->
-  <div v-else class="flex-1 min-h-0 overflow-y-auto pr-1 divide-y divide-zinc-200/80 dark:divide-zinc-800 custom-scrollbar">
+  <div v-else class="flex-1 min-h-0 overflow-y-auto pr-1 divide-y divide-default/80 custom-scrollbar">
     <div
       v-for="item in items"
       :id="`activity-card-${item.id}`"
@@ -22,18 +22,17 @@
           ? 'bg-primary-50/70 dark:bg-primary-950/40 ring-1 ring-inset ring-primary-500/40'
           : selectedIds.includes(item.id)
             ? 'bg-gof-50/60 dark:bg-gof-900/30'
-            : 'hover:bg-white/70 dark:hover:bg-zinc-900/60'
+            : 'hover:bg-default/70'
       ]"
       @click="emit('focus', item)"
     >
       <!-- 체크박스 -->
-      <input
-        type="checkbox"
-        :checked="selectedIds.includes(item.id)"
-        class="w-4 h-4 mt-1 rounded text-primary-600 focus:ring-primary-500 shrink-0 cursor-pointer"
-        @change="toggleSelection(item.id)"
-        @click.stop
-      >
+      <div class="mt-0.5 shrink-0" @click.stop>
+        <UCheckbox
+          :model-value="selectedIds.includes(item.id)"
+          @update:model-value="toggleSelection(item.id)"
+        />
+      </div>
 
       <!-- 번호 배지 또는 위치 아이콘 -->
       <div
@@ -46,7 +45,7 @@
       </div>
       <div
         v-else
-        class="w-7 h-7 rounded-xl bg-zinc-100 dark:bg-zinc-800 text-zinc-500 flex items-center justify-center shrink-0 text-xs mt-0.5"
+        class="w-7 h-7 rounded-xl bg-elevated text-muted flex items-center justify-center shrink-0 text-xs mt-0.5"
       >
         <UIcon :name="item.is_activity ? 'i-lucide-navigation' : 'i-lucide-map-pin'" />
       </div>
@@ -54,9 +53,12 @@
       <!-- 내용 본문 -->
       <div class="flex-1 min-w-0">
         <div class="flex items-center gap-1.5 flex-wrap">
-          <span
+          <GIconText
             v-if="routeIndexMap.has(item.id)"
-            class="text-[10px] font-extrabold px-1.5 py-0.5 rounded border inline-flex items-center gap-1"
+            :icon="routeIndexMap.get(item.id)?.icon"
+            icon-class="size-[11px]"
+            :truncate="false"
+            class="text-[10px] font-extrabold px-1.5 py-0.5 rounded border gap-1"
             :style="{
               color: routeIndexMap.get(item.id)?.color,
               borderColor: routeIndexMap.get(item.id)?.color + '40',
@@ -64,83 +66,89 @@
             }"
             :title="routeIndexMap.get(item.id)?.desc"
           >
-            <UIcon v-if="routeIndexMap.get(item.id)?.icon" :name="routeIndexMap.get(item.id)!.icon!" class="text-[11px]" />
-            노드 #{{ routeIndexMap.get(item.id)?.index }} · {{ routeIndexMap.get(item.id)?.badgeText }}
-          </span>
+            {{ $t('activity.timelineList.nodeBadge', { index: routeIndexMap.get(item.id)?.index, badge: routeIndexMap.get(item.id)?.badgeText }) }}
+          </GIconText>
 
-          <span class="text-xs font-mono font-bold text-zinc-500 dark:text-zinc-400">
+          <span class="text-xs font-mono font-bold text-muted">
             {{ formatTime(item.timestamp) }}
           </span>
-          <span class="text-[10px] px-1.5 py-0.5 rounded bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-300 border border-zinc-200 dark:border-zinc-700">
+          <span class="text-[10px] px-1.5 py-0.5 rounded bg-elevated text-toned border border-default">
             {{ item.journal_date }}
           </span>
 
-          <span
+          <GIconText
             v-if="item.user_name || item.device_name"
-            class="text-[10px] font-bold px-1.5 py-0.5 rounded text-white inline-flex items-center gap-1 shadow-xs"
+            icon="i-lucide-user"
+            icon-class="size-[10px]"
+            :truncate="false"
+            class="text-[10px] font-bold px-1.5 py-0.5 rounded text-white gap-1 shadow-xs"
             :style="{ backgroundColor: item.device_color || '#4f46e5' }"
           >
-            <UIcon name="i-lucide-user" class="text-[10px]" />
-            <span>{{ item.user_name || item.device_name }}</span>
+            {{ item.user_name || item.device_name }}
             <span v-if="item.user_name && item.device_name && item.user_name !== item.device_name" class="opacity-85 font-normal text-[9px]">
               ({{ item.device_name }})
             </span>
-          </span>
+          </GIconText>
 
-          <span
+          <GIconText
             v-if="item.isIncludedInJournal"
-            class="inline-flex items-center gap-0.5 text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-primary-50 dark:bg-primary-950/70 text-primary-700 dark:text-primary-400 border border-primary-200 dark:border-primary-800 ml-auto"
+            icon="i-lucide-check-circle-2"
+            icon-class="size-[11px]"
+            :truncate="false"
+            class="gap-0.5 text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-primary-50 dark:bg-primary-950/70 text-primary-700 dark:text-primary-400 border border-primary-200 dark:border-primary-800 ml-auto"
           >
-            <UIcon name="i-lucide-check-circle-2" class="text-[11px]" /> 반영됨
-          </span>
+            {{ $t('activity.timelineList.reflected') }}
+          </GIconText>
           <span
             v-else
-            class="inline-flex items-center text-[10px] font-medium px-1.5 py-0.5 rounded-full bg-zinc-100 dark:bg-zinc-800 text-zinc-500 dark:text-zinc-400 border border-zinc-200 dark:border-zinc-700 ml-auto"
+            class="inline-flex items-center text-[10px] font-medium px-1.5 py-0.5 rounded-full bg-elevated text-muted border border-default ml-auto"
           >
-            미반영
+            {{ $t('activity.timelineList.unreflected') }}
           </span>
         </div>
 
         <div class="mt-1">
-          <p class="font-bold text-sm text-zinc-900 dark:text-zinc-100 truncate">
+          <p class="font-bold text-sm text-highlighted truncate">
             {{ item.custom_title || item.title }}
           </p>
-          <p v-if="item.custom_title && item.custom_title !== item.title" class="text-[10px] text-zinc-500 dark:text-zinc-400 truncate">
-            (원본: {{ item.title }})
+          <p v-if="item.custom_title && item.custom_title !== item.title" class="text-[10px] text-muted truncate">
+            {{ $t('activity.timelineList.originalTitle', { title: item.title }) }}
           </p>
         </div>
 
-        <p v-if="item.description" class="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5 truncate">
+        <p v-if="item.description" class="text-xs text-muted mt-0.5 truncate">
           {{ item.description }}
         </p>
 
         <!-- 첨부 사진 썸네일 스트립 -->
-        <div          v-if="item.photos && item.photos.length > 0"          class="flex items-center gap-1.5 mt-2 overflow-x-auto pb-0.5"          @click.stop        >
-          <button
+        <div v-if="item.photos && item.photos.length > 0" class="flex items-center gap-1.5 mt-2 overflow-x-auto pb-0.5" @click.stop>
+          <UButton
             v-for="(photo, pIdx) in item.photos.slice(0, 6)"
             :key="photo.id"
-            type="button"
-            class="relative w-12 h-12 rounded-lg overflow-hidden border border-zinc-200 dark:border-zinc-700 hover:ring-2 hover:ring-primary-500 shrink-0 transition-all cursor-pointer"
+            color="neutral"
+            variant="ghost"
+            class="relative w-12 h-12 p-0 rounded-lg overflow-hidden border border-default hover:ring-2 hover:ring-primary-500 shrink-0 transition-all cursor-pointer"
             :title="photo.caption || photo.original_name"
             @click="emit('openPhoto', item, pIdx)"
           >
-            <img
+            <NuxtImg
+              provider="none"
               :src="photo.url"
               :alt="photo.original_name"
               class="w-full h-full object-cover"
               loading="lazy"
-            >
+            />
             <span
               v-if="pIdx === 5 && item.photos.length > 6"
-              class="absolute inset-0 bg-zinc-950/60 text-white text-[10px] font-bold flex items-center justify-center"
+              class="absolute inset-0 bg-black/60 text-white text-[10px] font-bold flex items-center justify-center"
             >
               +{{ item.photos.length - 5 }}
             </span>
-          </button>
+          </UButton>
         </div>
 
         <!-- 카드 하단 버튼들 -->
-        <div class="flex items-center justify-between gap-1.5 mt-2.5 pt-2 border-t border-zinc-100 dark:border-zinc-800/80">
+        <div class="flex items-center justify-between gap-1.5 mt-2.5 pt-2 border-t border-muted">
           <div class="flex items-center gap-1">
             <UButton
               v-if="!item.isIncludedInJournal"
@@ -149,10 +157,10 @@
               variant="subtle"
               icon="i-lucide-plus"
               :loading="applyingItemId === item.id"
-              title="이 장소를 일기에 반영"
+              :title="$t('activity.timelineList.applyTooltip')"
               @click.stop="emit('apply', item)"
             >
-              일기 반영
+              {{ $t('activity.timelineList.apply') }}
             </UButton>
 
             <UButton
@@ -162,10 +170,10 @@
               variant="outline"
               icon="i-lucide-undo-2"
               :loading="unapplyingItemId === item.id"
-              title="일기 및 타임라인에서 제외(반영 취소)"
+              :title="$t('activity.timelineList.unapplyTooltip')"
               @click.stop="emit('unapply', item)"
             >
-              반영 취소
+              {{ $t('activity.timelineList.unapply') }}
             </UButton>
 
             <UButton
@@ -174,7 +182,7 @@
               variant="ghost"
               icon="i-lucide-camera"
               :loading="uploadingPhotoItemId === item.id"
-              title="이 위치에 사진 직접 첨부"
+              :title="$t('activity.timelineList.attachPhotoTooltip')"
               @click.stop="emit('attachPhoto', item)"
             />
 
@@ -183,10 +191,10 @@
               color="neutral"
               variant="ghost"
               icon="i-lucide-pencil"
-              title="정보 수정 (표시명, 시간, 설명 등)"
+              :title="$t('activity.timelineList.editTooltip')"
               @click.stop="emit('edit', item)"
             >
-              수정
+              {{ $t('activity.timelineList.edit') }}
             </UButton>
 
             <UButton
@@ -195,7 +203,7 @@
               variant="ghost"
               icon="i-lucide-trash-2"
               :loading="deletingItemId === item.id"
-              title="항목 삭제"
+              :title="$t('activity.timelineList.deleteTooltip')"
               @click.stop="emit('delete', item)"
             />
           </div>
@@ -205,10 +213,10 @@
             color="neutral"
             variant="ghost"
             icon="i-lucide-calendar-days"
-            title="해당 날짜 일기 보기"
+            :title="$t('activity.timelineList.goToJournalTooltip')"
             @click.stop="emit('goToJournal', item.journal_date)"
           >
-            일기
+            {{ $t('activity.timelineList.journal') }}
           </UButton>
         </div>
       </div>

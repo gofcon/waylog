@@ -16,24 +16,21 @@
           @location-updated="handleLocationUpdated"
         />
         <template #fallback>
-          <div class="h-full flex flex-col items-center justify-center text-zinc-500 dark:text-zinc-400">
-            <UIcon name="i-lucide-loader" class="animate-spin text-2xl mb-2" />
-            <p class="text-xs font-medium">
-              지도 컴포넌트를 불러오는 중입니다...
-            </p>
-          </div>
+          <GLoading
+            class="h-full py-0"
+            :label="$t('activity.workspace.loadingMap')"
+          />
         </template>
       </ClientOnly>
     </div>
 
     <!-- Main 영역 (메시지 · 지출): 전체 폭 목록 유지 -->
     <div v-else-if="mode === 'messages'" class="max-w-5xl mx-auto p-3 lg:p-6 space-y-3">
-      <div v-if="pending" class="py-16 text-center text-zinc-500 dark:text-zinc-400">
-        <UIcon name="i-lucide-loader" class="animate-spin text-2xl mb-2" />
-        <p class="text-sm font-medium">
-          메시지·지출 기록을 불러오는 중입니다...
-        </p>
-      </div>
+      <GLoading
+        v-if="pending"
+        class="py-16"
+        :label="$t('activity.workspace.loadingMessages')"
+      />
 
       <template v-else>
         <ActivityBulkActionBar
@@ -77,12 +74,11 @@
 
     <!-- Main 영역 (웹 브라우징): 방문 기록 목록 유지 -->
     <div v-else class="max-w-5xl mx-auto p-3 lg:p-6 space-y-3">
-      <div v-if="pending" class="py-16 text-center text-zinc-500 dark:text-zinc-400">
-        <UIcon name="i-lucide-loader" class="animate-spin text-2xl mb-2" />
-        <p class="text-sm font-medium">
-          방문 기록을 불러오는 중입니다...
-        </p>
-      </div>
+      <GLoading
+        v-if="pending"
+        class="py-16"
+        :label="$t('activity.workspace.loadingBrowse')"
+      />
 
       <template v-else>
         <ActivityBulkActionBar
@@ -170,10 +166,12 @@ const props = defineProps<{
   mode: 'timeline' | 'messages' | 'browse'
 }>()
 
+const { t } = useI18n()
 const route = useRoute()
 const router = useRouter()
 const { currentColor } = useActivityTheme()
-const { notifySuccess, notifyError, confirmAction } = useAppFeedback()
+const notify = useNotify()
+const confirm = useConfirm()
 const { selectedDate: sharedDate, setDate: setSharedDate } = useSelectedDate()
 const { syncVersion } = useActivitySync()
 
@@ -239,27 +237,22 @@ const toggleSortOrder = () => {
   sortOrder.value = sortOrder.value === 'asc' ? 'desc' : 'asc'
 }
 
-const getErrorMessage = (err: unknown, fallback = '알 수 없는 오류'): string => {
-  const e = err as { data?: { statusMessage?: string, message?: string }, message?: string }
-  return e?.data?.statusMessage || e?.data?.message || e?.message || fallback
-}
-
 const bulkContextMenuItems = computed<ContextMenuItem[][]>(() => [
   [
     {
-      label: `선택 반영 (${selectedIds.value.length}개)`,
+      label: t('activity.workspace.menuApplySelected', { count: selectedIds.value.length }),
       icon: 'i-lucide-sparkles',
       disabled: selectedIds.value.length === 0 || isApplying.value,
       onSelect: () => applySelectedToJournal()
     },
     {
-      label: '선택 항목 반영 취소',
+      label: t('activity.workspace.menuUnapplySelected'),
       icon: 'i-lucide-undo-2',
       disabled: selectedIds.value.length === 0 || isUnapplying.value,
       onSelect: () => unapplySelectedFromJournal()
     },
     {
-      label: '선택 항목 삭제',
+      label: t('activity.workspace.menuDeleteSelected'),
       icon: 'i-lucide-trash-2',
       color: 'error',
       disabled: selectedIds.value.length === 0 || isDeleting.value,
@@ -268,7 +261,7 @@ const bulkContextMenuItems = computed<ContextMenuItem[][]>(() => [
   ],
   [
     {
-      label: '미반영 항목만 보기',
+      label: t('activity.workspace.menuOnlyUnreflected'),
       icon: onlyUnreflected.value ? 'i-lucide-check' : 'i-lucide-filter',
       color: onlyUnreflected.value ? 'primary' : undefined,
       onSelect: () => { onlyUnreflected.value = !onlyUnreflected.value }
@@ -276,13 +269,13 @@ const bulkContextMenuItems = computed<ContextMenuItem[][]>(() => [
   ],
   [
     {
-      label: '시간순 (오름차순)',
+      label: t('activity.workspace.menuSortAsc'),
       icon: sortOrder.value === 'asc' ? 'i-lucide-check' : 'i-lucide-arrow-up-narrow-wide',
       color: sortOrder.value === 'asc' ? 'primary' : undefined,
       onSelect: () => { sortOrder.value = 'asc' }
     },
     {
-      label: '최신순 (내림차순)',
+      label: t('activity.workspace.menuSortDesc'),
       icon: sortOrder.value === 'desc' ? 'i-lucide-check' : 'i-lucide-arrow-down-wide-narrow',
       color: sortOrder.value === 'desc' ? 'primary' : undefined,
       onSelect: () => { sortOrder.value = 'desc' }
@@ -314,12 +307,12 @@ const messageSummary = computed(() => {
 })
 
 const extractDomain = (url?: string | null): string => {
-  if (!url) return '기타'
+  if (!url) return t('activity.workspace.domainOther')
   try {
     const parsed = new URL(url)
-    return parsed.hostname.replace(/^www\./, '') || '기타'
+    return parsed.hostname.replace(/^www\./, '') || t('activity.workspace.domainOther')
   } catch {
-    return '기타'
+    return t('activity.workspace.domainOther')
   }
 }
 
@@ -473,10 +466,13 @@ const applySingleItem = async (item: RefinedTimelineEvent) => {
       method: 'POST',
       body: { eventIds: [item.id] }
     })
-    notifySuccess('일기 반영 완료', `"${item.custom_title || item.title}" 항목이 일기에 반영되었습니다.`)
+    notify.success(
+      t('activity.workspace.applySuccessTitle'),
+      t('activity.workspace.applySuccessDesc', { name: item.custom_title || item.title })
+    )
     await refresh()
   } catch (err) {
-    notifyError('일기 반영 실패', getErrorMessage(err))
+    notify.fromError(err, t('activity.workspace.applyFailTitle'))
   } finally {
     applyingItemId.value = null
   }
@@ -490,21 +486,21 @@ const applySelectedToJournal = async () => {
       method: 'POST',
       body: { eventIds: selectedIds.value }
     })
-    notifySuccess('일괄 반영 완료', res.message)
+    notify.success(t('activity.workspace.bulkApplySuccessTitle'), res.message)
     selectedIds.value = []
     await refresh()
   } catch (err) {
-    notifyError('일기 반영 실패', getErrorMessage(err))
+    notify.fromError(err, t('activity.workspace.applyFailTitle'))
   } finally {
     isApplying.value = false
   }
 }
 
 const unapplySingleItem = async (item: RefinedTimelineEvent) => {
-  const ok = await confirmAction({
-    title: '일기 반영 취소',
-    message: `"${item.custom_title || item.title}" 항목을 일기 및 타임라인에서 제외(반영 취소)하시겠습니까?`,
-    confirmLabel: '반영 취소'
+  const ok = await confirm({
+    title: t('activity.workspace.unapplyConfirmTitle'),
+    description: t('activity.workspace.unapplyConfirmMessage', { name: item.custom_title || item.title }),
+    confirmLabel: t('activity.workspace.unapplyConfirmLabel')
   })
   if (!ok) return
   unapplyingItemId.value = item.id
@@ -513,10 +509,13 @@ const unapplySingleItem = async (item: RefinedTimelineEvent) => {
       method: 'POST',
       body: { eventIds: [item.id] }
     })
-    notifySuccess('반영 취소 완료', `"${item.custom_title || item.title}" 항목이 제외되었습니다.`)
+    notify.success(
+      t('activity.workspace.unapplySuccessTitle'),
+      t('activity.workspace.unapplySuccessDesc', { name: item.custom_title || item.title })
+    )
     await refresh()
   } catch (err) {
-    notifyError('반영 취소 실패', getErrorMessage(err))
+    notify.fromError(err, t('activity.workspace.unapplyFailTitle'))
   } finally {
     unapplyingItemId.value = null
   }
@@ -524,10 +523,10 @@ const unapplySingleItem = async (item: RefinedTimelineEvent) => {
 
 const unapplySelectedFromJournal = async () => {
   if (selectedIds.value.length === 0) return
-  const ok = await confirmAction({
-    title: '선택 항목 반영 취소',
-    message: `선택한 ${selectedIds.value.length}개 항목을 일기 및 타임라인에서 제외(반영 취소)하시겠습니까?`,
-    confirmLabel: '반영 취소'
+  const ok = await confirm({
+    title: t('activity.workspace.bulkUnapplyConfirmTitle'),
+    description: t('activity.workspace.bulkUnapplyConfirmMessage', { count: selectedIds.value.length }),
+    confirmLabel: t('activity.workspace.unapplyConfirmLabel')
   })
   if (!ok) return
   isUnapplying.value = true
@@ -536,11 +535,11 @@ const unapplySelectedFromJournal = async () => {
       method: 'POST',
       body: { eventIds: selectedIds.value }
     })
-    notifySuccess('일괄 반영 취소 완료', res.message)
+    notify.success(t('activity.workspace.bulkUnapplySuccessTitle'), res.message)
     selectedIds.value = []
     await refresh()
   } catch (err) {
-    notifyError('반영 취소 실패', getErrorMessage(err))
+    notify.fromError(err, t('activity.workspace.unapplyFailTitle'))
   } finally {
     isUnapplying.value = false
   }
@@ -565,7 +564,10 @@ const handleLocationUpdated = (updatedEvent: RefinedTimelineEvent) => {
     }
   }
 
-  notifySuccess('노드 위치 이동 완료', `[${updatedEvent.custom_title || updatedEvent.title}] (으)로 위치 및 주소가 자동 갱신되었습니다.`)
+  notify.success(
+    t('activity.workspace.locationUpdateSuccessTitle'),
+    t('activity.workspace.locationUpdateSuccessDesc', { name: updatedEvent.custom_title || updatedEvent.title })
+  )
   refresh()
 }
 
@@ -590,18 +592,21 @@ const onItemUpdated = (updatedEvent?: RefinedTimelineEvent) => {
       target.amount = updatedEvent.amount
     }
   }
-  const display = updatedEvent?.custom_title || updatedEvent?.title || '항목'
-  notifySuccess('정보 수정 완료', `[${display}] 정보가 성공적으로 수정되었습니다.`)
+  const display = updatedEvent?.custom_title || updatedEvent?.title || t('activity.workspace.defaultItemName')
+  notify.success(
+    t('activity.workspace.editSuccessTitle'),
+    t('activity.workspace.editSuccessDesc', { name: display })
+  )
   refresh()
 }
 
 // 삭제
 const deleteSingleItem = async (item: RefinedTimelineEvent) => {
   const name = item.custom_title || item.title
-  const ok = await confirmAction({
-    title: '활동 항목 삭제',
-    message: `"${name}" 항목을 완전히 삭제하시겠습니까?\n(일기 본문에 자동 반영된 항목만 함께 제거되며, 직접 작성한 문장은 보존됩니다.)`,
-    confirmLabel: '완전 삭제',
+  const ok = await confirm({
+    title: t('activity.workspace.deleteConfirmTitle'),
+    description: t('activity.workspace.deleteConfirmMessage', { name }),
+    confirmLabel: t('activity.workspace.deleteConfirmLabel'),
     destructive: true
   })
   if (!ok) return
@@ -611,11 +616,14 @@ const deleteSingleItem = async (item: RefinedTimelineEvent) => {
     await $fetch(`/api/events/${item.id}?permanent=true`, {
       method: 'DELETE'
     })
-    notifySuccess('삭제 완료', `"${name}" 항목이 삭제되었습니다.`)
+    notify.success(
+      t('activity.workspace.deleteSuccessTitle'),
+      t('activity.workspace.deleteSuccessDesc', { name })
+    )
     selectedIds.value = selectedIds.value.filter(id => id !== item.id)
     await refresh()
   } catch (err) {
-    notifyError('삭제 실패', getErrorMessage(err))
+    notify.fromError(err, t('activity.workspace.deleteFailTitle'))
   } finally {
     deletingItemId.value = null
   }
@@ -623,10 +631,10 @@ const deleteSingleItem = async (item: RefinedTimelineEvent) => {
 
 const deleteSelectedItems = async () => {
   if (selectedIds.value.length === 0) return
-  const ok = await confirmAction({
-    title: '선택 항목 일괄 삭제',
-    message: `선택한 ${selectedIds.value.length}개 항목을 완전히 삭제하시겠습니까?\n(일기 본문에 자동 반영된 항목만 함께 제거되며, 직접 작성한 문장은 보존됩니다.)`,
-    confirmLabel: '일괄 삭제',
+  const ok = await confirm({
+    title: t('activity.workspace.bulkDeleteConfirmTitle'),
+    description: t('activity.workspace.bulkDeleteConfirmMessage', { count: selectedIds.value.length }),
+    confirmLabel: t('activity.workspace.bulkDeleteConfirmLabel'),
     destructive: true
   })
   if (!ok) return
@@ -637,11 +645,11 @@ const deleteSelectedItems = async () => {
       method: 'POST',
       body: { ids: selectedIds.value }
     })
-    notifySuccess('일괄 삭제 완료', res.message)
+    notify.success(t('activity.workspace.bulkDeleteSuccessTitle'), res.message)
     selectedIds.value = []
     await refresh()
   } catch (err) {
-    notifyError('삭제 실패', getErrorMessage(err))
+    notify.fromError(err, t('activity.workspace.deleteFailTitle'))
   } finally {
     isDeleting.value = false
   }
@@ -683,10 +691,10 @@ const handleDirectPhotoSelected = async (event: Event) => {
       eventId: target.id,
       date: target.journal_date
     })
-    notifySuccess('사진 첨부 완료', res.message)
+    notify.success(t('activity.workspace.photoAttachSuccessTitle'), res.message)
     await refresh()
   } catch (err) {
-    notifyError('사진 첨부 실패', getErrorMessage(err))
+    notify.fromError(err, t('activity.workspace.photoAttachFailTitle'))
   } finally {
     uploadingPhotoItemId.value = null
     directPhotoTargetItem.value = null

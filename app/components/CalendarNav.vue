@@ -1,9 +1,9 @@
 <template>
-  <div class="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-zinc-200 dark:border-zinc-800">
+  <div class="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-default">
     <!-- 선택된 날짜 타이틀 (날짜 변경은 상단 공통 헤더에서 수행) -->
     <div class="flex items-center gap-2">
       <UIcon name="i-lucide-book-open" class="text-primary-600 dark:text-primary-400 text-base shrink-0" />
-      <h1 class="text-base lg:text-lg font-bold text-zinc-800 dark:text-zinc-100 leading-tight">
+      <h1 class="text-base lg:text-lg font-bold text-highlighted leading-tight">
         {{ formattedDateString }}
       </h1>
     </div>
@@ -18,14 +18,14 @@
       </span>
       <span
         v-else
-        class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-zinc-100 dark:bg-zinc-800 text-zinc-500"
+        class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-elevated text-muted"
       >
         미작성
       </span>
 
       <span
         v-if="totalExpense > 0"
-        class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 font-medium"
+        class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-warning-50 dark:bg-warning-950/60 text-warning-700 dark:text-warning-300 font-medium"
       >
         <UIcon name="i-lucide-credit-card" class="text-xs" /> {{ totalExpense.toLocaleString() }}원
       </span>

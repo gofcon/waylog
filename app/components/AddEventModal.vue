@@ -1,121 +1,123 @@
 <template>
   <Teleport to="body">
     <div v-if="isOpen" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
-      <div class="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-2xl w-full max-w-md shadow-xl overflow-hidden transition-all duration-150">
-        <div class="px-5 py-4 border-b border-zinc-200 dark:border-zinc-800 flex items-center justify-between">
-          <h3 class="font-bold text-base flex items-center gap-2">
-            <UIcon name="i-lucide-plus-circle" class="text-primary-500" />
-            타임라인 이벤트 추가
-          </h3>
-          <button class="text-zinc-500 dark:text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-200" @click="close">
-            <UIcon name="i-lucide-x" class="text-lg" />
-          </button>
+      <div class="bg-default border border-default rounded-2xl w-full max-w-md shadow-xl overflow-hidden transition-all duration-150">
+        <div class="px-5 py-4 border-b border-default flex items-center justify-between">
+          <GIconText
+            as="h3"
+            icon="i-lucide-plus-circle"
+            icon-class="text-primary-500"
+            class="font-bold text-base gap-2"
+          >
+            {{ $t('diary.addModal.title') }}
+          </GIconText>
+          <UButton
+            type="button"
+            color="neutral"
+            variant="ghost"
+            size="sm"
+            square
+            icon="i-lucide-x"
+            class="text-muted hover:text-toned cursor-pointer"
+            :aria-label="$t('diary.addModal.close')"
+            @click="close"
+          />
         </div>
 
         <form class="p-5 space-y-4 text-sm" @submit.prevent="submit">
           <!-- 카테고리 선택 -->
           <div>
-            <label class="block text-xs font-semibold text-zinc-500 uppercase mb-1">카테고리</label>
+            <label class="block text-xs font-semibold text-muted uppercase mb-1">{{ $t('diary.addModal.categoryLabel') }}</label>
             <div class="grid grid-cols-4 gap-2">
-              <button
+              <UButton
                 v-for="cat in categories"
                 :key="cat.id"
                 type="button"
+                color="neutral"
+                variant="ghost"
                 :class="[
-                  'flex flex-col items-center justify-center p-2 rounded-xl border text-xs font-medium transition-all',
+                  'flex flex-col items-center justify-center gap-0 p-2 rounded-xl border text-xs font-medium transition-all cursor-pointer',
                   form.category === cat.id
-                    ? 'border-primary-500 bg-primary-50 dark:bg-primary-950/50 text-primary-700 dark:text-primary-400 font-bold'
-                    : 'border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800/50 text-zinc-600 dark:text-zinc-300 hover:border-zinc-300'
+                    ? 'border-primary-500 bg-primary-50 hover:bg-primary-50 dark:bg-primary-950/50 dark:hover:bg-primary-950/50 text-primary-700 dark:text-primary-400 font-bold'
+                    : 'border-default bg-muted hover:bg-muted text-toned hover:border-accented'
                 ]"
                 @click="form.category = cat.id"
               >
                 <UIcon :name="cat.icon" class="text-base mb-1" />
                 {{ cat.label }}
-              </button>
+              </UButton>
             </div>
           </div>
 
           <!-- 시간 -->
           <div class="grid grid-cols-2 gap-3">
             <div>
-              <label class="block text-xs font-semibold text-zinc-500 uppercase mb-1">시간</label>
-              <input
+              <label class="block text-xs font-semibold text-muted uppercase mb-1">{{ $t('diary.addModal.timeLabel') }}</label>
+              <UInput
                 v-model="form.time"
                 type="time"
                 required
-                class="w-full bg-zinc-50 dark:bg-zinc-800 border border-zinc-300 dark:border-zinc-700 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-primary-500 focus:outline-none"
-              >
+                class="w-full"
+              />
             </div>
             <div>
-              <label class="block text-xs font-semibold text-zinc-500 uppercase mb-1">출처</label>
-              <select
+              <label class="block text-xs font-semibold text-muted uppercase mb-1">{{ $t('diary.addModal.sourceLabel') }}</label>
+              <USelect
                 v-model="form.source"
-                class="w-full bg-zinc-50 dark:bg-zinc-800 border border-zinc-300 dark:border-zinc-700 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-primary-500 focus:outline-none"
-              >
-                <option value="manual">
-                  수동 입력
-                </option>
-                <option value="card">
-                  카드 결제
-                </option>
-                <option value="timeline">
-                  위치/지도
-                </option>
-                <option value="chrome">
-                  웹 기록
-                </option>
-              </select>
+                :items="sourceOptions"
+                class="w-full"
+              />
             </div>
           </div>
 
           <!-- 제목 / 장소 / 상품명 -->
           <div>
-            <label class="block text-xs font-semibold text-zinc-500 uppercase mb-1">
-              {{ form.category === 'location' ? '방문 장소명' : (form.category === 'expense' || form.category === 'meal' ? '결제처 / 품목' : '내용 제목') }}
+            <label class="block text-xs font-semibold text-muted uppercase mb-1">
+              {{ form.category === 'location' ? $t('diary.addModal.placeNameLabel') : (form.category === 'expense' || form.category === 'meal' ? $t('diary.addModal.merchantLabel') : $t('diary.addModal.contentTitleLabel')) }}
             </label>
-            <input
+            <UInput
               v-model="form.title"
               type="text"
               required
-              :placeholder="form.category === 'location' ? '예: 스타벅스 강남역점' : '예: 점심 식사, 책 구매'"
-              class="w-full bg-zinc-50 dark:bg-zinc-800 border border-zinc-300 dark:border-zinc-700 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-primary-500 focus:outline-none"
-            >
+              :placeholder="form.category === 'location' ? $t('diary.addModal.placeNamePlaceholder') : $t('diary.addModal.contentTitlePlaceholder')"
+              class="w-full"
+            />
           </div>
 
           <!-- 금액 (지출/식사일 때 표시) -->
           <div v-if="form.category === 'expense' || form.category === 'meal'">
-            <label class="block text-xs font-semibold text-zinc-500 uppercase mb-1">금액 (원)</label>
-            <input
+            <label class="block text-xs font-semibold text-muted uppercase mb-1">{{ $t('diary.addModal.amountLabel') }}</label>
+            <UInput
               v-model.number="form.amount"
               type="number"
-              placeholder="예: 15000"
-              class="w-full bg-zinc-50 dark:bg-zinc-800 border border-zinc-300 dark:border-zinc-700 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-primary-500 focus:outline-none"
-            >
+              :placeholder="$t('diary.addModal.amountPlaceholder')"
+              class="w-full"
+            />
           </div>
 
           <!-- 상세 메모 / 설명 -->
           <div>
-            <label class="block text-xs font-semibold text-zinc-500 uppercase mb-1">메모 (선택사항)</label>
-            <textarea
+            <label class="block text-xs font-semibold text-muted uppercase mb-1">{{ $t('diary.addModal.memoLabel') }}</label>
+            <UTextarea
               v-model="form.description"
-              rows="2"
-              placeholder="상세 설명이나 느낌을 적어보세요."
-              class="w-full bg-zinc-50 dark:bg-zinc-800 border border-zinc-300 dark:border-zinc-700 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-primary-500 focus:outline-none resize-none"
+              :rows="3"
+              :placeholder="$t('diary.addModal.memoPlaceholder')"
+              class="w-full"
             />
           </div>
 
           <!-- 버튼 -->
-          <div class="flex items-center justify-end gap-2 pt-2 border-t border-zinc-200 dark:border-zinc-800">
+          <div class="flex items-center justify-end gap-2 pt-2 border-t border-default">
             <UButton
               type="button"
               color="neutral"
               variant="ghost"
               @click="close"
             >
-              취소
+              {{ $t('diary.addModal.cancel') }}
             </UButton>
             <UButton type="submit" color="primary" :loading="isSubmitting">
-              추가하기
+              {{ $t('diary.addModal.submit') }}
             </UButton>
           </div>
         </form>
@@ -135,14 +137,22 @@ const emit = defineEmits<{
   added: []
 }>()
 
+const { t } = useI18n()
 const isSubmitting = ref(false)
 
-const categories = [
-  { id: 'location', label: '장소', icon: 'i-lucide-map-pin' },
-  { id: 'expense', label: '지출', icon: 'i-lucide-credit-card' },
-  { id: 'meal', label: '식사', icon: 'i-lucide-utensils' },
-  { id: 'browse', label: '웹/작업', icon: 'i-lucide-globe' }
-]
+const categories = computed(() => [
+  { id: 'location', label: t('diary.addModal.categories.location'), icon: 'i-lucide-map-pin' },
+  { id: 'expense', label: t('diary.addModal.categories.expense'), icon: 'i-lucide-credit-card' },
+  { id: 'meal', label: t('diary.addModal.categories.meal'), icon: 'i-lucide-utensils' },
+  { id: 'browse', label: t('diary.addModal.categories.browse'), icon: 'i-lucide-globe' }
+])
+
+const sourceOptions = computed(() => [
+  { label: t('diary.addModal.sources.manual'), value: 'manual' },
+  { label: t('diary.addModal.sources.card'), value: 'card' },
+  { label: t('diary.addModal.sources.timeline'), value: 'timeline' },
+  { label: t('diary.addModal.sources.chrome'), value: 'chrome' }
+])
 
 const form = reactive({
   category: 'location',
@@ -165,7 +175,7 @@ watch(() => props.isOpen, (open) => {
   }
 })
 
-const { notifySuccess, notifyError } = useAppFeedback()
+const notify = useNotify()
 
 const close = () => {
   emit('close')
@@ -190,12 +200,11 @@ const submit = async () => {
       }
     })
 
-    notifySuccess('이벤트 추가 완료', `"${form.title}" 항목이 타임라인에 등록되었습니다.`)
+    notify.success(t('diary.addModal.toast.successTitle'), t('diary.addModal.toast.successDesc', { title: form.title }))
     emit('added')
     close()
   } catch (err: unknown) {
-    const msg = err instanceof Error ? err.message : '알 수 없는 오류'
-    notifyError('이벤트 추가 실패', msg)
+    notify.error(t('diary.addModal.toast.failTitle'), toErrorMessage(err, t('diary.addModal.toast.unknownError')))
   } finally {
     isSubmitting.value = false
   }

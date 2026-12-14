@@ -1,29 +1,29 @@
 <template>
   <div class="h-full flex flex-col overflow-hidden p-3 gap-2.5">
     <!-- 공통 상단 헤더 -->
-    <div class="shrink-0 pb-2.5 border-b border-zinc-200 dark:border-zinc-800 flex items-center justify-between gap-2">
-      <IconText
+    <div class="shrink-0 pb-2.5 border-b border-default flex items-center justify-between gap-2">
+      <GIconText
         as="h2"
         :icon="mode === 'timeline' ? 'i-lucide-map-pin' : mode === 'messages' ? 'i-lucide-message-circle' : 'i-lucide-globe'"
         icon-class="text-gof-600 dark:text-gof-300"
-        class="text-sm font-bold text-zinc-800 dark:text-zinc-100"
+        class="text-sm font-bold text-highlighted"
       >
-        {{ mode === 'timeline' ? '장소 내역' : mode === 'messages' ? '메시지 · 지출' : '웹 브라우징' }}
-      </IconText>
+        {{ mode === 'timeline' ? $t('activity.sidebar.titleLocation') : mode === 'messages' ? $t('activity.sidebar.titleMessages') : $t('activity.sidebar.titleBrowse') }}
+      </GIconText>
 
-      <span class="text-xs font-medium text-zinc-500 dark:text-zinc-400 tabular-nums shrink-0">
-        {{ displayedList.length }}건
+      <span class="text-xs font-medium text-muted tabular-nums shrink-0">
+        {{ $t('activity.sidebar.itemCount', { count: displayedList.length }) }}
       </span>
     </div>
 
     <!-- 1. 장소 메뉴: 일괄 작업 바 + 타임라인 목록 -->
     <template v-if="mode === 'timeline'">
-      <div v-if="pending" class="py-12 text-center text-zinc-500 dark:text-zinc-400">
-        <UIcon name="i-lucide-loader" class="animate-spin text-xl mb-1.5" />
-        <p class="text-xs font-medium">
-          불러오는 중...
-        </p>
-      </div>
+      <GLoading
+        v-if="pending"
+        size="sm"
+        class="py-12"
+        :label="$t('activity.sidebar.loading')"
+      />
 
       <template v-else>
         <ActivityBulkActionBar
@@ -77,39 +77,41 @@
 
     <!-- 2. 메시지 · 지출 메뉴: 지출 요약 + 출처 필터 -->
     <template v-else-if="mode === 'messages'">
-      <section class="shrink-0 pb-3 border-b border-zinc-200 dark:border-zinc-800 space-y-1.5">
+      <section class="shrink-0 pb-3 border-b border-default space-y-1.5">
         <div class="flex items-baseline justify-between gap-2">
-          <span class="text-xs text-zinc-500 dark:text-zinc-400">총 지출 합계</span>
-          <strong class="text-base font-extrabold font-mono text-amber-700 dark:text-amber-300 tabular-nums">
-            {{ messageSummary.totalExpense.toLocaleString() }}원
+          <span class="text-xs text-muted">{{ $t('activity.sidebar.totalExpense') }}</span>
+          <strong class="text-base font-extrabold font-mono text-warning-700 dark:text-warning-300 tabular-nums">
+            {{ $t('activity.sidebar.currencyAmount', { amount: f.number(messageSummary.totalExpense) }) }}
           </strong>
         </div>
-        <div class="flex items-center justify-between text-xs text-zinc-500 dark:text-zinc-400">
-          <span>조회 기준</span>
-          <span class="font-mono text-zinc-700 dark:text-zinc-200">
-            {{ showAllDates ? '전체 기간' : sharedDate }}
+        <div class="flex items-center justify-between text-xs text-muted">
+          <span>{{ $t('activity.sidebar.dateRange') }}</span>
+          <span class="font-mono text-default">
+            {{ showAllDates ? $t('activity.sidebar.allDates') : sharedDate }}
           </span>
         </div>
       </section>
 
       <section class="flex-1 min-h-0 overflow-y-auto space-y-1">
-        <h3 class="px-1.5 pb-1 text-[11px] font-bold uppercase tracking-wider text-zinc-400 dark:text-zinc-500">
-          출처별 필터
+        <h3 class="px-1.5 pb-1 text-[11px] font-bold uppercase tracking-wider text-dimmed">
+          {{ $t('activity.sidebar.sourceFilter') }}
         </h3>
 
-        <button
+        <UButton
           v-for="filter in messageSourceFilters"
           :key="filter.id"
-          type="button"
+          variant="ghost"
+          color="neutral"
+          block
           :class="[
-            'w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg text-xs transition-colors cursor-pointer text-left',
+            'justify-between gap-2 px-2.5 py-1.5 rounded-lg text-xs transition-colors cursor-pointer text-left font-normal',
             selectedMessageSource === filter.id
-              ? 'bg-primary-50 dark:bg-primary-950/60 text-primary-700 dark:text-primary-400 font-bold'
-              : 'text-zinc-600 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800/70'
+              ? 'bg-primary-50 dark:bg-primary-950/60 text-primary-700 dark:text-primary-400 hover:bg-primary-50 dark:hover:bg-primary-950/60 font-bold'
+              : 'text-toned hover:bg-elevated'
           ]"
           @click="selectedMessageSource = filter.id"
         >
-          <IconText
+          <GIconText
             :icon="filter.icon"
             :label="filter.label"
             :icon-class="selectedMessageSource === filter.id ? 'text-primary-600 dark:text-primary-400' : filter.iconClass"
@@ -117,63 +119,67 @@
           <span class="text-[11px] font-mono tabular-nums shrink-0 opacity-80">
             {{ filter.count }}
           </span>
-        </button>
+        </UButton>
       </section>
     </template>
 
     <!-- 3. 웹 브라우징 메뉴: 도메인별 묶음 필터 -->
     <template v-else>
-      <div class="shrink-0 flex items-center justify-between text-xs text-zinc-500 dark:text-zinc-400 px-1">
-        <span class="font-bold uppercase tracking-wider text-[11px] text-zinc-400 dark:text-zinc-500">
-          도메인별 묶음
+      <div class="shrink-0 flex items-center justify-between text-xs text-muted px-1">
+        <span class="font-bold uppercase tracking-wider text-[11px] text-dimmed">
+          {{ $t('activity.sidebar.domainGroup') }}
         </span>
         <span class="font-mono tabular-nums">
-          {{ browseDomains.length }}개 사이트
+          {{ $t('activity.sidebar.siteCount', { count: browseDomains.length }) }}
         </span>
       </div>
 
       <section class="flex-1 min-h-0 overflow-y-auto space-y-0.5 pr-0.5 custom-scrollbar">
-        <button
-          type="button"
+        <UButton
+          variant="ghost"
+          color="neutral"
+          block
           :class="[
-            'w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg text-xs transition-colors cursor-pointer text-left',
+            'justify-between gap-2 px-2.5 py-1.5 rounded-lg text-xs transition-colors cursor-pointer text-left font-normal',
             selectedBrowseDomain === 'all'
-              ? 'bg-primary-50 dark:bg-primary-950/60 text-primary-700 dark:text-primary-400 font-bold'
-              : 'text-zinc-600 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800/70'
+              ? 'bg-primary-50 dark:bg-primary-950/60 text-primary-700 dark:text-primary-400 hover:bg-primary-50 dark:hover:bg-primary-950/60 font-bold'
+              : 'text-toned hover:bg-elevated'
           ]"
           @click="selectedBrowseDomain = 'all'"
         >
-          <IconText
+          <GIconText
             icon="i-lucide-layers"
-            label="전체 도메인"
-            :icon-class="selectedBrowseDomain === 'all' ? 'text-primary-600 dark:text-primary-400' : 'text-zinc-500 dark:text-zinc-400'"
+            :label="$t('activity.sidebar.allDomains')"
+            :icon-class="selectedBrowseDomain === 'all' ? 'text-primary-600 dark:text-primary-400' : 'text-muted'"
           />
           <span class="text-[11px] font-mono tabular-nums shrink-0 opacity-80">
             {{ currentList.length }}
           </span>
-        </button>
+        </UButton>
 
         <div
           v-if="!pending && browseDomains.length === 0"
-          class="py-8 text-center text-xs text-zinc-500 dark:text-zinc-400"
+          class="py-8 text-center text-xs text-muted"
         >
-          방문한 도메인 기록이 없습니다.
+          {{ $t('activity.sidebar.emptyDomains') }}
         </div>
 
-        <button
+        <UButton
           v-for="item in browseDomains"
           :key="item.domain"
-          type="button"
+          variant="ghost"
+          color="neutral"
+          block
           :class="[
-            'w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg text-xs transition-colors cursor-pointer text-left',
+            'justify-between gap-2 px-2.5 py-1.5 rounded-lg text-xs transition-colors cursor-pointer text-left font-normal',
             selectedBrowseDomain === item.domain
-              ? 'bg-primary-50 dark:bg-primary-950/60 text-primary-700 dark:text-primary-400 font-bold'
-              : 'text-zinc-600 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800/70'
+              ? 'bg-primary-50 dark:bg-primary-950/60 text-primary-700 dark:text-primary-400 hover:bg-primary-50 dark:hover:bg-primary-950/60 font-bold'
+              : 'text-toned hover:bg-elevated'
           ]"
           :title="item.domain"
           @click="selectedBrowseDomain = item.domain"
         >
-          <IconText
+          <GIconText
             icon="i-lucide-globe"
             :label="item.domain"
             :icon-class="selectedBrowseDomain === item.domain ? 'text-primary-600 dark:text-primary-400' : 'text-gof-500 dark:text-gof-400'"
@@ -181,7 +187,7 @@
           <span class="text-[11px] font-mono tabular-nums shrink-0 opacity-80">
             {{ item.count }}
           </span>
-        </button>
+        </UButton>
       </section>
     </template>
   </div>
@@ -192,6 +198,9 @@ import {
   ACTIVITY_WORKSPACE_KEY,
   type ActivityMessageSourceFilter
 } from '~/utils/activityWorkspaceContext'
+
+const { t } = useI18n()
+const f = useFormat()
 
 const ctx = inject(ACTIVITY_WORKSPACE_KEY)
 if (!ctx) {
@@ -250,28 +259,28 @@ const messageSourceFilters = computed<Array<{
 }>>(() => [
   {
     id: 'all',
-    label: '전체 기록',
+    label: t('activity.sidebar.sourceAll'),
     icon: 'i-lucide-layers',
-    iconClass: 'text-zinc-500 dark:text-zinc-400',
+    iconClass: 'text-muted',
     count: currentList.value.length
   },
   {
     id: 'whatsapp',
-    label: 'WhatsApp',
+    label: t('activity.sidebar.sourceWhatsapp'),
     icon: 'i-lucide-message-circle',
-    iconClass: 'text-emerald-600 dark:text-emerald-400',
+    iconClass: 'text-primary-600 dark:text-primary-400',
     count: messageSummary.value.whatsappCount
   },
   {
     id: 'card',
-    label: '카드 · Pay 결제',
+    label: t('activity.sidebar.sourceCard'),
     icon: 'i-lucide-credit-card',
-    iconClass: 'text-amber-600 dark:text-amber-400',
+    iconClass: 'text-warning-600 dark:text-warning-400',
     count: messageSummary.value.cardCount
   },
   {
     id: 'manual',
-    label: '수동 기록',
+    label: t('activity.sidebar.sourceManual'),
     icon: 'i-lucide-pen-line',
     iconClass: 'text-gof-600 dark:text-gof-300',
     count: messageSummary.value.manualCount

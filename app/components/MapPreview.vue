@@ -1,17 +1,16 @@
 <template>
-  <section class="flex flex-col gap-2 pb-4 border-b border-zinc-200 dark:border-zinc-800">
-    <div class="shrink-0 flex items-center justify-between gap-2">
-      <IconText
-        as="h3"
-        icon="i-lucide-map"
-        icon-class="text-primary-500"
-        class="font-bold text-sm"
-      >
-        오늘의 동선 & 장소
-      </IconText>
-      <div class="flex items-center gap-1.5 shrink-0">
-        <span class="text-xs text-zinc-500 dark:text-zinc-400">
-          {{ locationPoints.length }}곳
+  <section class="flex flex-col gap-2 pb-4 border-b border-default">
+    <GSectionHeader
+      as="h3"
+      :title="$t('diary.map.title')"
+      icon="i-lucide-map"
+      icon-class="text-primary-500"
+      class="shrink-0"
+      :ui="{ root: 'flex-nowrap gap-2', title: 'text-sm font-bold', actions: 'gap-1.5 shrink-0' }"
+    >
+      <template #actions>
+        <span class="text-xs text-muted">
+          {{ $t('diary.map.placeCount', { count: locationPoints.length }) }}
         </span>
         <UButton
           v-if="locationPoints.length > 0"
@@ -19,27 +18,27 @@
           color="neutral"
           variant="subtle"
           icon="i-lucide-maximize-2"
-          title="모든 이동 경로가 한눈에 보이도록 지도 맞추기"
+          :title="$t('diary.map.fitBoundsTooltip')"
           @click="fitRouteBounds"
         >
-          경로 맞춤
+          {{ $t('diary.map.fitBounds') }}
         </UButton>
-      </div>
-    </div>
+      </template>
+    </GSectionHeader>
 
     <!-- 지도 컨테이너 (남은 세로 공간 자동 확장, 최소 300px/340px 보장) -->
-    <div class="relative flex-1 min-h-[300px] lg:min-h-[340px] w-full rounded-lg overflow-hidden border border-zinc-200 dark:border-zinc-800 z-0">
+    <div class="relative flex-1 min-h-[300px] lg:min-h-[340px] w-full rounded-lg overflow-hidden border border-default z-0">
       <div ref="mapContainerRef" class="w-full h-full" />
 
       <!-- 위치 기록 없음 오버레이 -->
       <div
         v-if="locationPoints.length === 0"
-        class="absolute inset-0 bg-zinc-900/10 dark:bg-zinc-950/40 backdrop-blur-[1px] flex flex-col items-center justify-center text-xs text-zinc-500 pointer-events-none p-4 text-center"
+        class="absolute inset-0 bg-black/10 dark:bg-black/40 backdrop-blur-[1px] flex flex-col items-center justify-center text-xs text-muted pointer-events-none p-4 text-center"
       >
-        <UIcon name="i-lucide-map-pin-off" class="text-xl mb-1 text-zinc-500 dark:text-zinc-400" />
-        <p>오늘 기록된 위치 좌표가 없습니다.</p>
-        <p class="text-[10px] text-zinc-500 dark:text-zinc-400 mt-0.5">
-          Google Timeline JSON을 업로드하거나 장소 이벤트를 추가해보세요.
+        <UIcon name="i-lucide-map-pin-off" class="text-xl mb-1 text-muted" />
+        <p>{{ $t('diary.map.emptyTitle') }}</p>
+        <p class="text-[10px] text-muted mt-0.5">
+          {{ $t('diary.map.emptyDesc') }}
         </p>
       </div>
     </div>
@@ -52,6 +51,7 @@ import type { TimelineEvent } from '#shared/types/domain'
 import { getNodeColorInfo } from '~/utils/nodeColor'
 import { DEFAULT_MAP_CENTER, escapeMapHtml, useLeafletMap } from '~/composables/useLeafletMap'
 
+const { t, locale } = useI18n()
 const { currentColor } = useActivityTheme()
 const { mapContainerRef, ensureMap, getMap, fitPoints } = useLeafletMap(13)
 
@@ -150,7 +150,7 @@ const initOrUpdateMap = async () => {
         <strong>#${nodeNum}. ${safeTitle}</strong><br/>
         <span style="color: #64748b;">${time}</span><br/>
         ${safeDescription ? `<span style="font-size: 11px;">${safeDescription}</span><br/>` : ''}
-        <span style="font-size: 10px; color: #6366f1; font-weight: 600;">✋ 드래그로 위치 변경</span>
+        <span style="font-size: 10px; color: #6366f1; font-weight: 600;">${escapeMapHtml(t('diary.map.dragToMove'))}</span>
       </div>
     `)
 
@@ -194,7 +194,7 @@ onMounted(() => {
   })
 })
 
-watch(() => props.events, () => {
+watch([() => props.events, locale], () => {
   nextTick(() => {
     initOrUpdateMap()
   })

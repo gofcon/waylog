@@ -6,8 +6,16 @@ export interface ActivityColorOption {
   badgeBorder: string
 }
 
+const DEFAULT_ACTIVITY_COLOR: ActivityColorOption = {
+  id: 'orange',
+  name: '오렌지 (Orange)',
+  color: '#c2410c',
+  badgeBg: 'bg-orange-700',
+  badgeBorder: 'border-orange-700'
+}
+
 export const ACTIVITY_COLOR_PRESETS: ActivityColorOption[] = [
-  { id: 'orange', name: '오렌지 (Orange)', color: '#c2410c', badgeBg: 'bg-orange-700', badgeBorder: 'border-orange-700' },
+  DEFAULT_ACTIVITY_COLOR,
   { id: 'emerald', name: '초록 (Emerald)', color: '#059669', badgeBg: 'bg-emerald-600', badgeBorder: 'border-emerald-600' },
   { id: 'sky', name: '스카이블루 (Sky Blue)', color: '#0284c7', badgeBg: 'bg-sky-600', badgeBorder: 'border-sky-600' },
   { id: 'violet', name: '바이올렛 (Violet)', color: '#7c3aed', badgeBg: 'bg-violet-600', badgeBorder: 'border-violet-600' },
@@ -28,8 +36,8 @@ export function useActivityTheme() {
     } catch { /* ignore */ }
   }
 
-  const currentColor = computed(() => {
-    return ACTIVITY_COLOR_PRESETS.find(p => p.id === selectedColorId.value) || ACTIVITY_COLOR_PRESETS[0]
+  const currentColor = computed<ActivityColorOption>(() => {
+    return ACTIVITY_COLOR_PRESETS.find(p => p.id === selectedColorId.value) ?? DEFAULT_ACTIVITY_COLOR
   })
 
   const setColor = async (id: string, saveToDb = true) => {

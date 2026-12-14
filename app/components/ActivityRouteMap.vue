@@ -2,22 +2,22 @@
   <div class="flex flex-col h-full overflow-hidden px-3">
     <!-- 맵 헤더 툴바 -->
     <div
-      class="shrink-0 py-2.5 border-b border-zinc-200 dark:border-zinc-800 flex flex-wrap items-center justify-between gap-2"
+      class="shrink-0 py-2.5 border-b border-default flex flex-wrap items-center justify-between gap-2"
     >
       <div class="flex items-center gap-2 min-w-0">
-        <IconText
+        <GIconText
           as="h3"
           icon="i-lucide-map"
           icon-class="text-primary-600 dark:text-primary-400"
-          class="font-bold text-sm text-zinc-800 dark:text-zinc-100"
+          class="font-bold text-sm text-highlighted"
         >
-          이동 경로 지도
-        </IconText>
+          {{ $t('activity.routeMap.title') }}
+        </GIconText>
         <span
           v-if="displayedPoints.length > 0"
           class="text-xs font-semibold px-2 py-0.5 rounded-full bg-primary-100 dark:bg-primary-950 text-primary-700 dark:text-primary-300 shrink-0 tabular-nums"
         >
-          {{ displayedPoints.length }}개 장소
+          {{ $t('activity.routeMap.placeCount', { count: displayedPoints.length }) }}
         </span>
       </div>
 
@@ -25,36 +25,22 @@
       <div class="flex items-center gap-2 shrink-0">
         <span
           v-if="displayedDistanceKm > 0"
-          class="text-xs font-medium text-zinc-500 dark:text-zinc-400 hidden lg:inline-block"
+          class="text-xs font-medium text-muted hidden lg:inline-block"
         >
-          {{ selectedMapDate === "all" ? "총 이동거리" : "해당일 이동거리" }}:
+          {{ selectedMapDate === 'all' ? $t('activity.routeMap.totalDistance') : $t('activity.routeMap.dayDistance') }}:
           <strong class="text-gof-700 dark:text-gof-300">{{ displayedDistanceKm.toFixed(1) }} km</strong>
         </span>
 
-        <select
+        <USelect
           v-if="availableDateList.length > 0 || selectedMapDate !== 'all'"
-          :value="selectedMapDate"
-          aria-label="지도 일자 선택"
-          class="h-7 bg-white dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 rounded-md px-2 text-xs font-medium text-zinc-700 dark:text-zinc-200 focus:outline-none cursor-pointer"
-          @change="selectMapDate(($event.target as HTMLSelectElement).value)"
-        >
-          <option value="all">
-            전체 일자 ({{ availableDateList.length }}일)
-          </option>
-          <option
-            v-if="selectedMapDate !== 'all' && !availableDateList.includes(selectedMapDate)"
-            :value="selectedMapDate"
-          >
-            {{ formatDateLabel(selectedMapDate) }} (0곳)
-          </option>
-          <option
-            v-for="d in availableDateList"
-            :key="d"
-            :value="d"
-          >
-            {{ formatDateLabel(d) }}{{ pointsByDate.has(d) ? ` (${pointsByDate.get(d)?.length}곳)` : "" }}
-          </option>
-        </select>
+          :model-value="selectedMapDate || 'all'"
+          :items="dateSelectItems"
+          size="xs"
+          :aria-label="$t('activity.routeMap.dateSelectAria')"
+          :ui="{ content: 'min-w-(--reka-select-trigger-width) w-auto z-50' }"
+          class="h-7 min-w-[120px]"
+          @update:model-value="val => selectMapDate(String(val || 'all'))"
+        />
 
         <UButton
           size="xs"
@@ -63,10 +49,10 @@
           class="h-7"
           icon="i-lucide-maximize-2"
           :disabled="displayedPoints.length === 0"
-          title="모든 경로가 보이도록 지도 확대/축소 맞춤"
+          :title="$t('activity.routeMap.fitRouteTooltip')"
           @click="fitRouteBounds"
         >
-          경로 맞춤
+          {{ $t('activity.routeMap.fitRoute') }}
         </UButton>
       </div>
     </div>
@@ -78,19 +64,18 @@
       <!-- 좌표 없음 안내 오버레이 -->
       <div
         v-if="displayedPoints.length === 0"
-        class="absolute inset-0 bg-zinc-50/80 dark:bg-zinc-900/80 backdrop-blur-sm flex flex-col items-center justify-center p-6 text-center z-10"
+        class="absolute inset-0 bg-muted/80 backdrop-blur-sm flex flex-col items-center justify-center p-6 text-center z-10"
       >
         <div
-          class="w-12 h-12 rounded-2xl bg-zinc-100 dark:bg-zinc-800 text-zinc-500 dark:text-zinc-400 flex items-center justify-center mb-3"
+          class="w-12 h-12 rounded-2xl bg-elevated text-muted flex items-center justify-center mb-3"
         >
           <UIcon name="i-lucide-map-pin-off" class="text-2xl" />
         </div>
-        <p class="font-bold text-sm text-zinc-700 dark:text-zinc-200">
-          표시할 위치 좌표 정보가 없습니다
+        <p class="font-bold text-sm text-default">
+          {{ $t('activity.routeMap.emptyTitle') }}
         </p>
-        <p class="text-xs text-zinc-500 dark:text-zinc-400 mt-1 max-w-sm">
-          선택한 기간에 좌표(위도/경도)가 기록된 활동 내역이 없습니다. 다른
-          날짜를 선택하거나 Google 타임라인 데이터를 확인해보세요.
+        <p class="text-xs text-muted mt-1 max-w-sm">
+          {{ $t('activity.routeMap.emptyDesc') }}
         </p>
       </div>
     </div>
@@ -108,8 +93,9 @@ import {
   useLeafletMap
 } from '~/composables/useLeafletMap'
 
+const { t, locale } = useI18n()
 const { currentColor } = useActivityTheme()
-const { notifyError } = useAppFeedback()
+const notify = useNotify()
 const { mapContainerRef, ensureMap, getMap, fitPoints } = useLeafletMap(12)
 
 interface RoutePoint extends RefinedTimelineEvent {
@@ -208,13 +194,48 @@ const displayedPoints = computed<RoutePoint[]>(() => {
 })
 
 const formatDateLabel = (dateStr: string) => {
-  if (!dateStr || dateStr === 'unknown') return '미정'
+  if (!dateStr || dateStr === 'unknown') return t('activity.routeMap.dateUnknown')
   const parts = dateStr.split('-')
   if (parts.length === 3) {
-    return `${parseInt(parts[1])}월 ${parseInt(parts[2])}일`
+    return t('activity.routeMap.monthDay', {
+      month: parseInt(parts[1]),
+      day: parseInt(parts[2])
+    })
   }
   return dateStr
 }
+
+const dateSelectItems = computed(() => {
+  const options: { label: string, value: string }[] = [
+    {
+      label: t('activity.routeMap.allDates', { count: availableDateList.value.length }),
+      value: 'all'
+    }
+  ]
+
+  if (
+    selectedMapDate.value
+    && selectedMapDate.value !== 'all'
+    && !availableDateList.value.includes(selectedMapDate.value)
+  ) {
+    options.push({
+      label: `${formatDateLabel(selectedMapDate.value)} ${t('activity.routeMap.pointCountParen', { count: 0 })}`,
+      value: selectedMapDate.value
+    })
+  }
+
+  for (const d of availableDateList.value) {
+    const pointSuffix = pointsByDate.value.has(d)
+      ? ` ${t('activity.routeMap.pointCountParen', { count: pointsByDate.value.get(d)?.length })}`
+      : ''
+    options.push({
+      label: `${formatDateLabel(d)}${pointSuffix}`,
+      value: d
+    })
+  }
+
+  return options
+})
 
 // 현재 표시 중인 경로들의 이동거리(km) 계산
 const displayedDistanceKm = computed(() => {
@@ -272,7 +293,7 @@ const getPopupHtml = (
       </div>
       <div style="font-weight: 700; font-size: 13px; color: #0f172a; margin-bottom: 4px;">
         ${escapeMapHtml(p.custom_title || p.title)}
-        ${p.custom_title && p.custom_title !== p.title ? `<div style="font-size: 10px; font-weight: 500; color: #94a3b8; margin-top: 1px;">(원본: ${escapeMapHtml(p.title)})</div>` : ''}
+        ${p.custom_title && p.custom_title !== p.title ? `<div style="font-size: 10px; font-weight: 500; color: #94a3b8; margin-top: 1px;">${escapeMapHtml(t('activity.routeMap.popupOriginal', { title: p.title }))}</div>` : ''}
       </div>
       ${p.description ? `<div style="font-size: 11px; color: #475569; margin-bottom: 6px; word-break: break-all;">${escapeMapHtml(p.description)}</div>` : ''}
       <div style="font-size: 11px; color: #475569; margin-bottom: 6px; background: #f8fafc; padding: 4px 8px; border-radius: 6px; border: 1px solid #e2e8f0;">
@@ -284,10 +305,10 @@ const getPopupHtml = (
             ? 'background: #ecfdf5; color: #059669; border: 1px solid #a7f3d0;'
             : 'background: #f1f5f9; color: #64748b; border: 1px solid #e2e8f0;'
         }">
-          ${p.isIncludedInJournal ? '✓ 일기 반영됨' : '미반영'}
+          ${escapeMapHtml(p.isIncludedInJournal ? t('activity.routeMap.popupReflected') : t('activity.routeMap.popupUnreflected'))}
         </span>
-        <span style="font-size: 10px; color: #6366f1; font-weight: 600; display: inline-flex; align-items: center; gap: 2px;" title="지도의 마커를 잡고 끌어 원하는 위치로 옮길 수 있습니다.">
-          ✋ 드래그로 위치 이동
+        <span style="font-size: 10px; color: #6366f1; font-weight: 600; display: inline-flex; align-items: center; gap: 2px;" title="${escapeMapHtml(t('activity.routeMap.popupDragTooltip'))}">
+          ${escapeMapHtml(t('activity.routeMap.popupDragLabel'))}
         </span>
       </div>
     </div>
@@ -381,7 +402,7 @@ const initOrUpdateMap = async (shouldFit = true) => {
           user-select: none;
           transition: transform 0.2s ease, box-shadow 0.2s ease;
           ${scaleStyle}
-        " title="#${idx + 1} ${colorInfo.label} (드래그하여 위치 이동 가능)">
+        " title="${escapeMapHtml(t('activity.routeMap.markerTitle', { index: idx + 1, label: colorInfo.label }))}">
           ${idx + 1}
         </div>
       `
@@ -427,8 +448,8 @@ const initOrUpdateMap = async (shouldFit = true) => {
           .setPopupContent(
             `
           <div style="font-family: sans-serif; font-size: 12px; padding: 6px 4px; text-align: center;">
-            <div style="font-weight: 700; color: #4f46e5; margin-bottom: 2px;">📍 새 위치 주소 갱신 중...</div>
-            <div style="font-size: 11px; color: #64748b;">좌표(${newLatLng.lat.toFixed(4)}, ${newLatLng.lng.toFixed(4)})의 도로명 및 장소명을 검색하고 있습니다.</div>
+            <div style="font-weight: 700; color: #4f46e5; margin-bottom: 2px;">${escapeMapHtml(t('activity.routeMap.dragUpdatingTitle'))}</div>
+            <div style="font-size: 11px; color: #64748b;">${escapeMapHtml(t('activity.routeMap.dragUpdatingDesc', { lat: newLatLng.lat.toFixed(4), lng: newLatLng.lng.toFixed(4) }))}</div>
           </div>
         `
           )
@@ -486,9 +507,9 @@ const initOrUpdateMap = async (shouldFit = true) => {
               getPopupHtml(p, idx, dateKey, colorInfo, markerBgColor)
             )
             .openPopup()
-          notifyError(
-            '위치 변경 실패',
-            getErrorMessage(err, '위치 갱신 중 오류가 발생했습니다.')
+          notify.error(
+            t('activity.routeMap.locationUpdateFailTitle'),
+            toErrorMessage(err, t('activity.routeMap.locationUpdateFailFallback'))
           )
         } finally {
           setTimeout(() => {
@@ -593,7 +614,7 @@ watch(
   { deep: true }
 )
 
-watch(currentColor, () => {
+watch([currentColor, locale], () => {
   nextTick(() => {
     initOrUpdateMap(false)
   })

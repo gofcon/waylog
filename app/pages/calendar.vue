@@ -11,7 +11,7 @@
           color="neutral"
           variant="subtle"
           size="sm"
-          title="이전 달"
+          :title="$t('calendar.header.prevMonth')"
           @click="prevMonth"
         />
         <UButton
@@ -20,14 +20,14 @@
           size="sm"
           @click="goCurrentMonth"
         >
-          이번 달
+          {{ $t('calendar.header.thisMonth') }}
         </UButton>
         <UButton
           icon="i-lucide-chevron-right"
           color="neutral"
           variant="subtle"
           size="sm"
-          title="다음 달"
+          :title="$t('calendar.header.nextMonth')"
           @click="nextMonth"
         />
       </div>
@@ -35,24 +35,24 @@
 
     <!-- 월간 캘린더 전체 보기 그리드 -->
     <div
-      class="flex-1 min-h-0 flex flex-col bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-2xl shadow-sm overflow-hidden"
+      class="flex-1 min-h-0 flex flex-col bg-default border border-default rounded-2xl shadow-sm overflow-hidden"
     >
       <!-- 요일 헤더 (일 ~ 토) -->
       <div
-        class="shrink-0 grid grid-cols-7 border-b border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-800/50 text-center py-1.5 lg:py-2 text-xs lg:text-sm font-semibold"
+        class="shrink-0 grid grid-cols-7 border-b border-default bg-muted/70 text-center py-1.5 lg:py-2 text-xs lg:text-sm font-semibold"
       >
-        <span class="text-rose-500">일</span>
-        <span class="text-zinc-600 dark:text-zinc-300">월</span>
-        <span class="text-zinc-600 dark:text-zinc-300">화</span>
-        <span class="text-zinc-600 dark:text-zinc-300">수</span>
-        <span class="text-zinc-600 dark:text-zinc-300">목</span>
-        <span class="text-zinc-600 dark:text-zinc-300">금</span>
-        <span class="text-rose-500">토</span>
+        <span class="text-error-500">{{ $t('calendar.weekdays.sun') }}</span>
+        <span class="text-toned">{{ $t('calendar.weekdays.mon') }}</span>
+        <span class="text-toned">{{ $t('calendar.weekdays.tue') }}</span>
+        <span class="text-toned">{{ $t('calendar.weekdays.wed') }}</span>
+        <span class="text-toned">{{ $t('calendar.weekdays.thu') }}</span>
+        <span class="text-toned">{{ $t('calendar.weekdays.fri') }}</span>
+        <span class="text-error-500">{{ $t('calendar.weekdays.sat') }}</span>
       </div>
 
       <!-- 날짜 셀 그리드 (7x5 또는 7x6) -->
       <div
-        class="flex-1 min-h-0 auto-rows-fr grid grid-cols-7 divide-x divide-y divide-zinc-100 dark:divide-zinc-800"
+        class="flex-1 min-h-0 auto-rows-fr grid grid-cols-7 divide-x divide-y divide-muted"
       >
         <div
           v-for="cell in calendarGrid"
@@ -60,8 +60,8 @@
           :class="[
             'min-w-0 min-h-0 overflow-hidden p-1 lg:p-2.5 flex flex-col justify-between transition-all cursor-pointer group',
             cell.isCurrentMonth
-              ? 'bg-white dark:bg-zinc-900 hover:bg-zinc-50/90 dark:hover:bg-zinc-800/60'
-              : 'bg-zinc-50/40 dark:bg-zinc-950/40 text-zinc-300 dark:text-zinc-600 opacity-60 hover:opacity-100',
+              ? 'bg-default hover:bg-muted/90'
+              : 'bg-muted/40 text-dimmed opacity-60 hover:opacity-100',
             cell.isToday
               ? 'ring-2 ring-inset ring-primary-500 bg-primary-50/20 dark:bg-primary-950/20'
               : ''
@@ -76,8 +76,8 @@
                 cell.isToday
                   ? 'bg-primary-500 text-white'
                   : cell.dayOfWeek === 0 || cell.dayOfWeek === 6
-                    ? 'text-rose-500'
-                    : 'text-zinc-700 dark:text-zinc-200'
+                    ? 'text-error-500'
+                    : 'text-default'
               ]"
             >
               {{ cell.dayNumber }}
@@ -90,42 +90,43 @@
           >
             <template v-if="cell.summary">
               <!-- 1. 일기 작성 상태 -->
-              <IconText
+              <GIconText
                 v-if="cell.summary.has_content"
                 icon="i-lucide-book-check"
                 label-class="sr-only lg:not-sr-only"
-                :label="cell.summary.title || '일기 작성됨'"
-                :title="cell.summary.title || '일기 작성됨'"
+                :label="cell.summary.title || $t('calendar.cell.journalWritten')"
+                :title="cell.summary.title || $t('calendar.cell.journalWritten')"
                 class="flex justify-center lg:justify-start gap-1 h-4 lg:h-auto px-1.5 lg:py-0.5 rounded text-[11px] font-medium bg-primary-100 lg:bg-primary-50 dark:bg-primary-950/80 lg:dark:bg-primary-950/60 text-primary-700 dark:text-primary-400 lg:border lg:border-primary-200/80 lg:dark:border-primary-800"
               />
 
               <!-- 2. 결제 금액 합계 -->
-              <IconText
+              <GIconText
                 v-if="cell.summary.total_expense > 0"
                 icon="i-lucide-credit-card"
                 label-class="sr-only lg:not-sr-only"
-                :label="`${cell.summary.total_expense.toLocaleString()}원`"
-                :title="`${cell.summary.total_expense.toLocaleString()}원`"
-                class="flex justify-center lg:justify-start gap-1 h-4 lg:h-auto px-1.5 lg:py-0.5 rounded text-[11px] font-bold bg-amber-100 lg:bg-amber-50 dark:bg-amber-950/80 lg:dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 lg:border lg:border-amber-200/80 lg:dark:border-amber-800"
+                :label="$t('calendar.cell.amountUnit', { amount: f.number(cell.summary.total_expense) })"
+                :title="$t('calendar.cell.amountUnit', { amount: f.number(cell.summary.total_expense) })"
+                class="flex justify-center lg:justify-start gap-1 h-4 lg:h-auto px-1.5 lg:py-0.5 rounded text-[11px] font-bold bg-warning-100 lg:bg-warning-50 dark:bg-warning-950/80 lg:dark:bg-warning-950/60 text-warning-700 dark:text-warning-300 lg:border lg:border-warning-200/80 lg:dark:border-warning-800"
               />
 
               <!-- 3. 타임라인 이벤트 건수 -->
-              <IconText
+              <GIconText
                 v-if="cell.summary.event_count > 0"
                 icon="i-lucide-clock"
-                :title="`이벤트 ${cell.summary.event_count}건`"
+                :title="$t('calendar.cell.eventCount', { count: cell.summary.event_count })"
                 class="flex justify-center lg:justify-start gap-0.5 lg:gap-1 h-4 lg:h-auto px-1.5 lg:py-0.5 rounded text-[9px] lg:text-[11px] font-bold lg:font-medium leading-none lg:leading-normal tabular-nums bg-gof-100 lg:bg-gof-50 dark:bg-gof-900/80 lg:dark:bg-gof-900/60 text-gof-700 dark:text-gof-200 lg:dark:text-gof-300 lg:border lg:border-gof-200/80 lg:dark:border-gof-700"
               >
-                <span class="sr-only lg:not-sr-only">이벤트 </span>{{ cell.summary.event_count }}<span class="sr-only lg:not-sr-only">건</span>
-              </IconText>
+                <span class="sr-only lg:not-sr-only">{{ $t('calendar.cell.eventCount', { count: cell.summary.event_count }) }}</span>
+                <span aria-hidden="true" class="lg:hidden">{{ cell.summary.event_count }}</span>
+              </GIconText>
             </template>
           </div>
 
           <!-- 호버 시 안내 힌트 (데스크톱 전용) -->
           <div
-            class="hidden lg:block text-[9px] text-zinc-500 dark:text-zinc-400 opacity-0 group-hover:opacity-100 transition-opacity text-right"
+            class="hidden lg:block text-[9px] text-muted opacity-0 group-hover:opacity-100 transition-opacity text-right"
           >
-            {{ cell.summary?.has_content ? "일기 보기 →" : "활동 보기 →" }}
+            {{ cell.summary?.has_content ? $t('calendar.cell.viewJournal') : $t('calendar.cell.viewActivity') }}
           </div>
         </div>
       </div>
@@ -136,8 +137,7 @@
 <script setup lang="ts">
 import dayjs from 'dayjs'
 import 'dayjs/locale/ko'
-
-dayjs.locale('ko')
+import 'dayjs/locale/en'
 
 definePageMeta({
   panels: {
@@ -147,6 +147,8 @@ definePageMeta({
   }
 })
 
+const { t, locale } = useI18n()
+const f = useFormat()
 const router = useRouter()
 const { selectedDate, setDate } = useSelectedDate()
 
@@ -191,7 +193,7 @@ const summaryMap = computed(() => {
 })
 
 const monthTitle = computed(() => {
-  return dayjs(currentMonth.value).format('YYYY년 M월')
+  return dayjs(currentMonth.value).locale(locale.value).format(t('calendar.header.monthFormat'))
 })
 
 // 캘린더 그리드 셀 생성 (패딩 포함 7x5 또는 7x6)
