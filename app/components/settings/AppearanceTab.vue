@@ -37,13 +37,13 @@
             v-for="preset in activityTheme.presets"
             :key="preset.id"
             type="button"
-            @click="activityTheme.setColor(preset.id)"
             :class="[
               'flex flex-col items-center gap-1.5 p-3 rounded-xl border transition-all text-center cursor-pointer',
               activityTheme.selectedColorId.value === preset.id
                 ? 'border-zinc-900 dark:border-white ring-2 ring-zinc-900/10 dark:ring-white/20 bg-zinc-50 dark:bg-zinc-800'
                 : 'border-zinc-200 dark:border-zinc-800 hover:border-zinc-300 dark:hover:border-zinc-700'
             ]"
+            @click="activityTheme.setColor(preset.id)"
           >
             <div
               class="w-7 h-7 rounded-full flex items-center justify-center text-white shadow-xs text-xs font-bold"
@@ -126,13 +126,13 @@
 
 <script setup lang="ts">
 defineProps<{
-  isSaving?: boolean;
-}>();
+  isSaving?: boolean
+}>()
 
 const emit = defineEmits<{
-  (e: 'save'): void;
-}>();
+  (e: 'save'): void
+}>()
 
-const activityTheme = useActivityTheme();
-const colorMode = useColorMode();
+const activityTheme = useActivityTheme()
+const colorMode = useColorMode()
 </script>

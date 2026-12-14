@@ -1,4 +1,4 @@
-import { createHash } from 'node:crypto';
+import { createHash } from 'node:crypto'
 
 export {
   GOOGLE_ACTIVITY_MAP,
@@ -6,9 +6,9 @@ export {
   parseLatLngStr,
   parseGoogleTimelineSegments,
   summarizeTimelineEntries
-} from '../lib/googleTimelineCore.mjs';
+} from '../lib/googleTimelineCore.mjs'
 
 export function generateTimelineEventId(source, timestamp, title, lat, lng) {
-  const raw = `${source}:${timestamp}:${title}:${lat ?? ''}:${lng ?? ''}`;
-  return createHash('md5').update(raw).digest('hex');
+  const raw = `${source}:${timestamp}:${title}:${lat ?? ''}:${lng ?? ''}`
+  return createHash('md5').update(raw).digest('hex')
 }

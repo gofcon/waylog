@@ -2,8 +2,8 @@ export default defineEventHandler(async (event) => {
   const [db, session] = await Promise.all([
     getDb(),
     auth.api.getSession({ headers: event.headers }).catch(() => null)
-  ]);
-  const activeOrgId = session?.session?.activeOrganizationId || null;
+  ])
+  const activeOrgId = session?.session?.activeOrganizationId || null
 
   // 1. 이벤트 집계 (날짜별 이벤트 건수 및 지출 합계 - 활성 조직 및 미숨김 항목)
   let eventSql = `
@@ -13,23 +13,23 @@ export default defineEventHandler(async (event) => {
       SUM(CASE WHEN amount IS NOT NULL THEN amount ELSE 0 END) as total_expense
     FROM timeline_events
     WHERE (is_hidden IS NULL OR is_hidden = 0)
-  `;
-  const params: any[] = [];
+  `
+  const params: SqlArg[] = []
   if (activeOrgId) {
     eventSql += ` AND (
       user_id IN (SELECT userId FROM member WHERE organizationId = ?)
       OR user_id IS NULL
       OR device_id IN (SELECT device_id FROM user_devices WHERE organization_id = ?)
       OR LOWER(device_id) IN (SELECT LOWER(tracker_id) FROM user_devices WHERE organization_id = ?)
-    )`;
-    params.push(activeOrgId, activeOrgId, activeOrgId);
+    )`
+    params.push(activeOrgId, activeOrgId, activeOrgId)
   }
-  eventSql += ` GROUP BY journal_date`;
+  eventSql += ` GROUP BY journal_date`
 
   // 이벤트 집계와 일기 요약을 병렬 조회
   const [eventStats, journals] = await Promise.all([
-    db.all<{ date: string; event_count: number; total_expense: number }>(eventSql, params),
-    db.all<{ date: string; title: string; mood: string; weather: string; has_content: number }>(`
+    db.all<{ date: string, event_count: number, total_expense: number }>(eventSql, params),
+    db.all<{ date: string, title: string, mood: string, weather: string, has_content: number }>(`
       SELECT 
         date,
         title,
@@ -38,23 +38,23 @@ export default defineEventHandler(async (event) => {
         (CASE WHEN LENGTH(TRIM(content)) > 0 THEN 1 ELSE 0 END) as has_content
       FROM journals
     `)
-  ]);
+  ])
 
-  const eventMap = new Map<string, { event_count: number; total_expense: number }>();
+  const eventMap = new Map<string, { event_count: number, total_expense: number }>()
   for (const e of eventStats) {
-    eventMap.set(e.date, { event_count: e.event_count, total_expense: e.total_expense });
+    eventMap.set(e.date, { event_count: e.event_count, total_expense: e.total_expense })
   }
 
-  const journalMap = new Map<string, typeof journals[0]>();
+  const journalMap = new Map<string, typeof journals[0]>()
   for (const j of journals) {
-    journalMap.set(j.date, j);
+    journalMap.set(j.date, j)
   }
 
   // 3. 모든 고유 날짜 통합 (일기만 있는 날 + 타임라인 이벤트만 있는 날 모두 포함)
-  const allDates = new Set<string>([...eventMap.keys(), ...journalMap.keys()]);
-  const summary = Array.from(allDates).map(date => {
-    const ev = eventMap.get(date) || { event_count: 0, total_expense: 0 };
-    const j = journalMap.get(date) || { title: '', mood: 'good', weather: 'sunny', has_content: 0 };
+  const allDates = new Set<string>([...eventMap.keys(), ...journalMap.keys()])
+  const summary = Array.from(allDates).map((date) => {
+    const ev = eventMap.get(date) || { event_count: 0, total_expense: 0 }
+    const j = journalMap.get(date) || { title: '', mood: 'good', weather: 'sunny', has_content: 0 }
     return {
       date,
       title: j.title,
@@ -63,8 +63,8 @@ export default defineEventHandler(async (event) => {
       has_content: j.has_content,
       event_count: ev.event_count,
       total_expense: ev.total_expense
-    };
-  }).sort((a, b) => b.date.localeCompare(a.date));
+    }
+  }).sort((a, b) => b.date.localeCompare(a.date))
 
-  return { summary };
-});
+  return { summary }
+})

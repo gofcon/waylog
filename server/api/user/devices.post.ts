@@ -1,40 +1,40 @@
-import { randomUUID } from 'node:crypto';
-import { getDb } from '../../utils/db';
-import { isOrgAdminOrOwner, requireAuthSession } from '../../utils/security';
+import { randomUUID } from 'node:crypto'
+import { getDb } from '../../utils/db'
+import { isOrgAdminOrOwner, requireAuthSession } from '../../utils/security'
 
 export default defineEventHandler(async (event) => {
-  const session = await requireAuthSession(event);
-  const body = await readBody(event).catch(() => ({}));
-  const db = await getDb();
+  const session = await requireAuthSession(event)
+  const body = await readBody(event).catch(() => ({}))
+  const db = await getDb()
 
-  const targetOrgId = body.organization_id !== undefined ? body.organization_id : (session?.session?.activeOrganizationId || null);
+  const targetOrgId = body.organization_id !== undefined ? body.organization_id : (session?.session?.activeOrganizationId || null)
 
   // 조직 관리자가 타 구성원 기기를 등록하는 경우가 아니면 항상 로그인 사용자 본인 ID로 강제
-  let targetUserId = session.user.id;
+  let targetUserId = session.user.id
   if (body.user_id && body.user_id !== session.user.id) {
     if (!(await isOrgAdminOrOwner(session.user.id, targetOrgId))) {
       throw createError({
         statusCode: 403,
         statusMessage: '다른 사용자의 기기를 등록하거나 수정할 권한이 없습니다.'
-      });
+      })
     }
-    targetUserId = body.user_id;
+    targetUserId = body.user_id
   }
 
-  const deviceId = (body.device_id || '').trim();
-  const owntracksUsername = (body.owntracks_username || '').trim();
-  const trackerId = (body.tracker_id || '').trim().toUpperCase();
-  const deviceName = (body.device_name || '').trim() || `${owntracksUsername || '스마트폰'} (${deviceId || '기기'})`;
-  const color = body.color || '#4f46e5';
+  const deviceId = (body.device_id || '').trim()
+  const owntracksUsername = (body.owntracks_username || '').trim()
+  const trackerId = (body.tracker_id || '').trim().toUpperCase()
+  const deviceName = (body.device_name || '').trim() || `${owntracksUsername || '스마트폰'} (${deviceId || '기기'})`
+  const color = body.color || '#4f46e5'
 
   if (!owntracksUsername && !deviceId && !trackerId) {
     throw createError({
       statusCode: 400,
       statusMessage: 'OwnTracks 사용자 이름 또는 기기 ID를 입력해주세요.'
-    });
+    })
   }
 
-  const id = body.id || randomUUID();
+  const id = body.id || randomUUID()
 
   // 1. TID 중복 검사 (단, 본인 기기 수정은 허용)
   if (trackerId) {
@@ -43,20 +43,20 @@ export default defineEventHandler(async (event) => {
       FROM user_devices d
       LEFT JOIN user u ON d.user_id = u.id
       WHERE UPPER(d.tracker_id) = ? AND d.id != ?
-    `;
-    const params: any[] = [trackerId, id];
+    `
+    const params: SqlArg[] = [trackerId, id]
 
     if (targetOrgId) {
-      duplicateQuery += ` AND (d.organization_id = ? OR d.user_id IN (SELECT userId FROM member WHERE organizationId = ?))`;
-      params.push(targetOrgId, targetOrgId);
+      duplicateQuery += ` AND (d.organization_id = ? OR d.user_id IN (SELECT userId FROM member WHERE organizationId = ?))`
+      params.push(targetOrgId, targetOrgId)
     }
 
-    const duplicate = await db.get<any>(duplicateQuery, params);
+    const duplicate = await db.get<{ device_name?: string, user_name?: string, user_email?: string }>(duplicateQuery, params)
     if (duplicate) {
       throw createError({
         statusCode: 409,
         statusMessage: `이미 등록된 트래커 ID(TID)입니다. '${trackerId}'는 '${duplicate.device_name}'(${duplicate.user_name || duplicate.user_email || '다른 구성원'}) 기기에서 이미 사용 중입니다. 스마트폰 OwnTracks 앱 설정(Identification > Tracker ID)에서 다른 2자리 TID를 지정해주세요.`
-      });
+      })
     }
   }
 
@@ -67,36 +67,36 @@ export default defineEventHandler(async (event) => {
       FROM user_devices d
       LEFT JOIN user u ON d.user_id = u.id
       WHERE LOWER(d.owntracks_username) = ? AND LOWER(d.device_id) = ? AND d.id != ?
-    `;
-    const devParams: any[] = [owntracksUsername.toLowerCase(), deviceId.toLowerCase(), id];
+    `
+    const devParams: SqlArg[] = [owntracksUsername.toLowerCase(), deviceId.toLowerCase(), id]
 
     if (targetOrgId) {
-      duplicateDeviceQuery += ` AND (d.organization_id = ? OR d.user_id IN (SELECT userId FROM member WHERE organizationId = ?))`;
-      devParams.push(targetOrgId, targetOrgId);
+      duplicateDeviceQuery += ` AND (d.organization_id = ? OR d.user_id IN (SELECT userId FROM member WHERE organizationId = ?))`
+      devParams.push(targetOrgId, targetOrgId)
     }
 
-    const dupDevice = await db.get<any>(duplicateDeviceQuery, devParams);
+    const dupDevice = await db.get<{ device_name?: string, user_name?: string, user_email?: string }>(duplicateDeviceQuery, devParams)
     if (dupDevice) {
       throw createError({
         statusCode: 409,
         statusMessage: `이미 등록된 기기 식별자입니다. '${owntracksUsername}/${deviceId}' 조합은 '${dupDevice.device_name}'(${dupDevice.user_name || dupDevice.user_email || '다른 구성원'}) 기기에서 사용 중입니다.`
-      });
+      })
     }
   }
 
   // 기존 등록 여부 확인
-  const existing = await db.get<{ id: string; user_id: string; organization_id: string | null }>(
+  const existing = await db.get<{ id: string, user_id: string, organization_id: string | null }>(
     'SELECT id, user_id, organization_id FROM user_devices WHERE id = ?',
     [id]
-  );
+  )
 
   if (existing) {
-    const canEdit = existing.user_id === session.user.id || (await isOrgAdminOrOwner(session.user.id, existing.organization_id));
+    const canEdit = existing.user_id === session.user.id || (await isOrgAdminOrOwner(session.user.id, existing.organization_id))
     if (!canEdit) {
       throw createError({
         statusCode: 403,
         statusMessage: '이 기기 정보를 수정할 권한이 없습니다.'
-      });
+      })
     }
     await db.run(
       `
@@ -105,7 +105,7 @@ export default defineEventHandler(async (event) => {
       WHERE id = ?
     `,
       [targetUserId, targetOrgId, owntracksUsername, deviceId, trackerId, deviceName, color, id]
-    );
+    )
   } else {
     await db.run(
       `
@@ -113,7 +113,7 @@ export default defineEventHandler(async (event) => {
       VALUES (?, ?, ?, ?, ?, ?, ?, ?)
     `,
       [id, targetUserId, targetOrgId, owntracksUsername, deviceId, trackerId, deviceName, color]
-    );
+    )
   }
 
   return {
@@ -128,5 +128,5 @@ export default defineEventHandler(async (event) => {
       device_name: deviceName,
       color
     }
-  };
-});
+  }
+})

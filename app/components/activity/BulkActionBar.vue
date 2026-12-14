@@ -3,7 +3,7 @@
     <div
       :class="[
         'border-b border-zinc-200 dark:border-zinc-800 flex flex-wrap items-center justify-between',
-        compact ? 'pb-2 gap-1.5' : 'pb-3 gap-3',
+        compact ? 'pb-2 gap-1.5' : 'pb-3 gap-3'
       ]"
     >
       <div class="flex items-center gap-2 flex-wrap min-w-0">
@@ -13,9 +13,9 @@
           <input
             type="checkbox"
             :checked="isAllSelected"
-            @change="emit('toggleSelectAll')"
             class="w-4 h-4 rounded text-primary-600 focus:ring-primary-500 cursor-pointer"
-          />
+            @change="emit('toggleSelectAll')"
+          >
           <span>{{
             compact
               ? `전체 (${totalCount}건)`
@@ -28,17 +28,19 @@
           :value="selectedUserId"
           :class="[
             'bg-zinc-50 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 rounded-md px-2 text-xs font-medium text-zinc-700 dark:text-zinc-200 focus:outline-none cursor-pointer',
-            compact ? 'h-7 max-w-[120px]' : 'h-8 max-w-[150px]',
+            compact ? 'h-7 max-w-[120px]' : 'h-8 max-w-[150px]'
           ]"
           aria-label="구성원 필터"
           @change="
             emit(
               'update:selectedUserId',
-              ($event.target as HTMLSelectElement).value,
+              ($event.target as HTMLSelectElement).value
             )
           "
         >
-          <option value="all">전체 구성원</option>
+          <option value="all">
+            전체 구성원
+          </option>
           <option
             v-for="member in familyMembers || []"
             :key="member.id"
@@ -46,7 +48,9 @@
           >
             {{ member.name || member.email?.split("@")[0] }}
           </option>
-          <option value="unassigned">미지정 기기</option>
+          <option value="unassigned">
+            미지정 기기
+          </option>
         </select>
       </div>
 
@@ -90,87 +94,87 @@
 </template>
 
 <script setup lang="ts">
-import type { ContextMenuItem, DropdownMenuItem } from "@nuxt/ui";
-import type { FamilyMember } from "#shared/types/domain";
+import type { ContextMenuItem, DropdownMenuItem } from '@nuxt/ui'
+import type { FamilyMember } from '#shared/types/domain'
 
 const props = defineProps<{
-  totalCount: number;
-  selectedCount: number;
-  isAllSelected: boolean;
-  isApplying: boolean;
-  isUnapplying: boolean;
-  isDeleting: boolean;
-  onlyUnreflected: boolean;
-  sortOrder: "asc" | "desc";
-  familyMembers?: FamilyMember[];
-  selectedUserId?: string;
-  compact?: boolean;
-  showLongStayButton?: boolean;
-  longStayCount?: number;
-}>();
+  totalCount: number
+  selectedCount: number
+  isAllSelected: boolean
+  isApplying: boolean
+  isUnapplying: boolean
+  isDeleting: boolean
+  onlyUnreflected: boolean
+  sortOrder: 'asc' | 'desc'
+  familyMembers?: FamilyMember[]
+  selectedUserId?: string
+  compact?: boolean
+  showLongStayButton?: boolean
+  longStayCount?: number
+}>()
 
 const emit = defineEmits<{
-  (e: "toggleSelectAll"): void;
-  (e: "toggleUnreflected"): void;
-  (e: "selectLongStay"): void;
-  (e: "applySelected"): void;
-  (e: "unapplySelected"): void;
-  (e: "deleteSelected"): void;
-  (e: "setSortOrder", order: "asc" | "desc"): void;
-  (e: "update:selectedUserId", userId: string): void;
-}>();
+  'toggleSelectAll': []
+  'toggleUnreflected': []
+  'selectLongStay': []
+  'applySelected': []
+  'unapplySelected': []
+  'deleteSelected': []
+  'setSortOrder': [order: 'asc' | 'desc']
+  'update:selectedUserId': [userId: string]
+}>()
 
 const contextMenuItems = computed<(ContextMenuItem & DropdownMenuItem)[][]>(
   () => [
     [
       {
         label: `선택 반영 (${props.selectedCount}개)`,
-        icon: "i-lucide-sparkles",
+        icon: 'i-lucide-sparkles',
         disabled: props.selectedCount === 0 || props.isApplying,
-        onSelect: () => emit("applySelected"),
+        onSelect: () => emit('applySelected')
       },
       {
-        label: "선택 항목 반영 취소",
-        icon: "i-lucide-undo-2",
+        label: '선택 항목 반영 취소',
+        icon: 'i-lucide-undo-2',
         disabled: props.selectedCount === 0 || props.isUnapplying,
-        onSelect: () => emit("unapplySelected"),
+        onSelect: () => emit('unapplySelected')
       },
       {
-        label: "선택 항목 삭제",
-        icon: "i-lucide-trash-2",
-        color: "error",
+        label: '선택 항목 삭제',
+        icon: 'i-lucide-trash-2',
+        color: 'error',
         disabled: props.selectedCount === 0 || props.isDeleting,
-        onSelect: () => emit("deleteSelected"),
-      },
+        onSelect: () => emit('deleteSelected')
+      }
     ],
     [
       {
-        label: "미반영 항목만 보기",
-        icon: props.onlyUnreflected ? "i-lucide-check" : "i-lucide-filter",
-        color: props.onlyUnreflected ? "primary" : undefined,
-        onSelect: () => emit("toggleUnreflected"),
-      },
+        label: '미반영 항목만 보기',
+        icon: props.onlyUnreflected ? 'i-lucide-check' : 'i-lucide-filter',
+        color: props.onlyUnreflected ? 'primary' : undefined,
+        onSelect: () => emit('toggleUnreflected')
+      }
     ],
     [
       {
-        label: "시간순 (오름차순)",
+        label: '시간순 (오름차순)',
         icon:
-          props.sortOrder === "asc"
-            ? "i-lucide-check"
-            : "i-lucide-arrow-up-narrow-wide",
-        color: props.sortOrder === "asc" ? "primary" : undefined,
-        onSelect: () => emit("setSortOrder", "asc"),
+          props.sortOrder === 'asc'
+            ? 'i-lucide-check'
+            : 'i-lucide-arrow-up-narrow-wide',
+        color: props.sortOrder === 'asc' ? 'primary' : undefined,
+        onSelect: () => emit('setSortOrder', 'asc')
       },
       {
-        label: "최신순 (내림차순)",
+        label: '최신순 (내림차순)',
         icon:
-          props.sortOrder === "desc"
-            ? "i-lucide-check"
-            : "i-lucide-arrow-down-wide-narrow",
-        color: props.sortOrder === "desc" ? "primary" : undefined,
-        onSelect: () => emit("setSortOrder", "desc"),
-      },
-    ],
-  ],
-);
+          props.sortOrder === 'desc'
+            ? 'i-lucide-check'
+            : 'i-lucide-arrow-down-wide-narrow',
+        color: props.sortOrder === 'desc' ? 'primary' : undefined,
+        onSelect: () => emit('setSortOrder', 'desc')
+      }
+    ]
+  ]
+)
 </script>

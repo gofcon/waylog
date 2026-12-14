@@ -1,78 +1,78 @@
-export const DEFAULT_LOCATION_RADIUS_METERS = 30;
-export const MIN_LOCATION_RADIUS_METERS = 10;
-export const MAX_LOCATION_RADIUS_METERS = 1000;
+export const DEFAULT_LOCATION_RADIUS_METERS = 30
+export const MIN_LOCATION_RADIUS_METERS = 10
+export const MAX_LOCATION_RADIUS_METERS = 1000
 
 export interface SavedLocationCandidate {
-  id?: number;
-  coord_key: string;
-  lat: number;
-  lng: number;
-  title: string;
-  address: string;
-  source: string;
-  radius?: number | null;
-  user_id?: string | null;
-  owner_admin_yn?: 'Y' | 'N' | string | null;
-  scope?: 'personal' | 'system';
+  id?: number
+  coord_key: string
+  lat: number
+  lng: number
+  title: string
+  address: string
+  source: string
+  radius?: number | null
+  user_id?: string | null
+  owner_admin_yn?: 'Y' | 'N' | string | null
+  scope?: 'personal' | 'system'
 }
 
 /**
  * 저장된 위치 후보가 시스템 공용(관리자 admin_yn = 'Y' 소유 또는 system)인지 판별
  */
 export function isSystemLocationCandidate(row: SavedLocationCandidate): boolean {
-  if (row.scope === 'system') return true;
-  if (row.scope === 'personal') return false;
+  if (row.scope === 'system') return true
+  if (row.scope === 'personal') return false
   // user_id가 'system'이거나 비어 있으면 LEFT JOIN user의 COALESCE('N')과 무관하게 항상 시스템 공용
-  if (!row.user_id || row.user_id === 'system') return true;
+  if (!row.user_id || row.user_id === 'system') return true
   if (typeof row.owner_admin_yn === 'string' && row.owner_admin_yn.trim() !== '') {
-    return row.owner_admin_yn.trim().toUpperCase() === 'Y';
+    return row.owner_admin_yn.trim().toUpperCase() === 'Y'
   }
-  return false;
+  return false
 }
 
 export interface MatchedSavedLocation extends SavedLocationCandidate {
-  radius: number;
-  distanceMeters: number;
+  radius: number
+  distanceMeters: number
 }
 
 export function formatCoordKey(lat: number, lng: number, precision = 5): string {
-  return `${lat.toFixed(precision)},${lng.toFixed(precision)}`;
+  return `${lat.toFixed(precision)},${lng.toFixed(precision)}`
 }
 
 export function normalizeLocationRadius(
   value: unknown,
   fallback = DEFAULT_LOCATION_RADIUS_METERS
 ): number {
-  const num = typeof value === 'number' ? value : Number(value);
-  if (!Number.isFinite(num)) return fallback;
-  return Math.max(MIN_LOCATION_RADIUS_METERS, Math.min(MAX_LOCATION_RADIUS_METERS, Math.round(num)));
+  const num = typeof value === 'number' ? value : Number(value)
+  if (!Number.isFinite(num)) return fallback
+  return Math.max(MIN_LOCATION_RADIUS_METERS, Math.min(MAX_LOCATION_RADIUS_METERS, Math.round(num)))
 }
 
 export function isUpgradableLocationSource(source?: string | null): boolean {
-  return !source || source === 'osm' || source === 'fallback';
+  return !source || source === 'osm' || source === 'fallback'
 }
 
 export function getLocationSourcePriority(source?: string | null, isPersonal = false): number {
-  let base = 0;
+  let base: number
   switch (source) {
     case 'custom':
-      base = 3;
-      break;
+      base = 3
+      break
     case 'naver':
     case 'google':
     case 'csv':
     case 'import':
-      base = 2;
-      break;
+      base = 2
+      break
     case 'kakao':
-      base = 1;
-      break;
+      base = 1
+      break
     default:
-      base = 0;
-      break;
+      base = 0
+      break
   }
   // 사용자 개별 커스텀(user_id 일치)은 시스템 공용(admin/auto)보다 항상 최우선
-  return isPersonal ? base + 10 : base;
+  return isPersonal ? base + 10 : base
 }
 
 export function calculateDistanceMeters(
@@ -81,15 +81,15 @@ export function calculateDistanceMeters(
   lat2: number,
   lng2: number
 ): number {
-  const R = 6371000;
-  const toRad = (deg: number) => (deg * Math.PI) / 180;
-  const dLat = toRad(lat2 - lat1);
-  const dLng = toRad(lng2 - lng1);
-  const a =
-    Math.sin(dLat / 2) ** 2 +
-    Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLng / 2) ** 2;
-  const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-  return R * c;
+  const R = 6371000
+  const toRad = (deg: number) => (deg * Math.PI) / 180
+  const dLat = toRad(lat2 - lat1)
+  const dLng = toRad(lng2 - lng1)
+  const a
+    = Math.sin(dLat / 2) ** 2
+      + Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLng / 2) ** 2
+  const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a))
+  return R * c
 }
 
 /**
@@ -106,21 +106,21 @@ export function selectBestSavedLocation(
   hasKakaoKey: boolean,
   currentUserId?: string | null
 ): MatchedSavedLocation | null {
-  if (!candidates || candidates.length === 0) return null;
+  if (!candidates || candidates.length === 0) return null
 
-  const matched: (MatchedSavedLocation & { _isPersonal: boolean })[] = [];
+  const matched: (MatchedSavedLocation & { _isPersonal: boolean })[] = []
 
   for (const row of candidates) {
-    if (!row.title || !row.title.trim()) continue;
-    const isSystem = isSystemLocationCandidate(row);
+    if (!row.title || !row.title.trim()) continue
+    const isSystem = isSystemLocationCandidate(row)
     // 다른 일반 사용자의 개인 위치는 절대 노출/매칭하지 않음
-    if (!isSystem && row.user_id !== currentUserId) continue;
+    if (!isSystem && row.user_id !== currentUserId) continue
 
-    const isPersonal = !isSystem && Boolean(currentUserId && row.user_id === currentUserId);
-    if (!isPersonal && hasKakaoKey && isUpgradableLocationSource(row.source)) continue;
+    const isPersonal = !isSystem && Boolean(currentUserId && row.user_id === currentUserId)
+    if (!isPersonal && hasKakaoKey && isUpgradableLocationSource(row.source)) continue
 
-    const effectiveRadius = normalizeLocationRadius(row.radius, DEFAULT_LOCATION_RADIUS_METERS);
-    const distanceMeters = calculateDistanceMeters(lat, lng, row.lat, row.lng);
+    const effectiveRadius = normalizeLocationRadius(row.radius, DEFAULT_LOCATION_RADIUS_METERS)
+    const distanceMeters = calculateDistanceMeters(lat, lng, row.lat, row.lng)
 
     if (distanceMeters <= effectiveRadius) {
       matched.push({
@@ -128,38 +128,38 @@ export function selectBestSavedLocation(
         radius: effectiveRadius,
         distanceMeters,
         _isPersonal: isPersonal
-      });
+      })
     }
   }
 
-  if (matched.length === 0) return null;
+  if (matched.length === 0) return null
 
   matched.sort((a, b) => {
-    const prioDiff =
-      getLocationSourcePriority(b.source, b._isPersonal) -
-      getLocationSourcePriority(a.source, a._isPersonal);
-    if (prioDiff !== 0) return prioDiff;
-    return a.distanceMeters - b.distanceMeters;
-  });
+    const prioDiff
+      = getLocationSourcePriority(b.source, b._isPersonal)
+        - getLocationSourcePriority(a.source, a._isPersonal)
+    if (prioDiff !== 0) return prioDiff
+    return a.distanceMeters - b.distanceMeters
+  })
 
-  const winner = matched[0];
-  if (!winner) return null;
-  const { _isPersonal: _, ...clean } = winner;
-  return clean;
+  const winner = matched[0]
+  if (!winner) return null
+  const { _isPersonal: _, ...clean } = winner
+  return clean
 }
 
 function normalizeTitleForDedup(title?: string | null): string {
   return String(title || '')
     .trim()
     .toLowerCase()
-    .replace(/\s+/g, '');
+    .replace(/\s+/g, '')
 }
 
 function normalizeAddressForDedup(address?: string | null): string {
   return String(address || '')
     .trim()
     .toLowerCase()
-    .replace(/\s+/g, '');
+    .replace(/\s+/g, '')
 }
 
 /**
@@ -172,27 +172,27 @@ export function isExactDuplicateLocation(
   existing: Pick<SavedLocationCandidate, 'lat' | 'lng' | 'title' | 'address' | 'radius'>,
   incoming: Pick<SavedLocationCandidate, 'lat' | 'lng' | 'title' | 'address' | 'radius'>
 ): boolean {
-  const dist = calculateDistanceMeters(existing.lat, existing.lng, incoming.lat, incoming.lng);
-  const existingTitle = normalizeTitleForDedup(existing.title);
-  const incomingTitle = normalizeTitleForDedup(incoming.title);
-  const existingAddr = normalizeAddressForDedup(existing.address);
-  const incomingAddr = normalizeAddressForDedup(incoming.address);
+  const dist = calculateDistanceMeters(existing.lat, existing.lng, incoming.lat, incoming.lng)
+  const existingTitle = normalizeTitleForDedup(existing.title)
+  const incomingTitle = normalizeTitleForDedup(incoming.title)
+  const existingAddr = normalizeAddressForDedup(existing.address)
+  const incomingAddr = normalizeAddressForDedup(incoming.address)
 
-  const sameTitle = Boolean(existingTitle && incomingTitle && existingTitle === incomingTitle);
-  const sameAddress = Boolean(existingAddr && incomingAddr && existingAddr === incomingAddr);
+  const sameTitle = Boolean(existingTitle && incomingTitle && existingTitle === incomingTitle)
+  const sameAddress = Boolean(existingAddr && incomingAddr && existingAddr === incomingAddr)
   const maxRadius = Math.max(
     normalizeLocationRadius(existing.radius, DEFAULT_LOCATION_RADIUS_METERS),
     normalizeLocationRadius(incoming.radius, DEFAULT_LOCATION_RADIUS_METERS)
-  );
+  )
 
   // 1) 같은 이름이 반경 내에 이미 있으면 완전 중복
-  if (sameTitle && dist <= maxRadius) return true;
+  if (sameTitle && dist <= maxRadius) return true
   // 2) 같은 이름 + 같은 주소면 좌표가 약간 달라도 중복
-  if (sameTitle && sameAddress) return true;
+  if (sameTitle && sameAddress) return true
   // 3) 완전히 동일한 좌표(<= 2m)에 이름도 비어있거나 동일하면 중복
-  if (dist <= 2 && (!incomingTitle || sameTitle)) return true;
+  if (dist <= 2 && (!incomingTitle || sameTitle)) return true
 
-  return false;
+  return false
 }
 
 /**
@@ -205,37 +205,37 @@ export function findRadiusDuplicate(
   lat: number,
   lng: number,
   options?: {
-    mode?: 'autoGeocode' | 'namedPlace';
-    title?: string;
-    address?: string;
-    radiusMeters?: number;
+    mode?: 'autoGeocode' | 'namedPlace'
+    title?: string
+    address?: string
+    radiusMeters?: number
   }
 ): MatchedSavedLocation | null {
-  if (!candidates || candidates.length === 0) return null;
+  if (!candidates || candidates.length === 0) return null
 
-  const mode = options?.mode || 'autoGeocode';
-  const incomingRadius = normalizeLocationRadius(options?.radiusMeters, DEFAULT_LOCATION_RADIUS_METERS);
+  const mode = options?.mode || 'autoGeocode'
+  const incomingRadius = normalizeLocationRadius(options?.radiusMeters, DEFAULT_LOCATION_RADIUS_METERS)
   const incoming = {
     lat,
     lng,
     title: options?.title || '',
     address: options?.address || '',
     radius: incomingRadius
-  };
+  }
 
-  let best: MatchedSavedLocation | null = null;
+  let best: MatchedSavedLocation | null = null
 
   for (const row of candidates) {
-    const rowRadius = normalizeLocationRadius(row.radius, DEFAULT_LOCATION_RADIUS_METERS);
-    const distanceMeters = calculateDistanceMeters(lat, lng, row.lat, row.lng);
+    const rowRadius = normalizeLocationRadius(row.radius, DEFAULT_LOCATION_RADIUS_METERS)
+    const distanceMeters = calculateDistanceMeters(lat, lng, row.lat, row.lng)
 
     if (mode === 'namedPlace') {
-      if (!isExactDuplicateLocation(row, incoming)) continue;
+      if (!isExactDuplicateLocation(row, incoming)) continue
     } else {
       // autoGeocode: 사용자 커스텀/외부 임포트 장소는 자동 지오코딩이 절대 덮어쓰지 않음
-      if (getLocationSourcePriority(row.source) >= 2) continue;
-      const effectiveRadius = Math.max(rowRadius, incomingRadius);
-      if (distanceMeters > effectiveRadius) continue;
+      if (getLocationSourcePriority(row.source) >= 2) continue
+      const effectiveRadius = Math.max(rowRadius, incomingRadius)
+      if (distanceMeters > effectiveRadius) continue
     }
 
     if (!best || distanceMeters < best.distanceMeters) {
@@ -243,18 +243,18 @@ export function findRadiusDuplicate(
         ...row,
         radius: rowRadius,
         distanceMeters
-      };
+      }
     }
   }
 
-  return best;
+  return best
 }
 
 export interface GroupedLocationNode<T extends SavedLocationCandidate> {
-  parent: T;
-  children: (T & { distance_from_parent: number })[];
-  group_size: number;
-  latestUpdatedAt: string;
+  parent: T
+  children: (T & { distance_from_parent: number })[]
+  group_size: number
+  latestUpdatedAt: string
 }
 
 /**
@@ -263,54 +263,54 @@ export interface GroupedLocationNode<T extends SavedLocationCandidate> {
  * - 앵커(부모) 기준 반경(Math.max(parent.radius, row.radius)) 이내 항목들을 자식으로 편입 (연쇄 확장 방지)
  */
 export function groupLocationsByRadius<
-  T extends SavedLocationCandidate & { id?: number; updated_at?: string; created_at?: string }
+  T extends SavedLocationCandidate & { id?: number, updated_at?: string, created_at?: string }
 >(rows: T[], currentUserId?: string | null): GroupedLocationNode<T>[] {
-  if (!rows || rows.length === 0) return [];
+  if (!rows || rows.length === 0) return []
 
   const sorted = [...rows].sort((a, b) => {
-    const personalA = !isSystemLocationCandidate(a) && Boolean(currentUserId && a.user_id === currentUserId);
-    const personalB = !isSystemLocationCandidate(b) && Boolean(currentUserId && b.user_id === currentUserId);
-    const prioA = getLocationSourcePriority(a.source, personalA);
-    const prioB = getLocationSourcePriority(b.source, personalB);
-    if (prioB !== prioA) return prioB - prioA;
-    const tsA = a.updated_at || a.created_at || '';
-    const tsB = b.updated_at || b.created_at || '';
-    if (tsA !== tsB) return tsB.localeCompare(tsA);
-    return (a.id ?? 0) - (b.id ?? 0);
-  });
+    const personalA = !isSystemLocationCandidate(a) && Boolean(currentUserId && a.user_id === currentUserId)
+    const personalB = !isSystemLocationCandidate(b) && Boolean(currentUserId && b.user_id === currentUserId)
+    const prioA = getLocationSourcePriority(a.source, personalA)
+    const prioB = getLocationSourcePriority(b.source, personalB)
+    if (prioB !== prioA) return prioB - prioA
+    const tsA = a.updated_at || a.created_at || ''
+    const tsB = b.updated_at || b.created_at || ''
+    if (tsA !== tsB) return tsB.localeCompare(tsA)
+    return (a.id ?? 0) - (b.id ?? 0)
+  })
 
-  const groups: GroupedLocationNode<T>[] = [];
+  const groups: GroupedLocationNode<T>[] = []
 
   for (const row of sorted) {
-    const rowRadius = normalizeLocationRadius(row.radius, DEFAULT_LOCATION_RADIUS_METERS);
-    let bestGroup: GroupedLocationNode<T> | null = null;
-    let bestDist = Infinity;
+    const rowRadius = normalizeLocationRadius(row.radius, DEFAULT_LOCATION_RADIUS_METERS)
+    let bestGroup: GroupedLocationNode<T> | null = null
+    let bestDist = Infinity
 
     for (const g of groups) {
-      const parentRadius = normalizeLocationRadius(g.parent.radius, DEFAULT_LOCATION_RADIUS_METERS);
-      const effectiveRadius = Math.max(parentRadius, rowRadius);
+      const parentRadius = normalizeLocationRadius(g.parent.radius, DEFAULT_LOCATION_RADIUS_METERS)
+      const effectiveRadius = Math.max(parentRadius, rowRadius)
 
       // 빠른 바운딩 체크 (~0.012도 이상 차이나면 1km 초과이므로 Haversine 생략)
       if (Math.abs(g.parent.lat - row.lat) > 0.012 || Math.abs(g.parent.lng - row.lng) > 0.015) {
-        continue;
+        continue
       }
 
-      const dist = calculateDistanceMeters(g.parent.lat, g.parent.lng, row.lat, row.lng);
+      const dist = calculateDistanceMeters(g.parent.lat, g.parent.lng, row.lat, row.lng)
       if (dist <= effectiveRadius && dist < bestDist) {
-        bestDist = dist;
-        bestGroup = g;
+        bestDist = dist
+        bestGroup = g
       }
     }
 
-    const rowTs = row.updated_at || row.created_at || '';
+    const rowTs = row.updated_at || row.created_at || ''
     if (bestGroup) {
       bestGroup.children.push({
         ...row,
         distance_from_parent: Math.round(bestDist)
-      });
-      bestGroup.group_size = 1 + bestGroup.children.length;
+      })
+      bestGroup.group_size = 1 + bestGroup.children.length
       if (rowTs > bestGroup.latestUpdatedAt) {
-        bestGroup.latestUpdatedAt = rowTs;
+        bestGroup.latestUpdatedAt = rowTs
       }
     } else {
       groups.push({
@@ -318,7 +318,7 @@ export function groupLocationsByRadius<
         children: [],
         group_size: 1,
         latestUpdatedAt: rowTs
-      });
+      })
     }
   }
 
@@ -326,19 +326,19 @@ export function groupLocationsByRadius<
   for (const g of groups) {
     g.children.sort((a, b) => {
       if (a.distance_from_parent !== b.distance_from_parent) {
-        return a.distance_from_parent - b.distance_from_parent;
+        return a.distance_from_parent - b.distance_from_parent
       }
-      return (a.id ?? 0) - (b.id ?? 0);
-    });
+      return (a.id ?? 0) - (b.id ?? 0)
+    })
   }
 
   // 그룹은 최근 갱신 순으로 정렬
   groups.sort((a, b) => {
     if (a.latestUpdatedAt !== b.latestUpdatedAt) {
-      return b.latestUpdatedAt.localeCompare(a.latestUpdatedAt);
+      return b.latestUpdatedAt.localeCompare(a.latestUpdatedAt)
     }
-    return (b.parent.id ?? 0) - (a.parent.id ?? 0);
-  });
+    return (b.parent.id ?? 0) - (a.parent.id ?? 0)
+  })
 
-  return groups;
+  return groups
 }

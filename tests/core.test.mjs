@@ -1,15 +1,15 @@
-import test from 'node:test';
-import assert from 'node:assert/strict';
-import { inflateRawSync } from 'node:zlib';
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { inflateRawSync } from 'node:zlib'
 
 import {
   AUTO_REFLECTED_SECTION_HEADER,
   appendEventLinesToJournalContent,
   formatJournalEventLine,
   removeEventsFromJournalContent
-} from '../server/utils/journalSync.ts';
-import { refineTimelineEvents } from '../server/utils/timelineRefiner.ts';
-import { buildZipBuffer } from '../server/utils/zipBuilder.ts';
+} from '../server/utils/journalSync.ts'
+import { refineTimelineEvents } from '../server/utils/timelineRefiner.ts'
+import { buildZipBuffer } from '../server/utils/zipBuilder.ts'
 import {
   DEFAULT_LOCATION_RADIUS_METERS,
   findRadiusDuplicate,
@@ -19,21 +19,21 @@ import {
   isSystemLocationCandidate,
   normalizeLocationRadius,
   selectBestSavedLocation
-} from '../server/utils/locationMatcher.ts';
-import { parseExpensePayload } from '../server/utils/expenseParser.ts';
-import { detectImageMimeFromMagicBytes, extractExifFromJpeg } from '../server/utils/exifParser.ts';
-import { matchPhotoToEvent } from '../server/utils/photoMatcher.ts';
-import { isPathInsideRoots, parsePhotoLibraryPaths } from '../server/utils/photoFolderScanner.ts';
-import { getS3ObjectReadUrl, presignS3Url } from '../server/utils/s3Client.ts';
+} from '../server/utils/locationMatcher.ts'
+import { parseExpensePayload } from '../server/utils/expenseParser.ts'
+import { detectImageMimeFromMagicBytes, extractExifFromJpeg } from '../server/utils/exifParser.ts'
+import { matchPhotoToEvent } from '../server/utils/photoMatcher.ts'
+import { isPathInsideRoots, parsePhotoLibraryPaths } from '../server/utils/photoFolderScanner.ts'
+import { getS3ObjectReadUrl, presignS3Url } from '../server/utils/s3Client.ts'
 import {
   classifyWhatsAppText,
   extractWhatsAppMessages,
   parseWhatsAppAllowedNumbers,
   parseWhatsAppUserMap,
   verifyWhatsAppSignature
-} from '../server/utils/whatsappParser.ts';
-import { createHmac } from 'node:crypto';
-import { extractExifFromJpegBytes } from '../shared/utils/exifParser.ts';
+} from '../server/utils/whatsappParser.ts'
+import { createHmac } from 'node:crypto'
+import { extractExifFromJpegBytes } from '../shared/utils/exifParser.ts'
 import {
   extractTimeHHmm,
   formatKstKorean,
@@ -41,30 +41,30 @@ import {
   isValidDateStr,
   toKstLocalIso,
   toKstTime
-} from '../shared/utils/date.ts';
+} from '../shared/utils/date.ts'
 import {
   generateTimelineEventId,
   parseGoogleTimelineSegments,
   parseLatLngStr,
   summarizeTimelineEntries
-} from '../shared/utils/timelineParser.mjs';
+} from '../shared/utils/timelineParser.mjs'
 
 test('date utils convert UTC timestamps to KST accurately', () => {
-  assert.equal(isValidDateStr('2026-12-07'), true);
-  assert.equal(isValidDateStr('2026-12-7'), false);
-  assert.match(getTodayKst(), /^\d{4}-\d{2}-\d{2}$/);
+  assert.equal(isValidDateStr('2026-12-07'), true)
+  assert.equal(isValidDateStr('2026-12-7'), false)
+  assert.match(getTodayKst(), /^\d{4}-\d{2}-\d{2}$/)
 
-  const kst = toKstTime('2026-12-06T15:30:00.000Z');
-  assert.equal(kst.dateStr, '2026-12-07');
-  assert.equal(kst.localIso, '2026-12-07T00:30:00');
-  assert.equal(toKstLocalIso(Date.parse('2026-12-06T15:30:00.000Z')), '2026-12-07T00:30:00');
-  assert.equal(extractTimeHHmm('2026-12-07T09:45:00'), '09:45');
-  assert.ok(formatKstKorean('2026-12-06T15:30:00.000Z').includes('00:30:00'));
-});
+  const kst = toKstTime('2026-12-06T15:30:00.000Z')
+  assert.equal(kst.dateStr, '2026-12-07')
+  assert.equal(kst.localIso, '2026-12-07T00:30:00')
+  assert.equal(toKstLocalIso(Date.parse('2026-12-06T15:30:00.000Z')), '2026-12-07T00:30:00')
+  assert.equal(extractTimeHHmm('2026-12-07T09:45:00'), '09:45')
+  assert.ok(formatKstKorean('2026-12-06T15:30:00.000Z').includes('00:30:00'))
+})
 
 test('timelineParser parses visits and activities consistently', () => {
-  assert.deepEqual(parseLatLngStr('37.5665°, 126.9780°'), { lat: 37.5665, lng: 126.978 });
-  assert.equal(parseLatLngStr('invalid'), null);
+  assert.deepEqual(parseLatLngStr('37.5665°, 126.9780°'), { lat: 37.5665, lng: 126.978 })
+  assert.equal(parseLatLngStr('invalid'), null)
 
   const entries = parseGoogleTimelineSegments({
     semanticSegments: [
@@ -90,23 +90,23 @@ test('timelineParser parses visits and activities consistently', () => {
         }
       }
     ]
-  });
+  })
 
-  assert.equal(entries.length, 2);
-  assert.equal(entries[0].kind, 'visit');
-  assert.equal(entries[0].title, '집');
-  assert.equal(entries[1].kind, 'activity');
-  assert.equal(entries[1].title, '차량 이동');
-  assert.equal(entries[1].description, '5.4km 이동');
+  assert.equal(entries.length, 2)
+  assert.equal(entries[0].kind, 'visit')
+  assert.equal(entries[0].title, '집')
+  assert.equal(entries[1].kind, 'activity')
+  assert.equal(entries[1].title, '차량 이동')
+  assert.equal(entries[1].description, '5.4km 이동')
   assert.equal(
     generateTimelineEventId('timeline', entries[0].timestamp, entries[0].title, entries[0].lat, entries[0].lng).length,
     32
-  );
-});
+  )
+})
 
 test('timelineParser supports geo: strings, Takeout E7 timelineObjects, Records.json, and date ranges', () => {
-  assert.deepEqual(parseLatLngStr('geo:37.5665,126.9780'), { lat: 37.5665, lng: 126.978 });
-  assert.deepEqual(parseLatLngStr({ latitudeE7: 375665000, longitudeE7: 1269780000 }), { lat: 37.5665, lng: 126.978 });
+  assert.deepEqual(parseLatLngStr('geo:37.5665,126.9780'), { lat: 37.5665, lng: 126.978 })
+  assert.deepEqual(parseLatLngStr({ latitudeE7: 375665000, longitudeE7: 1269780000 }), { lat: 37.5665, lng: 126.978 })
 
   // Takeout Semantic Location History (timelineObjects + E7)
   const takeoutEntries = parseGoogleTimelineSegments({
@@ -138,15 +138,15 @@ test('timelineParser supports geo: strings, Takeout E7 timelineObjects, Records.
         }
       }
     ]
-  });
+  })
 
-  assert.equal(takeoutEntries.length, 2);
-  assert.equal(takeoutEntries[0].journalDate, '2026-12-07');
-  assert.equal(takeoutEntries[0].title, '강남역');
-  assert.equal(takeoutEntries[0].lat, 37.4979);
-  assert.equal(takeoutEntries[1].journalDate, '2026-12-08');
-  assert.equal(takeoutEntries[1].title, '도보 이동');
-  assert.equal(takeoutEntries[1].description, '1.3km 이동');
+  assert.equal(takeoutEntries.length, 2)
+  assert.equal(takeoutEntries[0].journalDate, '2026-12-07')
+  assert.equal(takeoutEntries[0].title, '강남역')
+  assert.equal(takeoutEntries[0].lat, 37.4979)
+  assert.equal(takeoutEntries[1].journalDate, '2026-12-08')
+  assert.equal(takeoutEntries[1].title, '도보 이동')
+  assert.equal(takeoutEntries[1].description, '1.3km 이동')
 
   // 기간 필터링 및 요약
   const filtered = parseGoogleTimelineSegments(
@@ -163,18 +163,18 @@ test('timelineParser supports geo: strings, Takeout E7 timelineObjects, Records.
       ]
     },
     { fromDate: '2026-12-05', toDate: '2026-12-12' }
-  );
-  assert.equal(filtered.length, 1);
-  assert.equal(filtered[0].title, '직장');
-  assert.equal(filtered[0].lat, 37.51);
+  )
+  assert.equal(filtered.length, 1)
+  assert.equal(filtered[0].title, '직장')
+  assert.equal(filtered[0].lat, 37.51)
 
-  const summary = summarizeTimelineEntries(takeoutEntries);
-  assert.equal(summary.totalCount, 2);
-  assert.equal(summary.visitCount, 1);
-  assert.equal(summary.activityCount, 1);
-  assert.equal(summary.minDate, '2026-12-07');
-  assert.equal(summary.maxDate, '2026-12-08');
-});
+  const summary = summarizeTimelineEntries(takeoutEntries)
+  assert.equal(summary.totalCount, 2)
+  assert.equal(summary.visitCount, 1)
+  assert.equal(summary.activityCount, 1)
+  assert.equal(summary.minDate, '2026-12-07')
+  assert.equal(summary.maxDate, '2026-12-08')
+})
 
 test('journalSync preserves user-written prose while removing auto-reflected lines', () => {
   const initial = [
@@ -185,18 +185,18 @@ test('journalSync preserves user-written prose while removing auto-reflected lin
     AUTO_REFLECTED_SECTION_HEADER,
     '- **[09:15]** 📍 **스타벅스 강남역점** (서초구) <!-- id:evt-1 -->',
     '- **[12:00]** 📍 **집** (강남구) <!-- id:evt-2 -->'
-  ].join('\n');
+  ].join('\n')
 
   const cleaned = removeEventsFromJournalContent(initial, [
     { id: 'evt-1', timestamp: '2026-12-07T09:15:00', title: '스타벅스 강남역점' },
     { id: 'evt-2', timestamp: '2026-12-07T12:00:00', title: '집' }
-  ]);
+  ])
 
-  assert.ok(cleaned.includes('- 아침에 집에서 커피를 내렸다.'));
-  assert.ok(cleaned.includes('- 스타벅스 강남역점에서 책을 읽었다.'));
-  assert.ok(!cleaned.includes('evt-1'));
-  assert.ok(!cleaned.includes('evt-2'));
-  assert.ok(!cleaned.includes(AUTO_REFLECTED_SECTION_HEADER));
+  assert.ok(cleaned.includes('- 아침에 집에서 커피를 내렸다.'))
+  assert.ok(cleaned.includes('- 스타벅스 강남역점에서 책을 읽었다.'))
+  assert.ok(!cleaned.includes('evt-1'))
+  assert.ok(!cleaned.includes('evt-2'))
+  assert.ok(!cleaned.includes(AUTO_REFLECTED_SECTION_HEADER))
 
   const addedLine = formatJournalEventLine({
     id: 'evt-3',
@@ -205,11 +205,11 @@ test('journalSync preserves user-written prose while removing auto-reflected lin
     category: 'location',
     title: '교보문고',
     description: '강남대로'
-  });
-  const appended = appendEventLinesToJournalContent(cleaned, addedLine);
-  assert.ok(appended.includes(AUTO_REFLECTED_SECTION_HEADER));
-  assert.ok(appended.includes('<!-- id:evt-3 -->'));
-});
+  })
+  const appended = appendEventLinesToJournalContent(cleaned, addedLine)
+  assert.ok(appended.includes(AUTO_REFLECTED_SECTION_HEADER))
+  assert.ok(appended.includes('<!-- id:evt-3 -->'))
+})
 
 test('timelineRefiner deduplicates identical nodes and absorbs path breadcrumbs', () => {
   const rows = [
@@ -251,43 +251,43 @@ test('timelineRefiner deduplicates identical nodes and absorbs path breadcrumbs'
       is_hidden: 0,
       metadata_json: JSON.stringify({ pathCount: 5 })
     }
-  ];
+  ]
 
-  const refined = refineTimelineEvents(rows);
-  assert.equal(refined.length, 1);
-  assert.equal(refined[0].id, 'v1');
-  assert.equal(refined[0].duration_minutes, 60);
-  assert.equal(refined[0].isIncludedInJournal, true);
-});
+  const refined = refineTimelineEvents(rows)
+  assert.equal(refined.length, 1)
+  assert.equal(refined[0].id, 'v1')
+  assert.equal(refined[0].duration_minutes, 60)
+  assert.equal(refined[0].isIncludedInJournal, true)
+})
 
 test('zipBuilder creates valid PKZIP archive with UTF-8 markdown contents', () => {
-  const sampleMd = '---\ndate: "2026-12-07"\ntitle: "Waylog 테스트"\n---\n\n오늘의 기록\n';
+  const sampleMd = '---\ndate: "2026-12-07"\ntitle: "Waylog 테스트"\n---\n\n오늘의 기록\n'
   const zip = buildZipBuffer([
     { filename: '2026-12-07.md', content: sampleMd },
     { filename: '2026-12-06.md', content: '# 어제\n' }
-  ]);
+  ])
 
   // Verify PKZIP local header signature & EOCD signature
-  assert.equal(zip.readUInt32LE(0), 0x04034b50);
-  const eocdOffset = zip.length - 22;
-  assert.equal(zip.readUInt32LE(eocdOffset), 0x06054b50);
-  assert.equal(zip.readUInt16LE(eocdOffset + 10), 2);
+  assert.equal(zip.readUInt32LE(0), 0x04034b50)
+  const eocdOffset = zip.length - 22
+  assert.equal(zip.readUInt32LE(eocdOffset), 0x06054b50)
+  assert.equal(zip.readUInt16LE(eocdOffset + 10), 2)
 
   // Extract first entry payload and verify roundtrip
-  const nameLen = zip.readUInt16LE(26);
-  const compressedSize = zip.readUInt32LE(18);
-  const name = zip.subarray(30, 30 + nameLen).toString('utf8');
-  assert.equal(name, '2026-12-07.md');
-  const compressed = zip.subarray(30 + nameLen, 30 + nameLen + compressedSize);
-  assert.equal(inflateRawSync(compressed).toString('utf8'), sampleMd);
-});
+  const nameLen = zip.readUInt16LE(26)
+  const compressedSize = zip.readUInt32LE(18)
+  const name = zip.subarray(30, 30 + nameLen).toString('utf8')
+  assert.equal(name, '2026-12-07.md')
+  const compressed = zip.subarray(30 + nameLen, 30 + nameLen + compressedSize)
+  assert.equal(inflateRawSync(compressed).toString('utf8'), sampleMd)
+})
 
 test('locationMatcher matches saved locations by radius and prioritizes custom source', () => {
-  assert.equal(DEFAULT_LOCATION_RADIUS_METERS, 30);
-  assert.equal(normalizeLocationRadius(undefined), 30);
-  assert.equal(normalizeLocationRadius(5), 10);
-  assert.equal(normalizeLocationRadius(2500), 1000);
-  assert.equal(normalizeLocationRadius(45.6), 46);
+  assert.equal(DEFAULT_LOCATION_RADIUS_METERS, 30)
+  assert.equal(normalizeLocationRadius(undefined), 30)
+  assert.equal(normalizeLocationRadius(5), 10)
+  assert.equal(normalizeLocationRadius(2500), 1000)
+  assert.equal(normalizeLocationRadius(45.6), 46)
 
   const savedPlaces = [
     {
@@ -326,47 +326,47 @@ test('locationMatcher matches saved locations by radius and prioritizes custom s
       source: 'naver',
       radius: 150
     }
-  ];
+  ]
 
   // 1) Overlapping 30m radii: custom wins over closer kakao entry
-  const customWin = selectBestSavedLocation(savedPlaces, 37.5, 127.0, true);
-  assert.equal(customWin?.title, '우리 집');
-  assert.equal(customWin?.source, 'custom');
+  const customWin = selectBestSavedLocation(savedPlaces, 37.5, 127.0, true)
+  assert.equal(customWin?.title, '우리 집')
+  assert.equal(customWin?.source, 'custom')
 
   // 2) Within 30m default radius (~22m north of custom pin) still matches custom
-  const nearbyCustom = selectBestSavedLocation(savedPlaces, 37.5003, 127.0, true);
-  assert.equal(nearbyCustom?.title, '우리 집');
+  const nearbyCustom = selectBestSavedLocation(savedPlaces, 37.5003, 127.0, true)
+  assert.equal(nearbyCustom?.title, '우리 집')
 
   // 3) Outside 30m radius (~55m north) does not match
-  const tooFar = selectBestSavedLocation(savedPlaces, 37.5006, 127.0, true);
-  assert.equal(tooFar, null);
+  const tooFar = selectBestSavedLocation(savedPlaces, 37.5006, 127.0, true)
+  assert.equal(tooFar, null)
 
   // 4) Extended 150m radius matches ~111m away
-  const campusMatch = selectBestSavedLocation(savedPlaces, 37.521, 127.0, true);
-  assert.equal(campusMatch?.title, '대형 캠퍼스');
+  const campusMatch = selectBestSavedLocation(savedPlaces, 37.521, 127.0, true)
+  assert.equal(campusMatch?.title, '대형 캠퍼스')
 
   // 5) OSM is skipped when Kakao key exists (upgradable), but matched when Kakao key is absent
-  assert.equal(selectBestSavedLocation(savedPlaces, 37.51, 127.0, true), null);
-  assert.equal(selectBestSavedLocation(savedPlaces, 37.51, 127.0, false)?.title, 'OSM 도로명');
+  assert.equal(selectBestSavedLocation(savedPlaces, 37.51, 127.0, true), null)
+  assert.equal(selectBestSavedLocation(savedPlaces, 37.51, 127.0, false)?.title, 'OSM 도로명')
 
   // 6) Radius deduplication with seq id PK
-  assert.equal(formatCoordKey(37.5665432, 126.9780123), '37.56654,126.97801');
+  assert.equal(formatCoordKey(37.5665432, 126.9780123), '37.56654,126.97801')
   const seqRows = [
     { id: 1, coord_key: '37.50000,127.00000', lat: 37.5, lng: 127.0, title: '1층 스타벅스', address: '서울시 강남구', source: 'custom', radius: 30 },
     { id: 2, coord_key: '37.50005,127.00000', lat: 37.50005, lng: 127.0, title: '카카오 건물명', address: '서울시 강남구', source: 'kakao', radius: 30 }
-  ];
+  ]
 
   // Auto-geocode dedup targets kakao/osm row (#2) without overwriting custom (#1)
-  const autoDup = findRadiusDuplicate(seqRows, 37.50006, 127.0, { mode: 'autoGeocode', radiusMeters: 30 });
-  assert.equal(autoDup?.id, 2);
+  const autoDup = findRadiusDuplicate(seqRows, 37.50006, 127.0, { mode: 'autoGeocode', radiusMeters: 30 })
+  assert.equal(autoDup?.id, 2)
 
   // Named place dedup: same title within radius is detected as duplicate
-  const sameNameDup = findRadiusDuplicate(seqRows, 37.50002, 127.0, { mode: 'namedPlace', title: '1층 스타벅스', radiusMeters: 30 });
-  assert.equal(sameNameDup?.id, 1);
+  const sameNameDup = findRadiusDuplicate(seqRows, 37.50002, 127.0, { mode: 'namedPlace', title: '1층 스타벅스', radiusMeters: 30 })
+  assert.equal(sameNameDup?.id, 1)
 
   // Named place dedup: different title in same building is allowed (null = not duplicate)
-  const diffFloorPlace = findRadiusDuplicate(seqRows, 37.5, 127.0, { mode: 'namedPlace', title: '3층 치과', radiusMeters: 30 });
-  assert.equal(diffFloorPlace, null);
+  const diffFloorPlace = findRadiusDuplicate(seqRows, 37.5, 127.0, { mode: 'namedPlace', title: '3층 치과', radiusMeters: 30 })
+  assert.equal(diffFloorPlace, null)
 
   // 7) Exact duplicate check & radius tree grouping
   assert.equal(
@@ -375,30 +375,30 @@ test('locationMatcher matches saved locations by radius and prioritizes custom s
       { lat: 37.50001, lng: 127.0, title: '스타벅스  강남점', address: '강남대로 1', radius: 30 }
     ),
     true
-  );
+  )
   assert.equal(
     isExactDuplicateLocation(
       { lat: 37.5, lng: 127.0, title: '1층 스타벅스', address: '강남대로 1', radius: 30 },
       { lat: 37.5, lng: 127.0, title: '3층 치과', address: '강남대로 1', radius: 30 }
     ),
     false
-  );
+  )
 
   const treeGroups = groupLocationsByRadius([
     { id: 10, coord_key: '37.50000,127.00000', lat: 37.5, lng: 127.0, title: '카카오 건물', address: '강남', source: 'kakao', radius: 30, updated_at: '2026-12-11 10:00:00' },
     { id: 11, coord_key: '37.50005,127.00000', lat: 37.50005, lng: 127.0, title: '1층 스타벅스', address: '강남', source: 'custom', radius: 30, updated_at: '2026-12-11 10:05:00' },
     { id: 12, coord_key: '37.50010,127.00000', lat: 37.5001, lng: 127.0, title: '3층 치과', address: '강남', source: 'naver', radius: 30, updated_at: '2026-12-11 10:02:00' },
     { id: 13, coord_key: '37.55000,127.05000', lat: 37.55, lng: 127.05, title: '멀리 떨어진 공원', address: '송파', source: 'kakao', radius: 30, updated_at: '2026-12-11 11:00:00' }
-  ]);
+  ])
 
   // Should form 2 groups: standalone park (#13, latest) and overlapping cluster led by custom (#11) with 2 children (#10, #12)
-  assert.equal(treeGroups.length, 2);
-  const cluster = treeGroups.find(g => g.parent.id === 11);
-  assert.ok(cluster);
-  assert.equal(cluster.children.length, 2);
-  assert.equal(cluster.group_size, 3);
-  assert.deepEqual(cluster.children.map(c => c.id).sort((a, b) => a - b), [10, 12]);
-});
+  assert.equal(treeGroups.length, 2)
+  const cluster = treeGroups.find(g => g.parent.id === 11)
+  assert.ok(cluster)
+  assert.equal(cluster.children.length, 2)
+  assert.equal(cluster.group_size, 3)
+  assert.deepEqual(cluster.children.map(c => c.id).sort((a, b) => a - b), [10, 12])
+})
 
 test('locationMatcher prioritizes per-user personal overrides over admin system locations and isolates users', () => {
   const candidates = [
@@ -441,26 +441,26 @@ test('locationMatcher prioritizes per-user personal overrides over admin system 
       owner_admin_yn: 'N',
       updated_at: '2026-12-11 09:10:00'
     }
-  ];
+  ]
 
   // User A (admin_yn='N') gets their own personal override even though Admin's system custom is slightly closer
-  const matchA = selectBestSavedLocation(candidates, 37.5, 127.0, true, 'user-a');
-  assert.equal(matchA?.id, 2);
-  assert.equal(matchA?.title, '민수의 회사');
+  const matchA = selectBestSavedLocation(candidates, 37.5, 127.0, true, 'user-a')
+  assert.equal(matchA?.id, 2)
+  assert.equal(matchA?.title, '민수의 회사')
 
   // User B (admin_yn='N') gets their own personal override and never sees User A's
-  const matchB = selectBestSavedLocation(candidates, 37.5, 127.0, true, 'user-b');
-  assert.equal(matchB?.id, 3);
-  assert.equal(matchB?.title, '영희의 작업실');
+  const matchB = selectBestSavedLocation(candidates, 37.5, 127.0, true, 'user-b')
+  assert.equal(matchB?.id, 3)
+  assert.equal(matchB?.title, '영희의 작업실')
 
   // User C (no personal override) falls back to Admin's system location (non-null user_id='admin-1', owner_admin_yn='Y')
-  const matchC = selectBestSavedLocation(candidates, 37.5, 127.0, true, 'user-c');
-  assert.equal(matchC?.id, 1);
-  assert.equal(matchC?.title, '시스템 공용 본사');
+  const matchC = selectBestSavedLocation(candidates, 37.5, 127.0, true, 'user-c')
+  assert.equal(matchC?.id, 1)
+  assert.equal(matchC?.title, '시스템 공용 본사')
 
   // Admin ('admin-1') sees system location and never leaks User A or User B's personal rows
-  const matchAdmin = selectBestSavedLocation(candidates, 37.5, 127.0, true, 'admin-1');
-  assert.equal(matchAdmin?.id, 1);
+  const matchAdmin = selectBestSavedLocation(candidates, 37.5, 127.0, true, 'admin-1')
+  assert.equal(matchAdmin?.id, 1)
 
   // user_id='system' rows must ALWAYS be treated as system even when LEFT JOIN user yields owner_admin_yn='N'
   assert.equal(
@@ -475,54 +475,54 @@ test('locationMatcher prioritizes per-user personal overrides over admin system 
       owner_admin_yn: 'N'
     }),
     true
-  );
+  )
 
   // Tree grouping for User A promotes User A's personal override (#2) above Admin's system custom (#1)
-  const visibleToA = candidates.filter(c => c.owner_admin_yn === 'Y' || c.user_id === 'user-a');
-  const groupsForA = groupLocationsByRadius(visibleToA, 'user-a');
-  assert.equal(groupsForA.length, 1);
-  assert.equal(groupsForA[0].parent.id, 2);
-  assert.equal(groupsForA[0].children.length, 1);
-  assert.equal(groupsForA[0].children[0].id, 1);
-});
+  const visibleToA = candidates.filter(c => c.owner_admin_yn === 'Y' || c.user_id === 'user-a')
+  const groupsForA = groupLocationsByRadius(visibleToA, 'user-a')
+  assert.equal(groupsForA.length, 1)
+  assert.equal(groupsForA[0].parent.id, 2)
+  assert.equal(groupsForA[0].children.length, 1)
+  assert.equal(groupsForA[0].children[0].id, 1)
+})
 
 test('expenseParser parses Korean Pay and card push notifications accurately', () => {
   const samsung = parseExpensePayload({
     appName: 'Samsung Wallet',
     rawText: '[삼성페이] 신한카드 5,500원 결제 완료 스타벅스 강남역점',
     timestamp: '2026-12-07T09:15:00'
-  });
-  assert.equal(samsung.merchant, '스타벅스 강남역점');
-  assert.equal(samsung.amount, 5500);
-  assert.equal(samsung.payMethod, '삼성페이 · 신한카드');
-  assert.equal(samsung.category, 'cafe');
-  assert.equal(samsung.isCancel, false);
+  })
+  assert.equal(samsung.merchant, '스타벅스 강남역점')
+  assert.equal(samsung.amount, 5500)
+  assert.equal(samsung.payMethod, '삼성페이 · 신한카드')
+  assert.equal(samsung.category, 'cafe')
+  assert.equal(samsung.isCancel, false)
 
   const naver = parseExpensePayload({
     appName: '네이버페이',
     rawText: '[네이버페이] 15,000원 현장결제(을지면옥 평양냉면)',
     timestamp: '2026-12-07T12:30:00'
-  });
-  assert.equal(naver.merchant, '을지면옥 평양냉면');
-  assert.equal(naver.amount, 15000);
-  assert.equal(naver.payMethod, '네이버페이');
-  assert.equal(naver.category, 'meal');
+  })
+  assert.equal(naver.merchant, '을지면옥 평양냉면')
+  assert.equal(naver.amount, 15000)
+  assert.equal(naver.payMethod, '네이버페이')
+  assert.equal(naver.category, 'meal')
 
   const toss = parseExpensePayload({
     appName: '토스',
     rawText: '토스뱅크 체크카드 8,900원 결제 | GS25 강남역점',
     timestamp: '2026-12-07T15:00:00'
-  });
-  assert.equal(toss.merchant, 'GS25 강남역점');
-  assert.equal(toss.amount, 8900);
-  assert.equal(toss.category, 'shopping');
+  })
+  assert.equal(toss.merchant, 'GS25 강남역점')
+  assert.equal(toss.amount, 8900)
+  assert.equal(toss.category, 'shopping')
 
   const cancel = parseExpensePayload({
     rawText: '신한카드 승인취소 5,500원 스타벅스 강남역점',
     timestamp: '2026-12-07T09:20:00'
-  });
-  assert.equal(cancel.isCancel, true);
-  assert.ok(cancel.title.startsWith('[취소] '));
+  })
+  assert.equal(cancel.isCancel, true)
+  assert.ok(cancel.title.startsWith('[취소] '))
 
   // Deterministic dedupId for identical Apple Pay payload
   const apple1 = parseExpensePayload({
@@ -530,96 +530,102 @@ test('expenseParser parses Korean Pay and card push notifications accurately', (
     amount: 28000,
     payMethod: '애플페이 · 현대카드',
     timestamp: '2026-12-07T16:10:00'
-  });
+  })
   const apple2 = parseExpensePayload({
     merchant: '교보문고 강남점',
     amount: 28000,
     payMethod: '애플페이 · 현대카드',
     timestamp: '2026-12-07T16:10:42'
-  });
-  assert.equal(apple1.category, 'shopping');
-  assert.equal(apple1.dedupId, apple2.dedupId);
-});
+  })
+  assert.equal(apple1.category, 'shopping')
+  assert.equal(apple1.dedupId, apple2.dedupId)
+})
 
 test('exifParser extracts GPS coordinates and DateTimeOriginal from JPEG APP1', () => {
   // Build minimal valid Little-Endian JPEG + EXIF APP1 buffer
-  const tiff = Buffer.alloc(256, 0);
-  tiff.write('II', 0, 'ascii');
-  tiff.writeUInt16LE(0x002a, 2);
-  tiff.writeUInt32LE(8, 4); // IFD0 at offset 8
+  const tiff = Buffer.alloc(256, 0)
+  tiff.write('II', 0, 'ascii')
+  tiff.writeUInt16LE(0x002a, 2)
+  tiff.writeUInt32LE(8, 4) // IFD0 at offset 8
 
   // IFD0: 2 entries (ExifIFDPointer 0x8769 -> 40, GPSInfoIFDPointer 0x8825 -> 80)
-  tiff.writeUInt16LE(2, 8);
-  tiff.writeUInt16LE(0x8769, 10);
-  tiff.writeUInt16LE(4, 12);
-  tiff.writeUInt32LE(1, 14);
-  tiff.writeUInt32LE(40, 18);
+  tiff.writeUInt16LE(2, 8)
+  tiff.writeUInt16LE(0x8769, 10)
+  tiff.writeUInt16LE(4, 12)
+  tiff.writeUInt32LE(1, 14)
+  tiff.writeUInt32LE(40, 18)
 
-  tiff.writeUInt16LE(0x8825, 22);
-  tiff.writeUInt16LE(4, 24);
-  tiff.writeUInt32LE(1, 26);
-  tiff.writeUInt32LE(80, 30);
+  tiff.writeUInt16LE(0x8825, 22)
+  tiff.writeUInt16LE(4, 24)
+  tiff.writeUInt32LE(1, 26)
+  tiff.writeUInt32LE(80, 30)
 
   // ExifIFD at 40: 1 entry (DateTimeOriginal 0x9003 -> offset 60, 20 bytes)
-  tiff.writeUInt16LE(1, 40);
-  tiff.writeUInt16LE(0x9003, 42);
-  tiff.writeUInt16LE(2, 44);
-  tiff.writeUInt32LE(20, 46);
-  tiff.writeUInt32LE(60, 50);
-  tiff.write('2026:12:07 14:30:15\0', 60, 'ascii');
+  tiff.writeUInt16LE(1, 40)
+  tiff.writeUInt16LE(0x9003, 42)
+  tiff.writeUInt16LE(2, 44)
+  tiff.writeUInt32LE(20, 46)
+  tiff.writeUInt32LE(60, 50)
+  tiff.write('2026:12:07 14:30:15\0', 60, 'ascii')
 
   // GPS IFD at 80: 4 entries (LatRef N, Lat 37°30'0", LngRef E, Lng 127°1'30")
-  tiff.writeUInt16LE(4, 80);
+  tiff.writeUInt16LE(4, 80)
   // 0x0001 LatRef 'N\0'
-  tiff.writeUInt16LE(0x0001, 82);
-  tiff.writeUInt16LE(2, 84);
-  tiff.writeUInt32LE(2, 86);
-  tiff.write('N\0', 90, 'ascii');
+  tiff.writeUInt16LE(0x0001, 82)
+  tiff.writeUInt16LE(2, 84)
+  tiff.writeUInt32LE(2, 86)
+  tiff.write('N\0', 90, 'ascii')
   // 0x0002 Lat rationals at 140
-  tiff.writeUInt16LE(0x0002, 94);
-  tiff.writeUInt16LE(5, 96);
-  tiff.writeUInt32LE(3, 98);
-  tiff.writeUInt32LE(140, 102);
+  tiff.writeUInt16LE(0x0002, 94)
+  tiff.writeUInt16LE(5, 96)
+  tiff.writeUInt32LE(3, 98)
+  tiff.writeUInt32LE(140, 102)
   // 0x0003 LngRef 'E\0'
-  tiff.writeUInt16LE(0x0003, 106);
-  tiff.writeUInt16LE(2, 108);
-  tiff.writeUInt32LE(2, 110);
-  tiff.write('E\0', 114, 'ascii');
+  tiff.writeUInt16LE(0x0003, 106)
+  tiff.writeUInt16LE(2, 108)
+  tiff.writeUInt32LE(2, 110)
+  tiff.write('E\0', 114, 'ascii')
   // 0x0004 Lng rationals at 164
-  tiff.writeUInt16LE(0x0004, 118);
-  tiff.writeUInt16LE(5, 120);
-  tiff.writeUInt32LE(3, 122);
-  tiff.writeUInt32LE(164, 126);
+  tiff.writeUInt16LE(0x0004, 118)
+  tiff.writeUInt16LE(5, 120)
+  tiff.writeUInt32LE(3, 122)
+  tiff.writeUInt32LE(164, 126)
 
   // Write Lat = 37 deg, 30 min, 0 sec => 37.5
-  tiff.writeUInt32LE(37, 140); tiff.writeUInt32LE(1, 144);
-  tiff.writeUInt32LE(30, 148); tiff.writeUInt32LE(1, 152);
-  tiff.writeUInt32LE(0, 156); tiff.writeUInt32LE(1, 160);
+  tiff.writeUInt32LE(37, 140)
+  tiff.writeUInt32LE(1, 144)
+  tiff.writeUInt32LE(30, 148)
+  tiff.writeUInt32LE(1, 152)
+  tiff.writeUInt32LE(0, 156)
+  tiff.writeUInt32LE(1, 160)
 
   // Write Lng = 127 deg, 1 min, 30 sec => 127.025
-  tiff.writeUInt32LE(127, 164); tiff.writeUInt32LE(1, 168);
-  tiff.writeUInt32LE(1, 172); tiff.writeUInt32LE(1, 176);
-  tiff.writeUInt32LE(30, 180); tiff.writeUInt32LE(1, 184);
+  tiff.writeUInt32LE(127, 164)
+  tiff.writeUInt32LE(1, 168)
+  tiff.writeUInt32LE(1, 172)
+  tiff.writeUInt32LE(1, 176)
+  tiff.writeUInt32LE(30, 180)
+  tiff.writeUInt32LE(1, 184)
 
-  const app1Payload = Buffer.concat([Buffer.from('Exif\0\0', 'ascii'), tiff]);
-  const app1Header = Buffer.alloc(4);
-  app1Header[0] = 0xff;
-  app1Header[1] = 0xe1;
-  app1Header.writeUInt16BE(app1Payload.length + 2, 2);
+  const app1Payload = Buffer.concat([Buffer.from('Exif\0\0', 'ascii'), tiff])
+  const app1Header = Buffer.alloc(4)
+  app1Header[0] = 0xff
+  app1Header[1] = 0xe1
+  app1Header.writeUInt16BE(app1Payload.length + 2, 2)
 
   const jpeg = Buffer.concat([
     Buffer.from([0xff, 0xd8]),
     app1Header,
     app1Payload,
     Buffer.from([0xff, 0xd9])
-  ]);
+  ])
 
-  assert.deepEqual(detectImageMimeFromMagicBytes(jpeg), { mime: 'image/jpeg', ext: 'jpg' });
-  const exif = extractExifFromJpeg(jpeg);
-  assert.equal(exif.lat, 37.5);
-  assert.equal(exif.lng, 127.025);
-  assert.equal(exif.takenAt, '2026-12-07T14:30:15');
-});
+  assert.deepEqual(detectImageMimeFromMagicBytes(jpeg), { mime: 'image/jpeg', ext: 'jpg' })
+  const exif = extractExifFromJpeg(jpeg)
+  assert.equal(exif.lat, 37.5)
+  assert.equal(exif.lng, 127.025)
+  assert.equal(exif.takenAt, '2026-12-07T14:30:15')
+})
 
 test('photoMatcher matches photos to timeline visit locations by GPS and time', () => {
   const events = [
@@ -641,46 +647,46 @@ test('photoMatcher matches photos to timeline visit locations by GPS and time', 
       lng: 126.992,
       metadata_json: JSON.stringify({ endTime: '2026-12-07T19:40:00' })
     }
-  ];
+  ]
 
   // 1) GPS + stay time match
   const m1 = matchPhotoToEvent(events, {
     lat: 37.5002,
     lng: 127.0251,
     takenAt: '2026-12-07T14:30:00'
-  });
-  assert.equal(m1?.event.id, 'ev-cafe');
-  assert.equal(m1?.matchReason, 'gps_and_time');
+  })
+  assert.equal(m1?.event.id, 'ev-cafe')
+  assert.equal(m1?.matchReason, 'gps_and_time')
 
   // 2) No GPS -> time-only fallback match
   const m2 = matchPhotoToEvent(events, {
     lat: null,
     lng: null,
     takenAt: '2026-12-07T19:00:00'
-  });
-  assert.equal(m2?.event.id, 'ev-dinner');
-  assert.equal(m2?.matchReason, 'time_only');
+  })
+  assert.equal(m2?.event.id, 'ev-dinner')
+  assert.equal(m2?.matchReason, 'time_only')
 
   // 3) Far away and unrelated time -> null
   const m3 = matchPhotoToEvent(events, {
     lat: 35.1,
     lng: 129.0,
     takenAt: '2026-12-07T08:00:00'
-  });
-  assert.equal(m3, null);
-});
+  })
+  assert.equal(m3, null)
+})
 
 test('photoFolderScanner parses paths cleanly and guards root boundaries', () => {
-  const roots = parsePhotoLibraryPaths('"D:\\Photos"\n  D:\\Photos  \nG:\\My Drive\\Waylog\n');
-  assert.equal(roots.length, 2);
+  const roots = parsePhotoLibraryPaths('"D:\\Photos"\n  D:\\Photos  \nG:\\My Drive\\Waylog\n')
+  assert.equal(roots.length, 2)
 
-  assert.equal(isPathInsideRoots('D:\\Photos\\2026\\img1.jpg', roots), true);
-  assert.equal(isPathInsideRoots('d:\\photos\\sub\\img2.jpg', roots), true);
+  assert.equal(isPathInsideRoots('D:\\Photos\\2026\\img1.jpg', roots), true)
+  assert.equal(isPathInsideRoots('d:\\photos\\sub\\img2.jpg', roots), true)
   // Must NOT match sibling directory sharing prefix ("Photos2")
-  assert.equal(isPathInsideRoots('D:\\Photos2\\secret.jpg', roots), false);
+  assert.equal(isPathInsideRoots('D:\\Photos2\\secret.jpg', roots), false)
   // Must NOT allow path traversal outside root
-  assert.equal(isPathInsideRoots('D:\\Photos\\..\\secret.txt', roots), false);
-});
+  assert.equal(isPathInsideRoots('D:\\Photos\\..\\secret.txt', roots), false)
+})
 
 test('s3Client generates valid AWS SigV4 pre-signed URLs for R2 and OCI S3', () => {
   const cfg = {
@@ -689,35 +695,35 @@ test('s3Client generates valid AWS SigV4 pre-signed URLs for R2 and OCI S3', () 
     region: 'auto',
     accessKeyId: 'AKIAEXAMPLE',
     secretAccessKey: 'super-secret-key'
-  };
+  }
 
-  const fixedDate = new Date('2026-12-07T02:00:00.000Z');
-  const putUrl = presignS3Url(cfg, 'PUT', 'photos/2026-12/test-photo.jpg', { expiresIn: 600, now: fixedDate });
-  const parsed = new URL(putUrl);
+  const fixedDate = new Date('2026-12-07T02:00:00.000Z')
+  const putUrl = presignS3Url(cfg, 'PUT', 'photos/2026-12/test-photo.jpg', { expiresIn: 600, now: fixedDate })
+  const parsed = new URL(putUrl)
 
-  assert.equal(parsed.origin, 'https://abc123.r2.cloudflarestorage.com');
-  assert.equal(parsed.pathname, '/waylog-photos/photos/2026-12/test-photo.jpg');
-  assert.equal(parsed.searchParams.get('X-Amz-Algorithm'), 'AWS4-HMAC-SHA256');
-  assert.equal(parsed.searchParams.get('X-Amz-Credential'), 'AKIAEXAMPLE/20261207/auto/s3/aws4_request');
-  assert.equal(parsed.searchParams.get('X-Amz-Date'), '20261207T020000Z');
-  assert.equal(parsed.searchParams.get('X-Amz-Expires'), '600');
-  assert.equal(parsed.searchParams.get('X-Amz-SignedHeaders'), 'host');
-  assert.match(parsed.searchParams.get('X-Amz-Signature') || '', /^[0-9a-f]{64}$/);
+  assert.equal(parsed.origin, 'https://abc123.r2.cloudflarestorage.com')
+  assert.equal(parsed.pathname, '/waylog-photos/photos/2026-12/test-photo.jpg')
+  assert.equal(parsed.searchParams.get('X-Amz-Algorithm'), 'AWS4-HMAC-SHA256')
+  assert.equal(parsed.searchParams.get('X-Amz-Credential'), 'AKIAEXAMPLE/20261207/auto/s3/aws4_request')
+  assert.equal(parsed.searchParams.get('X-Amz-Date'), '20261207T020000Z')
+  assert.equal(parsed.searchParams.get('X-Amz-Expires'), '600')
+  assert.equal(parsed.searchParams.get('X-Amz-SignedHeaders'), 'host')
+  assert.match(parsed.searchParams.get('X-Amz-Signature') || '', /^[0-9a-f]{64}$/)
 
   const publicUrl = getS3ObjectReadUrl(
     { ...cfg, publicBaseUrl: 'https://cdn.waylog.app' },
     'photos/2026-12/test-photo.jpg'
-  );
-  assert.equal(publicUrl, 'https://cdn.waylog.app/photos/2026-12/test-photo.jpg');
-});
+  )
+  assert.equal(publicUrl, 'https://cdn.waylog.app/photos/2026-12/test-photo.jpg')
+})
 
 test('shared Uint8Array exifParser runs identically without Node Buffer', () => {
-  const empty = extractExifFromJpegBytes(new Uint8Array([0x89, 0x50, 0x4e, 0x47]));
-  assert.deepEqual(empty, { lat: null, lng: null, takenAt: null });
-});
+  const empty = extractExifFromJpegBytes(new Uint8Array([0x89, 0x50, 0x4e, 0x47]))
+  assert.deepEqual(empty, { lat: null, lng: null, takenAt: null })
+})
 
 test('whatsappParser verifies HMAC signatures, extracts messages, and classifies memos vs expenses', () => {
-  const secret = 'my-meta-app-secret';
+  const secret = 'my-meta-app-secret'
   const rawBody = JSON.stringify({
     object: 'whatsapp_business_account',
     entry: [
@@ -762,39 +768,39 @@ test('whatsappParser verifies HMAC signatures, extracts messages, and classifies
         ]
       }
     ]
-  });
+  })
 
-  const validSig = `sha256=${createHmac('sha256', secret).update(rawBody).digest('hex')}`;
-  assert.equal(verifyWhatsAppSignature(rawBody, validSig, secret), true);
-  assert.equal(verifyWhatsAppSignature(rawBody, 'sha256=deadbeef', secret), false);
+  const validSig = `sha256=${createHmac('sha256', secret).update(rawBody).digest('hex')}`
+  assert.equal(verifyWhatsAppSignature(rawBody, validSig, secret), true)
+  assert.equal(verifyWhatsAppSignature(rawBody, 'sha256=deadbeef', secret), false)
 
-  const allowed = parseWhatsAppAllowedNumbers('+82 10-1234-5678, 821099998888');
-  assert.equal(allowed.has('821012345678'), true);
-  assert.equal(allowed.has('821000000000'), false);
+  const allowed = parseWhatsAppAllowedNumbers('+82 10-1234-5678, 821099998888')
+  assert.equal(allowed.has('821012345678'), true)
+  assert.equal(allowed.has('821000000000'), false)
 
-  const userMap = parseWhatsAppUserMap('8210-1234-5678:hong@gmail.com');
-  assert.equal(userMap.get('821012345678'), 'hong@gmail.com');
+  const userMap = parseWhatsAppUserMap('8210-1234-5678:hong@gmail.com')
+  assert.equal(userMap.get('821012345678'), 'hong@gmail.com')
 
-  const extracted = extractWhatsAppMessages(JSON.parse(rawBody));
-  assert.equal(extracted.length, 4);
-  assert.equal(extracted[0].type, 'text');
-  assert.equal(extracted[0].senderName, '홍길동');
-  assert.equal(extracted[0].dateStr, '2025-12-07');
-  assert.equal(extracted[0].timestamp, '2025-12-07T08:30:00');
-  assert.equal(extracted[2].type, 'location');
-  assert.equal(extracted[2].location?.name, '서울시청');
-  assert.equal(extracted[3].type, 'image');
-  assert.equal(extracted[3].image?.mediaId, 'media-999');
+  const extracted = extractWhatsAppMessages(JSON.parse(rawBody))
+  assert.equal(extracted.length, 4)
+  assert.equal(extracted[0].type, 'text')
+  assert.equal(extracted[0].senderName, '홍길동')
+  assert.equal(extracted[0].dateStr, '2025-12-07')
+  assert.equal(extracted[0].timestamp, '2025-12-07T08:30:00')
+  assert.equal(extracted[2].type, 'location')
+  assert.equal(extracted[2].location?.name, '서울시청')
+  assert.equal(extracted[3].type, 'image')
+  assert.equal(extracted[3].image?.mediaId, 'media-999')
 
-  const memoCls = classifyWhatsAppText(extracted[0].text);
-  assert.equal(memoCls.kind, 'memo');
-  assert.equal(memoCls.title, '오늘 아침 산책 완료');
-  assert.equal(memoCls.description, '날씨가 아주 맑았다.');
+  const memoCls = classifyWhatsAppText(extracted[0].text)
+  assert.equal(memoCls.kind, 'memo')
+  assert.equal(memoCls.title, '오늘 아침 산책 완료')
+  assert.equal(memoCls.description, '날씨가 아주 맑았다.')
 
-  const expCls = classifyWhatsAppText(extracted[1].text);
-  assert.equal(expCls.kind, 'expense');
-  assert.equal(expCls.cleanText, '스타벅스 아이스아메리카노 4,500원');
+  const expCls = classifyWhatsAppText(extracted[1].text)
+  assert.equal(expCls.kind, 'expense')
+  assert.equal(expCls.cleanText, '스타벅스 아이스아메리카노 4,500원')
 
-  const forcedMemo = classifyWhatsAppText('#메모 오늘 15,000원짜리 책 읽음');
-  assert.equal(forcedMemo.kind, 'memo');
-});
+  const forcedMemo = classifyWhatsAppText('#메모 오늘 15,000원짜리 책 읽음')
+  assert.equal(forcedMemo.kind, 'memo')
+})

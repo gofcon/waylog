@@ -1,135 +1,135 @@
-import fs from 'node:fs';
-import path from 'node:path';
-import { pathToFileURL } from 'node:url';
-import { createRequire } from 'node:module';
-import { randomBytes } from 'node:crypto';
-import { createClient as createHttpClient, type Client, type InValue, type ResultSet, type Transaction } from '@libsql/client/http';
+import fs from 'node:fs'
+import path from 'node:path'
+import { pathToFileURL } from 'node:url'
+import { createRequire } from 'node:module'
+import { randomBytes } from 'node:crypto'
+import { createClient as createHttpClient, type Client, type InValue, type ResultSet, type Transaction } from '@libsql/client/http'
 
-export type SqlArg = InValue | undefined;
+export type SqlArg = InValue | undefined
 
 export interface WaylogQueryRunner {
-  get<T = any>(sql: string, args?: SqlArg[]): Promise<T | undefined>;
-  all<T = any>(sql: string, args?: SqlArg[]): Promise<T[]>;
-  run(sql: string, args?: SqlArg[]): Promise<{ changes: number; lastInsertRowid?: bigint }>;
+  get<T = Record<string, unknown>>(sql: string, args?: SqlArg[]): Promise<T | undefined>
+  all<T = Record<string, unknown>>(sql: string, args?: SqlArg[]): Promise<T[]>
+  run(sql: string, args?: SqlArg[]): Promise<{ changes: number, lastInsertRowid?: bigint }>
 }
 
 export interface WaylogDb extends WaylogQueryRunner {
-  readonly isCloud: boolean;
-  readonly isVercel: boolean;
-  readonly provider: 'turso' | 'local-libsql';
-  readonly dbTargetLabel: string;
-  readonly rawClient: Client;
-  exec(sql: string): Promise<void>;
-  batch(statements: { sql: string; args?: SqlArg[] }[]): Promise<void>;
-  transaction<T>(fn: (tx: WaylogQueryRunner) => Promise<T>): Promise<T>;
+  readonly isCloud: boolean
+  readonly isVercel: boolean
+  readonly provider: 'turso' | 'local-libsql'
+  readonly dbTargetLabel: string
+  readonly rawClient: Client
+  exec(sql: string): Promise<void>
+  batch(statements: { sql: string, args?: SqlArg[] }[]): Promise<void>
+  transaction<T>(fn: (tx: WaylogQueryRunner) => Promise<T>): Promise<T>
 }
 
 export function isVercelEnvironment(): boolean {
-  return Boolean(process.env.VERCEL || process.env.VERCEL_ENV);
+  return Boolean(process.env.VERCEL || process.env.VERCEL_ENV)
 }
 
 function sanitizeArgs(args?: SqlArg[]): InValue[] {
-  if (!args || args.length === 0) return [];
-  return args.map(v => (v === undefined ? null : v));
+  if (!args || args.length === 0) return []
+  return args.map(v => (v === undefined ? null : v))
 }
 
-function rowsToObjects<T = any>(rs: ResultSet): T[] {
-  const cols = rs.columns || [];
+function rowsToObjects<T = Record<string, unknown>>(rs: ResultSet): T[] {
+  const cols = rs.columns || []
   return rs.rows.map((row) => {
-    const obj: Record<string, any> = {};
+    const obj: Record<string, unknown> = {}
     for (let i = 0; i < cols.length; i++) {
-      const val = row[i];
-      obj[cols[i]!] = typeof val === 'bigint' ? Number(val) : val;
+      const val = row[i]
+      obj[cols[i]!] = typeof val === 'bigint' ? Number(val) : val
     }
-    return obj as T;
-  });
+    return obj as T
+  })
 }
 
 function wrapRunner(executor: Client | Transaction): WaylogQueryRunner {
   return {
-    async get<T = any>(sql: string, args?: SqlArg[]): Promise<T | undefined> {
-      const rs = await executor.execute({ sql, args: sanitizeArgs(args) });
-      if (!rs.rows || rs.rows.length === 0) return undefined;
-      return rowsToObjects<T>(rs)[0];
+    async get<T = Record<string, unknown>>(sql: string, args?: SqlArg[]): Promise<T | undefined> {
+      const rs = await executor.execute({ sql, args: sanitizeArgs(args) })
+      if (!rs.rows || rs.rows.length === 0) return undefined
+      return rowsToObjects<T>(rs)[0]
     },
-    async all<T = any>(sql: string, args?: SqlArg[]): Promise<T[]> {
-      const rs = await executor.execute({ sql, args: sanitizeArgs(args) });
-      return rowsToObjects<T>(rs);
+    async all<T = Record<string, unknown>>(sql: string, args?: SqlArg[]): Promise<T[]> {
+      const rs = await executor.execute({ sql, args: sanitizeArgs(args) })
+      return rowsToObjects<T>(rs)
     },
-    async run(sql: string, args?: SqlArg[]): Promise<{ changes: number; lastInsertRowid?: bigint }> {
-      const rs = await executor.execute({ sql, args: sanitizeArgs(args) });
+    async run(sql: string, args?: SqlArg[]): Promise<{ changes: number, lastInsertRowid?: bigint }> {
+      const rs = await executor.execute({ sql, args: sanitizeArgs(args) })
       return {
         changes: Number(rs.rowsAffected || 0),
         lastInsertRowid: rs.lastInsertRowid
-      };
+      }
     }
-  };
+  }
 }
 
-let rawClientInstance: Client | null = null;
-let resolvedMeta: { isCloud: boolean; provider: 'turso' | 'local-libsql'; dbTargetLabel: string } | null = null;
-let dbInitPromise: Promise<WaylogDb> | null = null;
+let rawClientInstance: Client | null = null
+let resolvedMeta: { isCloud: boolean, provider: 'turso' | 'local-libsql', dbTargetLabel: string } | null = null
+let dbInitPromise: Promise<WaylogDb> | null = null
 
 export function getRawLibsqlClient(): Client {
-  if (rawClientInstance) return rawClientInstance;
+  if (rawClientInstance) return rawClientInstance
 
-  const tursoUrl = (process.env.TURSO_DATABASE_URL || process.env.LIBSQL_URL || '').trim();
-  const tursoToken = (process.env.TURSO_AUTH_TOKEN || process.env.LIBSQL_AUTH_TOKEN || '').trim();
-  const isVercel = isVercelEnvironment();
+  const tursoUrl = (process.env.TURSO_DATABASE_URL || process.env.LIBSQL_URL || '').trim()
+  const tursoToken = (process.env.TURSO_AUTH_TOKEN || process.env.LIBSQL_AUTH_TOKEN || '').trim()
+  const isVercel = isVercelEnvironment()
 
   if (tursoUrl) {
     // Vercel Serverless에서는 WebSocket 대신 순수 HTTP(Hrana v2) 클라이언트 사용 (네이티브 바이너리 불필요)
     const normalizedUrl = /^libsql:\/\//i.test(tursoUrl)
       ? tursoUrl.replace(/^libsql:\/\//i, 'https://')
-      : tursoUrl;
+      : tursoUrl
 
     rawClientInstance = createHttpClient({
       url: normalizedUrl,
       authToken: tursoToken || undefined
-    });
-    const hostLabel = tursoUrl.replace(/^(libsql|https?):\/\//i, '').split('/')[0] || 'turso';
+    })
+    const hostLabel = tursoUrl.replace(/^(libsql|https?):\/\//i, '').split('/')[0] || 'turso'
     resolvedMeta = {
       isCloud: true,
       provider: 'turso',
       dbTargetLabel: `Turso Cloud (${hostLabel})`
-    };
-    return rawClientInstance;
+    }
+    return rawClientInstance
   }
 
   if (isVercel) {
     throw new Error(
       'Vercel 환경에서는 TURSO_DATABASE_URL 및 TURSO_AUTH_TOKEN 환경변수가 필수입니다. Vercel 프로젝트 설정에서 Turso DB 정보를 등록해주세요.'
-    );
+    )
   }
 
-  const dataDir = path.resolve(process.cwd(), 'data');
+  const dataDir = path.resolve(process.cwd(), 'data')
   if (!fs.existsSync(dataDir)) {
-    fs.mkdirSync(dataDir, { recursive: true });
+    fs.mkdirSync(dataDir, { recursive: true })
   }
-  const dbPath = path.join(dataDir, 'lifelog.db');
-  const localRequire = createRequire(import.meta.url);
-  const localLibsqlPkg = '@libsql/' + 'client';
+  const dbPath = path.join(dataDir, 'lifelog.db')
+  const localRequire = createRequire(import.meta.url)
+  const localLibsqlPkg = '@libsql/' + 'client'
   const { createClient: createLocalClient } = localRequire(localLibsqlPkg) as {
-    createClient: (cfg: { url: string }) => Client;
-  };
+    createClient: (cfg: { url: string }) => Client
+  }
   rawClientInstance = createLocalClient({
     url: pathToFileURL(dbPath).href
-  });
+  })
   resolvedMeta = {
     isCloud: false,
     provider: 'local-libsql',
     dbTargetLabel: './data/lifelog.db (Local libSQL)'
-  };
-  return rawClientInstance;
+  }
+  return rawClientInstance
 }
 
 function buildWaylogDb(client: Client): WaylogDb {
-  const runner = wrapRunner(client);
+  const runner = wrapRunner(client)
   const meta = resolvedMeta || {
     isCloud: false,
     provider: 'local-libsql' as const,
     dbTargetLabel: './data/lifelog.db'
-  };
+  }
 
   return {
     isCloud: meta.isCloud,
@@ -139,47 +139,47 @@ function buildWaylogDb(client: Client): WaylogDb {
     rawClient: client,
     ...runner,
     async exec(sql: string) {
-      await client.executeMultiple(sql);
+      await client.executeMultiple(sql)
     },
-    async batch(statements: { sql: string; args?: SqlArg[] }[]) {
-      if (!statements || statements.length === 0) return;
+    async batch(statements: { sql: string, args?: SqlArg[] }[]) {
+      if (!statements || statements.length === 0) return
       await client.batch(
         statements.map(s => ({ sql: s.sql, args: sanitizeArgs(s.args) })),
         'write'
-      );
+      )
     },
     async transaction<T>(fn: (tx: WaylogQueryRunner) => Promise<T>): Promise<T> {
-      const tx = await client.transaction('write');
+      const tx = await client.transaction('write')
       try {
-        const result = await fn(wrapRunner(tx));
-        await tx.commit();
-        return result;
+        const result = await fn(wrapRunner(tx))
+        await tx.commit()
+        return result
       } catch (err) {
         try {
-          await tx.rollback();
-        } catch {}
-        throw err;
+          await tx.rollback()
+        } catch { /* ignore */ }
+        throw err
       }
     }
-  };
+  }
 }
 
 export async function getDb(): Promise<WaylogDb> {
   if (!dbInitPromise) {
     dbInitPromise = (async () => {
-      const client = getRawLibsqlClient();
-      const db = buildWaylogDb(client);
-      await initializeSchema(db);
-      return db;
+      const client = getRawLibsqlClient()
+      const db = buildWaylogDb(client)
+      await initializeSchema(db)
+      return db
     })().catch((err) => {
-      dbInitPromise = null;
-      throw err;
-    });
+      dbInitPromise = null
+      throw err
+    })
   }
-  return dbInitPromise;
+  return dbInitPromise
 }
 
-const SCHEMA_FAST_VERSION = '20261213_schema_composite_idx_v1';
+const SCHEMA_FAST_VERSION = '20261213_schema_composite_idx_v1'
 
 async function initializeSchema(db: WaylogDb) {
   // Fast-path: 최신 스키마 버전이 이미 적용된 DB(특히 Turso Cloud 콜드 스타트)는
@@ -188,14 +188,14 @@ async function initializeSchema(db: WaylogDb) {
     const ready = await db.get<{ ok: number }>(
       'SELECT 1 as ok FROM schema_migrations WHERE id = ?',
       [SCHEMA_FAST_VERSION]
-    );
+    )
     if (ready) {
       if (!db.isCloud) {
         try {
-          await db.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;');
-        } catch {}
+          await db.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;')
+        } catch { /* ignore */ }
       }
-      return;
+      return
     }
   } catch {
     // 최초 빈 DB 등 schema_migrations 테이블이 아직 없는 경우 아래 전체 초기화 진행
@@ -203,12 +203,12 @@ async function initializeSchema(db: WaylogDb) {
 
   if (!db.isCloud) {
     try {
-      await db.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;');
-    } catch {}
+      await db.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;')
+    } catch { /* ignore */ }
   } else {
     try {
-      await db.exec('PRAGMA foreign_keys = ON;');
-    } catch {}
+      await db.exec('PRAGMA foreign_keys = ON;')
+    } catch { /* ignore */ }
   }
 
   await db.exec(`
@@ -418,11 +418,11 @@ async function initializeSchema(db: WaylogDb) {
     CREATE INDEX IF NOT EXISTS idx_user_devices_device ON user_devices(device_id);
     CREATE INDEX IF NOT EXISTS idx_owntracks_points_ts ON owntracks_points(timestamp);
     CREATE INDEX IF NOT EXISTS idx_owntracks_points_device ON owntracks_points(device_id);
-  `);
+  `)
 
   // 테이블당 1회씩 병렬로 PRAGMA table_info 조회 (기존 13회 직렬 왕복 제거)
-  const requiredColumns: Array<{ table: string; column: string; definition: string }> = [
-    { table: 'user', column: 'admin_yn', definition: "TEXT NOT NULL DEFAULT 'N'" },
+  const requiredColumns: Array<{ table: string, column: string, definition: string }> = [
+    { table: 'user', column: 'admin_yn', definition: 'TEXT NOT NULL DEFAULT \'N\'' },
     { table: 'session', column: 'activeOrganizationId', definition: 'TEXT DEFAULT NULL' },
     { table: 'user_devices', column: 'organization_id', definition: 'TEXT DEFAULT NULL' },
     { table: 'timeline_events', column: 'is_hidden', definition: 'INTEGER DEFAULT 0' },
@@ -432,28 +432,28 @@ async function initializeSchema(db: WaylogDb) {
     { table: 'timeline_events', column: 'is_applied', definition: 'INTEGER DEFAULT 0' },
     { table: 'journals', column: 'user_id', definition: 'TEXT DEFAULT NULL' },
     { table: 'location_cache', column: 'radius', definition: 'INTEGER DEFAULT 30' },
-    { table: 'location_cache', column: 'user_id', definition: "TEXT NOT NULL DEFAULT 'system'" },
-    { table: 'event_photos', column: 'storage_type', definition: "TEXT DEFAULT 'local_upload'" },
+    { table: 'location_cache', column: 'user_id', definition: 'TEXT NOT NULL DEFAULT \'system\'' },
+    { table: 'event_photos', column: 'storage_type', definition: 'TEXT DEFAULT \'local_upload\'' },
     { table: 'event_photos', column: 'external_path', definition: 'TEXT DEFAULT NULL' }
-  ];
+  ]
 
-  const uniqueTables = Array.from(new Set(requiredColumns.map(c => c.table)));
+  const uniqueTables = Array.from(new Set(requiredColumns.map(c => c.table)))
   const tableColEntries = await Promise.all(
     uniqueTables.map(async (table) => {
-      const cols = await db.all<{ name: string }>(`PRAGMA table_info(${table})`);
-      return [table, new Set(cols.map(c => c.name))] as const;
+      const cols = await db.all<{ name: string }>(`PRAGMA table_info(${table})`)
+      return [table, new Set(cols.map(c => c.name))] as const
     })
-  );
-  const tableColMap = new Map<string, Set<string>>(tableColEntries);
+  )
+  const tableColMap = new Map<string, Set<string>>(tableColEntries)
 
-  const alterStatements: string[] = [];
+  const alterStatements: string[] = []
   for (const { table, column, definition } of requiredColumns) {
     if (!tableColMap.get(table)?.has(column)) {
-      alterStatements.push(`ALTER TABLE ${table} ADD COLUMN ${column} ${definition};`);
+      alterStatements.push(`ALTER TABLE ${table} ADD COLUMN ${column} ${definition};`)
     }
   }
   if (alterStatements.length > 0) {
-    await db.exec(alterStatements.join('\n'));
+    await db.exec(alterStatements.join('\n'))
   }
 
   await db.exec(`
@@ -465,55 +465,55 @@ async function initializeSchema(db: WaylogDb) {
     CREATE INDEX IF NOT EXISTS idx_events_source_date ON timeline_events(source, journal_date);
     CREATE INDEX IF NOT EXISTS idx_event_photos_external ON event_photos(external_path);
     CREATE INDEX IF NOT EXISTS idx_location_cache_user ON location_cache(user_id);
-  `);
+  `)
 
-  const appliedMigrationRows = await db.all<{ id: string }>('SELECT id FROM schema_migrations');
-  const appliedMigrations = new Set(appliedMigrationRows.map(r => r.id));
+  const appliedMigrationRows = await db.all<{ id: string }>('SELECT id FROM schema_migrations')
+  const appliedMigrations = new Set(appliedMigrationRows.map(r => r.id))
 
   const runMigrationOnce = async (migrationId: string, migrateFn: () => Promise<void>) => {
-    if (appliedMigrations.has(migrationId)) return;
+    if (appliedMigrations.has(migrationId)) return
 
-    await migrateFn();
-    await db.run('INSERT OR IGNORE INTO schema_migrations (id) VALUES (?)', [migrationId]);
-    appliedMigrations.add(migrationId);
-  };
+    await migrateFn()
+    await db.run('INSERT OR IGNORE INTO schema_migrations (id) VALUES (?)', [migrationId])
+    appliedMigrations.add(migrationId)
+  }
 
   await runMigrationOnce('20261207_backfill_is_applied_v1', async () => {
     const journals = await db.all<{ content: string }>(
-      "SELECT content FROM journals WHERE content LIKE '%<!-- id:%'"
-    );
-    const regex = /<!--\s*id:([^\s>]+)\s*-->/g;
-    const appliedIds = new Set<string>();
+      'SELECT content FROM journals WHERE content LIKE \'%<!-- id:%\''
+    )
+    const regex = /<!--\s*id:([^\s>]+)\s*-->/g
+    const appliedIds = new Set<string>()
     for (const j of journals) {
-      if (!j.content) continue;
-      regex.lastIndex = 0;
-      let match: RegExpExecArray | null;
+      if (!j.content) continue
+      regex.lastIndex = 0
+      let match: RegExpExecArray | null
       while ((match = regex.exec(j.content)) !== null) {
-        appliedIds.add(match[1]!);
+        appliedIds.add(match[1]!)
       }
     }
 
-    const idList = Array.from(appliedIds);
-    const CHUNK_SIZE = 400;
+    const idList = Array.from(appliedIds)
+    const CHUNK_SIZE = 400
     for (let i = 0; i < idList.length; i += CHUNK_SIZE) {
-      const chunk = idList.slice(i, i + CHUNK_SIZE);
-      const placeholders = chunk.map(() => '?').join(',');
+      const chunk = idList.slice(i, i + CHUNK_SIZE)
+      const placeholders = chunk.map(() => '?').join(',')
       await db.run(
         `UPDATE timeline_events SET is_applied = 1 WHERE id IN (${placeholders}) AND (is_applied IS NULL OR is_applied = 0)`,
         chunk
-      );
+      )
     }
-  });
+  })
 
   await runMigrationOnce('20261207_location_cache_radius_v1', async () => {
-    await db.run('UPDATE location_cache SET radius = 30 WHERE radius IS NULL OR radius < 10');
-  });
+    await db.run('UPDATE location_cache SET radius = 30 WHERE radius IS NULL OR radius < 10')
+  })
 
   // 기존 coord_key PK 구조를 순번(id INTEGER PRIMARY KEY AUTOINCREMENT) 구조로 1회 안전 마이그레이션
   await runMigrationOnce('20261211_location_cache_seq_pk_v1', async () => {
-    const lcCols = await db.all<{ name: string; pk: number }>('PRAGMA table_info(location_cache)');
-    const hasSeqIdPk = lcCols.some(c => c.name === 'id' && Number(c.pk) === 1);
-    if (hasSeqIdPk) return;
+    const lcCols = await db.all<{ name: string, pk: number }>('PRAGMA table_info(location_cache)')
+    const hasSeqIdPk = lcCols.some(c => c.name === 'id' && Number(c.pk) === 1)
+    if (hasSeqIdPk) return
 
     await db.batch([
       { sql: 'DROP TABLE IF EXISTS location_cache_new' },
@@ -547,65 +547,65 @@ async function initializeSchema(db: WaylogDb) {
       { sql: 'CREATE INDEX IF NOT EXISTS idx_location_cache_coords ON location_cache(lat, lng)' },
       { sql: 'CREATE INDEX IF NOT EXISTS idx_location_cache_coord_key ON location_cache(coord_key)' },
       { sql: 'CREATE INDEX IF NOT EXISTS idx_location_cache_user ON location_cache(user_id)' }
-    ]);
-  });
+    ])
+  })
 
   // location_cache.user_id의 NULL/빈값을 비-NULL 소유자 ID(지정된 admin_yn='Y' 관리자 또는 'system')로 백필
   // (보안상 user.admin_yn 자동 승격은 수행하지 않으며, 모든 사용자는 기본값 'N'으로 시작 후 DB에서 직접 'Y' 부여)
   await runMigrationOnce('20261211_user_admin_yn_and_location_owner_v1', async () => {
     const primaryAdmin = await db.get<{ id: string }>(
-      "SELECT id FROM user WHERE UPPER(COALESCE(admin_yn, 'N')) = 'Y' ORDER BY createdAt ASC LIMIT 1"
-    );
-    const systemOwnerId = primaryAdmin?.id || 'system';
+      'SELECT id FROM user WHERE UPPER(COALESCE(admin_yn, \'N\')) = \'Y\' ORDER BY createdAt ASC LIMIT 1'
+    )
+    const systemOwnerId = primaryAdmin?.id || 'system'
 
     await db.run(
-      "UPDATE location_cache SET user_id = ? WHERE user_id IS NULL OR TRIM(user_id) = ''",
+      'UPDATE location_cache SET user_id = ? WHERE user_id IS NULL OR TRIM(user_id) = \'\'',
       [systemOwnerId]
-    );
-  });
+    )
+  })
 
   // 기존 저장된 위치 중 완전 중복(동일 스코프 + 동일 좌표 + 동일 표시명) 행 자동 정리 (우선순위 높은 출처 1건만 보존)
   await runMigrationOnce('20261211_dedup_exact_location_cache_v1', async () => {
     const allRows = await db.all<{
-      id: number;
-      lat: number;
-      lng: number;
-      title: string;
-      address: string;
-      source: string;
-      user_id?: string | null;
-    }>('SELECT id, lat, lng, title, address, source, user_id FROM location_cache ORDER BY id ASC');
+      id: number
+      lat: number
+      lng: number
+      title: string
+      address: string
+      source: string
+      user_id?: string | null
+    }>('SELECT id, lat, lng, title, address, source, user_id FROM location_cache ORDER BY id ASC')
 
-    const prio = (s: string) => (s === 'custom' ? 3 : ['naver', 'google', 'csv', 'import'].includes(s) ? 2 : s === 'kakao' ? 1 : 0);
+    const prio = (s: string) => (s === 'custom' ? 3 : ['naver', 'google', 'csv', 'import'].includes(s) ? 2 : s === 'kakao' ? 1 : 0)
     const sorted = [...allRows].sort((a, b) => {
-      const pDiff = prio(b.source) - prio(a.source);
-      return pDiff !== 0 ? pDiff : a.id - b.id;
-    });
+      const pDiff = prio(b.source) - prio(a.source)
+      return pDiff !== 0 ? pDiff : a.id - b.id
+    })
 
-    const seen = new Set<string>();
-    const deleteIds: number[] = [];
+    const seen = new Set<string>()
+    const deleteIds: number[] = []
     for (const r of sorted) {
-      const normTitle = String(r.title || '').trim().toLowerCase().replace(/\s+/g, '');
-      const ownerScope = r.user_id || '__system__';
-      const key = `${ownerScope}|${Number(r.lat).toFixed(5)},${Number(r.lng).toFixed(5)}|${normTitle}`;
+      const normTitle = String(r.title || '').trim().toLowerCase().replace(/\s+/g, '')
+      const ownerScope = r.user_id || '__system__'
+      const key = `${ownerScope}|${Number(r.lat).toFixed(5)},${Number(r.lng).toFixed(5)}|${normTitle}`
       if (seen.has(key)) {
-        deleteIds.push(r.id);
+        deleteIds.push(r.id)
       } else {
-        seen.add(key);
+        seen.add(key)
       }
     }
 
-    const CHUNK = 100;
+    const CHUNK = 100
     for (let i = 0; i < deleteIds.length; i += CHUNK) {
-      const chunk = deleteIds.slice(i, i + CHUNK);
-      const placeholders = chunk.map(() => '?').join(',');
-      await db.run(`DELETE FROM location_cache WHERE id IN (${placeholders})`, chunk);
+      const chunk = deleteIds.slice(i, i + CHUNK)
+      const placeholders = chunk.map(() => '?').join(',')
+      await db.run(`DELETE FROM location_cache WHERE id IN (${placeholders})`, chunk)
     }
-  });
+  })
 
   const defaultChromePath = !db.isVercel && process.env.LOCALAPPDATA
     ? path.join(process.env.LOCALAPPDATA, 'Google', 'Chrome', 'User Data', 'Default', 'History')
-    : '';
+    : ''
 
   await db.batch([
     { sql: 'INSERT OR IGNORE INTO settings (key, value) VALUES (?, ?)', args: ['chrome_path', defaultChromePath] },
@@ -613,20 +613,20 @@ async function initializeSchema(db: WaylogDb) {
     { sql: 'INSERT OR IGNORE INTO settings (key, value) VALUES (?, ?)', args: ['timeline_enabled', 'true'] },
     { sql: 'INSERT OR IGNORE INTO settings (key, value) VALUES (?, ?)', args: ['expense_webhook_token', randomBytes(24).toString('hex')] },
     { sql: 'INSERT OR IGNORE INTO settings (key, value) VALUES (?, ?)', args: ['owntracks_ingest_token', randomBytes(24).toString('hex')] }
-  ]);
+  ])
 
   if (!db.isCloud) {
-    await seedSampleDataIfEmpty(db);
+    await seedSampleDataIfEmpty(db)
   }
 
-  await db.run('INSERT OR IGNORE INTO schema_migrations (id) VALUES (?)', [SCHEMA_FAST_VERSION]);
+  await db.run('INSERT OR IGNORE INTO schema_migrations (id) VALUES (?)', [SCHEMA_FAST_VERSION])
 }
 
 async function seedSampleDataIfEmpty(db: WaylogDb) {
-  const count = await db.get<{ count: number }>('SELECT COUNT(*) as count FROM journals');
-  if (count && count.count > 0) return;
+  const count = await db.get<{ count: number }>('SELECT COUNT(*) as count FROM journals')
+  if (count && count.count > 0) return
 
-  const today = '2026-09-06';
+  const today = '2026-09-06'
   await db.run(
     `INSERT INTO journals (date, title, content, weather, mood, tags)
      VALUES (?, ?, ?, ?, ?, ?)`,
@@ -642,12 +642,12 @@ async function seedSampleDataIfEmpty(db: WaylogDb) {
       'excited',
       '주말,독서,산책'
     ]
-  );
+  )
 
   const insertSql = `
     INSERT INTO timeline_events (id, journal_date, timestamp, source, category, title, description, amount, lat, lng, metadata_json)
     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-  `;
+  `
   await db.batch([
     {
       sql: insertSql,
@@ -669,5 +669,5 @@ async function seedSampleDataIfEmpty(db: WaylogDb) {
       sql: insertSql,
       args: ['evt-5', today, '2026-09-06T15:00:00', 'timeline', 'location', '교보문고 강남점', '서점 방문 및 도서 구매', 28000, 37.5036, 127.0246, JSON.stringify({ address: '서울시 서초구 강남대로 465' })]
     }
-  ]);
+  ])
 }

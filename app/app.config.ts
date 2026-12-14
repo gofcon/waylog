@@ -8,53 +8,53 @@ export default defineAppConfig({
   },
 
   site: {
-    name: "GLog",
-    logo: "/images/waylog-logo.png",
-    description: "Local-First Lifelog & Markdown Journal",
-    ogImage: "/android-chrome-512x512.png",
-    lang: "ko",
-    themeColor: "#505f6d",
+    name: 'GLog',
+    logo: '/images/waylog-logo.png',
+    description: 'Local-First Lifelog & Markdown Journal',
+    ogImage: '/android-chrome-512x512.png',
+    lang: 'ko',
+    themeColor: '#505f6d'
   },
 
   header: {
-    fullWidth: true,
+    fullWidth: true
   },
 
   auth: {
-    loginPath: "/login",
-    home: "/",
+    loginPath: '/login',
+    home: '/'
   },
 
   sidebar: {
     iconOnlyBelow: 140,
-    search: true,
+    search: true
   },
 
   panels: {
     left: {
       enabled: true,
-      sizeUnit: "px" as "px" | "%",
+      sizeUnit: 'px' as 'px' | '%',
       defaultSize: 400,
       minSize: 48,
-      maxSize: 600,
+      maxSize: 600
     },
     right: {
       enabled: true,
-      sizeUnit: "px" as "px" | "%",
+      sizeUnit: 'px' as 'px' | '%',
       defaultSize: 320,
       minSize: 48,
-      maxSize: 600,
+      maxSize: 600
     },
     bottom: {
       enabled: false,
-      sizeUnit: "px" as "px" | "%",
+      sizeUnit: 'px' as 'px' | '%',
       defaultSize: 240,
       minSize: 20,
-      maxSize: 600,
-    },
+      maxSize: 600
+    }
   },
 
   footer: {
-    copyright: "GLog · GOF",
-  },
-});
+    copyright: 'GLog · GOF'
+  }
+})

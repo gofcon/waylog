@@ -88,21 +88,21 @@
 </template>
 
 <script setup lang="ts">
-import type { TimelineEvent } from '#shared/types/domain';
+import type { TimelineEvent } from '#shared/types/domain'
 
 const props = defineProps<{
-  events: TimelineEvent[];
-}>();
+  events: TimelineEvent[]
+}>()
 
 const expenses = computed(() => {
-  return props.events.filter((e): e is TimelineEvent & { amount: number } => typeof e.amount === 'number' && e.amount > 0);
-});
+  return props.events.filter((e): e is TimelineEvent & { amount: number } => typeof e.amount === 'number' && e.amount > 0)
+})
 
 const totalExpense = computed(() => {
-  return expenses.value.reduce((acc, curr) => acc + curr.amount, 0);
-});
+  return expenses.value.reduce((acc, curr) => acc + curr.amount, 0)
+})
 
 const browseEvents = computed(() => {
-  return props.events.filter(e => e.category === 'browse' || e.source === 'chrome');
-});
+  return props.events.filter(e => e.category === 'browse' || e.source === 'chrome')
+})
 </script>

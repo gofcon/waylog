@@ -25,7 +25,9 @@
       class="flex-1 flex flex-col items-center justify-center text-zinc-500 dark:text-zinc-400"
     >
       <UIcon name="i-lucide-loader" class="animate-spin text-2xl mb-2" />
-      <p class="text-sm font-medium">데이터를 불러오는 중입니다...</p>
+      <p class="text-sm font-medium">
+        데이터를 불러오는 중입니다...
+      </p>
     </div>
 
     <div v-else class="flex-1 min-h-0 flex flex-col">
@@ -48,35 +50,31 @@
 </template>
 
 <script setup lang="ts">
-import type { Journal, TimelineEvent } from "#shared/types/domain";
+import type { Journal, TimelineEvent } from '#shared/types/domain'
 
 definePageMeta({
   panels: {
     left: { open: true, teleport: true, size: 360 },
-    right: { open: true, teleport: true, size: 380, maxSize: 560 },
-  },
-});
+    right: { open: true, teleport: true, size: 380, maxSize: 560 }
+  }
+})
 
-const { selectedDate: currentDate } = useSelectedDate();
-const { syncVersion } = useActivitySync();
+const { selectedDate: currentDate } = useSelectedDate()
+const { syncVersion } = useActivitySync()
 
 const { data, pending, refresh } = useLazyFetch<{
-  journal: Journal;
-  events: TimelineEvent[];
-}>(() => `/api/journal/${currentDate.value}`, { watch: [currentDate] });
+  journal: Journal
+  events: TimelineEvent[]
+}>(() => `/api/journal/${currentDate.value}`, { watch: [currentDate] })
 
 watch(syncVersion, () => {
-  refresh();
-});
+  refresh()
+})
 
-const journalData = computed<Partial<Journal>>(() => data.value?.journal || {});
-const eventsList = computed<TimelineEvent[]>(() => data.value?.events || []);
-
-const totalDailyExpense = computed(() => {
-  return eventsList.value.reduce((acc, curr) => acc + (curr.amount || 0), 0);
-});
+const journalData = computed<Partial<Journal>>(() => data.value?.journal || {})
+const eventsList = computed<TimelineEvent[]>(() => data.value?.events || [])
 
 const refreshData = async () => {
-  await refresh();
-};
+  await refresh()
+}
 </script>

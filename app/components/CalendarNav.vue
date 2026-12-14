@@ -52,19 +52,19 @@
 </template>
 
 <script setup lang="ts">
-import dayjs from 'dayjs';
-import 'dayjs/locale/ko';
+import dayjs from 'dayjs'
+import 'dayjs/locale/ko'
 
-dayjs.locale('ko');
+dayjs.locale('ko')
 
 const props = defineProps<{
-  modelValue: string;
-  hasJournal?: boolean;
-  eventCount?: number;
-  totalExpense?: number;
-}>();
+  modelValue: string
+  hasJournal?: boolean
+  eventCount?: number
+  totalExpense?: number
+}>()
 
 const formattedDateString = computed(() => {
-  return dayjs(props.modelValue).format('YYYY년 M월 D일 (ddd)');
-});
+  return dayjs(props.modelValue).format('YYYY년 M월 D일 (ddd)')
+})
 </script>

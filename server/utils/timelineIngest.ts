@@ -1,28 +1,28 @@
-import type { H3Event } from 'h3';
+import type { H3Event } from 'h3'
 import {
   generateTimelineEventId,
   type ParsedTimelineEntry
-} from '#shared/utils/timelineParser.mjs';
-import type { WaylogDb } from './db';
-import { getKakaoApiKey, reverseGeocode } from './geocoding';
-import { getOptionalSession, getPrimaryAdminUserId, timingSafeTokenEqual } from './security';
+} from '#shared/utils/timelineParser.mjs'
+import type { WaylogDb } from './db'
+import { getKakaoApiKey, reverseGeocode } from './geocoding'
+import { getOptionalSession, getPrimaryAdminUserId, timingSafeTokenEqual } from './security'
 
-export const DEFAULT_TIMELINE_STORAGE_KEY = 'timeline/{userId}/latest.json';
+export const DEFAULT_TIMELINE_STORAGE_KEY = 'timeline/{userId}/latest.json'
 
 async function runWithConcurrency<T>(
   items: T[],
   limit: number,
   worker: (item: T, index: number) => Promise<void>
 ): Promise<void> {
-  if (items.length === 0) return;
-  let nextIdx = 0;
+  if (items.length === 0) return
+  let nextIdx = 0
   const workers = Array.from({ length: Math.min(limit, items.length) }, async () => {
     while (nextIdx < items.length) {
-      const idx = nextIdx++;
-      await worker(items[idx]!, idx);
+      const idx = nextIdx++
+      await worker(items[idx]!, idx)
     }
-  });
-  await Promise.all(workers);
+  })
+  await Promise.all(workers)
 }
 
 /**
@@ -32,99 +32,99 @@ export async function ingestTimelineEntries(
   db: WaylogDb,
   parsedEntries: ParsedTimelineEntry[],
   options: {
-    sessionUserId?: string | null;
-    kakaoApiKey?: string;
-    skipGeocode?: boolean;
+    sessionUserId?: string | null
+    kakaoApiKey?: string
+    skipGeocode?: boolean
   } = {}
-): Promise<{ importedCount: number; skippedCount: number }> {
+): Promise<{ importedCount: number, skippedCount: number }> {
   if (!parsedEntries || parsedEntries.length === 0) {
-    return { importedCount: 0, skippedCount: 0 };
+    return { importedCount: 0, skippedCount: 0 }
   }
 
-  const skipGeocode = Boolean(options.skipGeocode);
-  const sessionUserId = options.sessionUserId ?? null;
+  const skipGeocode = Boolean(options.skipGeocode)
+  const sessionUserId = options.sessionUserId ?? null
   const kakaoApiKey = skipGeocode
     ? undefined
-    : (options.kakaoApiKey !== undefined ? options.kakaoApiKey : await getKakaoApiKey());
+    : (options.kakaoApiKey !== undefined ? options.kakaoApiKey : await getKakaoApiKey())
 
   const resolvedEntries = new Array<{
-    entry: ParsedTimelineEntry;
-    eventId: string;
-    title: string;
-    description: string;
-  }>(parsedEntries.length);
+    entry: ParsedTimelineEntry
+    eventId: string
+    title: string
+    description: string
+  }>(parsedEntries.length)
 
-  const inFlightGeo = new Map<string, Promise<{ title: string; address: string } | null>>();
+  const inFlightGeo = new Map<string, Promise<{ title: string, address: string } | null>>()
 
   const resolveCoord = (lat: number, lng: number) => {
-    const key = `${lat.toFixed(5)},${lng.toFixed(5)}`;
-    let promise = inFlightGeo.get(key);
+    const key = `${lat.toFixed(5)},${lng.toFixed(5)}`
+    let promise = inFlightGeo.get(key)
     if (!promise) {
       promise = reverseGeocode(lat, lng, kakaoApiKey, sessionUserId)
         .then(geo => (geo?.title ? { title: geo.title, address: geo.address } : null))
-        .catch(() => null);
-      inFlightGeo.set(key, promise);
+        .catch(() => null)
+      inFlightGeo.set(key, promise)
     }
-    return promise;
-  };
+    return promise
+  }
 
   await runWithConcurrency(parsedEntries, 5, async (entry, idx) => {
-    let title = entry.title;
-    let description = entry.description;
+    let title = entry.title
+    let description = entry.description
 
     if (!skipGeocode && entry.kind === 'visit' && entry.lat != null && entry.lng != null) {
-      const geo = await resolveCoord(entry.lat, entry.lng);
+      const geo = await resolveCoord(entry.lat, entry.lng)
       if (geo?.title) {
-        title = geo.title;
-        description = geo.address || description;
+        title = geo.title
+        description = geo.address || description
       }
     }
 
-    const eventId = generateTimelineEventId('timeline', entry.timestamp, title, entry.lat, entry.lng);
+    const eventId = generateTimelineEventId('timeline', entry.timestamp, title, entry.lat, entry.lng)
     resolvedEntries[idx] = {
       entry,
       eventId,
       title,
       description
-    };
-  });
+    }
+  })
 
   // 1회 조회로 기존 중복 ID 파악 후 신규 항목만 db.batch()로 고속 저장
-  const dedupedById = new Map<string, typeof resolvedEntries[number]>();
+  const dedupedById = new Map<string, typeof resolvedEntries[number]>()
   for (const item of resolvedEntries) {
     if (!dedupedById.has(item.eventId)) {
-      dedupedById.set(item.eventId, item);
+      dedupedById.set(item.eventId, item)
     }
   }
-  const uniqueIds = Array.from(dedupedById.keys());
+  const uniqueIds = Array.from(dedupedById.keys())
 
-  const existingIds = new Set<string>();
-  const ID_CHECK_CHUNK = 100;
+  const existingIds = new Set<string>()
+  const ID_CHECK_CHUNK = 100
   for (let i = 0; i < uniqueIds.length; i += ID_CHECK_CHUNK) {
-    const slice = uniqueIds.slice(i, i + ID_CHECK_CHUNK);
-    const placeholders = slice.map(() => '?').join(',');
+    const slice = uniqueIds.slice(i, i + ID_CHECK_CHUNK)
+    const placeholders = slice.map(() => '?').join(',')
     const rows = await db.all<{ id: string }>(
       `SELECT id FROM timeline_events WHERE id IN (${placeholders})`,
       slice
-    );
+    )
     for (const r of rows) {
-      existingIds.add(r.id);
+      existingIds.add(r.id)
     }
   }
 
-  const toInsert = Array.from(dedupedById.values()).filter(item => !existingIds.has(item.eventId));
-  const importedCount = toInsert.length;
-  const skippedCount = resolvedEntries.length - importedCount;
+  const toInsert = Array.from(dedupedById.values()).filter(item => !existingIds.has(item.eventId))
+  const importedCount = toInsert.length
+  const skippedCount = resolvedEntries.length - importedCount
 
   if (toInsert.length > 0) {
-    const uniqueDates = Array.from(new Set(toInsert.map(item => item.entry.journalDate)));
-    const statements: { sql: string; args: any[] }[] = [];
+    const uniqueDates = Array.from(new Set(toInsert.map(item => item.entry.journalDate)))
+    const statements: { sql: string, args: SqlArg[] }[] = []
 
     for (const d of uniqueDates) {
       statements.push({
         sql: 'INSERT OR IGNORE INTO journals (date, title, content) VALUES (?, ?, ?)',
         args: [d, '', '']
-      });
+      })
     }
 
     for (const item of toInsert) {
@@ -144,24 +144,24 @@ export async function ingestTimelineEntries(
           JSON.stringify(item.entry.metadata),
           sessionUserId
         ]
-      });
+      })
     }
 
-    const BATCH_LIMIT = 200;
+    const BATCH_LIMIT = 200
     for (let i = 0; i < statements.length; i += BATCH_LIMIT) {
-      await db.batch(statements.slice(i, i + BATCH_LIMIT));
+      await db.batch(statements.slice(i, i + BATCH_LIMIT))
     }
   }
 
-  return { importedCount, skippedCount };
+  return { importedCount, skippedCount }
 }
 
 /**
  * S3 Object Key 내 사용자 식별자 세그먼트 정규화
  */
 function sanitizePathSegment(raw: string): string {
-  const cleaned = raw.trim().replace(/[^a-zA-Z0-9._@-]/g, '_').replace(/\.{2,}/g, '_');
-  return cleaned || 'shared';
+  const cleaned = raw.trim().replace(/[^a-zA-Z0-9._@-]/g, '_').replace(/\.{2,}/g, '_')
+  return cleaned || 'shared'
 }
 
 /**
@@ -170,49 +170,49 @@ function sanitizePathSegment(raw: string): string {
  */
 export function resolveTimelineStoragePath(
   rawTemplate: string,
-  actor: { userId: string | null; userEmail?: string | null }
+  actor: { userId: string | null, userEmail?: string | null }
 ): string {
-  const trimmed = (rawTemplate || DEFAULT_TIMELINE_STORAGE_KEY).trim() || DEFAULT_TIMELINE_STORAGE_KEY;
-  const userSeg = sanitizePathSegment(actor.userId || 'shared');
-  const emailSeg = sanitizePathSegment(actor.userEmail || actor.userId || 'shared');
+  const trimmed = (rawTemplate || DEFAULT_TIMELINE_STORAGE_KEY).trim() || DEFAULT_TIMELINE_STORAGE_KEY
+  const userSeg = sanitizePathSegment(actor.userId || 'shared')
+  const emailSeg = sanitizePathSegment(actor.userEmail || actor.userId || 'shared')
   return trimmed
     .replace(/\{userId\}/gi, userSeg)
-    .replace(/\{email\}/gi, emailSeg);
+    .replace(/\{email\}/gi, emailSeg)
 }
 
 /**
  * S3 Object Key 정규화 (경로 역참조 방지)
  */
 export function sanitizeS3ObjectKey(rawKey: string): string {
-  const cleaned = rawKey.trim().replace(/\\/g, '/').replace(/^\/+/, '');
+  const cleaned = rawKey.trim().replace(/\\/g, '/').replace(/^\/+/, '')
   if (!cleaned || cleaned.includes('..')) {
     throw createError({
       statusCode: 400,
       statusMessage: '올바르지 않은 저장소 경로입니다. (예: timeline/{userId}/latest.json)'
-    });
+    })
   }
-  return cleaned;
+  return cleaned
 }
 
 /**
  * 로컬 파일 절대 경로 여부 판별 (Windows 드라이브 경로 C:\... 또는 POSIX /...)
  */
 export function isLocalFilePath(rawPath: string): boolean {
-  const trimmed = rawPath.trim();
-  return /^[a-zA-Z]:[\\/]/.test(trimmed) || trimmed.startsWith('/');
+  const trimmed = rawPath.trim()
+  return /^[a-zA-Z]:[\\/]/.test(trimmed) || trimmed.startsWith('/')
 }
 
 async function findUserByIdentifier(
   db: WaylogDb,
   identifier: string
-): Promise<{ id: string; email: string | null } | null> {
-  const trimmed = identifier.trim();
-  if (!trimmed) return null;
-  const row = await db.get<{ id: string; email: string | null }>(
+): Promise<{ id: string, email: string | null } | null> {
+  const trimmed = identifier.trim()
+  if (!trimmed) return null
+  const row = await db.get<{ id: string, email: string | null }>(
     'SELECT id, email FROM user WHERE LOWER(email) = LOWER(?) OR id = ? LIMIT 1',
     [trimmed, trimmed]
-  );
-  return row || null;
+  )
+  return row || null
 }
 
 /**
@@ -223,96 +223,96 @@ async function findUserByIdentifier(
 export async function resolveTimelineSyncActor(
   event: H3Event,
   db: WaylogDb,
-  options?: { bodyToken?: string; bodyUser?: string }
-): Promise<{ userId: string | null; userEmail: string | null; via: 'session' | 'token' | 'local' }> {
-  const query = getQuery(event);
+  options?: { bodyToken?: string, bodyUser?: string }
+): Promise<{ userId: string | null, userEmail: string | null, via: 'session' | 'token' | 'local' }> {
+  const query = getQuery(event)
   const requestedUser = String(
-    options?.bodyUser ||
-    query.user ||
-    query.email ||
-    query.userId ||
-    getHeader(event, 'x-waylog-user') ||
-    ''
-  ).trim();
+    options?.bodyUser
+    || query.user
+    || query.email
+    || query.userId
+    || getHeader(event, 'x-waylog-user')
+    || ''
+  ).trim()
 
-  const session = await getOptionalSession(event);
+  const session = await getOptionalSession(event)
   if (session?.user?.id) {
     return {
       userId: session.user.id,
       userEmail: session.user.email || null,
       via: 'session'
-    };
+    }
   }
 
-  const authHeader = getHeader(event, 'authorization') || '';
+  const authHeader = getHeader(event, 'authorization') || ''
   const bearerToken = authHeader.toLowerCase().startsWith('bearer ')
     ? authHeader.slice(7).trim()
-    : '';
+    : ''
   const providedToken = String(
     options?.bodyToken || query.token || getHeader(event, 'x-waylog-token') || bearerToken || ''
-  ).trim();
+  ).trim()
 
   if (providedToken) {
-    const settingRows = await db.all<{ key: string; value: string }>(
-      "SELECT key, value FROM settings WHERE key IN ('owntracks_ingest_token', 'expense_webhook_token')"
-    );
+    const settingRows = await db.all<{ key: string, value: string }>(
+      'SELECT key, value FROM settings WHERE key IN (\'owntracks_ingest_token\', \'expense_webhook_token\')'
+    )
     const validTokens = [
       process.env.OWNTRACKS_INGEST_TOKEN?.trim(),
       process.env.EXPENSE_WEBHOOK_TOKEN?.trim(),
       ...settingRows.map(r => r.value?.trim())
-    ].filter((t): t is string => Boolean(t));
+    ].filter((t): t is string => Boolean(t))
 
-    const matched = validTokens.some(t => timingSafeTokenEqual(providedToken, t));
+    const matched = validTokens.some(t => timingSafeTokenEqual(providedToken, t))
     if (!matched) {
       throw createError({
         statusCode: 401,
         statusMessage: '유효하지 않은 보안 토큰입니다. 설정 > 24시 GPS 수신 설정의 보안 토큰을 확인해주세요.'
-      });
+      })
     }
 
     if (requestedUser) {
-      const targetUser = await findUserByIdentifier(db, requestedUser);
+      const targetUser = await findUserByIdentifier(db, requestedUser)
       if (!targetUser) {
         throw createError({
           statusCode: 404,
           statusMessage: `지정한 사용자(${requestedUser})를 찾을 수 없습니다. GLog 가입 이메일 또는 사용자 ID를 확인해주세요.`
-        });
+        })
       }
       return {
         userId: targetUser.id,
         userEmail: targetUser.email,
         via: 'token'
-      };
+      }
     }
 
-    const primaryAdminId = await getPrimaryAdminUserId(db);
+    const primaryAdminId = await getPrimaryAdminUserId(db)
     if (primaryAdminId === 'system') {
-      return { userId: null, userEmail: null, via: 'token' };
+      return { userId: null, userEmail: null, via: 'token' }
     }
-    const adminRow = await db.get<{ id: string; email: string | null }>(
+    const adminRow = await db.get<{ id: string, email: string | null }>(
       'SELECT id, email FROM user WHERE id = ? LIMIT 1',
       [primaryAdminId]
-    );
+    )
     return {
       userId: adminRow?.id || primaryAdminId,
       userEmail: adminRow?.email || null,
       via: 'token'
-    };
+    }
   }
 
   // 단일 로컬 실행 모드에서는 비로그인 상태도 허용, Vercel 클라우드에서는 인증 필수
   if (!db.isVercel) {
     if (requestedUser) {
-      const targetUser = await findUserByIdentifier(db, requestedUser);
+      const targetUser = await findUserByIdentifier(db, requestedUser)
       if (targetUser) {
-        return { userId: targetUser.id, userEmail: targetUser.email, via: 'local' };
+        return { userId: targetUser.id, userEmail: targetUser.email, via: 'local' }
       }
     }
-    return { userId: null, userEmail: null, via: 'local' };
+    return { userId: null, userEmail: null, via: 'local' }
   }
 
   throw createError({
     statusCode: 401,
     statusMessage: '로그인이 필요하거나 유효한 보안 토큰(?token=...)이 필요합니다.'
-  });
+  })
 }

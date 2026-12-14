@@ -30,7 +30,9 @@
             <UIcon name="i-lucide-map-pin-plus" class="text-lg" />
           </div>
           <div>
-            <h3 class="font-bold text-sm">외부 지도 장소 가져오기 (Import)</h3>
+            <h3 class="font-bold text-sm">
+              외부 지도 장소 가져오기 (Import)
+            </h3>
             <p class="text-xs text-zinc-500 dark:text-zinc-400">
               네이버 MY플레이스 공유 폴더/개별 장소, 구글 지도 링크, Google Takeout·CSV 파일을 시스템 공용 저장 위치로 일괄 등록합니다.
             </p>
@@ -44,15 +46,15 @@
             accept=".json,.csv,.geojson"
             class="hidden"
             @change="handlePlaceFileUpload"
-          />
+          >
           <UButton
             size="xs"
             color="neutral"
             variant="outline"
             icon="i-lucide-file-up"
             :loading="isImportingPlaceFile"
-            @click="triggerPlaceFileInput"
             title="구글 테이크아웃(저장된 장소.json) 또는 CSV 파일 업로드"
+            @click="triggerPlaceFileInput"
           >
             Google Takeout / CSV 파일
           </UButton>
@@ -64,13 +66,13 @@
           <div class="relative flex-1">
             <UIcon name="i-lucide-link-2" class="absolute left-3 top-2.5 text-zinc-500 dark:text-zinc-400 text-xs" />
             <input
-              type="text"
               v-model="importPlaceUrlInput"
-              @paste="handleImportPlaceUrlPaste"
-              @keyup.enter="importPlacesFromUrl"
+              type="text"
               placeholder="네이버 지도 공유 문구/링크(naver.me) 또는 구글 지도 링크를 붙여넣으세요..."
               class="w-full bg-zinc-50 dark:bg-zinc-800 border border-zinc-300 dark:border-zinc-700 rounded-xl pl-8 pr-3 py-2 text-xs focus:outline-none focus:ring-1 focus:ring-primary-500"
-            />
+              @paste="handleImportPlaceUrlPaste"
+              @keyup.enter="importPlacesFromUrl"
+            >
           </div>
           <UButton
             size="sm"
@@ -108,7 +110,9 @@
             <UIcon name="i-lucide-folder-search" class="text-lg" />
           </div>
           <div>
-            <h3 class="font-bold text-sm">로컬 / Google Drive 사진 폴더 자동 연동</h3>
+            <h3 class="font-bold text-sm">
+              로컬 / Google Drive 사진 폴더 자동 연동
+            </h3>
             <p class="text-xs text-zinc-500 dark:text-zinc-400">
               로컬 PC 폴더, Google Drive 데스크톱, OneDrive, NAS 마운트 경로의 사진을 복사 없이 EXIF(GPS·촬영시각)로 자동 연결합니다.
             </p>
@@ -164,15 +168,19 @@
             <UIcon name="i-lucide-globe" class="text-lg" />
           </div>
           <div>
-            <h3 class="font-bold text-sm">Chrome 브라우저 히스토리</h3>
-            <p class="text-xs text-zinc-500 dark:text-zinc-400">로컬 PC의 Chrome History SQLite 파일을 직접 읽어 당일 방문 사이트를 동기화합니다.</p>
+            <h3 class="font-bold text-sm">
+              Chrome 브라우저 히스토리
+            </h3>
+            <p class="text-xs text-zinc-500 dark:text-zinc-400">
+              로컬 PC의 Chrome History SQLite 파일을 직접 읽어 당일 방문 사이트를 동기화합니다.
+            </p>
           </div>
         </div>
         <input
-          type="checkbox"
           v-model="settings.chrome_enabled"
+          type="checkbox"
           class="w-4 h-4 rounded text-primary-600 focus:ring-primary-500 cursor-pointer"
-        />
+        >
       </div>
 
       <div v-if="settings.chrome_enabled" class="space-y-2.5 pt-2 border-t border-zinc-100 dark:border-zinc-800 text-xs">
@@ -180,11 +188,11 @@
           <label class="block font-semibold text-zinc-600 dark:text-zinc-300 mb-1">Chrome History 파일 경로</label>
           <div class="flex flex-wrap items-center gap-2">
             <input
-              type="text"
               v-model="settings.chrome_path"
+              type="text"
               placeholder="C:\Users\<사용자명>\AppData\Local\Google\Chrome\User Data\Default\History"
               class="flex-1 min-w-[220px] bg-zinc-50 dark:bg-zinc-800 border border-zinc-300 dark:border-zinc-700 rounded-xl px-3 py-2 text-xs font-mono focus:outline-none focus:ring-1 focus:ring-primary-500"
-            />
+            >
             <NuxtLink to="/activity/browse">
               <UButton
                 size="sm"
@@ -211,7 +219,9 @@
             <UIcon name="i-lucide-credit-card" class="text-lg" />
           </div>
           <div>
-            <h3 class="font-bold text-sm">카드 결제 / Pay 푸시 자동 연동</h3>
+            <h3 class="font-bold text-sm">
+              카드 결제 / Pay 푸시 자동 연동
+            </h3>
             <p class="text-xs text-zinc-500 dark:text-zinc-400">
               삼성페이·네이버페이·토스·애플페이·카드사 푸시 알림을 자동 파싱해 타임라인에 기록하고, 결제 시각 기준 방문 위치와 자동 연결합니다.
             </p>
@@ -241,8 +251,14 @@
                 readonly
                 :value="webhookEndpointUrl"
                 class="flex-1 bg-zinc-100 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 rounded-xl px-3 py-2 font-mono text-[11px] text-zinc-600 dark:text-zinc-300 select-all"
-              />
-              <UButton size="xs" color="neutral" variant="subtle" icon="i-lucide-copy" @click="copyWebhookUrl">
+              >
+              <UButton
+                size="xs"
+                color="neutral"
+                variant="subtle"
+                icon="i-lucide-copy"
+                @click="copyWebhookUrl"
+              >
                 복사
               </UButton>
             </div>
@@ -251,10 +267,10 @@
           <div>
             <label class="block font-semibold text-zinc-600 dark:text-zinc-300 mb-1">웹훅 보안 토큰 (Secret Token)</label>
             <input
-              type="text"
               v-model="settings.expense_webhook_token"
+              type="text"
               class="w-full bg-zinc-50 dark:bg-zinc-800 border border-zinc-300 dark:border-zinc-700 rounded-xl px-3 py-2 text-[11px] font-mono focus:outline-none focus:ring-1 focus:ring-primary-500"
-            />
+            >
           </div>
         </div>
 
@@ -270,8 +286,8 @@
                 v-for="sample in pushSamples"
                 :key="sample.label"
                 type="button"
-                @click="applyPushSample(sample)"
                 class="px-2 py-0.5 rounded-md bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700 text-[10px] font-medium text-zinc-600 dark:text-zinc-300 hover:border-primary-400 cursor-pointer"
+                @click="applyPushSample(sample)"
               >
                 {{ sample.label }} 예시
               </button>
@@ -341,13 +357,13 @@
                 v-for="tab in guideTabs"
                 :key="tab.id"
                 type="button"
-                @click="activeGuideTab = tab.id"
                 :class="[
                   'px-2 py-0.5 rounded-md font-medium transition-colors cursor-pointer',
                   activeGuideTab === tab.id
                     ? 'bg-primary-500 text-white'
                     : 'text-zinc-600 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800'
                 ]"
+                @click="activeGuideTab = tab.id"
               >
                 {{ tab.label }}
               </button>
@@ -383,7 +399,13 @@
           <div v-else class="space-y-2 text-[11px] text-zinc-600 dark:text-zinc-300">
             <div class="flex items-center justify-between">
               <p>외출 중 LTE/5G에서 푸시를 받아두려면 OCI 24시 중계기에 아래 2개 라우트(<code>POST /api/expense</code>, <code>GET /api/expenses</code>)를 추가하세요.</p>
-              <UButton size="xs" color="neutral" variant="subtle" icon="i-lucide-copy" @click="copyOciSnippet">
+              <UButton
+                size="xs"
+                color="neutral"
+                variant="subtle"
+                icon="i-lucide-copy"
+                @click="copyOciSnippet"
+              >
                 코드 복사
               </UButton>
             </div>
@@ -401,7 +423,9 @@
             <UIcon name="i-lucide-message-circle" class="text-lg" />
           </div>
           <div>
-            <h3 class="font-bold text-sm">Meta WhatsApp Cloud API 연동</h3>
+            <h3 class="font-bold text-sm">
+              Meta WhatsApp Cloud API 연동
+            </h3>
             <p class="text-xs text-zinc-500 dark:text-zinc-400">
               WhatsApp으로 보낸 메모·지출(#지출)·위치 핀·사진을 수신해 활동 내역(메시지·지출 탭)에 자동 등록합니다.
             </p>
@@ -427,8 +451,14 @@
                 readonly
                 :value="whatsappWebhookUrl"
                 class="flex-1 bg-zinc-100 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 rounded-xl px-3 py-2 font-mono text-[11px] text-zinc-600 dark:text-zinc-300 select-all"
-              />
-              <UButton size="xs" color="neutral" variant="subtle" icon="i-lucide-copy" @click="copyWhatsappWebhookUrl">
+              >
+              <UButton
+                size="xs"
+                color="neutral"
+                variant="subtle"
+                icon="i-lucide-copy"
+                @click="copyWhatsappWebhookUrl"
+              >
                 복사
               </UButton>
             </div>
@@ -448,18 +478,18 @@
             </div>
             <div class="flex items-center gap-1.5">
               <input
-                type="text"
                 v-model="settings.whatsapp_verify_token"
+                type="text"
                 :placeholder="envStatus?.whatsapp_verify_token ? 'Vercel ENV에 설정됨 (DB 덮어쓰기 안 됨)' : 'Meta 콘솔 확인 토큰과 동일한 문자열 입력'"
                 class="flex-1 bg-zinc-50 dark:bg-zinc-800 border border-zinc-300 dark:border-zinc-700 rounded-xl px-3 py-2 text-[11px] font-mono focus:outline-none focus:ring-1 focus:ring-primary-500"
-              />
+              >
               <UButton
                 size="xs"
                 color="neutral"
                 variant="outline"
                 icon="i-lucide-dices"
-                @click="generateWhatsappVerifyToken"
                 title="안전한 랜덤 확인 토큰 생성"
+                @click="generateWhatsappVerifyToken"
               >
                 생성
               </UButton>
@@ -485,12 +515,12 @@
               </span>
             </div>
             <input
-              type="password"
               v-model="settings.whatsapp_app_secret"
+              type="password"
               autocomplete="off"
               :placeholder="secretStatus?.whatsapp_app_secret ? '•••••••• (변경 시에만 새 앱 시크릿 입력)' : 'Meta 앱 설정 > 기본 설정 > 앱 시크릿'"
               class="w-full bg-zinc-50 dark:bg-zinc-800 border border-zinc-300 dark:border-zinc-700 rounded-xl px-3 py-2 text-[11px] font-mono focus:outline-none focus:ring-1 focus:ring-primary-500"
-            />
+            >
           </div>
 
           <div>
@@ -512,12 +542,12 @@
               </span>
             </div>
             <input
-              type="password"
               v-model="settings.whatsapp_access_token"
+              type="password"
               autocomplete="off"
               :placeholder="secretStatus?.whatsapp_access_token ? '•••••••• (변경 시에만 새 토큰 입력)' : '텍스트·위치만 사용 시 비워두셔도 됩니다'"
               class="w-full bg-zinc-50 dark:bg-zinc-800 border border-zinc-300 dark:border-zinc-700 rounded-xl px-3 py-2 text-[11px] font-mono focus:outline-none focus:ring-1 focus:ring-primary-500"
-            />
+            >
           </div>
 
           <div>
@@ -533,11 +563,11 @@
               </span>
             </div>
             <input
-              type="text"
               v-model="settings.whatsapp_allowed_numbers"
+              type="text"
               placeholder="국가코드 포함 숫자, 쉼표 구분 (예: 821012345678,821098765432)"
               class="w-full bg-zinc-50 dark:bg-zinc-800 border border-zinc-300 dark:border-zinc-700 rounded-xl px-3 py-2 text-[11px] font-mono focus:outline-none focus:ring-1 focus:ring-primary-500"
-            />
+            >
           </div>
 
           <div>
@@ -553,11 +583,11 @@
               </span>
             </div>
             <input
-              type="text"
               v-model="settings.whatsapp_user_map"
+              type="text"
               placeholder="예: 821012345678:hong@gmail.com,821098765432:kim@gmail.com"
               class="w-full bg-zinc-50 dark:bg-zinc-800 border border-zinc-300 dark:border-zinc-700 rounded-xl px-3 py-2 text-[11px] font-mono focus:outline-none focus:ring-1 focus:ring-primary-500"
-            />
+            >
           </div>
         </div>
 
@@ -573,155 +603,155 @@
 </template>
 
 <script setup lang="ts">
-import type { EnvStatusState, SecretStatusState, SettingsFormState } from '#shared/types/domain';
-import { getTodayKst } from '#shared/utils/date';
+import type { EnvStatusState, SecretStatusState, SettingsFormState } from '#shared/types/domain'
 
-const props = defineProps<{
-  settings: SettingsFormState;
-  secretStatus?: SecretStatusState;
-  envStatus?: EnvStatusState;
-  isSaving?: boolean;
-}>();
+const settings = defineModel<SettingsFormState>('settings', { required: true })
+
+defineProps<{
+  secretStatus?: SecretStatusState
+  envStatus?: EnvStatusState
+  isSaving?: boolean
+}>()
 
 const emit = defineEmits<{
-  (e: 'save'): void;
-}>();
+  (e: 'save'): void
+}>()
 
-const { notifySuccess, notifyError, notifyWarning } = useAppFeedback();
+const { notifySuccess, notifyError, notifyWarning } = useAppFeedback()
 
-const importPlaceUrlInput = ref('');
-const isImportingPlaceUrl = ref(false);
-const isImportingPlaceFile = ref(false);
-const placeFileInputRef = ref<HTMLInputElement | null>(null);
-const placeImportMsg = ref('');
+const importPlaceUrlInput = ref('')
+const isImportingPlaceUrl = ref(false)
+const isImportingPlaceFile = ref(false)
+const placeFileInputRef = ref<HTMLInputElement | null>(null)
+const placeImportMsg = ref('')
 
 const triggerPlaceFileInput = () => {
-  placeFileInputRef.value?.click();
-};
+  placeFileInputRef.value?.click()
+}
 
 const handleImportPlaceUrlPaste = (event: ClipboardEvent) => {
-  const pasted = event.clipboardData?.getData('text') || '';
-  if (!pasted) return;
-  const match = pasted.match(/https?:\/\/[^\s<>"'\]})]+/i);
+  const pasted = event.clipboardData?.getData('text') || ''
+  if (!pasted) return
+  const match = pasted.match(/https?:\/\/[^\s<>"'\]})]+/i)
   if (match && pasted.trim() !== match[0]) {
-    event.preventDefault();
-    importPlaceUrlInput.value = match[0].replace(/[.,;:!?)\]]+$/, '');
+    event.preventDefault()
+    importPlaceUrlInput.value = match[0].replace(/[.,;:!?)\]]+$/, '')
   }
-};
+}
 
 const handlePlaceFileUpload = async (event: Event) => {
-  const target = event.target as HTMLInputElement;
-  const file = target.files?.[0];
-  if (!file) return;
+  const target = event.target as HTMLInputElement
+  const file = target.files?.[0]
+  if (!file) return
 
-  isImportingPlaceFile.value = true;
-  placeImportMsg.value = '';
+  isImportingPlaceFile.value = true
+  placeImportMsg.value = ''
   try {
-    const text = await file.text();
+    const text = await file.text()
     const res = await $fetch<{
-      success: boolean;
-      message: string;
-      folderName: string;
+      success: boolean
+      message: string
+      folderName: string
     }>('/api/settings/import-places', {
       method: 'POST',
       body: {
         fileContent: text,
         fileName: file.name
       }
-    });
-    placeImportMsg.value = `[${res.folderName}] ${res.message}`;
-    notifySuccess(`[${res.folderName}] 가져오기 완료`, res.message);
+    })
+    placeImportMsg.value = `[${res.folderName}] ${res.message}`
+    notifySuccess(`[${res.folderName}] 가져오기 완료`, res.message)
   } catch (err) {
-    notifyError('파일 가져오기 실패', getErrorMessage(err));
+    notifyError('파일 가져오기 실패', getErrorMessage(err))
   } finally {
-    isImportingPlaceFile.value = false;
-    if (target) target.value = '';
+    isImportingPlaceFile.value = false
+    if (target) target.value = ''
   }
-};
+}
 
 const importPlacesFromUrl = async () => {
-  const url = importPlaceUrlInput.value.trim();
+  const url = importPlaceUrlInput.value.trim()
   if (!url) {
-    notifyWarning('링크 입력 필요', '네이버 지도 또는 구글 지도 링크를 입력해주세요.');
-    return;
+    notifyWarning('링크 입력 필요', '네이버 지도 또는 구글 지도 링크를 입력해주세요.')
+    return
   }
 
-  isImportingPlaceUrl.value = true;
-  placeImportMsg.value = '';
+  isImportingPlaceUrl.value = true
+  placeImportMsg.value = ''
   try {
     const res = await $fetch<{
-      success: boolean;
-      message: string;
-      folderName: string;
+      success: boolean
+      message: string
+      folderName: string
     }>('/api/settings/import-places', {
       method: 'POST',
       body: { url }
-    });
-    placeImportMsg.value = `[${res.folderName}] ${res.message}`;
-    notifySuccess(`[${res.folderName}] 가져오기 완료`, res.message);
-    importPlaceUrlInput.value = '';
+    })
+    placeImportMsg.value = `[${res.folderName}] ${res.message}`
+    notifySuccess(`[${res.folderName}] 가져오기 완료`, res.message)
+    importPlaceUrlInput.value = ''
   } catch (err) {
-    notifyError('장소 가져오기 실패', getErrorMessage(err));
+    notifyError('장소 가져오기 실패', getErrorMessage(err))
   } finally {
-    isImportingPlaceUrl.value = false;
+    isImportingPlaceUrl.value = false
   }
-};
+}
 
-const isScanningPhotoFolder = ref(false);
-const photoScanMsg = ref('');
-const photoScanMissingRoots = ref<string[]>([]);
+const isScanningPhotoFolder = ref(false)
+const photoScanMsg = ref('')
+const photoScanMissingRoots = ref<string[]>([])
 
 const runPhotoFolderScan = async () => {
-  if (!settings.photo_library_paths.trim()) return;
-  isScanningPhotoFolder.value = true;
-  photoScanMsg.value = '';
-  photoScanMissingRoots.value = [];
+  if (!settings.value.photo_library_paths.trim()) return
+  isScanningPhotoFolder.value = true
+  photoScanMsg.value = ''
+  photoScanMissingRoots.value = []
   try {
     const res = await $fetch<{
-      success: boolean;
-      message: string;
-      missingRoots?: string[];
+      success: boolean
+      message: string
+      missingRoots?: string[]
     }>('/api/photos/scan-folder', {
       method: 'POST',
       body: {
-        paths: settings.photo_library_paths,
+        paths: settings.value.photo_library_paths,
         savePaths: true
       }
-    });
-    photoScanMsg.value = res.message;
-    photoScanMissingRoots.value = res.missingRoots || [];
-    notifySuccess('사진 폴더 스캔 완료', res.message);
+    })
+    photoScanMsg.value = res.message
+    photoScanMissingRoots.value = res.missingRoots || []
+    notifySuccess('사진 폴더 스캔 완료', res.message)
   } catch (err) {
-    notifyError('사진 폴더 스캔 실패', getErrorMessage(err));
+    notifyError('사진 폴더 스캔 실패', getErrorMessage(err))
   } finally {
-    isScanningPhotoFolder.value = false;
+    isScanningPhotoFolder.value = false
   }
-};
+}
 
-const testPushRawText = ref('');
-const testPushAppName = ref('');
-const isTestingPush = ref(false);
+const testPushRawText = ref('')
+const testPushAppName = ref('')
+const isTestingPush = ref(false)
 const parsedPushPreview = ref<{
-  title: string;
-  amount: number;
-  payMethod: string;
-  category: string;
-  timestamp: string;
-} | null>(null);
+  title: string
+  amount: number
+  payMethod: string
+  category: string
+  timestamp: string
+} | null>(null)
 
-const activeGuideTab = ref<'android' | 'ios' | 'oci'>('android');
-const guideTabs: { id: 'android' | 'ios' | 'oci'; label: string }[] = [
+const activeGuideTab = ref<'android' | 'ios' | 'oci'>('android')
+const guideTabs: { id: 'android' | 'ios' | 'oci', label: string }[] = [
   { id: 'android', label: 'Android (MacroDroid)' },
   { id: 'ios', label: 'iOS (Apple Pay)' },
   { id: 'oci', label: 'OCI 중계기 코드' }
-];
+]
 
 const pushSamples = [
   { label: '삼성페이', appName: 'Samsung Wallet', text: '[삼성페이] 신한카드 5,500원 결제 완료 스타벅스 강남역점' },
   { label: '네이버페이', appName: '네이버페이', text: '[네이버페이] 15,000원 현장결제(을지면옥 평양냉면)' },
   { label: '토스', appName: '토스', text: '토스뱅크 체크카드 8,900원 결제 | GS25 강남역점' },
   { label: '현대카드', appName: '현대카드', text: '현대카드 ZERO 승인 28,000원 일시불 교보문고 강남점' }
-];
+]
 
 const ociExpenseRelaySnippet = `// OCI 중계 서버(Express + better-sqlite3)에 추가할 결제 푸시 큐 라우트
 db.exec(\`
@@ -763,67 +793,67 @@ app.get('/api/expenses', requireRelayToken, (req, res) => {
     ? db.prepare('SELECT * FROM expense_pushes WHERE created_at > ? ORDER BY created_at ASC LIMIT ?').all(since, limit)
     : db.prepare('SELECT * FROM expense_pushes ORDER BY created_at ASC LIMIT ?').all(limit);
   res.json({ success: true, expenses: rows });
-});`;
+});`
 
 const webhookEndpointUrl = computed(() => {
   if (typeof window !== 'undefined') {
-    return `${window.location.origin}/api/sync/expense?token=${props.settings.expense_webhook_token}`;
+    return `${window.location.origin}/api/sync/expense?token=${settings.value.expense_webhook_token}`
   }
-  return `/api/sync/expense?token=${props.settings.expense_webhook_token}`;
-});
+  return `/api/sync/expense?token=${settings.value.expense_webhook_token}`
+})
 
 const whatsappWebhookUrl = computed(() => {
   if (typeof window !== 'undefined') {
-    return `${window.location.origin}/api/sync/whatsapp`;
+    return `${window.location.origin}/api/sync/whatsapp`
   }
-  return '/api/sync/whatsapp';
-});
+  return '/api/sync/whatsapp'
+})
 
 const copyWhatsappWebhookUrl = () => {
   if (navigator.clipboard) {
-    navigator.clipboard.writeText(whatsappWebhookUrl.value);
-    notifySuccess('복사 완료', 'WhatsApp 웹훅 콜백 URL이 클립보드에 복사되었습니다.');
+    navigator.clipboard.writeText(whatsappWebhookUrl.value)
+    notifySuccess('복사 완료', 'WhatsApp 웹훅 콜백 URL이 클립보드에 복사되었습니다.')
   }
-};
+}
 
 const generateWhatsappVerifyToken = () => {
-  const bytes = new Uint8Array(18);
+  const bytes = new Uint8Array(18)
   if (typeof crypto !== 'undefined' && crypto.getRandomValues) {
-    crypto.getRandomValues(bytes);
+    crypto.getRandomValues(bytes)
   }
-  const token = Array.from(bytes, b => b.toString(16).padStart(2, '0')).join('');
-  props.settings.whatsapp_verify_token = `waylog_wa_${token}`;
-  notifySuccess('토큰 생성 완료', '확인 토큰이 생성되었습니다. 상단 [설정 저장]을 눌러 반영하세요.');
-};
+  const token = Array.from(bytes, b => b.toString(16).padStart(2, '0')).join('')
+  settings.value.whatsapp_verify_token = `waylog_wa_${token}`
+  notifySuccess('토큰 생성 완료', '확인 토큰이 생성되었습니다. 상단 [설정 저장]을 눌러 반영하세요.')
+}
 
 const copyWebhookUrl = () => {
   if (navigator.clipboard) {
-    navigator.clipboard.writeText(webhookEndpointUrl.value);
-    notifySuccess('복사 완료', '웹훅 URL이 클립보드에 복사되었습니다.');
+    navigator.clipboard.writeText(webhookEndpointUrl.value)
+    notifySuccess('복사 완료', '웹훅 URL이 클립보드에 복사되었습니다.')
   }
-};
+}
 
 const copyOciSnippet = () => {
   if (navigator.clipboard) {
-    navigator.clipboard.writeText(ociExpenseRelaySnippet);
-    notifySuccess('코드 복사 완료', 'OCI 중계기 결제 라우트 코드가 클립보드에 복사되었습니다.');
+    navigator.clipboard.writeText(ociExpenseRelaySnippet)
+    notifySuccess('코드 복사 완료', 'OCI 중계기 결제 라우트 코드가 클립보드에 복사되었습니다.')
   }
-};
+}
 
-const applyPushSample = (sample: { label: string; appName: string; text: string }) => {
-  testPushRawText.value = sample.text;
-  testPushAppName.value = sample.appName;
-  parsedPushPreview.value = null;
-};
+const applyPushSample = (sample: { label: string, appName: string, text: string }) => {
+  testPushRawText.value = sample.text
+  testPushAppName.value = sample.appName
+  parsedPushPreview.value = null
+}
 
 const runPushTest = async (mode: 'preview' | 'save') => {
-  if (!testPushRawText.value.trim()) return;
-  isTestingPush.value = true;
+  if (!testPushRawText.value.trim()) return
+  isTestingPush.value = true
   try {
     const res = await $fetch<{
-      success: boolean;
-      parsed: { title: string; amount: number; payMethod: string; category: string; timestamp: string };
-      message?: string;
+      success: boolean
+      parsed: { title: string, amount: number, payMethod: string, category: string, timestamp: string }
+      message?: string
     }>('/api/settings/expense-test', {
       method: 'POST',
       body: {
@@ -831,20 +861,20 @@ const runPushTest = async (mode: 'preview' | 'save') => {
         rawText: testPushRawText.value,
         appName: testPushAppName.value
       }
-    });
-    parsedPushPreview.value = res.parsed;
+    })
+    parsedPushPreview.value = res.parsed
     if (mode === 'save') {
-      notifySuccess('결제 내역 등록 완료', res.message || '타임라인에 등록되었습니다.');
+      notifySuccess('결제 내역 등록 완료', res.message || '타임라인에 등록되었습니다.')
     }
   } catch (err) {
-    notifyError(mode === 'save' ? '결제 등록 실패' : '파싱 테스트 실패', getErrorMessage(err));
+    notifyError(mode === 'save' ? '결제 등록 실패' : '파싱 테스트 실패', getErrorMessage(err))
   } finally {
-    isTestingPush.value = false;
+    isTestingPush.value = false
   }
-};
+}
 
 const getErrorMessage = (err: unknown): string => {
-  const e = err as { data?: { statusMessage?: string; message?: string }; message?: string };
-  return e?.data?.statusMessage || e?.data?.message || e?.message || '알 수 없는 오류';
-};
+  const e = err as { data?: { statusMessage?: string, message?: string }, message?: string }
+  return e?.data?.statusMessage || e?.data?.message || e?.message || '알 수 없는 오류'
+}
 </script>

@@ -7,7 +7,7 @@ export {
   type ParsedTimelineEntry,
   type TimelineParseOptions,
   type TimelineEntrySummary
-} from '../lib/googleTimelineCore.mjs';
+} from '../lib/googleTimelineCore.mjs'
 
 export declare function generateTimelineEventId(
   source: string,
@@ -15,4 +15,4 @@ export declare function generateTimelineEventId(
   title: string,
   lat?: number | null,
   lng?: number | null
-): string;
+): string

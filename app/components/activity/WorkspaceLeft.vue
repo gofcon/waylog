@@ -27,10 +27,10 @@
 
       <template v-else>
         <ActivityBulkActionBar
+          v-model:selected-user-id="selectedUserId"
           class="shrink-0"
           compact
           show-long-stay-button
-          v-model:selected-user-id="selectedUserId"
           :family-members="data?.familyMembers"
           :only-unreflected="onlyUnreflected"
           :sort-order="sortOrder"
@@ -191,11 +191,11 @@
 import {
   ACTIVITY_WORKSPACE_KEY,
   type ActivityMessageSourceFilter
-} from '~/utils/activityWorkspaceContext';
+} from '~/utils/activityWorkspaceContext'
 
-const ctx = inject(ACTIVITY_WORKSPACE_KEY);
+const ctx = inject(ACTIVITY_WORKSPACE_KEY)
 if (!ctx) {
-  throw new Error('ActivityWorkspaceLeft는 ActivityWorkspace 내부에서 사용해야 합니다.');
+  throw new Error('ActivityWorkspaceLeft는 ActivityWorkspace 내부에서 사용해야 합니다.')
 }
 
 const {
@@ -239,14 +239,14 @@ const {
   triggerDirectPhotoUpload,
   openPhotoLightbox,
   goToJournal
-} = ctx;
+} = ctx
 
 const messageSourceFilters = computed<Array<{
-  id: ActivityMessageSourceFilter;
-  label: string;
-  icon: string;
-  iconClass: string;
-  count: number;
+  id: ActivityMessageSourceFilter
+  label: string
+  icon: string
+  iconClass: string
+  count: number
 }>>(() => [
   {
     id: 'all',
@@ -276,5 +276,5 @@ const messageSourceFilters = computed<Array<{
     iconClass: 'text-gof-600 dark:text-gof-300',
     count: messageSummary.value.manualCount
   }
-]);
+])
 </script>

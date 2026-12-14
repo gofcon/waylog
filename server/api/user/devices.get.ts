@@ -1,16 +1,17 @@
-import { getDb } from '../../utils/db';
-import { auth } from '../../utils/auth';
+import type { FamilyMember, OrganizationSummary, UserDevice } from '#shared/types/domain'
+import { getDb } from '../../utils/db'
+import { auth } from '../../utils/auth'
 
 export default defineEventHandler(async (event) => {
-  const db = await getDb();
-  let session: any = null;
+  const db = await getDb()
+  let session: Awaited<ReturnType<typeof auth.api.getSession>>
   try {
-    session = await auth.api.getSession({ headers: event.headers });
+    session = await auth.api.getSession({ headers: event.headers })
   } catch {
-    session = null;
+    session = null
   }
 
-  const activeOrgId = session?.session?.activeOrganizationId || null;
+  const activeOrgId = session?.session?.activeOrganizationId || null
 
   // 1. 기기 목록 조회 (사용자 및 조직 정보 JOIN)
   let devicesQuery = `
@@ -31,21 +32,21 @@ export default defineEventHandler(async (event) => {
     FROM user_devices d
     LEFT JOIN user u ON d.user_id = u.id
     LEFT JOIN organization o ON d.organization_id = o.id
-  `;
-  const queryParams: any[] = [];
+  `
+  const queryParams: SqlArg[] = []
 
   if (activeOrgId) {
-    devicesQuery += ` WHERE (d.organization_id = ? OR d.user_id IN (SELECT userId FROM member WHERE organizationId = ?))`;
-    queryParams.push(activeOrgId, activeOrgId);
+    devicesQuery += ` WHERE (d.organization_id = ? OR d.user_id IN (SELECT userId FROM member WHERE organizationId = ?))`
+    queryParams.push(activeOrgId, activeOrgId)
   }
 
-  devicesQuery += ` ORDER BY d.created_at ASC`;
-  const allDevices = await db.all<any>(devicesQuery, queryParams);
+  devicesQuery += ` ORDER BY d.created_at ASC`
+  const allDevices = await db.all<UserDevice & { user_email?: string, organization_name?: string | null }>(devicesQuery, queryParams)
 
   // 2. 멤버 목록 조회 (활성 조직이 있으면 조직 멤버, 없으면 전체 로컬 사용자)
-  let familyMembers: any[] = [];
+  let familyMembers: (FamilyMember & { member_since?: string })[]
   if (activeOrgId) {
-    familyMembers = await db.all<any>(`
+    familyMembers = await db.all<FamilyMember & { member_since?: string }>(`
       SELECT 
         u.id,
         u.name,
@@ -66,9 +67,9 @@ export default defineEventHandler(async (event) => {
           ELSE 3 
         END,
         u.createdAt ASC
-    `, [activeOrgId, activeOrgId]);
+    `, [activeOrgId, activeOrgId])
   } else {
-    familyMembers = await db.all<any>(`
+    familyMembers = await db.all<FamilyMember>(`
       SELECT 
         u.id,
         u.name,
@@ -80,15 +81,15 @@ export default defineEventHandler(async (event) => {
       LEFT JOIN user_devices d ON u.id = d.user_id
       GROUP BY u.id
       ORDER BY u.createdAt ASC
-    `);
+    `)
   }
 
-  const myUserId = session?.user?.id;
-  const myDevices = myUserId ? allDevices.filter(d => d.user_id === myUserId) : [];
+  const myUserId = session?.user?.id
+  const myDevices = myUserId ? allDevices.filter(d => d.user_id === myUserId) : []
 
-  let activeOrg: any = null;
+  let activeOrg: OrganizationSummary | null = null
   if (activeOrgId) {
-    activeOrg = await db.get('SELECT * FROM organization WHERE id = ?', [activeOrgId]);
+    activeOrg = (await db.get<OrganizationSummary>('SELECT * FROM organization WHERE id = ?', [activeOrgId])) || null
   }
 
   return {
@@ -98,6 +99,5 @@ export default defineEventHandler(async (event) => {
     myDevices,
     allDevices,
     familyMembers
-  };
-});
-
+  }
+})

@@ -2,8 +2,12 @@
   <!-- 빈 목록 안내 -->
   <div v-if="items.length === 0" class="py-12 text-center text-zinc-500 dark:text-zinc-400">
     <UIcon name="i-lucide-message-circle" class="text-3xl mb-2 text-zinc-300 dark:text-zinc-600" />
-    <p class="font-medium text-sm">해당 조건의 메시지·지출 기록이 없습니다.</p>
-    <p class="text-xs text-zinc-500 mt-1">WhatsApp 메시지, 카드/Pay 결제 내역, 수동 기록이 이곳에 먼저 모입니다.</p>
+    <p class="font-medium text-sm">
+      해당 조건의 메시지·지출 기록이 없습니다.
+    </p>
+    <p class="text-xs text-zinc-500 mt-1">
+      WhatsApp 메시지, 카드/Pay 결제 내역, 수동 기록이 이곳에 먼저 모입니다.
+    </p>
   </div>
 
   <!-- 메시지 / 지출 플랫 목록 -->
@@ -11,7 +15,6 @@
     <div
       v-for="item in items"
       :key="item.id"
-      @click="emit('focus', item)"
       :class="[
         'flex flex-col justify-between transition-colors cursor-pointer rounded-lg',
         compact ? 'py-2.5 px-2 gap-2' : 'py-3.5 px-2.5 lg:flex-row lg:items-start gap-3',
@@ -21,15 +24,16 @@
             ? 'bg-primary-50/30 dark:bg-primary-950/20'
             : 'hover:bg-zinc-50 dark:hover:bg-zinc-900/60'
       ]"
+      @click="emit('focus', item)"
     >
       <div class="flex items-start gap-2.5 flex-1 min-w-0">
         <input
           type="checkbox"
           :checked="selectedIds.includes(item.id)"
+          class="w-4 h-4 mt-1 rounded text-primary-600 focus:ring-primary-500 shrink-0 cursor-pointer"
           @click.stop
           @change="toggleSelection(item.id)"
-          class="w-4 h-4 mt-1 rounded text-primary-600 focus:ring-primary-500 shrink-0 cursor-pointer"
-        />
+        >
 
         <div
           :class="[
@@ -113,11 +117,16 @@
               v-for="(photo, pIdx) in item.photos.slice(0, 6)"
               :key="photo.id"
               type="button"
-              @click="emit('openPhoto', item, pIdx)"
               class="relative w-14 h-14 rounded-lg overflow-hidden border border-zinc-200 dark:border-zinc-700 hover:ring-2 hover:ring-primary-500 shrink-0 transition-all cursor-pointer"
               :title="photo.caption || photo.original_name"
+              @click="emit('openPhoto', item, pIdx)"
             >
-              <img :src="photo.url" :alt="photo.original_name" class="w-full h-full object-cover" loading="lazy" />
+              <img
+                :src="photo.url"
+                :alt="photo.original_name"
+                class="w-full h-full object-cover"
+                loading="lazy"
+              >
               <span
                 v-if="pIdx === 5 && item.photos.length > 6"
                 class="absolute inset-0 bg-zinc-950/60 text-white text-[10px] font-bold flex items-center justify-center"
@@ -143,8 +152,8 @@
           variant="subtle"
           icon="i-lucide-plus"
           :loading="applyingItemId === item.id"
-          @click.stop="emit('apply', item)"
           title="이 항목을 해당 날짜의 일기 본문에 추가"
+          @click.stop="emit('apply', item)"
         >
           {{ compact ? '반영' : '일기 반영' }}
         </UButton>
@@ -156,8 +165,8 @@
           variant="outline"
           icon="i-lucide-undo-2"
           :loading="unapplyingItemId === item.id"
-          @click.stop="emit('unapply', item)"
           title="이 항목을 일기 및 타임라인에서 제외(반영 취소)"
+          @click.stop="emit('unapply', item)"
         >
           {{ compact ? '취소' : '반영 취소' }}
         </UButton>
@@ -168,8 +177,8 @@
           variant="ghost"
           icon="i-lucide-camera"
           :loading="uploadingPhotoItemId === item.id"
-          @click.stop="emit('attachPhoto', item)"
           title="이 항목에 사진 직접 첨부"
+          @click.stop="emit('attachPhoto', item)"
         />
 
         <UButton
@@ -177,8 +186,8 @@
           color="neutral"
           variant="ghost"
           icon="i-lucide-pencil"
-          @click.stop="emit('edit', item)"
           title="정보 수정"
+          @click.stop="emit('edit', item)"
         >
           <span v-if="!compact">수정</span>
         </UButton>
@@ -189,8 +198,8 @@
           variant="ghost"
           icon="i-lucide-trash-2"
           :loading="deletingItemId === item.id"
-          @click.stop="emit('delete', item)"
           title="항목 삭제"
+          @click.stop="emit('delete', item)"
         />
 
         <UButton
@@ -199,8 +208,8 @@
           color="neutral"
           variant="ghost"
           icon="i-lucide-arrow-right"
-          @click.stop="emit('goToJournal', item.journal_date)"
           title="해당 날짜 일기 화면으로 이동"
+          @click.stop="emit('goToJournal', item.journal_date)"
         >
           일기 보기
         </UButton>
@@ -210,91 +219,91 @@
 </template>
 
 <script setup lang="ts">
-import dayjs from 'dayjs';
-import type { RefinedTimelineEvent } from '#shared/types/domain';
+import dayjs from 'dayjs'
+import type { RefinedTimelineEvent } from '#shared/types/domain'
 
 const props = defineProps<{
-  items: RefinedTimelineEvent[];
-  selectedIds: string[];
-  focusedItemId?: string | null;
-  compact?: boolean;
-  applyingItemId: string | null;
-  unapplyingItemId: string | null;
-  deletingItemId: string | null;
-  uploadingPhotoItemId?: string | null;
-}>();
+  items: RefinedTimelineEvent[]
+  selectedIds: string[]
+  focusedItemId?: string | null
+  compact?: boolean
+  applyingItemId: string | null
+  unapplyingItemId: string | null
+  deletingItemId: string | null
+  uploadingPhotoItemId?: string | null
+}>()
 
 const emit = defineEmits<{
-  (e: 'update:selectedIds', ids: string[]): void;
-  (e: 'focus', item: RefinedTimelineEvent): void;
-  (e: 'apply', item: RefinedTimelineEvent): void;
-  (e: 'unapply', item: RefinedTimelineEvent): void;
-  (e: 'edit', item: RefinedTimelineEvent): void;
-  (e: 'delete', item: RefinedTimelineEvent): void;
-  (e: 'attachPhoto', item: RefinedTimelineEvent): void;
-  (e: 'openPhoto', item: RefinedTimelineEvent, photoIndex: number): void;
-  (e: 'goToJournal', dateStr: string): void;
-}>();
+  'update:selectedIds': [ids: string[]]
+  'focus': [item: RefinedTimelineEvent]
+  'apply': [item: RefinedTimelineEvent]
+  'unapply': [item: RefinedTimelineEvent]
+  'edit': [item: RefinedTimelineEvent]
+  'delete': [item: RefinedTimelineEvent]
+  'attachPhoto': [item: RefinedTimelineEvent]
+  'openPhoto': [item: RefinedTimelineEvent, photoIndex: number]
+  'goToJournal': [dateStr: string]
+}>()
 
 const toggleSelection = (id: string) => {
   const next = props.selectedIds.includes(id)
     ? props.selectedIds.filter(existing => existing !== id)
-    : [...props.selectedIds, id];
-  emit('update:selectedIds', next);
-};
+    : [...props.selectedIds, id]
+  emit('update:selectedIds', next)
+}
 
 const formatTime = (ts: string) => {
-  if (!ts) return '';
-  return dayjs(ts).format('HH:mm');
-};
+  if (!ts) return ''
+  return dayjs(ts).format('HH:mm')
+}
 
 const getSourceIcon = (item: RefinedTimelineEvent) => {
-  if (item.source === 'card' || item.amount) return 'i-lucide-credit-card';
+  if (item.source === 'card' || item.amount) return 'i-lucide-credit-card'
   if (item.source === 'whatsapp') {
-    if (item.category === 'media') return 'i-lucide-image';
-    if (item.category === 'location') return 'i-lucide-map-pin';
-    return 'i-lucide-message-circle';
+    if (item.category === 'media') return 'i-lucide-image'
+    if (item.category === 'location') return 'i-lucide-map-pin'
+    return 'i-lucide-message-circle'
   }
-  return 'i-lucide-sticky-note';
-};
+  return 'i-lucide-sticky-note'
+}
 
 const getSourceIconClass = (item: RefinedTimelineEvent) => {
   if (item.source === 'card' || item.amount) {
-    return 'bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300';
+    return 'bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300'
   }
   if (item.source === 'whatsapp') {
-    return 'bg-primary-50 dark:bg-primary-950/60 text-primary-700 dark:text-primary-400';
+    return 'bg-primary-50 dark:bg-primary-950/60 text-primary-700 dark:text-primary-400'
   }
-  return 'bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-300';
-};
+  return 'bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-300'
+}
 
 const getSourceBadgeClass = (item: RefinedTimelineEvent) => {
   if (item.source === 'card' || item.amount) {
-    return 'bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-800';
+    return 'bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-800'
   }
   if (item.source === 'whatsapp') {
-    return 'bg-primary-50 dark:bg-primary-950/60 text-primary-700 dark:text-primary-300 border-primary-200 dark:border-primary-800';
+    return 'bg-primary-50 dark:bg-primary-950/60 text-primary-700 dark:text-primary-300 border-primary-200 dark:border-primary-800'
   }
-  return 'bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-300 border-zinc-200 dark:border-zinc-700';
-};
+  return 'bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-300 border-zinc-200 dark:border-zinc-700'
+}
 
 const getSourceLabel = (item: RefinedTimelineEvent) => {
   if (item.source === 'whatsapp') {
-    if (item.category === 'media') return 'WhatsApp 사진';
-    if (item.category === 'location') return 'WhatsApp 위치';
-    return 'WhatsApp';
+    if (item.category === 'media') return 'WhatsApp 사진'
+    if (item.category === 'location') return 'WhatsApp 위치'
+    return 'WhatsApp'
   }
-  if (item.source === 'card') return '결제 / Pay';
-  return '직접 기록';
-};
+  if (item.source === 'card') return '결제 / Pay'
+  return '직접 기록'
+}
 
 const getWhatsAppSender = (item: RefinedTimelineEvent): string => {
-  if (!item.metadata_json) return '';
+  if (!item.metadata_json) return ''
   try {
-    const meta = JSON.parse(item.metadata_json);
-    return typeof meta?.senderName === 'string' ? meta.senderName : '';
+    const meta = JSON.parse(item.metadata_json)
+    return typeof meta?.senderName === 'string' ? meta.senderName : ''
   } catch {
-    return '';
+    return ''
   }
-};
+}
 </script>

@@ -1,5 +1,5 @@
-import { getDb } from '../../utils/db';
-import { timingSafeTokenEqual } from '../../utils/security';
+import { getDb } from '../../utils/db'
+import { timingSafeTokenEqual } from '../../utils/security'
 
 /**
  * Vercel/클라우드 직접 수신용 OwnTracks HTTP 모드 엔드포인트
@@ -8,103 +8,103 @@ import { timingSafeTokenEqual } from '../../utils/security';
  * - OwnTracks 표준 HTTP 응답 포맷에 맞춰 성공 시 JSON 빈 배열([]) 반환
  */
 export default defineEventHandler(async (event) => {
-  const query = getQuery(event);
-  const db = await getDb();
+  const query = getQuery(event)
+  const db = await getDb()
 
   const settingRow = await db.get<{ value?: string }>(
-    "SELECT value FROM settings WHERE key = 'owntracks_ingest_token'"
-  );
-  const envIngestToken = process.env.OWNTRACKS_INGEST_TOKEN?.trim() || '';
-  const envRelayToken = process.env.RELAY_TOKEN?.trim() || '';
-  const dbIngestToken = settingRow?.value?.trim() || '';
+    'SELECT value FROM settings WHERE key = \'owntracks_ingest_token\''
+  )
+  const envIngestToken = process.env.OWNTRACKS_INGEST_TOKEN?.trim() || ''
+  const envRelayToken = process.env.RELAY_TOKEN?.trim() || ''
+  const dbIngestToken = settingRow?.value?.trim() || ''
 
   // 허용 토큰 후보:
   // - OWNTRACKS_INGEST_TOKEN 환경변수가 명시된 경우 최우선 + DB UI 토큰도 일치 허용(비어있지 않으면)
   // - 미설정 시 DB의 owntracks_ingest_token(웹 UI 복사 URL)과 RELAY_TOKEN 모두 허용
   const validTokens = Array.from(
     new Set([envIngestToken, dbIngestToken, envRelayToken].filter(Boolean))
-  );
+  )
 
   if (validTokens.length === 0) {
     throw createError({
       statusCode: 503,
       statusMessage: 'OwnTracks 수신 보안 토큰이 설정되지 않았습니다.'
-    });
+    })
   }
 
   // 토큰 추출: Bearer, X-OwnTracks-Token, Basic Auth 비밀번호, ?token= 모두 후보로 검사
   // (OwnTracks '식별'에 예전 비밀번호가 남아 있어도 URL의 ?token= 이 유효하면 정상 통과)
-  const authHeader = getHeader(event, 'authorization') || '';
-  let headerAuthToken = '';
+  const authHeader = getHeader(event, 'authorization') || ''
+  let headerAuthToken = ''
   if (authHeader.startsWith('Bearer ')) {
-    headerAuthToken = authHeader.slice(7).trim();
+    headerAuthToken = authHeader.slice(7).trim()
   } else if (authHeader.startsWith('Basic ')) {
     try {
-      const decoded = Buffer.from(authHeader.slice(6).trim(), 'base64').toString('utf8');
-      const colonIdx = decoded.indexOf(':');
+      const decoded = Buffer.from(authHeader.slice(6).trim(), 'base64').toString('utf8')
+      const colonIdx = decoded.indexOf(':')
       if (colonIdx >= 0) {
-        headerAuthToken = decoded.slice(colonIdx + 1).trim();
+        headerAuthToken = decoded.slice(colonIdx + 1).trim()
       }
-    } catch {}
+    } catch { /* ignore */ }
   }
 
-  const customHeaderToken = (getHeader(event, 'x-owntracks-token') || getHeader(event, 'x-limit-token') || '').trim();
-  const queryToken = typeof query.token === 'string' ? query.token.trim() : '';
-  const providedCandidates = [queryToken, customHeaderToken, headerAuthToken].filter(Boolean);
+  const customHeaderToken = (getHeader(event, 'x-owntracks-token') || getHeader(event, 'x-limit-token') || '').trim()
+  const queryToken = typeof query.token === 'string' ? query.token.trim() : ''
+  const providedCandidates = [queryToken, customHeaderToken, headerAuthToken].filter(Boolean)
 
   const isAuthorized = providedCandidates.some(provided =>
     validTokens.some(valid => timingSafeTokenEqual(provided, valid))
-  );
+  )
 
   if (!isAuthorized) {
     throw createError({
       statusCode: 401,
       statusMessage: '유효하지 않거나 누락된 OwnTracks 수신 토큰입니다.'
-    });
+    })
   }
 
-  const rawBody = await readBody(event).catch(() => null);
+  const rawBody = await readBody(event).catch(() => null)
   if (!rawBody) {
-    return [];
+    return []
   }
 
-  const packets: any[] = Array.isArray(rawBody) ? rawBody : [rawBody];
-  const headerUser = (getHeader(event, 'x-limit-u') || '').trim();
-  const headerDevice = (getHeader(event, 'x-limit-d') || '').trim();
+  const packets: Record<string, unknown>[] = Array.isArray(rawBody) ? rawBody : [rawBody]
+  const headerUser = (getHeader(event, 'x-limit-u') || '').trim()
+  const headerDevice = (getHeader(event, 'x-limit-d') || '').trim()
 
-  const statements: { sql: string; args: any[] }[] = [];
+  const statements: { sql: string, args: SqlArg[] }[] = []
 
   for (const pkt of packets) {
-    if (!pkt || typeof pkt !== 'object') continue;
+    if (!pkt || typeof pkt !== 'object') continue
     // location 패킷만 저장 (status, lwt, transition 등은 200 []로 정상 무시)
-    if (pkt._type && pkt._type !== 'location') continue;
+    if (pkt._type && pkt._type !== 'location') continue
 
-    const lat = Number(pkt.lat);
-    const lng = Number(pkt.lon ?? pkt.lng);
+    const lat = Number(pkt.lat)
+    const lng = Number(pkt.lon ?? pkt.lng)
     if (!Number.isFinite(lat) || !Number.isFinite(lng) || (lat === 0 && lng === 0)) {
-      continue;
+      continue
     }
 
-    const tstNum = Number(pkt.tst);
+    const tstNum = Number(pkt.tst)
     const tsIso = Number.isFinite(tstNum) && tstNum > 0
       ? new Date(tstNum < 1e12 ? tstNum * 1000 : tstNum).toISOString()
-      : (typeof pkt.timestamp === 'string' && pkt.timestamp ? pkt.timestamp : new Date().toISOString());
+      : (typeof pkt.timestamp === 'string' && pkt.timestamp ? pkt.timestamp : new Date().toISOString())
 
-    const tid = typeof pkt.tid === 'string' ? pkt.tid.trim() : '';
-    let username = headerUser || (typeof pkt.username === 'string' ? pkt.username.trim() : '');
-    let deviceId = headerDevice || (typeof pkt.device === 'string' ? pkt.device.trim() : '');
+    const tid = typeof pkt.tid === 'string' ? pkt.tid.trim() : ''
+    let username = headerUser || (typeof pkt.username === 'string' ? pkt.username.trim() : '')
+    let deviceId = headerDevice || (typeof pkt.device === 'string' ? pkt.device.trim() : '')
 
     if (typeof pkt.topic === 'string' && pkt.topic.includes('/')) {
-      const parts = pkt.topic.split('/');
-      if (!username && parts[1]) username = parts[1].trim();
-      if (!deviceId && parts[2]) deviceId = parts[2].trim();
+      const parts = pkt.topic.split('/')
+      if (!username && parts[1]) username = parts[1].trim()
+      if (!deviceId && parts[2]) deviceId = parts[2].trim()
     }
 
     const enrichedRaw = {
       ...pkt,
       ...(username ? { username } : {}),
       ...(deviceId ? { device: deviceId } : {})
-    };
+    }
 
     statements.push({
       sql: `
@@ -126,13 +126,13 @@ export default defineEventHandler(async (event) => {
         username,
         JSON.stringify(enrichedRaw)
       ]
-    });
+    })
   }
 
   if (statements.length > 0) {
-    await db.batch(statements);
+    await db.batch(statements)
   }
 
   // OwnTracks HTTP 프로토콜 표준: 성공 시 빈 배열 반환
-  return [];
-});
+  return []
+})

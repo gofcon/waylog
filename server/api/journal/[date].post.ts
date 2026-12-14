@@ -1,17 +1,17 @@
 export default defineEventHandler(async (event) => {
-  const date = getRouterParam(event, 'date');
+  const date = getRouterParam(event, 'date')
   if (!date) {
-    throw createError({ statusCode: 400, statusMessage: 'Date is required' });
+    throw createError({ statusCode: 400, statusMessage: 'Date is required' })
   }
 
-  const body = await readBody(event);
-  const db = await getDb();
+  const body = await readBody(event)
+  const db = await getDb()
 
-  const title = body.title ?? '';
-  const content = body.content ?? '';
-  const weather = body.weather ?? 'sunny';
-  const mood = body.mood ?? 'good';
-  const tags = body.tags ?? '';
+  const title = body.title ?? ''
+  const content = body.content ?? ''
+  const weather = body.weather ?? 'sunny'
+  const mood = body.mood ?? 'good'
+  const tags = body.tags ?? ''
 
   await db.run(
     `
@@ -26,7 +26,7 @@ export default defineEventHandler(async (event) => {
       updated_at = CURRENT_TIMESTAMP
   `,
     [date, title, content, weather, mood, tags]
-  );
+  )
 
-  return { success: true, date };
-});
+  return { success: true, date }
+})

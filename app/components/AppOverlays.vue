@@ -17,10 +17,10 @@
 </template>
 
 <script setup lang="ts">
-const { selectedDate } = useSelectedDate();
+const { selectedDate } = useSelectedDate()
 const {
   isPhotoUploadModalOpen,
   photoModalEvents,
   notifySyncCompleted
-} = useActivitySync();
+} = useActivitySync()
 </script>

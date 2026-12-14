@@ -1,11 +1,11 @@
-import { getDb, isVercelEnvironment } from '../utils/db';
-import { isS3Configured } from '../utils/s3Client';
+import { getDb, isVercelEnvironment } from '../utils/db'
+import { isS3Configured } from '../utils/s3Client'
 
 export default defineEventHandler(async (event) => {
-  const rawTursoUrl = (process.env.TURSO_DATABASE_URL || process.env.LIBSQL_URL || '').trim();
-  const rawTursoToken = (process.env.TURSO_AUTH_TOKEN || process.env.LIBSQL_AUTH_TOKEN || '').trim();
-  const tursoScheme = rawTursoUrl.includes('://') ? rawTursoUrl.split('://')[0] : '';
-  const tursoHost = rawTursoUrl ? rawTursoUrl.replace(/^[^:]+:\/\//i, '').split('/')[0] : '';
+  const rawTursoUrl = (process.env.TURSO_DATABASE_URL || process.env.LIBSQL_URL || '').trim()
+  const rawTursoToken = (process.env.TURSO_AUTH_TOKEN || process.env.LIBSQL_AUTH_TOKEN || '').trim()
+  const tursoScheme = rawTursoUrl.includes('://') ? rawTursoUrl.split('://')[0] : ''
+  const tursoHost = rawTursoUrl ? rawTursoUrl.replace(/^[^:]+:\/\//i, '').split('/')[0] : ''
 
   const envCheck = {
     vercelEnv: process.env.VERCEL_ENV || null,
@@ -15,13 +15,13 @@ export default defineEventHandler(async (event) => {
     hasTursoToken: Boolean(rawTursoToken),
     hasBetterAuthSecret: Boolean(process.env.BETTER_AUTH_SECRET && process.env.BETTER_AUTH_SECRET.trim().length >= 32),
     s3Configured: isS3Configured()
-  };
+  }
 
   try {
-    const db = await getDb();
+    const db = await getDb()
     const tables = await db.all<{ name: string }>(
-      "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name"
-    );
+      'SELECT name FROM sqlite_master WHERE type = \'table\' AND name NOT LIKE \'sqlite_%\' ORDER BY name'
+    )
 
     return {
       status: 'ok',
@@ -34,17 +34,18 @@ export default defineEventHandler(async (event) => {
       tables: tables.map(t => t.name),
       envCheck,
       timestamp: new Date().toISOString()
-    };
-  } catch (err: any) {
-    setResponseStatus(event, 503);
+    }
+  } catch (err: unknown) {
+    const errObj = err as { code?: string, message?: string }
+    setResponseStatus(event, 503)
     return {
       status: 'error',
       app: 'glog',
       runtime: isVercelEnvironment() ? 'vercel' : 'node',
       envCheck,
-      errorCode: err?.code || null,
-      errorMessage: err?.message || String(err),
+      errorCode: errObj?.code || null,
+      errorMessage: getErrorMessage(err, String(err)),
       timestamp: new Date().toISOString()
-    };
+    }
   }
-});
+})

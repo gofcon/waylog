@@ -1,23 +1,23 @@
-import type { WaylogDb } from './db';
-import { parseExpensePayload, type ExpensePayloadInput, type ParsedExpenseResult } from './expenseParser';
+import type { WaylogDb } from './db'
+import { parseExpensePayload, type ExpensePayloadInput, type ParsedExpenseResult } from './expenseParser'
 
 export interface IngestExpenseResult {
-  inserted: boolean;
-  duplicate: boolean;
-  id: string;
-  parsed: ParsedExpenseResult;
+  inserted: boolean
+  duplicate: boolean
+  id: string
+  parsed: ParsedExpenseResult
   matchedLocation?: {
-    eventId: string;
-    title: string;
-    lat: number;
-    lng: number;
-  } | null;
+    eventId: string
+    title: string
+    lat: number
+    lng: number
+  } | null
 }
 
 function toEpochMs(ts: string): number {
-  if (!ts) return NaN;
-  const normalized = ts.includes('T') ? ts : ts.replace(' ', 'T');
-  return Date.parse(normalized);
+  if (!ts) return NaN
+  const normalized = ts.includes('T') ? ts : ts.replace(' ', 'T')
+  return Date.parse(normalized)
 }
 
 async function findNearestVisitLocation(
@@ -27,19 +27,19 @@ async function findNearestVisitLocation(
   deviceId?: string | null,
   userId?: string | null
 ) {
-  const targetMs = toEpochMs(timestamp);
-  if (!Number.isFinite(targetMs)) return null;
+  const targetMs = toEpochMs(timestamp)
+  if (!Number.isFinite(targetMs)) return null
 
   const rows = await db.all<{
-    id: string;
-    title: string;
-    custom_title?: string | null;
-    timestamp: string;
-    lat: number;
-    lng: number;
-    user_id?: string | null;
-    device_id?: string | null;
-    metadata_json?: string | null;
+    id: string
+    title: string
+    custom_title?: string | null
+    timestamp: string
+    lat: number
+    lng: number
+    user_id?: string | null
+    device_id?: string | null
+    metadata_json?: string | null
   }>(
     `
     SELECT id, title, custom_title, timestamp, lat, lng, user_id, device_id, metadata_json
@@ -52,44 +52,44 @@ async function findNearestVisitLocation(
       AND (is_hidden IS NULL OR is_hidden = 0)
   `,
     [dateStr]
-  );
+  )
 
-  const MAX_DIFF_MS = 45 * 60 * 1000;
-  let best: { eventId: string; title: string; lat: number; lng: number; score: number } | null = null;
+  const MAX_DIFF_MS = 45 * 60 * 1000
+  let best: { eventId: string, title: string, lat: number, lng: number, score: number } | null = null
 
   for (const r of rows) {
-    let meta: Record<string, any> = {};
+    let meta: { activityType?: unknown, pathCount?: unknown, endTime?: string } = {}
     if (r.metadata_json) {
       try {
-        meta = JSON.parse(r.metadata_json);
+        meta = JSON.parse(r.metadata_json)
       } catch {
-        meta = {};
+        meta = {}
       }
     }
-    if (meta.activityType || meta.pathCount) continue;
+    if (meta.activityType || meta.pathCount) continue
 
-    const startMs = toEpochMs(r.timestamp);
-    const endMs = meta.endTime ? toEpochMs(meta.endTime) : startMs;
-    if (!Number.isFinite(startMs)) continue;
+    const startMs = toEpochMs(r.timestamp)
+    const endMs = meta.endTime ? toEpochMs(meta.endTime) : startMs
+    if (!Number.isFinite(startMs)) continue
 
-    let diffMs: number;
+    let diffMs: number
     if (Number.isFinite(endMs) && targetMs >= startMs && targetMs <= endMs) {
-      diffMs = 0;
+      diffMs = 0
     } else {
       diffMs = Math.min(
         Math.abs(targetMs - startMs),
         Number.isFinite(endMs) ? Math.abs(targetMs - endMs) : Infinity
-      );
+      )
     }
 
-    if (diffMs > MAX_DIFF_MS) continue;
+    if (diffMs > MAX_DIFF_MS) continue
 
-    const ownerBonus =
-      (userId && r.user_id === userId) ||
-      (deviceId && r.device_id && r.device_id.toLowerCase() === deviceId.toLowerCase())
+    const ownerBonus
+      = (userId && r.user_id === userId)
+        || (deviceId && r.device_id && r.device_id.toLowerCase() === deviceId.toLowerCase())
         ? -10 * 60 * 1000
-        : 0;
-    const score = diffMs + ownerBonus;
+        : 0
+    const score = diffMs + ownerBonus
 
     if (!best || score < best.score) {
       best = {
@@ -98,37 +98,37 @@ async function findNearestVisitLocation(
         lat: r.lat,
         lng: r.lng,
         score
-      };
+      }
     }
   }
 
   return best
     ? { eventId: best.eventId, title: best.title, lat: best.lat, lng: best.lng }
-    : null;
+    : null
 }
 
 export async function ingestExpenseEvent(
   db: WaylogDb,
   input: ExpensePayloadInput
 ): Promise<IngestExpenseResult> {
-  const parsed = parseExpensePayload(input);
+  const parsed = parseExpensePayload(input)
 
-  const explicitLat = typeof input.lat === 'number' && Number.isFinite(input.lat) ? input.lat : null;
-  const explicitLng = typeof input.lng === 'number' && Number.isFinite(input.lng) ? input.lng : null;
+  const explicitLat = typeof input.lat === 'number' && Number.isFinite(input.lat) ? input.lat : null
+  const explicitLng = typeof input.lng === 'number' && Number.isFinite(input.lng) ? input.lng : null
 
-  const matchedLocation =
-    explicitLat !== null && explicitLng !== null
+  const matchedLocation
+    = explicitLat !== null && explicitLng !== null
       ? null
-      : await findNearestVisitLocation(db, parsed.dateStr, parsed.timestamp, input.deviceId, input.userId);
+      : await findNearestVisitLocation(db, parsed.dateStr, parsed.timestamp, input.deviceId, input.userId)
 
-  const finalLat = explicitLat ?? matchedLocation?.lat ?? null;
-  const finalLng = explicitLng ?? matchedLocation?.lng ?? null;
+  const finalLat = explicitLat ?? matchedLocation?.lat ?? null
+  const finalLng = explicitLng ?? matchedLocation?.lng ?? null
 
   await db.run('INSERT OR IGNORE INTO journals (date, title, content) VALUES (?, ?, ?)', [
     parsed.dateStr,
     '',
     ''
-  ]);
+  ])
 
   const metadata = {
     merchant: parsed.merchant,
@@ -139,7 +139,7 @@ export async function ingestExpenseEvent(
     matchedLocation: matchedLocation
       ? { eventId: matchedLocation.eventId, title: matchedLocation.title }
       : undefined
-  };
+  }
 
   const res = await db.run(
     `
@@ -163,14 +163,14 @@ export async function ingestExpenseEvent(
       input.userId || null,
       input.deviceId || null
     ]
-  );
+  )
 
-  const inserted = res.changes > 0;
+  const inserted = res.changes > 0
   return {
     inserted,
     duplicate: !inserted,
     id: parsed.dedupId,
     parsed,
     matchedLocation
-  };
+  }
 }

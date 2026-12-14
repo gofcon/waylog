@@ -28,9 +28,7 @@
           class="text-xs font-medium text-zinc-500 dark:text-zinc-400 hidden lg:inline-block"
         >
           {{ selectedMapDate === "all" ? "총 이동거리" : "해당일 이동거리" }}:
-          <strong class="text-gof-700 dark:text-gof-300"
-            >{{ displayedDistanceKm.toFixed(1) }} km</strong
-          >
+          <strong class="text-gof-700 dark:text-gof-300">{{ displayedDistanceKm.toFixed(1) }} km</strong>
         </span>
 
         <select
@@ -65,8 +63,8 @@
           class="h-7"
           icon="i-lucide-maximize-2"
           :disabled="displayedPoints.length === 0"
-          @click="fitRouteBounds"
           title="모든 경로가 보이도록 지도 확대/축소 맞춤"
+          @click="fitRouteBounds"
         >
           경로 맞춤
         </UButton>
@@ -75,7 +73,7 @@
 
     <!-- Leaflet 지도 컨테이너 -->
     <div class="relative flex-1 min-h-0 w-full z-0">
-      <div ref="mapContainerRef" class="w-full h-full"></div>
+      <div ref="mapContainerRef" class="w-full h-full" />
 
       <!-- 좌표 없음 안내 오버레이 -->
       <div
@@ -100,155 +98,155 @@
 </template>
 
 <script setup lang="ts">
-import type * as LType from "leaflet";
-import dayjs from "dayjs";
-import type { RefinedTimelineEvent } from "#shared/types/domain";
-import { getNodeColorInfo, type NodeColorInfo } from "~/utils/nodeColor";
+import type * as LType from 'leaflet'
+import dayjs from 'dayjs'
+import type { RefinedTimelineEvent } from '#shared/types/domain'
+import { getNodeColorInfo, type NodeColorInfo } from '~/utils/nodeColor'
 import {
   calcDistanceKm,
   escapeMapHtml,
-  useLeafletMap,
-} from "~/composables/useLeafletMap";
+  useLeafletMap
+} from '~/composables/useLeafletMap'
 
-const { currentColor } = useActivityTheme();
-const { notifyError } = useAppFeedback();
-const { mapContainerRef, ensureMap, getMap, fitPoints } = useLeafletMap(12);
+const { currentColor } = useActivityTheme()
+const { notifyError } = useAppFeedback()
+const { mapContainerRef, ensureMap, getMap, fitPoints } = useLeafletMap(12)
 
 interface RoutePoint extends RefinedTimelineEvent {
-  lat: number;
-  lng: number;
+  lat: number
+  lng: number
 }
 
 const props = defineProps<{
-  items: RefinedTimelineEvent[];
-  selectedId?: string | null;
-  selectedDate?: string;
-  allDates?: string[];
-}>();
+  items: RefinedTimelineEvent[]
+  selectedId?: string | null
+  selectedDate?: string
+  allDates?: string[]
+}>()
 
 const emit = defineEmits<{
-  (e: "select", itemId: string): void;
-  (e: "update:selectedDate", date: string): void;
-  (e: "changeDate", date: string): void;
-  (e: "locationUpdated", event: RefinedTimelineEvent): void;
-}>();
+  'select': [itemId: string]
+  'update:selectedDate': [date: string]
+  'changeDate': [date: string]
+  'locationUpdated': [event: RefinedTimelineEvent]
+}>()
 
-let markersLayer: LType.LayerGroup | null = null;
-let polylinesLayerGroup: LType.LayerGroup | null = null;
-const markerMap = new Map<string, LType.Marker>();
-const polylineMap = new Map<string, LType.Polyline>();
-let isUpdatingFromDrag = false;
+let markersLayer: LType.LayerGroup | null = null
+let polylinesLayerGroup: LType.LayerGroup | null = null
+const markerMap = new Map<string, LType.Marker>()
+const polylineMap = new Map<string, LType.Polyline>()
+let isUpdatingFromDrag = false
 
 // 선택된 지도 일자 ('all' 또는 특정 'YYYY-MM-DD')
-const selectedMapDate = ref<string>(props.selectedDate || "all");
+const selectedMapDate = ref<string>(props.selectedDate || 'all')
 
 // 1. 유효한 좌표를 가진 항목 필터링
 const validPoints = computed<RoutePoint[]>(() => {
-  if (!props.items || !Array.isArray(props.items)) return [];
+  if (!props.items || !Array.isArray(props.items)) return []
 
   return props.items
     .filter((item) => {
-      const lat = typeof item.lat === "number" ? item.lat : Number(item.lat);
-      const lng = typeof item.lng === "number" ? item.lng : Number(item.lng);
-      return !isNaN(lat) && !isNaN(lng) && lat !== 0 && lng !== 0;
+      const lat = typeof item.lat === 'number' ? item.lat : Number(item.lat)
+      const lng = typeof item.lng === 'number' ? item.lng : Number(item.lng)
+      return !isNaN(lat) && !isNaN(lng) && lat !== 0 && lng !== 0
     })
-    .map((item) => ({
+    .map(item => ({
       ...item,
-      lat: typeof item.lat === "number" ? item.lat : Number(item.lat),
-      lng: typeof item.lng === "number" ? item.lng : Number(item.lng),
-    }));
-});
+      lat: typeof item.lat === 'number' ? item.lat : Number(item.lat),
+      lng: typeof item.lng === 'number' ? item.lng : Number(item.lng)
+    }))
+})
 
 // 2. 일 단위(YYYY-MM-DD)로 장소 그룹화 및 일자 내 시간순(오름차순) 정렬
 const pointsByDate = computed(() => {
-  const groups = new Map<string, RoutePoint[]>();
+  const groups = new Map<string, RoutePoint[]>()
 
   for (const p of validPoints.value) {
-    const dateKey =
-      p.journal_date || (p.timestamp ? p.timestamp.split("T")[0] : "unknown");
+    const dateKey
+      = p.journal_date || (p.timestamp ? p.timestamp.split('T')[0] : 'unknown')
     if (!groups.has(dateKey)) {
-      groups.set(dateKey, []);
+      groups.set(dateKey, [])
     }
-    groups.get(dateKey)!.push(p);
+    groups.get(dateKey)!.push(p)
   }
 
   // 각 일자 내에서는 시간순(과거->최신)으로 정렬하여 정확한 하루 이동 경로 형성
   for (const [_, list] of groups.entries()) {
     list.sort(
       (a, b) =>
-        new Date(a.timestamp).getTime() - new Date(b.timestamp).getTime(),
-    );
+        new Date(a.timestamp).getTime() - new Date(b.timestamp).getTime()
+    )
   }
 
-  return groups;
-});
+  return groups
+})
 
 // 존재하는 모든 일자 목록 (서버 allDates와 현재 points의 합집합, 최신순 정렬)
 const availableDateList = computed(() => {
-  const set = new Set<string>();
+  const set = new Set<string>()
   if (props.allDates && Array.isArray(props.allDates)) {
     props.allDates.forEach((d) => {
-      if (d) set.add(d);
-    });
+      if (d) set.add(d)
+    })
   }
   for (const d of pointsByDate.value.keys()) {
-    if (d && d !== "unknown") set.add(d);
+    if (d && d !== 'unknown') set.add(d)
   }
-  return Array.from(set).sort((a, b) => b.localeCompare(a));
-});
+  return Array.from(set).sort((a, b) => b.localeCompare(a))
+})
 
 // 현재 지도에 표시할 포인트 목록
 const displayedPoints = computed<RoutePoint[]>(() => {
-  if (selectedMapDate.value === "all") {
-    const list: RoutePoint[] = [];
+  if (selectedMapDate.value === 'all') {
+    const list: RoutePoint[] = []
     for (const d of availableDateList.value) {
-      list.push(...(pointsByDate.value.get(d) || []));
+      list.push(...(pointsByDate.value.get(d) || []))
     }
-    return list;
+    return list
   }
-  return pointsByDate.value.get(selectedMapDate.value) || [];
-});
+  return pointsByDate.value.get(selectedMapDate.value) || []
+})
 
 const formatDateLabel = (dateStr: string) => {
-  if (!dateStr || dateStr === "unknown") return "미정";
-  const parts = dateStr.split("-");
+  if (!dateStr || dateStr === 'unknown') return '미정'
+  const parts = dateStr.split('-')
   if (parts.length === 3) {
-    return `${parseInt(parts[1])}월 ${parseInt(parts[2])}일`;
+    return `${parseInt(parts[1])}월 ${parseInt(parts[2])}일`
   }
-  return dateStr;
-};
+  return dateStr
+}
 
 // 현재 표시 중인 경로들의 이동거리(km) 계산
 const displayedDistanceKm = computed(() => {
-  const targetDates =
-    selectedMapDate.value === "all"
+  const targetDates
+    = selectedMapDate.value === 'all'
       ? availableDateList.value
-      : [selectedMapDate.value];
+      : [selectedMapDate.value]
 
-  let total = 0;
+  let total = 0
   for (const d of targetDates) {
-    const pts = pointsByDate.value.get(d) || [];
-    if (pts.length < 2) continue;
+    const pts = pointsByDate.value.get(d) || []
+    if (pts.length < 2) continue
     for (let i = 0; i < pts.length - 1; i++) {
       total += calcDistanceKm(
         pts[i].lat,
         pts[i].lng,
         pts[i + 1].lat,
-        pts[i + 1].lng,
-      );
+        pts[i + 1].lng
+      )
     }
   }
-  return total;
-});
+  return total
+})
 
 // 날짜 chip 선택 시 사이드바 및 상단 날짜와 연동
 const selectMapDate = (dateKey: string) => {
-  selectedMapDate.value = dateKey;
-  const targetDate = dateKey === "all" ? "" : dateKey;
-  emit("update:selectedDate", targetDate);
-  emit("changeDate", targetDate);
-  initOrUpdateMap(true);
-};
+  selectedMapDate.value = dateKey
+  const targetDate = dateKey === 'all' ? '' : dateKey
+  emit('update:selectedDate', targetDate)
+  emit('changeDate', targetDate)
+  initOrUpdateMap(true)
+}
 
 // 마커 팝업 HTML 생성 함수
 const getPopupHtml = (
@@ -256,13 +254,13 @@ const getPopupHtml = (
   idx: number,
   dateKey: string,
   colorInfo: NodeColorInfo,
-  markerBgColor: string,
+  markerBgColor: string
 ) => {
   const time = escapeMapHtml(
-    p.timestamp.includes("T")
-      ? p.timestamp.split("T")[1].substring(0, 5)
-      : dayjs(p.timestamp).format("HH:mm"),
-  );
+    p.timestamp.includes('T')
+      ? p.timestamp.split('T')[1].substring(0, 5)
+      : dayjs(p.timestamp).format('HH:mm')
+  )
 
   return `
     <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; font-size: 12px; min-width: 220px; line-height: 1.4;">
@@ -274,79 +272,79 @@ const getPopupHtml = (
       </div>
       <div style="font-weight: 700; font-size: 13px; color: #0f172a; margin-bottom: 4px;">
         ${escapeMapHtml(p.custom_title || p.title)}
-        ${p.custom_title && p.custom_title !== p.title ? `<div style="font-size: 10px; font-weight: 500; color: #94a3b8; margin-top: 1px;">(원본: ${escapeMapHtml(p.title)})</div>` : ""}
+        ${p.custom_title && p.custom_title !== p.title ? `<div style="font-size: 10px; font-weight: 500; color: #94a3b8; margin-top: 1px;">(원본: ${escapeMapHtml(p.title)})</div>` : ''}
       </div>
-      ${p.description ? `<div style="font-size: 11px; color: #475569; margin-bottom: 6px; word-break: break-all;">${escapeMapHtml(p.description)}</div>` : ""}
+      ${p.description ? `<div style="font-size: 11px; color: #475569; margin-bottom: 6px; word-break: break-all;">${escapeMapHtml(p.description)}</div>` : ''}
       <div style="font-size: 11px; color: #475569; margin-bottom: 6px; background: #f8fafc; padding: 4px 8px; border-radius: 6px; border: 1px solid #e2e8f0;">
-        ${colorInfo.isActivity ? "🚗" : "⏱️"} <strong>${escapeMapHtml(colorInfo.desc)}</strong>
+        ${colorInfo.isActivity ? '🚗' : '⏱️'} <strong>${escapeMapHtml(colorInfo.desc)}</strong>
       </div>
       <div style="display: flex; align-items: center; justify-content: space-between; border-top: 1px solid #f1f5f9; padding-top: 6px; margin-top: 4px;">
         <span style="font-size: 10px; font-weight: 600; padding: 1px 6px; border-radius: 4px; ${
           p.isIncludedInJournal
-            ? "background: #ecfdf5; color: #059669; border: 1px solid #a7f3d0;"
-            : "background: #f1f5f9; color: #64748b; border: 1px solid #e2e8f0;"
+            ? 'background: #ecfdf5; color: #059669; border: 1px solid #a7f3d0;'
+            : 'background: #f1f5f9; color: #64748b; border: 1px solid #e2e8f0;'
         }">
-          ${p.isIncludedInJournal ? "✓ 일기 반영됨" : "미반영"}
+          ${p.isIncludedInJournal ? '✓ 일기 반영됨' : '미반영'}
         </span>
         <span style="font-size: 10px; color: #6366f1; font-weight: 600; display: inline-flex; align-items: center; gap: 2px;" title="지도의 마커를 잡고 끌어 원하는 위치로 옮길 수 있습니다.">
           ✋ 드래그로 위치 이동
         </span>
       </div>
     </div>
-  `;
-};
+  `
+}
 
 // 특정 일자의 경로선(Polyline) 실시간 갱신
 const updatePolylineForDate = (dateKey: string) => {
-  const pts = pointsByDate.value.get(dateKey) || [];
+  const pts = pointsByDate.value.get(dateKey) || []
   if (pts.length > 1 && polylineMap.has(dateKey)) {
-    const latLngs = pts.map((pt) => [pt.lat, pt.lng] as LType.LatLngTuple);
-    polylineMap.get(dateKey)?.setLatLngs(latLngs);
+    const latLngs = pts.map(pt => [pt.lat, pt.lng] as LType.LatLngTuple)
+    polylineMap.get(dateKey)?.setLatLngs(latLngs)
   }
-};
+}
 
 const initOrUpdateMap = async (shouldFit = true) => {
-  const ctx = await ensureMap();
-  if (!ctx) return;
-  const { L, map } = ctx;
+  const ctx = await ensureMap()
+  if (!ctx) return
+  const { L, map } = ctx
 
   if (!markersLayer) {
-    markersLayer = L.layerGroup().addTo(map);
+    markersLayer = L.layerGroup().addTo(map)
   }
   if (!polylinesLayerGroup) {
-    polylinesLayerGroup = L.layerGroup().addTo(map);
+    polylinesLayerGroup = L.layerGroup().addTo(map)
   }
 
   // 2. 기존 마커 및 경로선 정리
-  markersLayer.clearLayers();
-  polylinesLayerGroup.clearLayers();
-  markerMap.clear();
-  polylineMap.clear();
+  markersLayer.clearLayers()
+  polylinesLayerGroup.clearLayers()
+  markerMap.clear()
+  polylineMap.clear()
 
   // 3. 렌더링 대상 일자 목록 결정
-  const targetDates =
-    selectedMapDate.value === "all"
+  const targetDates
+    = selectedMapDate.value === 'all'
       ? availableDateList.value
-      : [selectedMapDate.value];
+      : [selectedMapDate.value]
 
   targetDates.forEach((dateKey) => {
-    const pts = pointsByDate.value.get(dateKey) || [];
-    if (pts.length === 0) return;
+    const pts = pointsByDate.value.get(dateKey) || []
+    if (pts.length === 0) return
 
-    const dayLatLngs: LType.LatLngTuple[] = [];
+    const dayLatLngs: LType.LatLngTuple[] = []
 
     pts.forEach((p, idx) => {
-      const lat = p.lat as number;
-      const lng = p.lng as number;
-      const pos: LType.LatLngTuple = [lat, lng];
-      dayLatLngs.push(pos);
+      const lat = p.lat as number
+      const lng = p.lng as number
+      const pos: LType.LatLngTuple = [lat, lng]
+      dayLatLngs.push(pos)
 
-      const isStart = idx === 0;
-      const isEnd = idx === pts.length - 1 && pts.length > 1;
-      const isSelected = props.selectedId === p.id;
+      const isStart = idx === 0
+      const isEnd = idx === pts.length - 1 && pts.length > 1
+      const isSelected = props.selectedId === p.id
 
       // 머문 시간(체류 시간) 또는 이동 시간
-      const durationMins = p.duration_minutes ?? 0;
+      const durationMins = p.duration_minutes ?? 0
 
       // 색상 결정: 시작/끝 노드는 빨간색, 이동 구간은 사용자 설정 색상, 경유지는 머문 시간에 비례하는 남색 그라데이션
       const colorInfo = getNodeColorInfo(
@@ -356,14 +354,14 @@ const initOrUpdateMap = async (shouldFit = true) => {
         p.is_activity,
         p.activity_type,
         p.distance_meters,
-        currentColor.value,
-      );
-      const markerBgColor = colorInfo.color;
+        currentColor.value
+      )
+      const markerBgColor = colorInfo.color
 
-      const borderStyle = isSelected ? "4px solid #f59e0b" : "2px solid white";
+      const borderStyle = isSelected ? '4px solid #f59e0b' : '2px solid white'
       const scaleStyle = isSelected
-        ? "transform: scale(1.3); z-index: 1000;"
-        : "";
+        ? 'transform: scale(1.3); z-index: 1000;'
+        : ''
 
       const iconHtml = `
         <div style="
@@ -386,43 +384,43 @@ const initOrUpdateMap = async (shouldFit = true) => {
         " title="#${idx + 1} ${colorInfo.label} (드래그하여 위치 이동 가능)">
           ${idx + 1}
         </div>
-      `;
+      `
 
       const customIcon = L.divIcon({
-        className: "activity-route-pin",
+        className: 'activity-route-pin',
         html: iconHtml,
         iconSize: [24, 24],
-        iconAnchor: [12, 12],
-      });
+        iconAnchor: [12, 12]
+      })
 
       const popupContent = getPopupHtml(
         p,
         idx,
         dateKey,
         colorInfo,
-        markerBgColor,
-      );
+        markerBgColor
+      )
 
       // 드래그 가능한 마커 생성 (draggable: true)
       const marker = L.marker(pos, {
         icon: customIcon,
-        draggable: true,
-      }).bindPopup(popupContent);
+        draggable: true
+      }).bindPopup(popupContent)
 
-      marker.on("click", () => {
-        emit("select", p.id);
-      });
+      marker.on('click', () => {
+        emit('select', p.id)
+      })
 
       // 마커 드래그 시작 시 팝업 닫기
-      marker.on("dragstart", () => {
-        marker.closePopup();
-      });
+      marker.on('dragstart', () => {
+        marker.closePopup()
+      })
 
       // 마커 드래그 종료 시: 새 좌표 획득, 역지오코딩 및 DB 갱신 API 호출
-      marker.on("dragend", async () => {
-        const newLatLng = marker.getLatLng();
-        const prevLat = lat;
-        const prevLng = lng;
+      marker.on('dragend', async () => {
+        const newLatLng = marker.getLatLng()
+        const prevLat = lat
+        const prevLng = lng
 
         // 드래그 중 임시 안내 팝업 표출
         marker
@@ -432,31 +430,37 @@ const initOrUpdateMap = async (shouldFit = true) => {
             <div style="font-weight: 700; color: #4f46e5; margin-bottom: 2px;">📍 새 위치 주소 갱신 중...</div>
             <div style="font-size: 11px; color: #64748b;">좌표(${newLatLng.lat.toFixed(4)}, ${newLatLng.lng.toFixed(4)})의 도로명 및 장소명을 검색하고 있습니다.</div>
           </div>
-        `,
+        `
           )
-          .openPopup();
+          .openPopup()
 
         try {
-          isUpdatingFromDrag = true;
+          isUpdatingFromDrag = true
           const res = await $fetch<{
-            success: boolean;
-            event: any;
-            message: string;
-          }>("/api/events/update-location", {
-            method: "POST",
+            success: boolean
+            event: {
+              id: string
+              lat: number
+              lng: number
+              title: string
+              description: string
+            }
+            message: string
+          }>('/api/events/update-location', {
+            method: 'POST',
             body: {
               id: p.id,
               lat: newLatLng.lat,
-              lng: newLatLng.lng,
-            },
-          });
+              lng: newLatLng.lng
+            }
+          })
 
           if (res?.success && res.event) {
             // 로컬 포인트 속성 즉시 갱신
-            p.lat = res.event.lat;
-            p.lng = res.event.lng;
-            p.title = res.event.title;
-            p.description = res.event.description;
+            p.lat = res.event.lat
+            p.lng = res.event.lng
+            p.title = res.event.title
+            p.description = res.event.description
 
             // 팝업 내용 갱신
             const updatedPopupHtml = getPopupHtml(
@@ -464,145 +468,143 @@ const initOrUpdateMap = async (shouldFit = true) => {
               idx,
               dateKey,
               colorInfo,
-              markerBgColor,
-            );
-            marker.setPopupContent(updatedPopupHtml).openPopup();
+              markerBgColor
+            )
+            marker.setPopupContent(updatedPopupHtml).openPopup()
 
             // 해당 일자의 Polyline 경로선 실시간 갱신
-            updatePolylineForDate(dateKey);
+            updatePolylineForDate(dateKey)
 
             // 상위 컴포넌트로 변경 사실 전달
-            emit("locationUpdated", res.event);
+            emit('locationUpdated', res.event)
           }
-        } catch (err: any) {
-          console.error("노드 위치 변경 실패:", err);
-          marker.setLatLng([prevLat, prevLng]);
+        } catch (err: unknown) {
+          console.error('노드 위치 변경 실패:', err)
+          marker.setLatLng([prevLat, prevLng])
           marker
             .setPopupContent(
-              getPopupHtml(p, idx, dateKey, colorInfo, markerBgColor),
+              getPopupHtml(p, idx, dateKey, colorInfo, markerBgColor)
             )
-            .openPopup();
+            .openPopup()
           notifyError(
-            "위치 변경 실패",
-            err.data?.statusMessage ||
-              err.message ||
-              "위치 갱신 중 오류가 발생했습니다.",
-          );
+            '위치 변경 실패',
+            getErrorMessage(err, '위치 갱신 중 오류가 발생했습니다.')
+          )
         } finally {
           setTimeout(() => {
-            isUpdatingFromDrag = false;
-          }, 600);
+            isUpdatingFromDrag = false
+          }, 600)
         }
-      });
+      })
 
-      markerMap.set(p.id, marker);
+      markerMap.set(p.id, marker)
 
       if (markersLayer) {
-        markersLayer.addLayer(marker);
+        markersLayer.addLayer(marker)
       }
-    });
+    })
 
     // 해당 일자의 이동 경로선(Polyline)
     if (dayLatLngs.length > 1 && polylinesLayerGroup) {
       const polyline = L.polyline(dayLatLngs, {
-        color: "#4f46e5",
+        color: '#4f46e5',
         weight: 3.5,
         opacity: 0.8,
-        dashArray: "6, 6",
-        lineCap: "round",
-        lineJoin: "round",
-      });
-      polylinesLayerGroup.addLayer(polyline);
-      polylineMap.set(dateKey, polyline);
+        dashArray: '6, 6',
+        lineCap: 'round',
+        lineJoin: 'round'
+      })
+      polylinesLayerGroup.addLayer(polyline)
+      polylineMap.set(dateKey, polyline)
     }
-  });
+  })
 
   // 4. 지도 영역 맞춤 (지정된 경우에만)
   if (shouldFit) {
-    fitRouteBounds();
+    fitRouteBounds()
   }
-};
+}
 
 const fitRouteBounds = () => {
-  if (displayedPoints.value.length === 0) return;
+  if (displayedPoints.value.length === 0) return
   const latLngs = displayedPoints.value.map(
-    (p) => [p.lat, p.lng] as LType.LatLngTuple,
-  );
-  fitPoints(latLngs, [45, 45], 16);
-};
+    p => [p.lat, p.lng] as LType.LatLngTuple
+  )
+  fitPoints(latLngs, [45, 45], 16)
+}
 
 // 상위 컴포넌트(activity.vue)에서 날짜 변경 시 지도 선택 일자 동기화
 watch(
   () => props.selectedDate,
   (newDate) => {
-    const target = !newDate || newDate === "" ? "all" : newDate;
+    const target = !newDate || newDate === '' ? 'all' : newDate
     if (selectedMapDate.value !== target) {
-      selectedMapDate.value = target;
+      selectedMapDate.value = target
       nextTick(() => {
-        initOrUpdateMap(true);
-      });
+        initOrUpdateMap(true)
+      })
     }
-  },
-);
+  }
+)
 
 // 선택된 항목 변경 감지 시 마커 포커스
 watch(
   () => props.selectedId,
   (newId) => {
-    const map = getMap();
-    if (!newId || !map) return;
+    const map = getMap()
+    if (!newId || !map) return
 
-    const targetItem = validPoints.value.find((p) => p.id === newId);
+    const targetItem = validPoints.value.find(p => p.id === newId)
     if (targetItem) {
-      const itemDate =
-        targetItem.journal_date ||
-        (targetItem.timestamp ? targetItem.timestamp.split("T")[0] : "");
+      const itemDate
+        = targetItem.journal_date
+          || (targetItem.timestamp ? targetItem.timestamp.split('T')[0] : '')
       if (
-        selectedMapDate.value !== "all" &&
-        selectedMapDate.value !== itemDate
+        selectedMapDate.value !== 'all'
+        && selectedMapDate.value !== itemDate
       ) {
-        selectedMapDate.value = itemDate;
-        emit("update:selectedDate", itemDate);
-        initOrUpdateMap(true);
+        selectedMapDate.value = itemDate
+        emit('update:selectedDate', itemDate)
+        initOrUpdateMap(true)
       }
     }
 
     nextTick(() => {
-      const marker = markerMap.get(newId);
-      const activeMap = getMap();
+      const marker = markerMap.get(newId)
+      const activeMap = getMap()
       if (marker && activeMap) {
         activeMap.flyTo(marker.getLatLng(), Math.max(activeMap.getZoom(), 15), {
-          duration: 0.5,
-        });
-        marker.openPopup();
+          duration: 0.5
+        })
+        marker.openPopup()
       }
-    });
-  },
-);
+    })
+  }
+)
 
 watch(
   () => props.items,
   () => {
-    if (isUpdatingFromDrag) return;
+    if (isUpdatingFromDrag) return
     nextTick(() => {
-      initOrUpdateMap(false);
-    });
+      initOrUpdateMap(false)
+    })
   },
-  { deep: true },
-);
+  { deep: true }
+)
 
 watch(currentColor, () => {
   nextTick(() => {
-    initOrUpdateMap(false);
-  });
-});
+    initOrUpdateMap(false)
+  })
+})
 
 onMounted(() => {
   nextTick(() => {
-    initOrUpdateMap(true);
+    initOrUpdateMap(true)
     setTimeout(() => {
-      getMap()?.invalidateSize();
-    }, 300);
-  });
-});
+      getMap()?.invalidateSize()
+    }, 300)
+  })
+})
 </script>

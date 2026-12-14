@@ -1,15 +1,15 @@
-import dayjs from 'dayjs';
-import type { DropdownMenuItem } from '@nuxt/ui';
+import dayjs from 'dayjs'
+import type { DropdownMenuItem } from '@nuxt/ui'
 import type {
   ActivitiesApiResponse,
   RefinedTimelineEvent,
   RelaySyncResponse
-} from '#shared/types/domain';
+} from '#shared/types/domain'
 
 const getErrorMessage = (err: unknown, fallback = '알 수 없는 오류'): string => {
-  const e = err as { data?: { statusMessage?: string; message?: string }; message?: string };
-  return e?.data?.statusMessage || e?.data?.message || e?.message || fallback;
-};
+  const e = err as { data?: { statusMessage?: string, message?: string }, message?: string }
+  return e?.data?.statusMessage || e?.data?.message || e?.message || fallback
+}
 
 /**
  * 앱 전역 활동 데이터 동기화 Composable
@@ -17,35 +17,35 @@ const getErrorMessage = (err: unknown, fallback = '알 수 없는 오류'): stri
  * - 동기화 완료 시 syncVersion을 증가시켜 현재 열려 있는 페이지(일기 홈·캘린더·활동 내역)가 즉시 새로고침되도록 연동
  */
 export const useActivitySync = () => {
-  const { selectedDate, setDate } = useSelectedDate();
-  const { notifySuccess, notifyError, confirmAction } = useAppFeedback();
+  const { selectedDate, setDate } = useSelectedDate()
+  const { notifySuccess, notifyError, confirmAction } = useAppFeedback()
 
-  const isSyncingRelay = useState<boolean>('activity-sync-relay', () => false);
-  const isSyncingExpenseRelay = useState<boolean>('activity-sync-expense-relay', () => false);
-  const isSyncingChrome = useState<boolean>('activity-sync-chrome', () => false);
-  const isPhotoUploadModalOpen = useState<boolean>('activity-sync-photo-modal', () => false);
-  const photoModalEvents = useState<RefinedTimelineEvent[]>('activity-sync-photo-events', () => []);
-  const syncVersion = useState<number>('activity-sync-version', () => 0);
+  const isSyncingRelay = useState<boolean>('activity-sync-relay', () => false)
+  const isSyncingExpenseRelay = useState<boolean>('activity-sync-expense-relay', () => false)
+  const isSyncingChrome = useState<boolean>('activity-sync-chrome', () => false)
+  const isPhotoUploadModalOpen = useState<boolean>('activity-sync-photo-modal', () => false)
+  const photoModalEvents = useState<RefinedTimelineEvent[]>('activity-sync-photo-events', () => [])
+  const syncVersion = useState<number>('activity-sync-version', () => 0)
 
   const isAnySyncing = computed(() =>
     isSyncingRelay.value || isSyncingExpenseRelay.value || isSyncingChrome.value
-  );
+  )
 
   const notifySyncCompleted = () => {
-    syncVersion.value += 1;
-  };
+    syncVersion.value += 1
+  }
 
-  const triggerRelaySync = async (options?: { fullSync?: boolean; date?: string }) => {
+  const triggerRelaySync = async (options?: { fullSync?: boolean, date?: string }) => {
     if (options?.fullSync) {
       const confirmed = await confirmAction({
         title: '전체 GPS 재동기화',
         message: '수집된 전체 위치 데이터를 처음부터 분할 재동기화할까요?\n이미 등록된 항목은 중복 저장되지 않고 건너뜁니다.',
         confirmLabel: '전체 재동기화'
-      });
-      if (!confirmed) return;
+      })
+      if (!confirmed) return
     }
 
-    isSyncingRelay.value = true;
+    isSyncingRelay.value = true
     try {
       const res = await $fetch<RelaySyncResponse>('/api/sync/relay', {
         method: 'POST',
@@ -53,29 +53,29 @@ export const useActivitySync = () => {
           fullSync: Boolean(options?.fullSync),
           date: options?.date || undefined
         }
-      });
-      notifySuccess('GPS 동기화 완료', res.message);
+      })
+      notifySuccess('GPS 동기화 완료', res.message)
       if (options?.date) {
-        setDate(options.date);
+        setDate(options.date)
       } else if (res.totalPoints > 0 && !options?.fullSync) {
-        setDate(dayjs().format('YYYY-MM-DD'));
+        setDate(dayjs().format('YYYY-MM-DD'))
       }
-      notifySyncCompleted();
+      notifySyncCompleted()
     } catch (err) {
-      notifyError('GPS 동기화 실패', getErrorMessage(err, '서버 연결 오류'));
+      notifyError('GPS 동기화 실패', getErrorMessage(err, '서버 연결 오류'))
     } finally {
-      isSyncingRelay.value = false;
+      isSyncingRelay.value = false
     }
-  };
+  }
 
-  const triggerTimelineStorageSync = async (options?: { date?: string; days?: number }) => {
-    isSyncingRelay.value = true;
+  const triggerTimelineStorageSync = async (options?: { date?: string, days?: number }) => {
+    isSyncingRelay.value = true
     try {
       const res = await $fetch<{
-        success: boolean;
-        importedCount: number;
-        skippedCount: number;
-        message: string;
+        success: boolean
+        importedCount: number
+        skippedCount: number
+        message: string
       }>('/api/sync/timeline-storage', {
         method: 'POST',
         body: {
@@ -83,54 +83,54 @@ export const useActivitySync = () => {
           days: options?.days || undefined,
           limit: 150
         }
-      });
-      notifySuccess('타임라인 저장소 동기화 완료', res.message);
-      notifySyncCompleted();
+      })
+      notifySuccess('타임라인 저장소 동기화 완료', res.message)
+      notifySyncCompleted()
     } catch (err) {
-      notifyError('타임라인 저장소 동기화 실패', getErrorMessage(err, '저장소 연결 오류'));
+      notifyError('타임라인 저장소 동기화 실패', getErrorMessage(err, '저장소 연결 오류'))
     } finally {
-      isSyncingRelay.value = false;
+      isSyncingRelay.value = false
     }
-  };
+  }
 
   const triggerExpenseRelaySync = async () => {
-    isSyncingExpenseRelay.value = true;
+    isSyncingExpenseRelay.value = true
     try {
-      const res = await $fetch<{ success: boolean; message: string }>('/api/sync/expense-relay', {
+      const res = await $fetch<{ success: boolean, message: string }>('/api/sync/expense-relay', {
         method: 'POST'
-      });
-      notifySuccess('결제 푸시 동기화 완료', res.message);
-      notifySyncCompleted();
+      })
+      notifySuccess('결제 푸시 동기화 완료', res.message)
+      notifySyncCompleted()
     } catch (err) {
-      notifyError('결제 푸시 동기화 실패', getErrorMessage(err, 'OCI 결제 중계기 연결 오류'));
+      notifyError('결제 푸시 동기화 실패', getErrorMessage(err, 'OCI 결제 중계기 연결 오류'))
     } finally {
-      isSyncingExpenseRelay.value = false;
+      isSyncingExpenseRelay.value = false
     }
-  };
+  }
 
   const triggerChromeSync = async () => {
-    isSyncingChrome.value = true;
+    isSyncingChrome.value = true
     try {
-      const targetDate = selectedDate.value || dayjs().format('YYYY-MM-DD');
-      const res = await $fetch<{ success: boolean; message: string; importedCount?: number }>('/api/sync/chrome', {
+      const targetDate = selectedDate.value || dayjs().format('YYYY-MM-DD')
+      const res = await $fetch<{ success: boolean, message: string, importedCount?: number }>('/api/sync/chrome', {
         method: 'POST',
         body: { date: targetDate }
-      });
+      })
       if (res.success) {
-        notifySuccess('웹 기록 동기화 완료', res.message);
-        notifySyncCompleted();
+        notifySuccess('웹 기록 동기화 완료', res.message)
+        notifySyncCompleted()
       } else {
-        notifyError('웹 기록 동기화 실패', res.message);
+        notifyError('웹 기록 동기화 실패', res.message)
       }
     } catch (err) {
-      notifyError('웹 기록 동기화 실패', getErrorMessage(err, 'Chrome 동기화 오류'));
+      notifyError('웹 기록 동기화 실패', getErrorMessage(err, 'Chrome 동기화 오류'))
     } finally {
-      isSyncingChrome.value = false;
+      isSyncingChrome.value = false
     }
-  };
+  }
 
   const openPhotoUploadModal = async () => {
-    isPhotoUploadModalOpen.value = true;
+    isPhotoUploadModalOpen.value = true
     try {
       const res = await $fetch<ActivitiesApiResponse>('/api/activities', {
         query: {
@@ -138,12 +138,12 @@ export const useActivitySync = () => {
           date: selectedDate.value,
           today: dayjs().format('YYYY-MM-DD')
         }
-      });
-      photoModalEvents.value = res.activities || [];
+      })
+      photoModalEvents.value = res.activities || []
     } catch {
-      photoModalEvents.value = [];
+      photoModalEvents.value = []
     }
-  };
+  }
 
   const allSyncMenuItems = computed<DropdownMenuItem[][]>(() => [
     [
@@ -195,7 +195,7 @@ export const useActivitySync = () => {
         onSelect: () => triggerChromeSync()
       }
     ]
-  ]);
+  ])
 
   return {
     isSyncingRelay,
@@ -212,5 +212,5 @@ export const useActivitySync = () => {
     triggerExpenseRelaySync,
     triggerChromeSync,
     openPhotoUploadModal
-  };
-};
+  }
+}

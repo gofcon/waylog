@@ -5,15 +5,15 @@
       <!-- 프로필 아바타 및 계정 메뉴 버튼 -->
       <button
         type="button"
-        @click="toggleProfileDropdown"
         class="h-[30px] flex items-center gap-1.5 pl-1 pr-2 rounded-lg bg-white/10 hover:bg-white/20 transition-colors border border-white/20 text-white cursor-pointer"
+        @click="toggleProfileDropdown"
       >
         <img
           v-if="user.image"
           :src="user.image"
           alt="Profile"
           class="size-5 rounded-md object-cover ring-1 ring-white/30"
-        />
+        >
         <div
           v-else
           class="size-5 rounded-md bg-gradient-to-br from-primary-500 to-primary-700 text-white flex items-center justify-center font-bold text-[11px] shadow-sm"
@@ -44,7 +44,7 @@
             :src="user.image"
             alt="Profile"
             class="w-10 h-10 rounded-xl object-cover"
-          />
+          >
           <div
             v-else
             class="w-10 h-10 rounded-xl bg-gradient-to-br from-gof-500 to-gof-700 text-white flex items-center justify-center font-bold text-sm"
@@ -67,8 +67,8 @@
         <div class="space-y-1 text-xs">
           <NuxtLink
             to="/settings?tab=family"
-            @click="isDropdownOpen = false"
             class="flex items-center justify-between px-2.5 py-2 rounded-lg text-zinc-600 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors"
+            @click="isDropdownOpen = false"
           >
             <div class="flex items-center gap-2">
               <UIcon name="i-lucide-building" class="text-primary-500" />
@@ -84,8 +84,8 @@
 
           <NuxtLink
             to="/settings?tab=family"
-            @click="isDropdownOpen = false"
             class="flex items-center gap-2 px-2.5 py-2 rounded-lg text-zinc-600 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors"
+            @click="isDropdownOpen = false"
           >
             <UIcon name="i-lucide-smartphone" class="text-primary-500" />
             <span>OwnTracks 기기 연동</span>
@@ -95,9 +95,9 @@
         <div class="pt-2 border-t border-zinc-100 dark:border-zinc-800">
           <button
             type="button"
-            @click="handleSignOut"
             :disabled="isSigningOut"
             class="w-full flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium text-rose-700 dark:text-rose-300 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors cursor-pointer"
+            @click="handleSignOut"
           >
             <UIcon name="i-lucide-log-out" class="text-xs" />
             <span>{{ isSigningOut ? '로그아웃 중...' : '로그아웃' }}</span>
@@ -136,14 +136,18 @@
               <UIcon name="i-lucide-users" class="text-lg" />
             </div>
             <div>
-              <h3 class="font-bold text-base text-zinc-800 dark:text-zinc-100">가족 계정 로그인</h3>
-              <p class="text-xs text-zinc-500 dark:text-zinc-400">Google 또는 계정으로 로그인하여 가족 기기를 연동하세요.</p>
+              <h3 class="font-bold text-base text-zinc-800 dark:text-zinc-100">
+                가족 계정 로그인
+              </h3>
+              <p class="text-xs text-zinc-500 dark:text-zinc-400">
+                Google 또는 계정으로 로그인하여 가족 기기를 연동하세요.
+              </p>
             </div>
           </div>
           <button
             type="button"
-            @click="isLoginModalOpen = false"
             class="text-zinc-500 dark:text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-200 p-1.5 rounded-lg"
+            @click="isLoginModalOpen = false"
           >
             <UIcon name="i-lucide-x" class="text-lg" />
           </button>
@@ -153,26 +157,26 @@
         <div class="flex p-1 bg-zinc-100 dark:bg-zinc-800/80 rounded-xl text-xs font-semibold">
           <button
             type="button"
-            @click="activeTab = 'google'"
             :class="[
               'flex-1 py-1.5 rounded-lg transition-colors flex items-center justify-center gap-1.5',
               activeTab === 'google'
                 ? 'bg-white dark:bg-zinc-900 text-zinc-800 dark:text-zinc-100 shadow-sm'
                 : 'text-zinc-500 hover:text-zinc-700 dark:hover:text-zinc-300'
             ]"
+            @click="activeTab = 'google'"
           >
             <UIcon name="i-lucide-mail" />
             <span>Google 소셜 로그인</span>
           </button>
           <button
             type="button"
-            @click="activeTab = 'email'"
             :class="[
               'flex-1 py-1.5 rounded-lg transition-colors flex items-center justify-center gap-1.5',
               activeTab === 'email'
                 ? 'bg-white dark:bg-zinc-900 text-zinc-800 dark:text-zinc-100 shadow-sm'
                 : 'text-zinc-500 hover:text-zinc-700 dark:hover:text-zinc-300'
             ]"
+            @click="activeTab = 'email'"
           >
             <UIcon name="i-lucide-key-round" />
             <span>이메일 / 테스트</span>
@@ -195,9 +199,9 @@
 
             <button
               type="button"
-              @click="handleGoogleSignIn"
               :disabled="isGoogleLoading"
               class="w-full py-3 px-4 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 hover:bg-zinc-50 dark:hover:bg-zinc-800 text-zinc-700 dark:text-zinc-200 font-semibold text-xs flex items-center justify-center gap-2.5 shadow-sm transition-colors cursor-pointer"
+              @click="handleGoogleSignIn"
             >
               <!-- Google 컬러 G 로고 SVG -->
               <svg class="w-4 h-4" viewBox="0 0 24 24">
@@ -237,8 +241,8 @@
             <div class="pt-2 border-t border-zinc-100 dark:border-zinc-800 text-xs">
               <button
                 type="button"
-                @click="showOAuthGuide = !showOAuthGuide"
                 class="w-full flex items-center justify-between py-1 text-zinc-500 dark:text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-200 transition-colors"
+                @click="showOAuthGuide = !showOAuthGuide"
               >
                 <span class="text-[11px] flex items-center gap-1">
                   <UIcon name="i-lucide-help-circle" />
@@ -254,7 +258,8 @@
                 <ol class="list-decimal list-inside space-y-1 text-zinc-500 dark:text-zinc-400 pl-1">
                   <li>Google Cloud Console &gt; API 및 서비스 &gt; 사용자 인증 정보</li>
                   <li>OAuth 클라이언트 ID 만들기 (웹 애플리케이션)</li>
-                  <li>승인된 리디렉션 URI 등록:
+                  <li>
+                    승인된 리디렉션 URI 등록:
                     <div class="mt-1 p-1.5 bg-white dark:bg-zinc-900 rounded font-mono text-[10px] text-primary-700 dark:text-primary-400 select-all break-all">
                       {{ authStatus?.redirectUri || 'http://localhost:3000/api/auth/callback/google' }}
                     </div>
@@ -276,30 +281,30 @@
             <div>
               <label class="block font-medium text-zinc-600 dark:text-zinc-300 mb-1 text-[11px]">이름 (회원가입 시)</label>
               <input
-                type="text"
                 v-model="customName"
+                type="text"
                 placeholder="예: 홍길동"
                 class="w-full bg-zinc-50 dark:bg-zinc-800 border border-zinc-300 dark:border-zinc-700 rounded-lg px-3 py-1.5 text-xs focus:outline-none focus:ring-1 focus:ring-primary-500"
-              />
+              >
             </div>
             <div>
               <label class="block font-medium text-zinc-600 dark:text-zinc-300 mb-1 text-[11px]">이메일 주소</label>
               <input
-                type="email"
                 v-model="customEmail"
+                type="email"
                 placeholder="user@example.com"
                 class="w-full bg-zinc-50 dark:bg-zinc-800 border border-zinc-300 dark:border-zinc-700 rounded-lg px-3 py-1.5 text-xs focus:outline-none focus:ring-1 focus:ring-primary-500"
-              />
+              >
             </div>
             <div>
               <label class="block font-medium text-zinc-600 dark:text-zinc-300 mb-1 text-[11px]">비밀번호</label>
               <input
-                type="password"
                 v-model="customPassword"
+                type="password"
                 placeholder="8자리 이상 비밀번호"
-                @keyup.enter="handleEmailSignIn"
                 class="w-full bg-zinc-50 dark:bg-zinc-800 border border-zinc-300 dark:border-zinc-700 rounded-lg px-3 py-1.5 text-xs focus:outline-none focus:ring-1 focus:ring-primary-500"
-              />
+                @keyup.enter="handleEmailSignIn"
+              >
             </div>
 
             <div class="flex gap-2 pt-1">
@@ -337,173 +342,173 @@
 </template>
 
 <script setup lang="ts">
-import { authClient } from '~/utils/auth-client';
+import type { OrganizationDetails } from '#shared/types/domain'
+import { authClient } from '~/utils/auth-client'
 
-const session = authClient.useSession();
-const user = computed(() => session.value?.data?.user || null);
+const session = authClient.useSession()
+const user = computed(() => session.value?.data?.user || null)
 
 // 조직 상세 정보 및 초대장 상태는 프로필 드롭다운을 열 때만 지연 조회 (설정 페이지와 캐시 키 공유)
-const { data: orgData, execute: fetchOrgData } = useLazyFetch<any>('/api/organization/details', {
+const { data: orgData, execute: fetchOrgData } = useLazyFetch<OrganizationDetails>('/api/organization/details', {
   key: 'waylog-org-details',
   immediate: false
-});
-const activeOrg = computed(() => orgData.value?.activeOrg || null);
-const receivedInvites = computed(() => orgData.value?.receivedInvitations || []);
+})
+const activeOrg = computed(() => orgData.value?.activeOrg || null)
+const receivedInvites = computed(() => orgData.value?.receivedInvitations || [])
 
 // Google OAuth 설정 여부 및 리디렉션 URI는 로그인 모달을 열 때만 지연 조회
-const { data: authStatus, execute: fetchAuthStatus } = useLazyFetch<{ isGoogleConfigured: boolean; redirectUri: string }>('/api/auth/status', {
+const { data: authStatus, execute: fetchAuthStatus } = useLazyFetch<{ isGoogleConfigured: boolean, redirectUri: string }>('/api/auth/status', {
   key: 'waylog-auth-status',
   immediate: false
-});
+})
 
-const isDropdownOpen = ref(false);
-const isLoginModalOpen = ref(false);
-const activeTab = ref<'google' | 'email'>('google');
+const isDropdownOpen = ref(false)
+const isLoginModalOpen = ref(false)
+const activeTab = ref<'google' | 'email'>('google')
 
 watch(isDropdownOpen, (open) => {
   if (open && !orgData.value) {
-    fetchOrgData();
+    fetchOrgData()
   }
-});
+})
 
 watch(isLoginModalOpen, (open) => {
   if (open && !authStatus.value) {
-    fetchAuthStatus();
+    fetchAuthStatus()
   }
-});
+})
 
 const toggleProfileDropdown = () => {
-  isDropdownOpen.value = !isDropdownOpen.value;
-};
+  isDropdownOpen.value = !isDropdownOpen.value
+}
 
-const { notifyError } = useAppFeedback();
+const { notifyError } = useAppFeedback()
 
-const isGoogleLoading = ref(false);
-const isEmailLoading = ref(false);
-const isSigningOut = ref(false);
-const authError = ref('');
-const showOAuthGuide = ref(false);
+const isGoogleLoading = ref(false)
+const isEmailLoading = ref(false)
+const isSigningOut = ref(false)
+const authError = ref('')
+const showOAuthGuide = ref(false)
 
-const customName = ref('');
-const customEmail = ref('');
-const customPassword = ref('');
+const customName = ref('')
+const customEmail = ref('')
+const customPassword = ref('')
 
 // Google 소셜 로그인 실행
 const handleGoogleSignIn = async () => {
   if (authStatus.value && !authStatus.value.isGoogleConfigured) {
-    authError.value = 'Google OAuth 키가 설정되지 않았습니다. .env에 GOOGLE_CLIENT_ID / SECRET을 입력하시거나 [이메일 / 테스트] 탭으로 로그인해주세요.';
-    return;
+    authError.value = 'Google OAuth 키가 설정되지 않았습니다. .env에 GOOGLE_CLIENT_ID / SECRET을 입력하시거나 [이메일 / 테스트] 탭으로 로그인해주세요.'
+    return
   }
-  isGoogleLoading.value = true;
-  authError.value = '';
+  isGoogleLoading.value = true
+  authError.value = ''
   try {
     const res = await authClient.signIn.social({
       provider: 'google',
       callbackURL: typeof window !== 'undefined' ? window.location.href : '/'
-    });
+    })
     if (res?.error) {
       if (res.error.message?.includes('provider') || res.error.status === 404) {
-        authError.value = '서버에 Google OAuth가 설정되지 않았습니다. .env 파일을 확인해주세요.';
+        authError.value = '서버에 Google OAuth가 설정되지 않았습니다. .env 파일을 확인해주세요.'
       } else {
-        authError.value = res.error.message || 'Google 로그인에 실패했습니다. (.env의 GOOGLE_CLIENT_ID를 확인해주세요)';
+        authError.value = res.error.message || 'Google 로그인에 실패했습니다. (.env의 GOOGLE_CLIENT_ID를 확인해주세요)'
       }
     }
-  } catch (err: any) {
-    authError.value = err.message || 'Google 로그인 중 오류가 발생했습니다.';
+  } catch (err: unknown) {
+    authError.value = getErrorMessage(err, 'Google 로그인 중 오류가 발생했습니다.')
   } finally {
-    isGoogleLoading.value = false;
+    isGoogleLoading.value = false
   }
-};
+}
 
 // 로그아웃
 const handleSignOut = async () => {
-  isSigningOut.value = true;
+  isSigningOut.value = true
   try {
-    await authClient.signOut();
-    isDropdownOpen.value = false;
-  } catch (err: any) {
-    notifyError('로그아웃 실패', err.message);
+    await authClient.signOut()
+    isDropdownOpen.value = false
+  } catch (err: unknown) {
+    notifyError('로그아웃 실패', getErrorMessage(err))
   } finally {
-    isSigningOut.value = false;
+    isSigningOut.value = false
   }
-};
+}
 
 // 이메일 로그인
 const handleEmailSignIn = async () => {
   if (!customEmail.value.trim() || !customPassword.value) {
-    authError.value = '이메일과 비밀번호를 입력해주세요.';
-    return;
+    authError.value = '이메일과 비밀번호를 입력해주세요.'
+    return
   }
-  isEmailLoading.value = true;
-  authError.value = '';
+  isEmailLoading.value = true
+  authError.value = ''
   try {
     const res = await authClient.signIn.email({
       email: customEmail.value.trim(),
       password: customPassword.value
-    });
+    })
     if (res?.error) {
-      authError.value = res.error.message || '이메일 또는 비밀번호가 올바르지 않습니다.';
+      authError.value = res.error.message || '이메일 또는 비밀번호가 올바르지 않습니다.'
     } else {
-      customPassword.value = '';
-      isLoginModalOpen.value = false;
+      customPassword.value = ''
+      isLoginModalOpen.value = false
     }
-  } catch (err: any) {
-    authError.value = err.message || '로그인 실패';
+  } catch (err: unknown) {
+    authError.value = getErrorMessage(err, '로그인 실패')
   } finally {
-    isEmailLoading.value = false;
+    isEmailLoading.value = false
   }
-};
+}
 
 // 이메일 회원가입
 const handleEmailSignUp = async () => {
   if (!customEmail.value.trim() || !customPassword.value) {
-    authError.value = '이메일과 비밀번호를 입력해주세요.';
-    return;
+    authError.value = '이메일과 비밀번호를 입력해주세요.'
+    return
   }
   if (customPassword.value.length < 8) {
-    authError.value = '비밀번호는 최소 8자리 이상이어야 합니다.';
-    return;
+    authError.value = '비밀번호는 최소 8자리 이상이어야 합니다.'
+    return
   }
-  isEmailLoading.value = true;
-  authError.value = '';
+  isEmailLoading.value = true
+  authError.value = ''
   try {
     const res = await authClient.signUp.email({
       name: customName.value.trim() || customEmail.value.trim().split('@')[0],
       email: customEmail.value.trim(),
       password: customPassword.value
-    });
+    })
     if (res?.error) {
-      authError.value = res.error.message || '회원가입 실패';
+      authError.value = res.error.message || '회원가입 실패'
     } else {
-      customPassword.value = '';
-      isLoginModalOpen.value = false;
+      customPassword.value = ''
+      isLoginModalOpen.value = false
     }
-  } catch (err: any) {
-    authError.value = err.message || '회원가입 실패';
+  } catch (err: unknown) {
+    authError.value = getErrorMessage(err, '회원가입 실패')
   } finally {
-    isEmailLoading.value = false;
+    isEmailLoading.value = false
   }
-};
+}
 
 // 외부 클릭 감지 시 드롭다운 닫기
 const handleOutsideClick = (e: MouseEvent) => {
-  const target = e.target as HTMLElement;
+  const target = e.target as HTMLElement
   if (!target.closest('.relative.inline-block')) {
-    isDropdownOpen.value = false;
-    isOrgDropdownOpen.value = false;
-    isLoginModalOpen.value = false;
+    isDropdownOpen.value = false
+    isLoginModalOpen.value = false
   }
-};
+}
 
 onMounted(() => {
   if (typeof window !== 'undefined') {
-    window.addEventListener('click', handleOutsideClick);
+    window.addEventListener('click', handleOutsideClick)
   }
-});
+})
 
 onBeforeUnmount(() => {
   if (typeof window !== 'undefined') {
-    window.removeEventListener('click', handleOutsideClick);
+    window.removeEventListener('click', handleOutsideClick)
   }
-});
+})
 </script>

@@ -13,7 +13,9 @@
               <UIcon name="i-lucide-images" class="text-base" />
             </div>
             <div>
-              <h3 class="font-bold text-sm text-zinc-800 dark:text-zinc-100">사진 위치 자동 매칭 업로드</h3>
+              <h3 class="font-bold text-sm text-zinc-800 dark:text-zinc-100">
+                사진 위치 자동 매칭 업로드
+              </h3>
               <p class="text-[11px] text-zinc-500 dark:text-zinc-400">
                 사진의 EXIF(GPS 위도·경도 + 촬영 시각)를 분석해 동일한 위치의 타임라인 장소에 자동으로 첨부합니다.
               </p>
@@ -22,8 +24,8 @@
 
           <button
             type="button"
-            @click="closeModal"
             class="p-1.5 rounded-lg text-zinc-500 dark:text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-200 cursor-pointer"
+            @click="closeModal"
           >
             <UIcon name="i-lucide-x" class="text-base" />
           </button>
@@ -72,16 +74,16 @@
 
           <!-- 드래그 앤 드롭 업로드 존 -->
           <div
-            @dragover.prevent="isDragging = true"
-            @dragleave.prevent="isDragging = false"
-            @drop.prevent="handleDrop"
-            @click="triggerPicker"
             :class="[
               'border-2 border-dashed rounded-2xl p-6 text-center transition-all cursor-pointer',
               isDragging
                 ? 'border-primary-500 bg-primary-50/50 dark:bg-primary-950/30'
                 : 'border-zinc-300 dark:border-zinc-700 hover:border-primary-400 bg-zinc-50/60 dark:bg-zinc-800/40'
             ]"
+            @dragover.prevent="isDragging = true"
+            @dragleave.prevent="isDragging = false"
+            @drop.prevent="handleDrop"
+            @click="triggerPicker"
           >
             <input
               ref="fileInputRef"
@@ -90,7 +92,7 @@
               accept="image/jpeg,image/png,image/webp,image/gif"
               class="hidden"
               @change="handleFileSelect"
-            />
+            >
             <UIcon
               :name="isUploading ? 'i-lucide-loader' : 'i-lucide-camera'"
               :class="['text-3xl mb-2 inline-block', isUploading ? 'animate-spin text-primary-500' : 'text-zinc-500 dark:text-zinc-400']"
@@ -119,7 +121,7 @@
                   :src="item.photo.url"
                   :alt="item.fileName"
                   class="w-11 h-11 rounded-lg object-cover shrink-0 border border-zinc-200 dark:border-zinc-700"
-                />
+                >
                 <div class="flex-1 min-w-0">
                   <p class="font-semibold text-zinc-800 dark:text-zinc-100 truncate">
                     📍 {{ item.eventTitle }}
@@ -156,10 +158,14 @@
                     :src="item.previewUrl"
                     :alt="item.fileName"
                     class="w-10 h-10 rounded-lg object-cover shrink-0"
-                  />
+                  >
                   <div class="flex-1 min-w-0">
-                    <p class="font-semibold text-zinc-800 dark:text-zinc-100 truncate">{{ item.fileName }}</p>
-                    <p class="text-[10px] text-zinc-500 truncate">{{ item.reason }}</p>
+                    <p class="font-semibold text-zinc-800 dark:text-zinc-100 truncate">
+                      {{ item.fileName }}
+                    </p>
+                    <p class="text-[10px] text-zinc-500 truncate">
+                      {{ item.reason }}
+                    </p>
                   </div>
                 </div>
 
@@ -168,7 +174,9 @@
                     v-model="item.selectedEventId"
                     class="flex-1 h-7 bg-white dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-700 rounded-lg px-2 text-[11px] text-zinc-700 dark:text-zinc-200 focus:outline-none"
                   >
-                    <option value="">첨부할 장소를 선택하세요...</option>
+                    <option value="">
+                      첨부할 장소를 선택하세요...
+                    </option>
                     <option v-for="ev in selectablePlaces" :key="ev.id" :value="ev.id">
                       [{{ formatTime(ev.timestamp) }}] {{ ev.custom_title || ev.title }} ({{ ev.journal_date }})
                     </option>
@@ -190,7 +198,9 @@
 
           <!-- 에러 목록 -->
           <div v-if="uploadErrors.length > 0" class="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-900 space-y-1">
-            <p class="font-bold text-rose-700 dark:text-rose-300">업로드 제외 ({{ uploadErrors.length }}건)</p>
+            <p class="font-bold text-rose-700 dark:text-rose-300">
+              업로드 제외 ({{ uploadErrors.length }}건)
+            </p>
             <p v-for="err in uploadErrors" :key="err.fileName" class="text-[11px] text-rose-500">
               • {{ err.fileName }}: {{ err.message }}
             </p>
@@ -199,7 +209,12 @@
 
         <!-- 하단 버튼 -->
         <div class="px-5 py-3 border-t border-zinc-200 dark:border-zinc-800 flex items-center justify-end gap-2 bg-zinc-50/70 dark:bg-zinc-900">
-          <UButton size="sm" color="neutral" variant="outline" @click="closeModal">
+          <UButton
+            size="sm"
+            color="neutral"
+            variant="outline"
+            @click="closeModal"
+          >
             닫기
           </UButton>
         </div>
@@ -209,85 +224,85 @@
 </template>
 
 <script setup lang="ts">
-import type { EventPhoto, RefinedTimelineEvent } from '#shared/types/domain';
+import type { EventPhoto, RefinedTimelineEvent } from '#shared/types/domain'
 
 interface AttachedResult {
-  fileName: string;
-  eventId: string;
-  eventTitle: string;
-  journalDate: string;
-  matchReason: string;
-  distanceMeters: number | null;
-  photo: EventPhoto;
+  fileName: string
+  eventId: string
+  eventTitle: string
+  journalDate: string
+  matchReason: string
+  distanceMeters: number | null
+  photo: EventPhoto
 }
 
 interface UnmatchedResult {
-  fileName: string;
-  file?: File;
-  previewUrl: string;
-  reason: string;
-  selectedEventId: string;
-  isAssigning: boolean;
+  fileName: string
+  file?: File
+  previewUrl: string
+  reason: string
+  selectedEventId: string
+  isAssigning: boolean
   presignedMeta?: {
-    photoId?: string;
-    objectKey?: string;
-    mimeType?: string;
-    fileSize?: number;
-    lat?: number | null;
-    lng?: number | null;
-    takenAt?: string | null;
-  };
+    photoId?: string
+    objectKey?: string
+    mimeType?: string
+    fileSize?: number
+    lat?: number | null
+    lng?: number | null
+    takenAt?: string | null
+  }
 }
 
 const props = defineProps<{
-  isOpen: boolean;
-  currentDate: string;
-  events: RefinedTimelineEvent[];
-}>();
+  isOpen: boolean
+  currentDate: string
+  events: RefinedTimelineEvent[]
+}>()
 
 const emit = defineEmits<{
-  (e: 'close'): void;
-  (e: 'uploaded'): void;
-}>();
+  close: []
+  uploaded: []
+}>()
 
-const { notifySuccess, notifyError } = useAppFeedback();
-const { uploadPhotos, completePresignedPhotoToEvent } = usePhotoUpload();
+const { notifySuccess, notifyError } = useAppFeedback()
+const { uploadPhotos, completePresignedPhotoToEvent } = usePhotoUpload()
 
-const fileInputRef = ref<HTMLInputElement | null>(null);
-const isDragging = ref(false);
-const isUploading = ref(false);
-const isScanningFolder = ref(false);
-const folderScanMessage = ref('');
-const attachedItems = ref<AttachedResult[]>([]);
-const unmatchedItems = ref<UnmatchedResult[]>([]);
-const uploadErrors = ref<{ fileName: string; message: string }[]>([]);
+const fileInputRef = ref<HTMLInputElement | null>(null)
+const isDragging = ref(false)
+const isUploading = ref(false)
+const isScanningFolder = ref(false)
+const folderScanMessage = ref('')
+const attachedItems = ref<AttachedResult[]>([])
+const unmatchedItems = ref<UnmatchedResult[]>([])
+const uploadErrors = ref<{ fileName: string, message: string }[]>([])
 
 const scanConfiguredPhotoFolder = async () => {
-  isScanningFolder.value = true;
-  folderScanMessage.value = '';
+  isScanningFolder.value = true
+  folderScanMessage.value = ''
   try {
     const res = await $fetch<{
-      success: boolean;
-      newlyLinkedCount: number;
+      success: boolean
+      newlyLinkedCount: number
       linkedSamples?: {
-        id: string;
-        fileName: string;
-        eventId: string;
-        eventTitle: string;
-        journalDate: string;
-        matchReason: string;
-        distanceMeters: number | null;
-        url: string;
-      }[];
-      message: string;
+        id: string
+        fileName: string
+        eventId: string
+        eventTitle: string
+        journalDate: string
+        matchReason: string
+        distanceMeters: number | null
+        url: string
+      }[]
+      message: string
     }>('/api/photos/scan-folder', {
       method: 'POST',
       body: {
         date: props.currentDate || undefined
       }
-    });
+    })
 
-    folderScanMessage.value = res.message;
+    folderScanMessage.value = res.message
     if (res.linkedSamples && res.linkedSamples.length > 0) {
       const mapped: AttachedResult[] = res.linkedSamples.map(s => ({
         fileName: s.fileName,
@@ -305,64 +320,64 @@ const scanConfiguredPhotoFolder = async () => {
           mime_type: 'image/jpeg',
           storage_type: 'external_ref'
         }
-      }));
-      attachedItems.value = [...mapped, ...attachedItems.value];
-      emit('uploaded');
-      notifySuccess('폴더 사진 자동 연결 완료', res.message);
+      }))
+      attachedItems.value = [...mapped, ...attachedItems.value]
+      emit('uploaded')
+      notifySuccess('폴더 사진 자동 연결 완료', res.message)
     } else {
-      notifySuccess('폴더 스캔 완료', res.message);
+      notifySuccess('폴더 스캔 완료', res.message)
     }
-  } catch (err: any) {
-    notifyError('폴더 스캔 실패', err?.data?.statusMessage || err?.message || '폴더 경로를 확인해주세요.');
+  } catch (err: unknown) {
+    notifyError('폴더 스캔 실패', getErrorMessage(err, '폴더 경로를 확인해주세요.'))
   } finally {
-    isScanningFolder.value = false;
+    isScanningFolder.value = false
   }
-};
+}
 
 const selectablePlaces = computed(() =>
   props.events.filter(e => !e.is_activity)
-);
+)
 
 const triggerPicker = () => {
-  if (!isUploading.value) fileInputRef.value?.click();
-};
+  if (!isUploading.value) fileInputRef.value?.click()
+}
 
 const formatTime = (ts: string) => {
-  if (!ts) return '';
-  return ts.includes('T') ? ts.split('T')[1].substring(0, 5) : ts;
-};
+  if (!ts) return ''
+  return ts.includes('T') ? ts.split('T')[1].substring(0, 5) : ts
+}
 
 const formatMatchBadge = (reason: string, dist: number | null) => {
-  if (reason === 'gps_and_time') return dist !== null ? `GPS+시간 (${dist}m)` : 'GPS+시간';
-  if (reason === 'gps_only') return dist !== null ? `GPS 일치 (${dist}m)` : 'GPS 일치';
-  if (reason === 'time_only') return '촬영시각 일치';
-  return '수동 지정';
-};
+  if (reason === 'gps_and_time') return dist !== null ? `GPS+시간 (${dist}m)` : 'GPS+시간'
+  if (reason === 'gps_only') return dist !== null ? `GPS 일치 (${dist}m)` : 'GPS 일치'
+  if (reason === 'time_only') return '촬영시각 일치'
+  return '수동 지정'
+}
 
 const processFiles = async (fileList: FileList | File[]) => {
-  const files = Array.from(fileList).filter(f => f.type.startsWith('image/'));
-  if (files.length === 0) return;
+  const files = Array.from(fileList).filter(f => f.type.startsWith('image/'))
+  if (files.length === 0) return
 
-  isUploading.value = true;
-  uploadErrors.value = [];
+  isUploading.value = true
+  uploadErrors.value = []
 
   try {
-    const fileMap = new Map<string, File>();
-    for (const f of files) fileMap.set(f.name, f);
+    const fileMap = new Map<string, File>()
+    for (const f of files) fileMap.set(f.name, f)
 
     const res = await uploadPhotos(files, {
       date: props.currentDate || undefined
-    });
+    })
 
     if (res.attached?.length) {
-      attachedItems.value = [...res.attached, ...attachedItems.value];
-      emit('uploaded');
+      attachedItems.value = [...res.attached, ...attachedItems.value]
+      emit('uploaded')
     }
 
     if (res.unmatched?.length) {
-      const defaultEvId = selectablePlaces.value[0]?.id || '';
+      const defaultEvId = selectablePlaces.value[0]?.id || ''
       for (const u of res.unmatched) {
-        const rawFile = fileMap.get(u.fileName);
+        const rawFile = fileMap.get(u.fileName)
         unmatchedItems.value.push({
           fileName: u.fileName,
           file: rawFile,
@@ -381,46 +396,46 @@ const processFiles = async (fileList: FileList | File[]) => {
                 takenAt: u.takenAt
               }
             : undefined
-        });
+        })
       }
     }
 
     if (res.errors?.length) {
-      uploadErrors.value = res.errors;
+      uploadErrors.value = res.errors
     }
 
     if (res.attachedCount > 0) {
-      notifySuccess('사진 자동 첨부 완료', res.message);
+      notifySuccess('사진 자동 첨부 완료', res.message)
     }
-  } catch (err: any) {
-    notifyError('사진 업로드 실패', err?.data?.statusMessage || err?.message || '오류가 발생했습니다.');
+  } catch (err: unknown) {
+    notifyError('사진 업로드 실패', getErrorMessage(err, '오류가 발생했습니다.'))
   } finally {
-    isUploading.value = false;
+    isUploading.value = false
   }
-};
+}
 
 const handleFileSelect = (e: Event) => {
-  const target = e.target as HTMLInputElement;
+  const target = e.target as HTMLInputElement
   if (target.files && target.files.length > 0) {
-    processFiles(target.files);
-    target.value = '';
+    processFiles(target.files)
+    target.value = ''
   }
-};
+}
 
 const handleDrop = (e: DragEvent) => {
-  isDragging.value = false;
+  isDragging.value = false
   if (e.dataTransfer?.files && e.dataTransfer.files.length > 0) {
-    processFiles(e.dataTransfer.files);
+    processFiles(e.dataTransfer.files)
   }
-};
+}
 
 const assignManualPhoto = async (idx: number) => {
-  const item = unmatchedItems.value[idx];
-  if (!item || !item.selectedEventId) return;
+  const item = unmatchedItems.value[idx]
+  if (!item || !item.selectedEventId) return
 
-  item.isAssigning = true;
+  item.isAssigning = true
   try {
-    let res;
+    let res
     if (item.presignedMeta?.objectKey) {
       res = await completePresignedPhotoToEvent(
         {
@@ -429,37 +444,37 @@ const assignManualPhoto = async (idx: number) => {
           ...item.presignedMeta
         },
         item.selectedEventId
-      );
+      )
     } else if (item.file) {
-      res = await uploadPhotos([item.file], { eventId: item.selectedEventId });
+      res = await uploadPhotos([item.file], { eventId: item.selectedEventId })
     } else {
-      return;
+      return
     }
 
     if (res.attached?.length) {
-      attachedItems.value = [...res.attached, ...attachedItems.value];
-      if (item.previewUrl) URL.revokeObjectURL(item.previewUrl);
-      unmatchedItems.value.splice(idx, 1);
-      notifySuccess('사진 첨부 완료', res.message);
-      emit('uploaded');
+      attachedItems.value = [...res.attached, ...attachedItems.value]
+      if (item.previewUrl) URL.revokeObjectURL(item.previewUrl)
+      unmatchedItems.value.splice(idx, 1)
+      notifySuccess('사진 첨부 완료', res.message)
+      emit('uploaded')
     }
-  } catch (err: any) {
-    notifyError('수동 첨부 실패', err?.data?.statusMessage || err?.message || '오류가 발생했습니다.');
+  } catch (err: unknown) {
+    notifyError('수동 첨부 실패', getErrorMessage(err, '오류가 발생했습니다.'))
   } finally {
     if (unmatchedItems.value[idx]) {
-      unmatchedItems.value[idx].isAssigning = false;
+      unmatchedItems.value[idx].isAssigning = false
     }
   }
-};
+}
 
 const closeModal = () => {
   for (const u of unmatchedItems.value) {
-    if (u.previewUrl) URL.revokeObjectURL(u.previewUrl);
+    if (u.previewUrl) URL.revokeObjectURL(u.previewUrl)
   }
-  attachedItems.value = [];
-  unmatchedItems.value = [];
-  uploadErrors.value = [];
-  folderScanMessage.value = '';
-  emit('close');
-};
+  attachedItems.value = []
+  unmatchedItems.value = []
+  uploadErrors.value = []
+  folderScanMessage.value = ''
+  emit('close')
+}
 </script>

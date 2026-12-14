@@ -30,16 +30,16 @@
               variant="ghost"
               icon="i-lucide-trash-2"
               :loading="isDeleting"
-              @click="handleDelete"
               title="이 사진 삭제"
+              @click="handleDelete"
             >
               삭제
             </UButton>
             <button
               type="button"
-              @click="emit('close')"
               class="p-1.5 rounded-lg text-zinc-500 dark:text-zinc-400 hover:text-white hover:bg-zinc-800 cursor-pointer"
               aria-label="닫기"
+              @click="emit('close')"
             >
               <UIcon name="i-lucide-x" class="text-base" />
             </button>
@@ -52,14 +52,14 @@
             :src="currentPhoto.url"
             :alt="currentPhoto.caption || currentPhoto.original_name"
             class="max-w-full max-h-[68vh] object-contain"
-          />
+          >
 
           <button
             v-if="photos.length > 1"
             type="button"
-            @click="prevPhoto"
             class="absolute left-3 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full bg-zinc-900/75 hover:bg-zinc-800 text-white flex items-center justify-center shadow-md cursor-pointer"
             aria-label="이전 사진"
+            @click="prevPhoto"
           >
             <UIcon name="i-lucide-chevron-left" class="text-lg" />
           </button>
@@ -67,9 +67,9 @@
           <button
             v-if="photos.length > 1"
             type="button"
-            @click="nextPhoto"
             class="absolute right-3 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full bg-zinc-900/75 hover:bg-zinc-800 text-white flex items-center justify-center shadow-md cursor-pointer"
             aria-label="다음 사진"
+            @click="nextPhoto"
           >
             <UIcon name="i-lucide-chevron-right" class="text-lg" />
           </button>
@@ -91,12 +91,12 @@
 
           <div class="flex items-center gap-2">
             <input
-              type="text"
               v-model="captionInput"
-              @keyup.enter="saveCaption"
+              type="text"
               placeholder="사진 메모(캡션) 입력..."
               class="flex-1 bg-zinc-800 border border-zinc-700 rounded-lg px-3 py-1.5 text-xs text-zinc-100 placeholder-zinc-500 focus:outline-none focus:ring-1 focus:ring-primary-500"
-            />
+              @keyup.enter="saveCaption"
+            >
             <UButton
               size="xs"
               color="primary"
@@ -115,86 +115,86 @@
 </template>
 
 <script setup lang="ts">
-import type { EventPhoto } from '#shared/types/domain';
+import type { EventPhoto } from '#shared/types/domain'
 
 const props = defineProps<{
-  isOpen: boolean;
-  photos: EventPhoto[];
-  initialIndex?: number;
-  placeTitle?: string;
-}>();
+  isOpen: boolean
+  photos: EventPhoto[]
+  initialIndex?: number
+  placeTitle?: string
+}>()
 
 const emit = defineEmits<{
-  (e: 'close'): void;
-  (e: 'deleted', photoId: string): void;
-  (e: 'updated', payload: { id: string; caption: string }): void;
-}>();
+  (e: 'close'): void
+  (e: 'deleted', photoId: string): void
+  (e: 'updated', payload: { id: string, caption: string }): void
+}>()
 
-const { notifySuccess, notifyError, confirmAction } = useAppFeedback();
+const { notifySuccess, notifyError, confirmAction } = useAppFeedback()
 
-const currentIndex = ref(0);
-const captionInput = ref('');
-const isDeleting = ref(false);
-const isSavingCaption = ref(false);
+const currentIndex = ref(0)
+const captionInput = ref('')
+const isDeleting = ref(false)
+const isSavingCaption = ref(false)
 
-const currentPhoto = computed(() => props.photos[currentIndex.value] || null);
+const currentPhoto = computed(() => props.photos[currentIndex.value] || null)
 
 watch(
   () => [props.isOpen, props.initialIndex, props.photos.length],
   () => {
     if (props.isOpen) {
-      const idx = props.initialIndex ?? 0;
-      currentIndex.value = Math.max(0, Math.min(idx, Math.max(0, props.photos.length - 1)));
-      captionInput.value = currentPhoto.value?.caption || '';
+      const idx = props.initialIndex ?? 0
+      currentIndex.value = Math.max(0, Math.min(idx, Math.max(0, props.photos.length - 1)))
+      captionInput.value = currentPhoto.value?.caption || ''
     }
   },
   { immediate: true }
-);
+)
 
 watch(currentPhoto, (photo) => {
-  captionInput.value = photo?.caption || '';
-});
+  captionInput.value = photo?.caption || ''
+})
 
 const prevPhoto = () => {
-  if (props.photos.length <= 1) return;
-  currentIndex.value = (currentIndex.value - 1 + props.photos.length) % props.photos.length;
-};
+  if (props.photos.length <= 1) return
+  currentIndex.value = (currentIndex.value - 1 + props.photos.length) % props.photos.length
+}
 
 const nextPhoto = () => {
-  if (props.photos.length <= 1) return;
-  currentIndex.value = (currentIndex.value + 1) % props.photos.length;
-};
+  if (props.photos.length <= 1) return
+  currentIndex.value = (currentIndex.value + 1) % props.photos.length
+}
 
 const onKeydown = (e: KeyboardEvent) => {
-  if (!props.isOpen) return;
-  if (e.key === 'Escape') emit('close');
-  else if (e.key === 'ArrowLeft') prevPhoto();
-  else if (e.key === 'ArrowRight') nextPhoto();
-};
+  if (!props.isOpen) return
+  if (e.key === 'Escape') emit('close')
+  else if (e.key === 'ArrowLeft') prevPhoto()
+  else if (e.key === 'ArrowRight') nextPhoto()
+}
 
-onMounted(() => window.addEventListener('keydown', onKeydown));
-onUnmounted(() => window.removeEventListener('keydown', onKeydown));
+onMounted(() => window.addEventListener('keydown', onKeydown))
+onUnmounted(() => window.removeEventListener('keydown', onKeydown))
 
 const saveCaption = async () => {
-  if (!currentPhoto.value) return;
-  isSavingCaption.value = true;
+  if (!currentPhoto.value) return
+  isSavingCaption.value = true
   try {
     await $fetch(`/api/photos/${currentPhoto.value.id}`, {
       method: 'PATCH',
       body: { caption: captionInput.value }
-    });
-    emit('updated', { id: currentPhoto.value.id, caption: captionInput.value });
-    notifySuccess('사진 메모 저장', '사진 메모가 저장되었습니다.');
-  } catch (err: any) {
-    notifyError('메모 저장 실패', err?.data?.statusMessage || err?.message || '오류가 발생했습니다.');
+    })
+    emit('updated', { id: currentPhoto.value.id, caption: captionInput.value })
+    notifySuccess('사진 메모 저장', '사진 메모가 저장되었습니다.')
+  } catch (err: unknown) {
+    notifyError('메모 저장 실패', getErrorMessage(err, '오류가 발생했습니다.'))
   } finally {
-    isSavingCaption.value = false;
+    isSavingCaption.value = false
   }
-};
+}
 
 const handleDelete = async () => {
-  if (!currentPhoto.value) return;
-  const isExternalRef = currentPhoto.value.storage_type === 'external_ref';
+  if (!currentPhoto.value) return
+  const isExternalRef = currentPhoto.value.storage_type === 'external_ref'
   const ok = await confirmAction({
     title: isExternalRef ? '사진 연결 해제' : '사진 삭제',
     message: isExternalRef
@@ -202,24 +202,24 @@ const handleDelete = async () => {
       : `"${currentPhoto.value.original_name}" 사진을 삭제하시겠습니까?`,
     confirmLabel: isExternalRef ? '연결 해제' : '삭제',
     destructive: true
-  });
-  if (!ok) return;
+  })
+  if (!ok) return
 
-  isDeleting.value = true;
-  const targetId = currentPhoto.value.id;
+  isDeleting.value = true
+  const targetId = currentPhoto.value.id
   try {
-    const res = await $fetch<{ success: boolean; message?: string }>(`/api/photos/${targetId}`, { method: 'DELETE' });
-    notifySuccess(isExternalRef ? '사진 연결 해제 완료' : '사진 삭제 완료', res.message || '처리되었습니다.');
-    emit('deleted', targetId);
+    const res = await $fetch<{ success: boolean, message?: string }>(`/api/photos/${targetId}`, { method: 'DELETE' })
+    notifySuccess(isExternalRef ? '사진 연결 해제 완료' : '사진 삭제 완료', res.message || '처리되었습니다.')
+    emit('deleted', targetId)
     if (props.photos.length <= 1) {
-      emit('close');
+      emit('close')
     } else if (currentIndex.value >= props.photos.length - 1) {
-      currentIndex.value = Math.max(0, currentIndex.value - 1);
+      currentIndex.value = Math.max(0, currentIndex.value - 1)
     }
-  } catch (err: any) {
-    notifyError('사진 삭제 실패', err?.data?.statusMessage || err?.message || '오류가 발생했습니다.');
+  } catch (err: unknown) {
+    notifyError('사진 삭제 실패', getErrorMessage(err, '오류가 발생했습니다.'))
   } finally {
-    isDeleting.value = false;
+    isDeleting.value = false
   }
-};
+}
 </script>

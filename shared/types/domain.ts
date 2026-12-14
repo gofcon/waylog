@@ -1,323 +1,323 @@
 export interface Journal {
-  date: string;
-  title: string;
-  content: string;
-  weather: string;
-  mood: string;
-  tags: string;
-  user_id?: string | null;
-  created_at?: string;
-  updated_at?: string;
-  isNew?: boolean;
+  date: string
+  title: string
+  content: string
+  weather: string
+  mood: string
+  tags: string
+  user_id?: string | null
+  created_at?: string
+  updated_at?: string
+  isNew?: boolean
 }
 
 export interface EventPhoto {
-  id: string;
-  event_id: string;
-  journal_date: string;
-  url: string;
-  original_name: string;
-  mime_type: string;
-  file_size?: number;
-  lat?: number | null;
-  lng?: number | null;
-  taken_at?: string | null;
-  caption?: string;
-  storage_type?: 'local_upload' | 'external_ref' | string;
-  external_path?: string | null;
-  created_at?: string;
+  id: string
+  event_id: string
+  journal_date: string
+  url: string
+  original_name: string
+  mime_type: string
+  file_size?: number
+  lat?: number | null
+  lng?: number | null
+  taken_at?: string | null
+  caption?: string
+  storage_type?: 'local_upload' | 'external_ref' | string
+  external_path?: string | null
+  created_at?: string
 }
 
 export interface TimelineEvent {
-  id: string;
-  journal_date: string;
-  timestamp: string;
-  source: string;
-  category: string;
-  title: string;
-  custom_title?: string | null;
-  description?: string | null;
-  amount?: number | null;
-  lat?: number | null;
-  lng?: number | null;
-  metadata_json?: string | null;
-  metadata?: Record<string, unknown>;
-  is_hidden?: number;
-  is_applied?: number;
-  user_id?: string | null;
-  device_id?: string | null;
-  user_name?: string | null;
-  user_email?: string | null;
-  user_image?: string | null;
-  device_name?: string | null;
-  device_color?: string | null;
-  activity_node_number?: number | null;
-  is_start?: boolean;
-  is_end?: boolean;
-  duration_minutes?: number | null;
-  is_activity?: boolean;
-  activity_type?: string | null;
-  distance_meters?: number | null;
-  photos?: EventPhoto[];
+  id: string
+  journal_date: string
+  timestamp: string
+  source: string
+  category: string
+  title: string
+  custom_title?: string | null
+  description?: string | null
+  amount?: number | null
+  lat?: number | null
+  lng?: number | null
+  metadata_json?: string | null
+  metadata?: Record<string, unknown>
+  is_hidden?: number
+  is_applied?: number
+  user_id?: string | null
+  device_id?: string | null
+  user_name?: string | null
+  user_email?: string | null
+  user_image?: string | null
+  device_name?: string | null
+  device_color?: string | null
+  activity_node_number?: number | null
+  is_start?: boolean
+  is_end?: boolean
+  duration_minutes?: number | null
+  is_activity?: boolean
+  activity_type?: string | null
+  distance_meters?: number | null
+  photos?: EventPhoto[]
 }
 
 export interface RefinedTimelineEvent {
-  id: string;
-  journal_date: string;
-  timestamp: string;
-  source: string;
-  category: string;
-  title: string;
-  custom_title?: string | null;
-  display_title: string;
-  description?: string | null;
-  amount?: number | null;
-  lat?: number | null;
-  lng?: number | null;
-  metadata_json?: string | null;
-  is_hidden: number;
-  is_applied?: number;
-  duration_minutes: number | null;
-  is_activity: boolean;
-  activity_type: string | null;
-  distance_meters: number | null;
-  is_visit: boolean;
-  is_path: boolean;
-  journal_content?: string | null;
-  journal_title?: string | null;
-  isIncludedInJournal?: boolean;
-  hasJournal?: boolean;
-  journalTitle?: string | null;
-  user_id?: string | null;
-  device_id?: string | null;
-  user_name?: string | null;
-  user_image?: string | null;
-  device_name?: string | null;
-  device_color?: string | null;
-  photos?: EventPhoto[];
+  id: string
+  journal_date: string
+  timestamp: string
+  source: string
+  category: string
+  title: string
+  custom_title?: string | null
+  display_title: string
+  description?: string | null
+  amount?: number | null
+  lat?: number | null
+  lng?: number | null
+  metadata_json?: string | null
+  is_hidden: number
+  is_applied?: number
+  duration_minutes: number | null
+  is_activity: boolean
+  activity_type: string | null
+  distance_meters: number | null
+  is_visit: boolean
+  is_path: boolean
+  journal_content?: string | null
+  journal_title?: string | null
+  isIncludedInJournal?: boolean
+  hasJournal?: boolean
+  journalTitle?: string | null
+  user_id?: string | null
+  device_id?: string | null
+  user_name?: string | null
+  user_image?: string | null
+  device_name?: string | null
+  device_color?: string | null
+  photos?: EventPhoto[]
 }
 
 export interface FamilyMember {
-  id: string;
-  name: string;
-  email?: string;
-  image?: string | null;
-  role?: string;
-  admin_yn?: 'Y' | 'N';
-  color?: string | null;
-  device_name?: string | null;
-  device_count?: number;
+  id: string
+  name: string
+  email?: string
+  image?: string | null
+  role?: string
+  admin_yn?: 'Y' | 'N'
+  color?: string | null
+  device_name?: string | null
+  device_count?: number
 }
 
 export interface ActivitiesApiResponse {
-  totalCount: number;
-  filteredCount: number;
-  activities: RefinedTimelineEvent[];
-  allDates: string[];
-  selectedDate: string;
-  familyMembers: FamilyMember[];
-  activeOrgId: string | null;
+  totalCount: number
+  filteredCount: number
+  activities: RefinedTimelineEvent[]
+  allDates: string[]
+  selectedDate: string
+  familyMembers: FamilyMember[]
+  activeOrgId: string | null
 }
 
 export interface UserDevice {
-  id: string;
-  user_id: string;
-  organization_id?: string | null;
-  owntracks_username: string;
-  device_id: string;
-  tracker_id?: string;
-  device_name: string;
-  color?: string;
-  user_name?: string | null;
-  user_image?: string | null;
-  created_at?: string;
-  updated_at?: string;
+  id: string
+  user_id: string
+  organization_id?: string | null
+  owntracks_username: string
+  device_id: string
+  tracker_id?: string
+  device_name: string
+  color?: string
+  user_name?: string | null
+  user_image?: string | null
+  created_at?: string
+  updated_at?: string
 }
 
 export interface DeviceSignal {
-  key: string;
-  tid: string;
-  tidUpper: string;
-  username: string;
-  deviceId: string;
-  battery: number | null;
-  lat: number;
-  lng: number;
-  timestamp: string;
-  timestampKst: string;
-  timeAgo: string;
-  isRegistered: boolean;
+  key: string
+  tid: string
+  tidUpper: string
+  username: string
+  deviceId: string
+  battery: number | null
+  lat: number
+  lng: number
+  timestamp: string
+  timestampKst: string
+  timeAgo: string
+  isRegistered: boolean
   matchedDevice: {
-    id: string;
-    name: string;
-    userName?: string | null;
-    color?: string | null;
-  } | null;
+    id: string
+    name: string
+    userName?: string | null
+    color?: string | null
+  } | null
 }
 
 export interface DevicesApiResponse {
-  currentUser: { id: string; name?: string; email?: string; image?: string | null } | null;
-  myDevices: UserDevice[];
-  allDevices: UserDevice[];
-  familyMembers: FamilyMember[];
+  currentUser: { id: string, name?: string, email?: string, image?: string | null } | null
+  myDevices: UserDevice[]
+  allDevices: UserDevice[]
+  familyMembers: FamilyMember[]
 }
 
 export interface DeviceSignalsApiResponse {
-  success: boolean;
-  count?: number;
-  message?: string;
-  signals: DeviceSignal[];
+  success: boolean
+  count?: number
+  message?: string
+  signals: DeviceSignal[]
   queryMatch?: {
-    found: boolean;
-    message: string;
-    signal?: DeviceSignal;
-  } | null;
+    found: boolean
+    message: string
+    signal?: DeviceSignal
+  } | null
 }
 
 export interface OrganizationSummary {
-  id: string;
-  name: string;
-  slug: string;
-  role?: string;
-  logo?: string | null;
+  id: string
+  name: string
+  slug: string
+  role?: string
+  logo?: string | null
 }
 
 export interface OrganizationInvitation {
-  id: string;
-  email?: string;
-  role?: string;
-  organization_name?: string;
-  organization_slug?: string;
-  inviter_name?: string;
-  inviter_email?: string;
+  id: string
+  email?: string
+  role?: string
+  organization_name?: string
+  organization_slug?: string
+  inviter_name?: string
+  inviter_email?: string
 }
 
 export interface OrganizationDetails {
-  isLoggedIn: boolean;
-  currentUser: { id: string; name?: string; email?: string; image?: string | null } | null;
-  activeOrgId: string | null;
-  activeOrg: OrganizationSummary | null;
-  myRole: 'owner' | 'admin' | 'member' | string | null;
-  organizations: OrganizationSummary[];
-  createdCount: number;
-  maxLimit: number;
-  members: FamilyMember[];
-  sentInvitations: OrganizationInvitation[];
-  receivedInvitations: OrganizationInvitation[];
+  isLoggedIn: boolean
+  currentUser: { id: string, name?: string, email?: string, image?: string | null } | null
+  activeOrgId: string | null
+  activeOrg: OrganizationSummary | null
+  myRole: 'owner' | 'admin' | 'member' | string | null
+  organizations: OrganizationSummary[]
+  createdCount: number
+  maxLimit: number
+  members: FamilyMember[]
+  sentInvitations: OrganizationInvitation[]
+  receivedInvitations: OrganizationInvitation[]
 }
 
 export interface LocationCacheItem {
-  id: number;
-  coord_key: string;
-  lat: number;
-  lng: number;
-  title: string;
-  address: string;
-  source: string;
-  radius?: number;
-  user_id?: string;
-  owner_admin_yn?: 'Y' | 'N';
-  scope?: 'personal' | 'system';
-  created_at?: string;
-  updated_at?: string;
-  distance_from_parent?: number;
-  children?: LocationCacheItem[];
-  group_size?: number;
+  id: number
+  coord_key: string
+  lat: number
+  lng: number
+  title: string
+  address: string
+  source: string
+  radius?: number
+  user_id?: string
+  owner_admin_yn?: 'Y' | 'N'
+  scope?: 'personal' | 'system'
+  created_at?: string
+  updated_at?: string
+  distance_from_parent?: number
+  children?: LocationCacheItem[]
+  group_size?: number
 }
 
 export interface LocationCacheStats {
-  totalCount: number;
-  kakaoCount: number;
-  osmCount: number;
-  customCount?: number;
-  personalCount?: number;
-  recentPlaces: LocationCacheItem[];
+  totalCount: number
+  kakaoCount: number
+  osmCount: number
+  customCount?: number
+  personalCount?: number
+  recentPlaces: LocationCacheItem[]
 }
 
 export interface LocationCachePageResponse {
-  success: boolean;
-  list: LocationCacheItem[];
-  total: number;
-  totalGroups?: number;
-  page: number;
-  limit: number;
-  totalPages: number;
-  currentUserId?: string | null;
-  isAdmin?: boolean;
-  adminYn?: 'Y' | 'N';
-  isAuthenticated?: boolean;
+  success: boolean
+  list: LocationCacheItem[]
+  total: number
+  totalGroups?: number
+  page: number
+  limit: number
+  totalPages: number
+  currentUserId?: string | null
+  isAdmin?: boolean
+  adminYn?: 'Y' | 'N'
+  isAuthenticated?: boolean
 }
 
 export interface SettingsFormState {
-  chrome_enabled: boolean;
-  chrome_path: string;
-  kakao_api_key: string;
-  expense_webhook_token: string;
-  owntracks_ingest_token: string;
-  relay_url: string;
-  relay_token: string;
-  relay_last_synced_at: string;
-  relay_last_sync_count: string;
-  timeline_storage_key: string;
-  photo_library_paths: string;
-  whatsapp_verify_token: string;
-  whatsapp_app_secret: string;
-  whatsapp_access_token: string;
-  whatsapp_allowed_numbers: string;
-  whatsapp_user_map: string;
+  chrome_enabled: boolean
+  chrome_path: string
+  kakao_api_key: string
+  expense_webhook_token: string
+  owntracks_ingest_token: string
+  relay_url: string
+  relay_token: string
+  relay_last_synced_at: string
+  relay_last_sync_count: string
+  timeline_storage_key: string
+  photo_library_paths: string
+  whatsapp_verify_token: string
+  whatsapp_app_secret: string
+  whatsapp_access_token: string
+  whatsapp_allowed_numbers: string
+  whatsapp_user_map: string
 }
 
 export interface RuntimeInfoState {
-  isVercel: boolean;
-  isCloudDb: boolean;
-  dbProvider: string;
-  dbTargetLabel: string;
-  s3Configured: boolean;
-  s3Bucket: string;
+  isVercel: boolean
+  isCloudDb: boolean
+  dbProvider: string
+  dbTargetLabel: string
+  s3Configured: boolean
+  s3Bucket: string
 }
 
 export interface SecretStatusState {
-  kakao_api_key: boolean;
-  relay_token: boolean;
-  whatsapp_app_secret?: boolean;
-  whatsapp_access_token?: boolean;
+  kakao_api_key: boolean
+  relay_token: boolean
+  whatsapp_app_secret?: boolean
+  whatsapp_access_token?: boolean
 }
 
 export interface EnvStatusState {
-  kakao_api_key: boolean;
-  relay_url: boolean;
-  relay_token: boolean;
-  whatsapp_verify_token?: boolean;
-  whatsapp_app_secret?: boolean;
-  whatsapp_access_token?: boolean;
-  whatsapp_allowed_numbers?: boolean;
-  whatsapp_user_map?: boolean;
+  kakao_api_key: boolean
+  relay_url: boolean
+  relay_token: boolean
+  whatsapp_verify_token?: boolean
+  whatsapp_app_secret?: boolean
+  whatsapp_access_token?: boolean
+  whatsapp_allowed_numbers?: boolean
+  whatsapp_user_map?: boolean
 }
 
 export interface RelaySyncResponse {
-  success: boolean;
-  totalPoints: number;
-  eventsCreated: number;
-  visitsCount: number;
-  activitiesCount: number;
-  pagesFetched?: number;
-  hasMore?: boolean;
-  latestTimestamp?: string;
-  latestTimestampKst?: string;
-  message: string;
+  success: boolean
+  totalPoints: number
+  eventsCreated: number
+  visitsCount: number
+  activitiesCount: number
+  pagesFetched?: number
+  hasMore?: boolean
+  latestTimestamp?: string
+  latestTimestampKst?: string
+  message: string
 }
 
 export interface RouteNodeBadgeInfo {
-  index: number;
-  isStart: boolean;
-  isEnd: boolean;
-  totalInDay: number;
-  color: string;
-  badgeBg: string;
-  badgeText: string;
-  label: string;
-  desc: string;
-  durationMinutes: number;
-  isActivity?: boolean;
-  icon?: string;
+  index: number
+  isStart: boolean
+  isEnd: boolean
+  totalInDay: number
+  color: string
+  badgeBg: string
+  badgeText: string
+  label: string
+  desc: string
+  durationMinutes: number
+  isActivity?: boolean
+  icon?: string
 }

@@ -1,75 +1,77 @@
-import { timingSafeEqual } from 'node:crypto';
-import type { H3Event } from 'h3';
-import { auth } from './auth';
-import { getDb } from './db';
+import { timingSafeEqual } from 'node:crypto'
+import type { H3Event } from 'h3'
+import { auth } from './auth'
+import { getDb } from './db'
 
 /**
  * 상수 시간 문자열 비교 (타이밍 공격 방지)
  */
 export function timingSafeTokenEqual(a?: string | null, b?: string | null): boolean {
-  if (!a || !b) return false;
-  const bufA = Buffer.from(a, 'utf8');
-  const bufB = Buffer.from(b, 'utf8');
-  if (bufA.length !== bufB.length) return false;
-  return timingSafeEqual(bufA, bufB);
+  if (!a || !b) return false
+  const bufA = Buffer.from(a, 'utf8')
+  const bufB = Buffer.from(b, 'utf8')
+  if (bufA.length !== bufB.length) return false
+  return timingSafeEqual(bufA, bufB)
 }
+
+export type AuthSession = Awaited<ReturnType<typeof auth.api.getSession>>
 
 /**
  * 현재 요청의 세션 조회 (미로그인 시 null)
  */
-export async function getOptionalSession(event: H3Event): Promise<any | null> {
+export async function getOptionalSession(event: H3Event): Promise<AuthSession> {
   try {
-    return await auth.api.getSession({ headers: event.headers });
+    return await auth.api.getSession({ headers: event.headers })
   } catch {
-    return null;
+    return null
   }
 }
 
 /**
  * 인증 필수 엔드포인트용 세션 검증
  */
-export async function requireAuthSession(event: H3Event): Promise<any> {
-  const session = await getOptionalSession(event);
+export async function requireAuthSession(event: H3Event): Promise<NonNullable<AuthSession>> {
+  const session = await getOptionalSession(event)
   if (!session?.user) {
     throw createError({
       statusCode: 401,
       statusMessage: '로그인이 필요합니다.'
-    });
+    })
   }
-  return session;
+  return session
 }
 
 /**
  * 조직 내 소유자/관리자 여부 확인
  */
 export async function isOrgAdminOrOwner(userId: string, organizationId?: string | null): Promise<boolean> {
-  if (!userId || !organizationId) return false;
-  const db = await getDb();
+  if (!userId || !organizationId) return false
+  const db = await getDb()
   const row = await db.get<{ role?: string }>(
     'SELECT role FROM member WHERE organizationId = ? AND userId = ?',
     [organizationId, userId]
-  );
-  return row?.role === 'owner' || row?.role === 'admin';
+  )
+  return row?.role === 'owner' || row?.role === 'admin'
 }
 
-export const SYSTEM_FALLBACK_USER_ID = 'system';
+export const SYSTEM_FALLBACK_USER_ID = 'system'
 
 /**
  * location_cache(lc) LEFT JOIN user(u) 조인 시 시스템 공용(admin 소유) 행 판별 SQL 조건
  */
-export const SYSTEM_LOCATION_SQL_EXPR =
-  "(UPPER(COALESCE(u.admin_yn, 'N')) = 'Y' OR lc.user_id = 'system' OR lc.user_id IS NULL OR TRIM(lc.user_id) = '')";
+export const SYSTEM_LOCATION_SQL_EXPR
+  = '(UPPER(COALESCE(u.admin_yn, \'N\')) = \'Y\' OR lc.user_id = \'system\' OR lc.user_id IS NULL OR TRIM(lc.user_id) = \'\')'
 
 /**
  * 대표 관리자 user.id 조회 (location_cache.user_id에 NULL을 두지 않기 위해 사용)
  * - user.admin_yn = 'Y' 인 최초 관리자 반환, 등록된 사용자가 아직 없을 때만 'system' 폴백
  */
 export async function getPrimaryAdminUserId(dbArg?: Awaited<ReturnType<typeof getDb>>): Promise<string> {
-  const db = dbArg || (await getDb());
+  const db = dbArg || (await getDb())
   const row = await db.get<{ id: string }>(
-    "SELECT id FROM user WHERE UPPER(COALESCE(admin_yn, 'N')) = 'Y' ORDER BY createdAt ASC LIMIT 1"
-  );
-  return row?.id || SYSTEM_FALLBACK_USER_ID;
+    'SELECT id FROM user WHERE UPPER(COALESCE(admin_yn, \'N\')) = \'Y\' ORDER BY createdAt ASC LIMIT 1'
+  )
+  return row?.id || SYSTEM_FALLBACK_USER_ID
 }
 
 /**
@@ -78,30 +80,30 @@ export async function getPrimaryAdminUserId(dbArg?: Awaited<ReturnType<typeof ge
  * - 비로그인(단일 로컬 모드): 대표 관리자 ID로 동작 (isAdmin = true, isAuthenticated = false)
  */
 export async function resolveLocationActor(event: H3Event): Promise<{
-  userId: string;
-  activeOrgId: string | null;
-  isAdmin: boolean;
-  adminYn: 'Y' | 'N';
-  isAuthenticated: boolean;
+  userId: string
+  activeOrgId: string | null
+  isAdmin: boolean
+  adminYn: 'Y' | 'N'
+  isAuthenticated: boolean
 }> {
-  const session = await getOptionalSession(event);
-  const sessionUserId: string | null = session?.user?.id || null;
-  const activeOrgId: string | null = session?.session?.activeOrganizationId || null;
-  const db = await getDb();
+  const session = await getOptionalSession(event)
+  const sessionUserId: string | null = session?.user?.id || null
+  const activeOrgId: string | null = session?.session?.activeOrganizationId || null
+  const db = await getDb()
 
   if (!sessionUserId) {
-    const primaryAdminId = await getPrimaryAdminUserId(db);
+    const primaryAdminId = await getPrimaryAdminUserId(db)
     return {
       userId: primaryAdminId,
       activeOrgId: null,
       isAdmin: true,
       adminYn: 'Y',
       isAuthenticated: false
-    };
+    }
   }
 
-  const userRow = await db.get<{ admin_yn?: string }>('SELECT admin_yn FROM user WHERE id = ?', [sessionUserId]);
-  const adminYn: 'Y' | 'N' = (userRow?.admin_yn || 'N').toUpperCase() === 'Y' ? 'Y' : 'N';
+  const userRow = await db.get<{ admin_yn?: string }>('SELECT admin_yn FROM user WHERE id = ?', [sessionUserId])
+  const adminYn: 'Y' | 'N' = (userRow?.admin_yn || 'N').toUpperCase() === 'Y' ? 'Y' : 'N'
 
   return {
     userId: sessionUserId,
@@ -109,7 +111,7 @@ export async function resolveLocationActor(event: H3Event): Promise<{
     isAdmin: adminYn === 'Y',
     adminYn,
     isAuthenticated: true
-  };
+  }
 }
 
 /**
@@ -132,14 +134,14 @@ export const ALLOWED_SETTING_KEYS = new Set<string>([
   'whatsapp_access_token',
   'whatsapp_allowed_numbers',
   'whatsapp_user_map'
-]);
+])
 
 /**
  * 외부로 절대 노출/수정되면 안 되는 내부 전용 키
  */
 export const INTERNAL_ONLY_SETTING_KEYS = new Set<string>([
   'internal_auth_secret'
-]);
+])
 
 /**
  * UI로 평문 반환을 피해야 하는 민감 설정 키
@@ -149,9 +151,9 @@ export const MASKED_SETTING_KEYS = new Set<string>([
   'relay_token',
   'whatsapp_app_secret',
   'whatsapp_access_token'
-]);
+])
 
-export const SECRET_MASK_PLACEHOLDER = '••••••••';
+export const SECRET_MASK_PLACEHOLDER = '••••••••'
 
 /**
  * 외부 지도 링크 가져오기(import-places) SSRF 방지용 호스트 화이트리스트 검증
@@ -162,93 +164,93 @@ const ALLOWED_MAP_HOST_PATTERNS = [
   /^goo\.gl$/i,
   /^maps\.app\.goo\.gl$/i,
   /^(?:[a-z0-9-]+\.)*google\.com$/i
-];
+]
 
 export function extractMapUrlFromText(rawInput: string): string {
-  const trimmed = String(rawInput || '').trim();
-  if (!trimmed) return '';
+  const trimmed = String(rawInput || '').trim()
+  if (!trimmed) return ''
 
   // 네이버 지도 / 구글 지도 앱의 "공유 -> 복사" 문구(예: "[네이버지도]\n제주도\nhttps://naver.me/...")에서 URL만 추출
-  const httpMatch = trimmed.match(/https?:\/\/[^\s<>"'\]})]+/i);
+  const httpMatch = trimmed.match(/https?:\/\/[^\s<>"'\]})]+/i)
   if (httpMatch) {
-    return httpMatch[0].replace(/[.,;:!?)\]]+$/, '');
+    return httpMatch[0].replace(/[.,;:!?)\]]+$/, '')
   }
 
   // 프로토콜 없이 도메인만 붙여넣은 경우 (예: naver.me/F6QZ72Bl)
   const bareDomainMatch = trimmed.match(
     /(?:naver\.me|(?:[a-z0-9-]+\.)*naver\.com|maps\.app\.goo\.gl|goo\.gl|(?:[a-z0-9-]+\.)*google\.com)\/[^\s<>"'\]})]+/i
-  );
+  )
   if (bareDomainMatch) {
-    return 'https://' + bareDomainMatch[0].replace(/[.,;:!?)\]]+$/, '');
+    return 'https://' + bareDomainMatch[0].replace(/[.,;:!?)\]]+$/, '')
   }
 
-  return trimmed;
+  return trimmed
 }
 
 export function validateExternalMapUrl(rawUrl: string): URL {
-  let normalized = extractMapUrlFromText(rawUrl);
+  let normalized = extractMapUrlFromText(rawUrl)
   if (!normalized.startsWith('http://') && !normalized.startsWith('https://')) {
-    normalized = 'https://' + normalized;
+    normalized = 'https://' + normalized
   }
 
-  let parsed: URL;
+  let parsed: URL
   try {
-    parsed = new URL(normalized);
+    parsed = new URL(normalized)
   } catch {
     throw createError({
       statusCode: 400,
       statusMessage: '올바르지 않은 URL 형식입니다.'
-    });
+    })
   }
 
   if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
     throw createError({
       statusCode: 400,
       statusMessage: 'HTTP/HTTPS URL만 허용됩니다.'
-    });
+    })
   }
 
   if (parsed.username || parsed.password) {
     throw createError({
       statusCode: 400,
       statusMessage: '자격 증명이 포함된 URL은 허용되지 않습니다.'
-    });
+    })
   }
 
-  const host = parsed.hostname.toLowerCase();
-  const isAllowed = ALLOWED_MAP_HOST_PATTERNS.some((pattern) => pattern.test(host));
+  const host = parsed.hostname.toLowerCase()
+  const isAllowed = ALLOWED_MAP_HOST_PATTERNS.some(pattern => pattern.test(host))
   if (!isAllowed) {
     throw createError({
       statusCode: 400,
       statusMessage: '허용되지 않은 도메인입니다. 네이버 지도 또는 구글 지도 링크만 지원합니다.'
-    });
+    })
   }
 
   // 외부 요청은 기본적으로 HTTPS 강제
-  parsed.protocol = 'https:';
-  return parsed;
+  parsed.protocol = 'https:'
+  return parsed
 }
 
 /**
  * OCI 중계 서버 URL 기본 검증 (잘못된 스킴 차단)
  */
 export function normalizeRelayUrl(rawUrl: string): string {
-  const trimmed = rawUrl.trim();
-  if (!trimmed) return '';
-  let parsed: URL;
+  const trimmed = rawUrl.trim()
+  if (!trimmed) return ''
+  let parsed: URL
   try {
-    parsed = new URL(trimmed);
+    parsed = new URL(trimmed)
   } catch {
     throw createError({
       statusCode: 400,
       statusMessage: '유효한 OCI 중계기 URL 형식이 아닙니다.'
-    });
+    })
   }
   if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
     throw createError({
       statusCode: 400,
       statusMessage: '중계기 주소는 http:// 또는 https:// 프로토콜이어야 합니다.'
-    });
+    })
   }
-  return parsed.toString().replace(/\/+$/, '');
+  return parsed.toString().replace(/\/+$/, '')
 }

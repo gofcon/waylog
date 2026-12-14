@@ -1,59 +1,59 @@
-import { randomUUID } from 'node:crypto';
-import { getDb, isVercelEnvironment, type WaylogDb } from '../../utils/db';
-import { detectImageMimeFromMagicBytes, extractExifFromJpeg } from '../../utils/exifParser';
-import { ingestExpenseEvent } from '../../utils/expenseIngest';
-import { getKakaoApiKey, reverseGeocode } from '../../utils/geocoding';
-import { buildPhotoObjectKey, savePhotoBuffer } from '../../utils/photoStorage';
-import { getS3Config, putS3Object } from '../../utils/s3Client';
+import { randomUUID } from 'node:crypto'
+import { getDb, isVercelEnvironment, type WaylogDb } from '../../utils/db'
+import { detectImageMimeFromMagicBytes, extractExifFromJpeg } from '../../utils/exifParser'
+import { ingestExpenseEvent } from '../../utils/expenseIngest'
+import { getKakaoApiKey, reverseGeocode } from '../../utils/geocoding'
+import { buildPhotoObjectKey, savePhotoBuffer } from '../../utils/photoStorage'
+import { getS3Config, putS3Object } from '../../utils/s3Client'
 import {
   classifyWhatsAppText,
   extractWhatsAppMessages,
   parseWhatsAppAllowedNumbers,
   parseWhatsAppUserMap,
   verifyWhatsAppSignature
-} from '../../utils/whatsappParser';
+} from '../../utils/whatsappParser'
 
-const MAX_WHATSAPP_MEDIA_BYTES = 15 * 1024 * 1024;
-const ALLOWED_META_MEDIA_HOST_RE = /(?:^|\.)(?:fbsbx\.com|whatsapp\.net|facebook\.com|fbcdn\.net)$/i;
+const MAX_WHATSAPP_MEDIA_BYTES = 15 * 1024 * 1024
+const ALLOWED_META_MEDIA_HOST_RE = /(?:^|\.)(?:fbsbx\.com|whatsapp\.net|facebook\.com|fbcdn\.net)$/i
 
 async function resolveMappedUserId(
   db: WaylogDb,
   senderPhone: string,
   userMap: Map<string, string>
 ): Promise<string | null> {
-  const mappedRef = userMap.get(senderPhone);
-  if (!mappedRef) return null;
+  const mappedRef = userMap.get(senderPhone)
+  if (!mappedRef) return null
 
   const row = await db.get<{ id: string }>(
     'SELECT id FROM user WHERE id = ? OR LOWER(email) = LOWER(?) LIMIT 1',
     [mappedRef, mappedRef]
-  );
-  return row?.id || null;
+  )
+  return row?.id || null
 }
 
 async function downloadWhatsAppImage(
   mediaId: string,
   accessToken: string
-): Promise<{ buffer: Buffer; mime: string; ext: string } | null> {
+): Promise<{ buffer: Buffer, mime: string, ext: string } | null> {
   try {
     const metaRes = await fetch(`https://graph.facebook.com/v21.0/${encodeURIComponent(mediaId)}`, {
       signal: AbortSignal.timeout(10000),
       headers: {
         Authorization: `Bearer ${accessToken}`
       }
-    });
+    })
     if (!metaRes.ok) {
-      console.warn('[WhatsApp] 미디어 메타데이터 조회 실패:', metaRes.status);
-      return null;
+      console.warn('[WhatsApp] 미디어 메타데이터 조회 실패:', metaRes.status)
+      return null
     }
 
-    const meta = (await metaRes.json()) as { url?: string };
-    if (!meta?.url) return null;
+    const meta = (await metaRes.json()) as { url?: string }
+    if (!meta?.url) return null
 
-    const mediaUrl = new URL(meta.url);
+    const mediaUrl = new URL(meta.url)
     if (mediaUrl.protocol !== 'https:' || !ALLOWED_META_MEDIA_HOST_RE.test(mediaUrl.hostname)) {
-      console.warn('[WhatsApp] 허용되지 않은 미디어 호스트 차단:', mediaUrl.hostname);
-      return null;
+      console.warn('[WhatsApp] 허용되지 않은 미디어 호스트 차단:', mediaUrl.hostname)
+      return null
     }
 
     const binRes = await fetch(mediaUrl.toString(), {
@@ -61,25 +61,25 @@ async function downloadWhatsAppImage(
       headers: {
         Authorization: `Bearer ${accessToken}`
       }
-    });
+    })
     if (!binRes.ok) {
-      console.warn('[WhatsApp] 미디어 다운로드 실패:', binRes.status);
-      return null;
+      console.warn('[WhatsApp] 미디어 다운로드 실패:', binRes.status)
+      return null
     }
 
-    const arrayBuf = await binRes.arrayBuffer();
+    const arrayBuf = await binRes.arrayBuffer()
     if (arrayBuf.byteLength === 0 || arrayBuf.byteLength > MAX_WHATSAPP_MEDIA_BYTES) {
-      return null;
+      return null
     }
 
-    const buffer = Buffer.from(arrayBuf);
-    const detected = detectImageMimeFromMagicBytes(buffer);
-    if (!detected) return null;
+    const buffer = Buffer.from(arrayBuf)
+    const detected = detectImageMimeFromMagicBytes(buffer)
+    if (!detected) return null
 
-    return { buffer, mime: detected.mime, ext: detected.ext };
-  } catch (err: any) {
-    console.warn('[WhatsApp] 이미지 다운로드 오류:', err?.message);
-    return null;
+    return { buffer, mime: detected.mime, ext: detected.ext }
+  } catch (err: unknown) {
+    console.warn('[WhatsApp] 이미지 다운로드 오류:', getErrorMessage(err))
+    return null
   }
 }
 
@@ -91,70 +91,70 @@ async function downloadWhatsAppImage(
  * - 이미지 메시지: WHATSAPP_ACCESS_TOKEN (+ Vercel에서는 S3/R2) 설정 시 사진 파일까지 자동 첨부
  */
 export default defineEventHandler(async (event) => {
-  const rawBody = await readRawBody(event, false);
-  const rawBuffer = Buffer.isBuffer(rawBody) ? rawBody : Buffer.from(String(rawBody || ''), 'utf8');
+  const rawBody = await readRawBody(event, false)
+  const rawBuffer = Buffer.isBuffer(rawBody) ? rawBody : Buffer.from(String(rawBody || ''), 'utf8')
 
-  const db = await getDb();
-  const waSettingRows = await db.all<{ key: string; value: string }>(
-    "SELECT key, value FROM settings WHERE key IN ('whatsapp_app_secret', 'whatsapp_allowed_numbers', 'whatsapp_user_map', 'whatsapp_access_token')"
-  );
-  const waSettings: Record<string, string> = {};
+  const db = await getDb()
+  const waSettingRows = await db.all<{ key: string, value: string }>(
+    'SELECT key, value FROM settings WHERE key IN (\'whatsapp_app_secret\', \'whatsapp_allowed_numbers\', \'whatsapp_user_map\', \'whatsapp_access_token\')'
+  )
+  const waSettings: Record<string, string> = {}
   for (const r of waSettingRows) {
-    waSettings[r.key] = (r.value || '').trim();
+    waSettings[r.key] = (r.value || '').trim()
   }
 
   // WHATSAPP_APP_SECRET (환경변수 우선, DB settings 폴백) 설정 시 Meta X-Hub-Signature-256 서명 필수 검증
-  const appSecret = process.env.WHATSAPP_APP_SECRET?.trim() || waSettings.whatsapp_app_secret || '';
+  const appSecret = process.env.WHATSAPP_APP_SECRET?.trim() || waSettings.whatsapp_app_secret || ''
   if (appSecret) {
-    const signature = getHeader(event, 'x-hub-signature-256');
+    const signature = getHeader(event, 'x-hub-signature-256')
     if (!verifyWhatsAppSignature(rawBuffer, signature, appSecret)) {
       throw createError({
         statusCode: 401,
         statusMessage: '유효하지 않은 WhatsApp 웹훅 서명(X-Hub-Signature-256)입니다.'
-      });
+      })
     }
   }
 
-  let payload: any;
+  let payload: unknown
   try {
-    payload = JSON.parse(rawBuffer.toString('utf8') || '{}');
+    payload = JSON.parse(rawBuffer.toString('utf8') || '{}')
   } catch {
     throw createError({
       statusCode: 400,
       statusMessage: '유효한 JSON 요청 본문이 필요합니다.'
-    });
+    })
   }
 
-  const messages = extractWhatsAppMessages(payload);
+  const messages = extractWhatsAppMessages(payload)
   if (messages.length === 0) {
     // 읽음/전송 상태(statuses) 웹훅은 즉시 200 OK 반환
-    return { success: true, received: 0, saved: 0, skipped: 0 };
+    return { success: true, received: 0, saved: 0, skipped: 0 }
   }
 
   const allowedNumbers = parseWhatsAppAllowedNumbers(
     process.env.WHATSAPP_ALLOWED_NUMBERS?.trim() || waSettings.whatsapp_allowed_numbers
-  );
+  )
   const userMap = parseWhatsAppUserMap(
     process.env.WHATSAPP_USER_MAP?.trim() || waSettings.whatsapp_user_map
-  );
-  const accessToken = process.env.WHATSAPP_ACCESS_TOKEN?.trim() || waSettings.whatsapp_access_token || '';
+  )
+  const accessToken = process.env.WHATSAPP_ACCESS_TOKEN?.trim() || waSettings.whatsapp_access_token || ''
 
-  const s3 = getS3Config();
-  let kakaoApiKey: string | undefined;
+  const s3 = getS3Config()
+  let kakaoApiKey: string | undefined
 
-  let savedCount = 0;
-  let skippedCount = 0;
+  let savedCount = 0
+  let skippedCount = 0
 
   for (const msg of messages) {
     if (allowedNumbers.size > 0 && !allowedNumbers.has(msg.from)) {
-      skippedCount++;
-      continue;
+      skippedCount++
+      continue
     }
 
-    const resolvedUserId = await resolveMappedUserId(db, msg.from, userMap);
+    const resolvedUserId = await resolveMappedUserId(db, msg.from, userMap)
 
     if (msg.type === 'text') {
-      const classified = classifyWhatsAppText(msg.text);
+      const classified = classifyWhatsAppText(msg.text)
 
       if (classified.kind === 'expense') {
         const res = await ingestExpenseEvent(db, {
@@ -162,25 +162,25 @@ export default defineEventHandler(async (event) => {
           appName: 'WhatsApp',
           timestamp: msg.timestamp,
           userId: resolvedUserId || undefined
-        });
+        })
 
         if (res.inserted) {
-          savedCount++;
+          savedCount++
         } else {
-          skippedCount++;
+          skippedCount++
         }
-        continue;
+        continue
       }
 
       // 일반 메모 -> 활동 내역(is_applied = 0)에 먼저 적재 (검토 후 일기 반영)
-      await db.run("INSERT OR IGNORE INTO journals (date, title, content) VALUES (?, '', '')", [msg.dateStr]);
+      await db.run('INSERT OR IGNORE INTO journals (date, title, content) VALUES (?, \'\', \'\')', [msg.dateStr])
       const metaJson = JSON.stringify({
         channel: 'whatsapp',
         wamid: msg.wamid,
         senderPhone: msg.from,
         senderName: msg.senderName,
         rawText: msg.text
-      });
+      })
 
       const ins = await db.run(
         `
@@ -191,35 +191,35 @@ export default defineEventHandler(async (event) => {
         VALUES (?, ?, ?, 'whatsapp', 'custom', ?, ?, NULL, NULL, NULL, ?, 0, ?)
       `,
         [msg.eventId, msg.dateStr, msg.timestamp, classified.title, classified.description, metaJson, resolvedUserId]
-      );
+      )
 
       if (ins.changes > 0) {
-        savedCount++;
+        savedCount++
       } else {
-        skippedCount++;
+        skippedCount++
       }
-      continue;
+      continue
     }
 
     if (msg.type === 'location' && msg.location) {
-      let placeTitle = msg.location.name;
-      let placeAddress = msg.location.address;
+      let placeTitle = msg.location.name
+      let placeAddress = msg.location.address
 
       if (!placeTitle) {
         if (kakaoApiKey === undefined) {
-          kakaoApiKey = await getKakaoApiKey();
+          kakaoApiKey = await getKakaoApiKey()
         }
         try {
-          const geo = await reverseGeocode(msg.location.lat, msg.location.lng, kakaoApiKey, resolvedUserId);
+          const geo = await reverseGeocode(msg.location.lat, msg.location.lng, kakaoApiKey, resolvedUserId)
           if (geo?.title) {
-            placeTitle = geo.title;
-            if (!placeAddress) placeAddress = geo.address;
+            placeTitle = geo.title
+            if (!placeAddress) placeAddress = geo.address
           }
-        } catch {}
+        } catch { /* ignore */ }
       }
-      if (!placeTitle) placeTitle = 'WhatsApp 공유 위치';
+      if (!placeTitle) placeTitle = 'WhatsApp 공유 위치'
 
-      await db.run("INSERT OR IGNORE INTO journals (date, title, content) VALUES (?, '', '')", [msg.dateStr]);
+      await db.run('INSERT OR IGNORE INTO journals (date, title, content) VALUES (?, \'\', \'\')', [msg.dateStr])
       const metaJson = JSON.stringify({
         channel: 'whatsapp',
         wamid: msg.wamid,
@@ -227,7 +227,7 @@ export default defineEventHandler(async (event) => {
         senderName: msg.senderName,
         semanticType: 'VISIT',
         rawLocation: { lat: msg.location.lat, lng: msg.location.lng }
-      });
+      })
 
       const ins = await db.run(
         `
@@ -248,38 +248,38 @@ export default defineEventHandler(async (event) => {
           metaJson,
           resolvedUserId
         ]
-      );
+      )
 
       if (ins.changes > 0) {
-        savedCount++;
+        savedCount++
       } else {
-        skippedCount++;
+        skippedCount++
       }
-      continue;
+      continue
     }
 
     if (msg.type === 'image' && msg.image) {
-      const caption = msg.image.caption;
-      const title = caption ? (caption.length <= 60 ? caption : `${caption.slice(0, 57)}...`) : 'WhatsApp 사진';
-      const description = caption && caption.length > 60 ? caption : caption;
+      const caption = msg.image.caption
+      const title = caption ? (caption.length <= 60 ? caption : `${caption.slice(0, 57)}...`) : 'WhatsApp 사진'
+      const description = caption && caption.length > 60 ? caption : caption
 
-      let downloaded: { buffer: Buffer; mime: string; ext: string } | null = null;
-      let exifLat: number | null = null;
-      let exifLng: number | null = null;
-      let exifTakenAt: string | null = null;
+      let downloaded: { buffer: Buffer, mime: string, ext: string } | null = null
+      let exifLat: number | null = null
+      let exifLng: number | null = null
+      let exifTakenAt: string | null = null
 
-      const canPersistPhoto = Boolean(accessToken && (s3 || !isVercelEnvironment()));
+      const canPersistPhoto = Boolean(accessToken && (s3 || !isVercelEnvironment()))
       if (canPersistPhoto) {
-        downloaded = await downloadWhatsAppImage(msg.image.mediaId, accessToken);
+        downloaded = await downloadWhatsAppImage(msg.image.mediaId, accessToken)
         if (downloaded && downloaded.mime === 'image/jpeg') {
-          const exif = extractExifFromJpeg(downloaded.buffer);
-          exifLat = exif.lat;
-          exifLng = exif.lng;
-          exifTakenAt = exif.takenAt;
+          const exif = extractExifFromJpeg(downloaded.buffer)
+          exifLat = exif.lat
+          exifLng = exif.lng
+          exifTakenAt = exif.takenAt
         }
       }
 
-      await db.run("INSERT OR IGNORE INTO journals (date, title, content) VALUES (?, '', '')", [msg.dateStr]);
+      await db.run('INSERT OR IGNORE INTO journals (date, title, content) VALUES (?, \'\', \'\')', [msg.dateStr])
       const metaJson = JSON.stringify({
         channel: 'whatsapp',
         wamid: msg.wamid,
@@ -287,7 +287,7 @@ export default defineEventHandler(async (event) => {
         senderName: msg.senderName,
         mediaId: msg.image.mediaId,
         caption
-      });
+      })
 
       const ins = await db.run(
         `
@@ -308,24 +308,24 @@ export default defineEventHandler(async (event) => {
           metaJson,
           resolvedUserId
         ]
-      );
+      )
 
       if (ins.changes > 0) {
-        savedCount++;
+        savedCount++
 
         if (downloaded) {
           try {
-            const photoId = randomUUID();
-            let filePath: string;
-            let storageType: 's3' | 'local_upload';
+            const photoId = randomUUID()
+            let filePath: string
+            let storageType: 's3' | 'local_upload'
 
             if (s3) {
-              filePath = buildPhotoObjectKey(photoId, msg.dateStr, downloaded.ext);
-              await putS3Object(s3, filePath, downloaded.buffer, downloaded.mime);
-              storageType = 's3';
+              filePath = buildPhotoObjectKey(photoId, msg.dateStr, downloaded.ext)
+              await putS3Object(s3, filePath, downloaded.buffer, downloaded.mime)
+              storageType = 's3'
             } else {
-              filePath = savePhotoBuffer(photoId, msg.dateStr, downloaded.ext, downloaded.buffer);
-              storageType = 'local_upload';
+              filePath = savePhotoBuffer(photoId, msg.dateStr, downloaded.ext, downloaded.buffer)
+              storageType = 'local_upload'
             }
 
             await db.run(
@@ -350,13 +350,13 @@ export default defineEventHandler(async (event) => {
                 caption,
                 storageType
               ]
-            );
-          } catch (photoErr: any) {
-            console.warn('[WhatsApp] 사진 저장 실패 (이벤트는 유지됨):', photoErr?.message);
+            )
+          } catch (photoErr: unknown) {
+            console.warn('[WhatsApp] 사진 저장 실패 (이벤트는 유지됨):', getErrorMessage(photoErr))
           }
         }
       } else {
-        skippedCount++;
+        skippedCount++
       }
     }
   }
@@ -366,5 +366,5 @@ export default defineEventHandler(async (event) => {
     received: messages.length,
     saved: savedCount,
     skipped: skippedCount
-  };
-});
+  }
+})

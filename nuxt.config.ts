@@ -1,44 +1,8 @@
 // https://nuxt.com/docs/api/configuration/nuxt-config
 export default defineNuxtConfig({
-  extends: ['github:gofcon/nuxtbase#v1.2.5'],
+  extends: ['github:gofcon/nuxtbase#v1.2.6'],
+  modules: ['@nuxt/content', '@nuxt/eslint'],
   ssr: false,
-  compatibilityDate: '2026-09-06',
-  modules: ['@nuxt/content'],
-  routeRules: {
-    // nuxtbase 기본 '/' prerender를 비활성화하여 동적 SPA 일기 홈 유지
-    '/': { prerender: false }
-  },
-  fonts: {
-    families: [
-      // Pretendard Variable은 nuxtbase의 npm 패키지(pretendard)에서 직접 제공하므로 외부 폰트 조회 제외
-      { name: 'Pretendard Variable', provider: 'none' }
-    ]
-  },
-  nitro: process.env.VERCEL
-    ? {
-        externals: {
-          inline: ['@libsql/kysely-libsql']
-        },
-        rollupConfig: {
-          plugins: [
-            {
-              name: 'vercel-libsql-http-only',
-              async resolveId(id: string, importer?: string) {
-                // Exact match only (prevents recursive prefix rewriting of @libsql/client/http)
-                if (id === '@libsql/client') {
-                  return this.resolve('@libsql/client/http', importer, { skipSelf: true });
-                }
-                return null;
-              }
-            }
-          ]
-        }
-      }
-    : undefined,
-  css: [
-    'leaflet/dist/leaflet.css',
-    '~/assets/css/main.css'
-  ],
   app: {
     head: {
       title: 'GLog — Local-First Lifelog & Markdown Journal',
@@ -54,5 +18,57 @@ export default defineNuxtConfig({
         { rel: 'manifest', href: '/site.webmanifest' }
       ]
     }
+  },
+  css: [
+    'leaflet/dist/leaflet.css',
+    '~/assets/css/main.css'
+  ],
+  ui: {
+    eslint: {
+      rules: {
+        // 기존 팔레트 색상(zinc/amber/rose 등)은 경고로 띄워 시맨틱 토큰으로 점진적 전환
+        'no-palette-colors': 'warn'
+      }
+    }
+  },
+  routeRules: {
+    // nuxtbase 기본 '/' prerender를 비활성화하여 동적 SPA 일기 홈 유지
+    '/': { prerender: false }
+  },
+  compatibilityDate: '2026-09-06',
+  nitro: process.env.VERCEL
+    ? {
+        externals: {
+          inline: ['@libsql/kysely-libsql']
+        },
+        rollupConfig: {
+          plugins: [
+            {
+              name: 'vercel-libsql-http-only',
+              async resolveId(id: string, importer?: string) {
+                // Exact match only (prevents recursive prefix rewriting of @libsql/client/http)
+                if (id === '@libsql/client') {
+                  return this.resolve('@libsql/client/http', importer, { skipSelf: true })
+                }
+                return null
+              }
+            }
+          ]
+        }
+      }
+    : undefined,
+  eslint: {
+    config: {
+      stylistic: {
+        commaDangle: 'never',
+        braceStyle: '1tbs'
+      }
+    }
+  },
+  fonts: {
+    families: [
+      // Pretendard Variable은 nuxtbase의 npm 패키지(pretendard)에서 직접 제공하므로 외부 폰트 조회 제외
+      { name: 'Pretendard Variable', provider: 'none' }
+    ]
   }
 })

@@ -11,27 +11,27 @@ const MOVEMENT_TITLES = new Set([
   '정지',
   '이동',
   '도보'
-]);
+])
 
 export default defineEventHandler(async (event) => {
-  const db = await getDb();
+  const db = await getDb()
 
   // 카카오 API 키 가져오기 (.env 우선, DB fallback) 및 현재 로그인 사용자 확인
-  const kakaoApiKey = await getKakaoApiKey();
-  const session = await getOptionalSession(event);
-  const currentUserId = session?.user?.id || null;
+  const kakaoApiKey = await getKakaoApiKey()
+  const session = await getOptionalSession(event)
+  const currentUserId = session?.user?.id || null
 
   // 위치 좌표가 있는 타임라인 및 OwnTracks 이벤트 조회
   const events = await db.all<{
-    id: string;
-    source: string;
-    category: string;
-    lat: number;
-    lng: number;
-    title: string;
-    description: string;
-    metadata_json: string | null;
-    user_id: string | null;
+    id: string
+    source: string
+    category: string
+    lat: number
+    lng: number
+    title: string
+    description: string
+    metadata_json: string | null
+    user_id: string | null
   }>(`
     SELECT id, source, category, lat, lng, title, description, metadata_json, user_id
     FROM timeline_events
@@ -40,7 +40,7 @@ export default defineEventHandler(async (event) => {
       AND lng IS NOT NULL
       AND lat != 0
       AND lng != 0
-  `);
+  `)
 
   if (events.length === 0) {
     return {
@@ -48,41 +48,41 @@ export default defineEventHandler(async (event) => {
       updatedCount: 0,
       skippedActivitiesCount: 0,
       message: '변환할 위치 이벤트가 없습니다.'
-    };
+    }
   }
 
   // 이동(Activity) 및 단순 경로(Path) 노드는 제외하고 실제 방문(Visit) 노드만 선별 (사용자별 개인 커스텀 반영을 위해 user_id별 그룹화)
-  const uniqueCoords = new Map<string, { lat: number; lng: number; userId: string | null; eventIds: string[] }>();
-  let skippedActivitiesCount = 0;
+  const uniqueCoords = new Map<string, { lat: number, lng: number, userId: string | null, eventIds: string[] }>()
+  let skippedActivitiesCount = 0
 
   for (const ev of events) {
-    let meta: Record<string, any> = {};
+    let meta: { activityType?: unknown, pathCount?: unknown, placeId?: unknown, semanticType?: unknown } = {}
     if (ev.metadata_json) {
       try {
-        meta = JSON.parse(ev.metadata_json);
+        meta = JSON.parse(ev.metadata_json)
       } catch {
-        meta = {};
+        meta = {}
       }
     }
 
-    const isActivity = Boolean(meta.activityType);
-    const isPath = Boolean(meta.pathCount);
-    const isFallbackMovement =
-      !meta.placeId &&
-      !meta.semanticType &&
-      MOVEMENT_TITLES.has((ev.title || '').trim());
+    const isActivity = Boolean(meta.activityType)
+    const isPath = Boolean(meta.pathCount)
+    const isFallbackMovement
+      = !meta.placeId
+        && !meta.semanticType
+        && MOVEMENT_TITLES.has((ev.title || '').trim())
 
     if (ev.category !== 'location' || isActivity || isPath || isFallbackMovement) {
-      skippedActivitiesCount++;
-      continue;
+      skippedActivitiesCount++
+      continue
     }
 
-    const effectiveUserId = ev.user_id || currentUserId || null;
-    const key = `${effectiveUserId || '__sys__'}|${ev.lat.toFixed(4)},${ev.lng.toFixed(4)}`;
+    const effectiveUserId = ev.user_id || currentUserId || null
+    const key = `${effectiveUserId || '__sys__'}|${ev.lat.toFixed(4)},${ev.lng.toFixed(4)}`
     if (!uniqueCoords.has(key)) {
-      uniqueCoords.set(key, { lat: ev.lat, lng: ev.lng, userId: effectiveUserId, eventIds: [] });
+      uniqueCoords.set(key, { lat: ev.lat, lng: ev.lng, userId: effectiveUserId, eventIds: [] })
     }
-    uniqueCoords.get(key)!.eventIds.push(ev.id);
+    uniqueCoords.get(key)!.eventIds.push(ev.id)
   }
 
   if (uniqueCoords.size === 0) {
@@ -91,39 +91,39 @@ export default defineEventHandler(async (event) => {
       updatedCount: 0,
       skippedActivitiesCount,
       message: `변환할 방문 장소 이벤트가 없습니다. (이동/경로 ${skippedActivitiesCount}건 보호됨)`
-    };
+    }
   }
 
-  const pendingUpdates: { title: string; address: string; eventIds: string[] }[] = [];
-  let dbCachedCount = 0;
-  let newApiCount = 0;
+  const pendingUpdates: { title: string, address: string, eventIds: string[] }[] = []
+  let dbCachedCount = 0
+  let newApiCount = 0
 
   // 순차적으로 지오코딩 수행 (사용자별 개인 커스텀 > 시스템 DB 캐시 우선 조회, 외부 호출 완료 후 일괄 커밋)
   for (const [, item] of uniqueCoords.entries()) {
     try {
-      const geo = await reverseGeocode(item.lat, item.lng, kakaoApiKey, item.userId);
+      const geo = await reverseGeocode(item.lat, item.lng, kakaoApiKey, item.userId)
       if (geo && geo.title) {
         if (geo.fromCache) {
-          dbCachedCount++;
+          dbCachedCount++
         } else {
-          newApiCount++;
+          newApiCount++
         }
         pendingUpdates.push({
           title: geo.title,
           address: geo.address,
           eventIds: item.eventIds
-        });
+        })
       }
       // 캐시 미적중 & 카카오 키가 없을 때만 OSM 매너 딜레이
       if (!geo?.fromCache && !kakaoApiKey) {
-        await new Promise(r => setTimeout(r, 200));
+        await new Promise(r => setTimeout(r, 200))
       }
-    } catch (err: any) {
-      console.warn(`좌표 변환 실패 (${item.lat}, ${item.lng}):`, err.message);
+    } catch (err: unknown) {
+      console.warn(`좌표 변환 실패 (${item.lat}, ${item.lng}):`, getErrorMessage(err))
     }
   }
 
-  let updatedCount = 0;
+  let updatedCount = 0
   await db.transaction(async (tx) => {
     for (const batch of pendingUpdates) {
       for (const id of batch.eventIds) {
@@ -131,11 +131,11 @@ export default defineEventHandler(async (event) => {
           batch.title,
           batch.address,
           id
-        ]);
-        updatedCount++;
+        ])
+        updatedCount++
       }
     }
-  });
+  })
 
   return {
     success: true,
@@ -146,5 +146,5 @@ export default defineEventHandler(async (event) => {
     newApiCount,
     usedProvider: kakaoApiKey ? 'Kakao Local API' : 'OpenStreetMap (Nominatim)',
     message: `장소명 일괄 반영 완료 (방문지 ${uniqueCoords.size}곳, 이동노드 ${skippedActivitiesCount}건 보호): 저장된 위치 ${dbCachedCount}곳, 신규 API ${newApiCount}곳 (총 ${updatedCount}개 이벤트 갱신)`
-  };
-});
+  }
+})

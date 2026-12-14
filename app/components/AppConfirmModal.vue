@@ -68,21 +68,21 @@
 </template>
 
 <script setup lang="ts">
-const state = useConfirmDialogState();
+const state = useConfirmDialogState()
 
 const handleKeydown = (e: KeyboardEvent) => {
-  if (!state.value.isOpen) return;
+  if (!state.value.isOpen) return
   if (e.key === 'Escape') {
-    e.preventDefault();
-    resolveConfirmDialog(false);
+    e.preventDefault()
+    resolveConfirmDialog(false)
   }
-};
+}
 
 onMounted(() => {
-  window.addEventListener('keydown', handleKeydown);
-});
+  window.addEventListener('keydown', handleKeydown)
+})
 
 onBeforeUnmount(() => {
-  window.removeEventListener('keydown', handleKeydown);
-});
+  window.removeEventListener('keydown', handleKeydown)
+})
 </script>

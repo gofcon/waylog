@@ -1,13 +1,14 @@
-import { getDb } from '../../utils/db';
-import { auth } from '../../utils/auth';
+import type { FamilyMember, OrganizationInvitation, OrganizationSummary } from '#shared/types/domain'
+import { getDb } from '../../utils/db'
+import { auth } from '../../utils/auth'
 
 export default defineEventHandler(async (event) => {
   const [db, session] = await Promise.all([
     getDb(),
     auth.api.getSession({ headers: event.headers }).catch(() => null)
-  ]);
+  ])
 
-  const currentUser = session?.user || null;
+  const currentUser = session?.user || null
   if (!currentUser) {
     return {
       isLoggedIn: false,
@@ -21,14 +22,14 @@ export default defineEventHandler(async (event) => {
       members: [],
       sentInvitations: [],
       receivedInvitations: []
-    };
+    }
   }
 
-  const userId = currentUser.id;
-  const userEmail = (currentUser.email || '').toLowerCase().trim();
+  const userId = currentUser.id
+  const userEmail = (currentUser.email || '').toLowerCase().trim()
 
   // 1. 내가 소속된 조직 목록 조회
-  const organizations = await db.all<any>(
+  const organizations = await db.all<OrganizationSummary & { createdAt?: string, member_count?: number }>(
     `
     SELECT 
       o.id,
@@ -44,29 +45,29 @@ export default defineEventHandler(async (event) => {
     ORDER BY o.createdAt ASC
   `,
     [userId]
-  );
+  )
 
   // 2. 내가 생성한(소유한) 조직 개수 (organizations 결과에서 메모리 계산 — 별도 COUNT 쿼리 제거)
-  const createdCount = organizations.filter(o => o.role === 'owner').length;
+  const createdCount = organizations.filter(o => o.role === 'owner').length
 
   // 3. 현재 세션의 활성 조직 식별자
-  let activeOrgId = session?.session?.activeOrganizationId || null;
-  let shouldPersistActiveOrg = false;
+  let activeOrgId = session?.session?.activeOrganizationId || null
+  let shouldPersistActiveOrg = false
 
   // 세션에 activeOrganizationId가 없는데 소속된 조직이 있다면 첫 번째 조직을 기본 활성 조직으로 설정
   if (!activeOrgId && organizations.length > 0) {
-    activeOrgId = organizations[0].id;
-    shouldPersistActiveOrg = true;
+    activeOrgId = organizations[0].id
+    shouldPersistActiveOrg = true
   }
 
   // 현재 활성 조직 정보
-  const activeOrg = organizations.find(o => o.id === activeOrgId) || null;
-  const myRole = activeOrg ? activeOrg.role : null;
+  const activeOrg = organizations.find(o => o.id === activeOrgId) || null
+  const myRole = activeOrg ? activeOrg.role : null
 
   // 4 & 5. 멤버 목록, 발송 초대장, 수신 초대장(및 기본 활성 조직 저장)을 병렬 실행
   const [members, sentInvitations, receivedInvitations] = await Promise.all([
     activeOrgId
-      ? db.all<any>(
+      ? db.all<FamilyMember & { member_since?: string }>(
           `
           SELECT 
             u.id,
@@ -93,9 +94,9 @@ export default defineEventHandler(async (event) => {
         `,
           [activeOrgId, activeOrgId]
         )
-      : Promise.resolve<any[]>([]),
+      : Promise.resolve<FamilyMember[]>([]),
     activeOrgId
-      ? db.all<any>(
+      ? db.all<OrganizationInvitation & { status?: string, expiresAt?: string, createdAt?: string }>(
           `
           SELECT 
             i.id,
@@ -113,8 +114,8 @@ export default defineEventHandler(async (event) => {
         `,
           [activeOrgId]
         )
-      : Promise.resolve<any[]>([]),
-    db.all<any>(
+      : Promise.resolve<OrganizationInvitation[]>([]),
+    db.all<OrganizationInvitation & { organizationId?: string, status?: string, createdAt?: string }>(
       `
       SELECT 
         i.id,
@@ -138,7 +139,7 @@ export default defineEventHandler(async (event) => {
     shouldPersistActiveOrg
       ? db.run('UPDATE session SET activeOrganizationId = ? WHERE id = ?', [activeOrgId, session.session.id]).catch(() => undefined)
       : Promise.resolve(undefined)
-  ]);
+  ])
 
   return {
     isLoggedIn: true,
@@ -152,5 +153,5 @@ export default defineEventHandler(async (event) => {
     members,
     sentInvitations,
     receivedInvitations
-  };
-});
+  }
+})

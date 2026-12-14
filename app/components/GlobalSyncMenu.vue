@@ -20,6 +20,6 @@
 </template>
 
 <script setup lang="ts">
-const { isDesktop } = useAppPanels();
-const { allSyncMenuItems, isAnySyncing } = useActivitySync();
+const { isDesktop } = useAppPanels()
+const { allSyncMenuItems, isAnySyncing } = useActivitySync()
 </script>

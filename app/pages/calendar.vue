@@ -11,8 +11,8 @@
           color="neutral"
           variant="subtle"
           size="sm"
-          @click="prevMonth"
           title="이전 달"
+          @click="prevMonth"
         />
         <UButton
           color="primary"
@@ -27,8 +27,8 @@
           color="neutral"
           variant="subtle"
           size="sm"
-          @click="nextMonth"
           title="다음 달"
+          @click="nextMonth"
         />
       </div>
     </div>
@@ -57,7 +57,6 @@
         <div
           v-for="cell in calendarGrid"
           :key="cell.date"
-          @click="openDay(cell.date, Boolean(cell.summary?.has_content))"
           :class="[
             'min-w-0 min-h-0 overflow-hidden p-1 lg:p-2.5 flex flex-col justify-between transition-all cursor-pointer group',
             cell.isCurrentMonth
@@ -65,8 +64,9 @@
               : 'bg-zinc-50/40 dark:bg-zinc-950/40 text-zinc-300 dark:text-zinc-600 opacity-60 hover:opacity-100',
             cell.isToday
               ? 'ring-2 ring-inset ring-primary-500 bg-primary-50/20 dark:bg-primary-950/20'
-              : '',
+              : ''
           ]"
+          @click="openDay(cell.date, Boolean(cell.summary?.has_content))"
         >
           <!-- 날짜 숫자 및 오늘 표시 -->
           <div class="flex items-center justify-center lg:justify-between">
@@ -77,7 +77,7 @@
                   ? 'bg-primary-500 text-white'
                   : cell.dayOfWeek === 0 || cell.dayOfWeek === 6
                     ? 'text-rose-500'
-                    : 'text-zinc-700 dark:text-zinc-200',
+                    : 'text-zinc-700 dark:text-zinc-200'
               ]"
             >
               {{ cell.dayNumber }}
@@ -134,131 +134,141 @@
 </template>
 
 <script setup lang="ts">
-import dayjs from "dayjs";
-import "dayjs/locale/ko";
+import dayjs from 'dayjs'
+import 'dayjs/locale/ko'
 
-dayjs.locale("ko");
+dayjs.locale('ko')
 
 definePageMeta({
   panels: {
     // left: { open: true },
     left: false,
-    right: false,
-  },
-});
+    right: false
+  }
+})
 
-const router = useRouter();
-const { selectedDate, setDate } = useSelectedDate();
+const router = useRouter()
+const { selectedDate, setDate } = useSelectedDate()
 
 // 기준 월 상태: 공통 선택 날짜의 연/월과 자동 동기화
-const currentMonth = ref(dayjs(selectedDate.value).format("YYYY-MM"));
+const currentMonth = ref(dayjs(selectedDate.value).format('YYYY-MM'))
 
 watch(selectedDate, (newDate) => {
-  const month = dayjs(newDate).format("YYYY-MM");
+  const month = dayjs(newDate).format('YYYY-MM')
   if (month !== currentMonth.value) {
-    currentMonth.value = month;
+    currentMonth.value = month
   }
-});
+})
+
+interface CalendarSummaryItem {
+  date: string
+  title: string
+  mood: string
+  weather: string
+  has_content: boolean
+  event_count: number
+  total_expense: number
+}
 
 // 요약 데이터 조회 (비차단)
-const { syncVersion } = useActivitySync();
-const { data: summaryData, refresh } = useLazyFetch<{ summary: any[] }>(
-  "/api/calendar/summary",
-);
+const { syncVersion } = useActivitySync()
+const { data: summaryData, refresh } = useLazyFetch<{ summary: CalendarSummaryItem[] }>(
+  '/api/calendar/summary'
+)
 
 watch(syncVersion, () => {
-  refresh();
-});
+  refresh()
+})
 
 const summaryMap = computed(() => {
-  const map = new Map<string, any>();
+  const map = new Map<string, CalendarSummaryItem>()
   if (summaryData.value?.summary) {
     for (const item of summaryData.value.summary) {
-      map.set(item.date, item);
+      map.set(item.date, item)
     }
   }
-  return map;
-});
+  return map
+})
 
 const monthTitle = computed(() => {
-  return dayjs(currentMonth.value).format("YYYY년 M월");
-});
+  return dayjs(currentMonth.value).format('YYYY년 M월')
+})
 
 // 캘린더 그리드 셀 생성 (패딩 포함 7x5 또는 7x6)
 const calendarGrid = computed(() => {
-  const startOfMonth = dayjs(currentMonth.value).startOf("month");
-  const endOfMonth = dayjs(currentMonth.value).endOf("month");
+  const startOfMonth = dayjs(currentMonth.value).startOf('month')
+  const endOfMonth = dayjs(currentMonth.value).endOf('month')
 
-  const startDayOfWeek = startOfMonth.day(); // 0(일) ~ 6(토)
-  const daysInCurMonth = startOfMonth.daysInMonth();
+  const startDayOfWeek = startOfMonth.day() // 0(일) ~ 6(토)
+  const daysInCurMonth = startOfMonth.daysInMonth()
 
-  const cells = [];
-  const todayStr = dayjs().format("YYYY-MM-DD");
+  const cells = []
+  const todayStr = dayjs().format('YYYY-MM-DD')
 
   // 이전 달 남은 날짜 채우기
   for (let i = startDayOfWeek - 1; i >= 0; i--) {
-    const d = startOfMonth.subtract(i + 1, "day");
-    const dateStr = d.format("YYYY-MM-DD");
+    const d = startOfMonth.subtract(i + 1, 'day')
+    const dateStr = d.format('YYYY-MM-DD')
     cells.push({
       date: dateStr,
       dayNumber: d.date(),
       dayOfWeek: d.day(),
       isCurrentMonth: false,
       isToday: dateStr === todayStr,
-      summary: summaryMap.value.get(dateStr),
-    });
+      summary: summaryMap.value.get(dateStr)
+    })
   }
 
   // 현재 달 날짜들
   for (let i = 1; i <= daysInCurMonth; i++) {
-    const d = startOfMonth.date(i);
-    const dateStr = d.format("YYYY-MM-DD");
+    const d = startOfMonth.date(i)
+    const dateStr = d.format('YYYY-MM-DD')
     cells.push({
       date: dateStr,
       dayNumber: i,
       dayOfWeek: d.day(),
       isCurrentMonth: true,
       isToday: dateStr === todayStr,
-      summary: summaryMap.value.get(dateStr),
-    });
+      summary: summaryMap.value.get(dateStr)
+    })
   }
 
   // 다음 달 앞쪽 날짜 채우기 (7의 배수 맞추기)
-  const remaining = (7 - (cells.length % 7)) % 7;
+  const remaining = (7 - (cells.length % 7)) % 7
   for (let i = 1; i <= remaining; i++) {
-    const d = endOfMonth.add(i, "day");
-    const dateStr = d.format("YYYY-MM-DD");
+    const d = endOfMonth.add(i, 'day')
+    const dateStr = d.format('YYYY-MM-DD')
     cells.push({
       date: dateStr,
       dayNumber: d.date(),
       dayOfWeek: d.day(),
       isCurrentMonth: false,
       isToday: dateStr === todayStr,
-      summary: summaryMap.value.get(dateStr),
-    });
+      summary: summaryMap.value.get(dateStr)
+    })
   }
 
-  return cells;
-});
+  return cells
+})
 
 const prevMonth = () => {
   currentMonth.value = dayjs(currentMonth.value)
-    .subtract(1, "month")
-    .format("YYYY-MM");
-};
+    .subtract(1, 'month')
+    .format('YYYY-MM')
+}
 
 const nextMonth = () => {
   currentMonth.value = dayjs(currentMonth.value)
-    .add(1, "month")
-    .format("YYYY-MM");
-};
+    .add(1, 'month')
+    .format('YYYY-MM')
+}
 
 const goCurrentMonth = () => {
-  currentMonth.value = dayjs().format("YYYY-MM");
-};
+  currentMonth.value = dayjs().format('YYYY-MM')
+}
 
 const openDay = (dateStr: string, hasJournal: boolean) => {
-  setDate(dateStr);
-  router.push(hasJournal ? `/?date=${dateStr}` : `/activity/location?date=${dateStr}`);
-};
+  setDate(dateStr)
+  router.push(hasJournal ? `/?date=${dateStr}` : `/activity/location?date=${dateStr}`)
+}
 </script>

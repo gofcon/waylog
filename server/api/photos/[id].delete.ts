@@ -1,24 +1,24 @@
-import { getDb } from '../../utils/db';
-import { deleteStoredPhotoBacking } from '../../utils/photoStorage';
+import { getDb } from '../../utils/db'
+import { deleteStoredPhotoBacking } from '../../utils/photoStorage'
 
 export default defineEventHandler(async (event) => {
-  const id = getRouterParam(event, 'id');
+  const id = getRouterParam(event, 'id')
   if (!id) {
-    throw createError({ statusCode: 400, statusMessage: '사진 ID가 필요합니다.' });
+    throw createError({ statusCode: 400, statusMessage: '사진 ID가 필요합니다.' })
   }
 
-  const db = await getDb();
-  const row = await db.get<{ id: string; file_path: string; storage_type: string }>(
-    "SELECT id, file_path, COALESCE(storage_type, 'local_upload') as storage_type FROM event_photos WHERE id = ?",
+  const db = await getDb()
+  const row = await db.get<{ id: string, file_path: string, storage_type: string }>(
+    'SELECT id, file_path, COALESCE(storage_type, \'local_upload\') as storage_type FROM event_photos WHERE id = ?',
     [id]
-  );
+  )
 
   if (!row) {
-    throw createError({ statusCode: 404, statusMessage: '삭제할 사진을 찾을 수 없습니다.' });
+    throw createError({ statusCode: 404, statusMessage: '삭제할 사진을 찾을 수 없습니다.' })
   }
 
-  await db.run('DELETE FROM event_photos WHERE id = ?', [id]);
-  await deleteStoredPhotoBacking(row.storage_type, row.file_path);
+  await db.run('DELETE FROM event_photos WHERE id = ?', [id])
+  await deleteStoredPhotoBacking(row.storage_type, row.file_path)
 
   return {
     success: true,
@@ -27,5 +27,5 @@ export default defineEventHandler(async (event) => {
       row.storage_type === 'external_ref'
         ? '외부 폴더 사진 연결이 해제되었습니다. (원본 파일은 그대로 유지됩니다)'
         : '사진이 삭제되었습니다.'
-  };
-});
+  }
+})

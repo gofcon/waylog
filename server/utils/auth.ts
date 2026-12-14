@@ -1,75 +1,75 @@
-import { createHash } from 'node:crypto';
-import { betterAuth } from 'better-auth';
-import { organization } from 'better-auth/plugins';
-import { LibsqlDialect } from '@libsql/kysely-libsql';
-import { getRawLibsqlClient, isVercelEnvironment } from './db';
+import { createHash } from 'node:crypto'
+import { betterAuth } from 'better-auth'
+import { organization } from 'better-auth/plugins'
+import { LibsqlDialect } from '@libsql/kysely-libsql'
+import { getRawLibsqlClient, isVercelEnvironment } from './db'
 
 function resolveAuthSecret(): string {
-  const envSecret = process.env.BETTER_AUTH_SECRET?.trim();
+  const envSecret = process.env.BETTER_AUTH_SECRET?.trim()
   if (envSecret && envSecret.length >= 32) {
-    return envSecret;
+    return envSecret
   }
 
   if (isVercelEnvironment()) {
     // Vercel에서는 반드시 BETTER_AUTH_SECRET(32자 이상) 설정 권장; 미설정 시 결정적 해시 폴백으로 크래시 방지
-    const fallbackSeed = process.env.TURSO_AUTH_TOKEN || process.env.VERCEL_PROJECT_ID || 'waylog-vercel-fallback';
-    console.warn('[Auth] BETTER_AUTH_SECRET 환경변수가 32자 미만입니다. 운영 배포 전 반드시 설정하세요.');
-    return createHash('sha256').update(`waylog-auth:${fallbackSeed}`).digest('hex');
+    const fallbackSeed = process.env.TURSO_AUTH_TOKEN || process.env.VERCEL_PROJECT_ID || 'waylog-vercel-fallback'
+    console.warn('[Auth] BETTER_AUTH_SECRET 환경변수가 32자 미만입니다. 운영 배포 전 반드시 설정하세요.')
+    return createHash('sha256').update(`waylog-auth:${fallbackSeed}`).digest('hex')
   }
 
   // 로컬 개발 환경에서 .env 미설정 시 프로세스 재시작 후에도 세션이 유지되는 결정적 개발용 시크릿
   return createHash('sha256')
     .update(`waylog-local-dev:${process.cwd()}`)
-    .digest('hex');
+    .digest('hex')
 }
 
 function resolveBaseUrl(): string {
   if (process.env.VERCEL_ENV === 'preview' && process.env.VERCEL_URL?.trim()) {
-    return `https://${process.env.VERCEL_URL.trim()}`;
+    return `https://${process.env.VERCEL_URL.trim()}`
   }
   if (process.env.BETTER_AUTH_URL?.trim()) {
-    return process.env.BETTER_AUTH_URL.trim().replace(/\/+$/, '');
+    return process.env.BETTER_AUTH_URL.trim().replace(/\/+$/, '')
   }
   if (process.env.VERCEL_PROJECT_PRODUCTION_URL?.trim()) {
-    return `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL.trim()}`;
+    return `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL.trim()}`
   }
   if (process.env.VERCEL_URL?.trim()) {
-    return `https://${process.env.VERCEL_URL.trim()}`;
+    return `https://${process.env.VERCEL_URL.trim()}`
   }
-  return 'http://localhost:3000';
+  return 'http://localhost:3000'
 }
 
 function resolveTrustedOrigins(): string[] {
-  const origins = new Set<string>(['http://localhost:3000', 'http://127.0.0.1:3000']);
+  const origins = new Set<string>(['http://localhost:3000', 'http://127.0.0.1:3000'])
   const candidates = [
     process.env.BETTER_AUTH_URL,
     process.env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}` : '',
     process.env.VERCEL_BRANCH_URL ? `https://${process.env.VERCEL_BRANCH_URL}` : '',
     process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : ''
-  ];
+  ]
   for (const c of candidates) {
-    if (!c) continue;
+    if (!c) continue
     try {
-      origins.add(new URL(c.trim()).origin);
-    } catch {}
+      origins.add(new URL(c.trim()).origin)
+    } catch { /* ignore */ }
   }
   if (process.env.VERCEL_ENV === 'preview') {
-    origins.add('https://*.vercel.app');
+    origins.add('https://*.vercel.app')
   }
-  return Array.from(origins);
+  return Array.from(origins)
 }
 
-const socialProviders: Record<string, any> = {};
+const socialProviders: { google?: { clientId: string, clientSecret: string } } = {}
 if (process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET) {
   socialProviders.google = {
     clientId: process.env.GOOGLE_CLIENT_ID,
     clientSecret: process.env.GOOGLE_CLIENT_SECRET
-  };
+  }
 }
 
 function createAuthInstance() {
-  const client = getRawLibsqlClient();
-  const dialect = new LibsqlDialect({ client: client as any });
+  const client = getRawLibsqlClient()
+  const dialect = new LibsqlDialect({ client } as unknown as ConstructorParameters<typeof LibsqlDialect>[0])
 
   return betterAuth({
     database: {
@@ -98,24 +98,24 @@ function createAuthInstance() {
         organizationLimit: 3
       })
     ]
-  });
+  })
 }
 
-type AuthInstance = ReturnType<typeof createAuthInstance>;
-let authInstance: AuthInstance | null = null;
+type AuthInstance = ReturnType<typeof createAuthInstance>
+let authInstance: AuthInstance | null = null
 
 export function getAuth(): AuthInstance {
   if (!authInstance) {
-    authInstance = createAuthInstance();
+    authInstance = createAuthInstance()
   }
-  return authInstance;
+  return authInstance
 }
 
 export const auth = {
   get api() {
-    return getAuth().api;
+    return getAuth().api
   },
   handler(request: Request) {
-    return getAuth().handler(request);
+    return getAuth().handler(request)
   }
-};
+}

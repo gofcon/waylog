@@ -1,100 +1,101 @@
-import { buildZipBuffer } from '../../utils/zipBuilder';
-import { getTodayKst } from '#shared/utils/date';
+import type { Journal, TimelineEvent } from '#shared/types/domain'
+import { buildZipBuffer } from '../../utils/zipBuilder'
+import { getTodayKst } from '#shared/utils/date'
 
 function escapeYamlString(val: unknown): string {
   return String(val ?? '')
     .replace(/\\/g, '\\\\')
     .replace(/"/g, '\\"')
-    .replace(/\r?\n/g, ' ');
+    .replace(/\r?\n/g, ' ')
 }
 
 export default defineEventHandler(async (event) => {
-  const query = getQuery(event);
-  const format = String(query.format || 'json').toLowerCase();
-  const db = await getDb();
+  const query = getQuery(event)
+  const format = String(query.format || 'json').toLowerCase()
+  const db = await getDb()
 
-  const journals = await db.all<any>('SELECT * FROM journals ORDER BY date DESC');
-  const allEvents = await db.all<any>(`
+  const journals = await db.all<Journal>('SELECT * FROM journals ORDER BY date DESC')
+  const allEvents = await db.all<TimelineEvent>(`
     SELECT * FROM timeline_events
     WHERE is_hidden IS NULL OR is_hidden = 0
     ORDER BY timestamp ASC
-  `);
+  `)
 
   // 날짜별 이벤트 그룹핑
-  const eventsByDate = new Map<string, any[]>();
+  const eventsByDate = new Map<string, TimelineEvent[]>()
   for (const ev of allEvents) {
-    if (!ev.journal_date) continue;
+    if (!ev.journal_date) continue
     if (!eventsByDate.has(ev.journal_date)) {
-      eventsByDate.set(ev.journal_date, []);
+      eventsByDate.set(ev.journal_date, [])
     }
-    eventsByDate.get(ev.journal_date)!.push(ev);
+    eventsByDate.get(ev.journal_date)!.push(ev)
   }
 
-  const exportFiles: { filename: string; content: string }[] = [];
+  const exportFiles: { filename: string, content: string }[] = []
 
   for (const j of journals) {
-    const events = eventsByDate.get(j.date) || [];
-    const totalExpense = events.reduce((sum, e) => sum + (Number(e.amount) || 0), 0);
+    const events = eventsByDate.get(j.date) || []
+    const totalExpense = events.reduce((sum, e) => sum + (Number(e.amount) || 0), 0)
 
     // Frontmatter 생성
-    let md = `---\n`;
-    md += `date: "${escapeYamlString(j.date)}"\n`;
-    md += `title: "${escapeYamlString(j.title || '')}"\n`;
-    md += `weather: "${escapeYamlString(j.weather || 'sunny')}"\n`;
-    md += `mood: "${escapeYamlString(j.mood || 'good')}"\n`;
+    let md = `---\n`
+    md += `date: "${escapeYamlString(j.date)}"\n`
+    md += `title: "${escapeYamlString(j.title || '')}"\n`
+    md += `weather: "${escapeYamlString(j.weather || 'sunny')}"\n`
+    md += `mood: "${escapeYamlString(j.mood || 'good')}"\n`
     if (typeof j.tags === 'string' && j.tags.trim()) {
       const tagsList = j.tags
         .split(',')
         .map((t: string) => t.trim())
         .filter(Boolean)
         .map((t: string) => `"${escapeYamlString(t)}"`)
-        .join(', ');
+        .join(', ')
       if (tagsList) {
-        md += `tags: [${tagsList}]\n`;
+        md += `tags: [${tagsList}]\n`
       }
     }
-    md += `total_expense: ${totalExpense}\n`;
-    md += `timeline:\n`;
+    md += `total_expense: ${totalExpense}\n`
+    md += `timeline:\n`
     for (const ev of events) {
-      const ts = String(ev.timestamp || '');
-      const timeOnly = ts.includes('T') ? ts.split('T')[1].substring(0, 5) : ts;
-      const displayTitle = ev.custom_title || ev.title || '';
-      md += `  - time: "${escapeYamlString(timeOnly)}"\n`;
-      md += `    source: "${escapeYamlString(ev.source || '')}"\n`;
-      md += `    category: "${escapeYamlString(ev.category || '')}"\n`;
-      md += `    title: "${escapeYamlString(displayTitle)}"\n`;
+      const ts = String(ev.timestamp || '')
+      const timeOnly = ts.includes('T') ? ts.split('T')[1].substring(0, 5) : ts
+      const displayTitle = ev.custom_title || ev.title || ''
+      md += `  - time: "${escapeYamlString(timeOnly)}"\n`
+      md += `    source: "${escapeYamlString(ev.source || '')}"\n`
+      md += `    category: "${escapeYamlString(ev.category || '')}"\n`
+      md += `    title: "${escapeYamlString(displayTitle)}"\n`
       if (ev.amount) {
-        md += `    amount: ${ev.amount}\n`;
+        md += `    amount: ${ev.amount}\n`
       }
       if (ev.lat != null && ev.lng != null) {
-        md += `    location: { lat: ${ev.lat}, lng: ${ev.lng} }\n`;
+        md += `    location: { lat: ${ev.lat}, lng: ${ev.lng} }\n`
       }
     }
-    md += `---\n\n`;
+    md += `---\n\n`
 
     // 본문 추가
-    md += String(j.content || '').trim() + '\n';
+    md += String(j.content || '').trim() + '\n'
 
     exportFiles.push({
       filename: `${j.date}.md`,
       content: md
-    });
+    })
   }
 
   if (format === 'zip') {
     if (exportFiles.length === 0) {
-      throw createError({ statusCode: 404, statusMessage: '내보낼 일기가 없습니다.' });
+      throw createError({ statusCode: 404, statusMessage: '내보낼 일기가 없습니다.' })
     }
-    const zipBuf = buildZipBuffer(exportFiles);
-    const today = getTodayKst();
-    setHeader(event, 'Content-Type', 'application/zip');
-    setHeader(event, 'Content-Disposition', `attachment; filename="glog-journals-${today}.zip"`);
-    setHeader(event, 'X-Export-Count', String(exportFiles.length));
-    return zipBuf;
+    const zipBuf = buildZipBuffer(exportFiles)
+    const today = getTodayKst()
+    setHeader(event, 'Content-Type', 'application/zip')
+    setHeader(event, 'Content-Disposition', `attachment; filename="glog-journals-${today}.zip"`)
+    setHeader(event, 'X-Export-Count', String(exportFiles.length))
+    return zipBuf
   }
 
   return {
     count: exportFiles.length,
     files: exportFiles
-  };
-});
+  }
+})

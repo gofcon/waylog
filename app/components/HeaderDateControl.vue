@@ -1,26 +1,26 @@
 <script setup lang="ts">
-const { selectedDate, setDate, prevDay, nextDay, goToday, isToday, dayOfWeek } =
-  useSelectedDate();
-const dateInputRef = ref<HTMLInputElement | null>(null);
+const { selectedDate, setDate, prevDay, nextDay }
+  = useSelectedDate()
+const dateInputRef = ref<HTMLInputElement | null>(null)
 
 const onDateInput = (event: Event) => {
-  const val = (event.target as HTMLInputElement).value;
-  if (val) setDate(val);
-};
+  const val = (event.target as HTMLInputElement).value
+  if (val) setDate(val)
+}
 
 const openNativePicker = () => {
-  const el = dateInputRef.value;
-  if (!el) return;
-  if (typeof el.showPicker === "function") {
+  const el = dateInputRef.value
+  if (!el) return
+  if (typeof el.showPicker === 'function') {
     try {
-      el.showPicker();
-      return;
+      el.showPicker()
+      return
     } catch {
       // Fallback to focus
     }
   }
-  el.focus();
-};
+  el.focus()
+}
 </script>
 
 <template>
@@ -63,7 +63,7 @@ const openNativePicker = () => {
         class="sr-only"
         @input="onDateInput"
         @change="onDateInput"
-      />
+      >
     </div>
 
     <button
