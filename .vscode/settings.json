@@ -1,0 +1,25 @@
+{
+  // 이 프로젝트는 ESLint(@nuxt/eslint stylistic)로 형식을 맞춤 → Prettier 는 끔
+  "prettier.enable": false,
+  "editor.formatOnSave": false,
+
+  // 저장할 때 ESLint 자동 수정 (작은따옴표, 세미콜론 없음, 속성 줄바꿈 등)
+  "editor.codeActionsOnSave": {
+    "source.fixAll.eslint": "explicit",
+    "source.organizeImports": "never"
+  },
+
+  "eslint.useFlatConfig": true,
+  "eslint.validate": [
+    "javascript",
+    "javascriptreact",
+    "typescript",
+    "typescriptreact",
+    "vue",
+    "html",
+    "markdown",
+    "json",
+    "jsonc",
+    "yaml"
+  ]
+}

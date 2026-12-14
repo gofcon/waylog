@@ -92,39 +92,19 @@
     >
       <!-- 텍스트 서식 툴바 -->
       <div class="flex items-center gap-1">
-        <button
-          class="p-1.5 hover:bg-zinc-200 dark:hover:bg-zinc-700 rounded"
-          title="제목 (H2)"
-          @click="insertText('## ')"
-        >
+        <button class="p-1.5 hover:bg-zinc-200 dark:hover:bg-zinc-700 rounded" title="제목 (H2)" @click="insertText('## ')">
           <UIcon name="i-lucide-heading" class="text-sm" />
         </button>
-        <button
-          class="p-1.5 hover:bg-zinc-200 dark:hover:bg-zinc-700 rounded"
-          title="굵게"
-          @click="insertText('**굵게**')"
-        >
+        <button class="p-1.5 hover:bg-zinc-200 dark:hover:bg-zinc-700 rounded" title="굵게" @click="insertText('**굵게**')">
           <UIcon name="i-lucide-bold" class="text-sm" />
         </button>
-        <button
-          class="p-1.5 hover:bg-zinc-200 dark:hover:bg-zinc-700 rounded"
-          title="기울임"
-          @click="insertText('*기울임*')"
-        >
+        <button class="p-1.5 hover:bg-zinc-200 dark:hover:bg-zinc-700 rounded" title="기울임" @click="insertText('*기울임*')">
           <UIcon name="i-lucide-italic" class="text-sm" />
         </button>
-        <button
-          class="p-1.5 hover:bg-zinc-200 dark:hover:bg-zinc-700 rounded"
-          title="목록"
-          @click="insertText('- ')"
-        >
+        <button class="p-1.5 hover:bg-zinc-200 dark:hover:bg-zinc-700 rounded" title="목록" @click="insertText('- ')">
           <UIcon name="i-lucide-list" class="text-sm" />
         </button>
-        <button
-          class="p-1.5 hover:bg-zinc-200 dark:hover:bg-zinc-700 rounded"
-          title="인라인 코드"
-          @click="insertText('`코드`')"
-        >
+        <button class="p-1.5 hover:bg-zinc-200 dark:hover:bg-zinc-700 rounded" title="인라인 코드" @click="insertText('`코드`')">
           <UIcon name="i-lucide-code" class="text-sm" />
         </button>
         <span class="w-px h-4 bg-zinc-200 dark:bg-zinc-700 mx-1" />
@@ -183,17 +163,9 @@
     </div>
 
     <!-- 에디터 및 미리보기 영역 -->
-    <div
-      class="flex-1 min-h-0 grid gap-3"
-      :class="
-        viewMode === 'split' ? 'grid-cols-1 lg:grid-cols-2' : 'grid-cols-1'
-      "
-    >
+    <div class="flex-1 min-h-0 grid gap-3" :class="viewMode === 'split' ? 'grid-cols-1 lg:grid-cols-2' : 'grid-cols-1' ">
       <!-- 편집기 텍스트영역 -->
-      <div
-        v-show="viewMode === 'split' || viewMode === 'editor'"
-        class="flex flex-col min-h-0 h-full"
-      >
+      <div v-show="viewMode === 'split' || viewMode === 'editor'" class="flex flex-col min-h-0 h-full">
         <textarea
           ref="textareaRef"
           v-model="journalData.content"
@@ -205,32 +177,17 @@
       </div>
 
       <!-- 마크다운 실시간 미리보기 -->
-      <div
-        v-show="viewMode === 'split' || viewMode === 'preview'"
-        class="flex-1 min-h-0 p-4 bg-zinc-50/50 dark:bg-zinc-800/20 border border-zinc-200/80 dark:border-zinc-800 rounded-xl overflow-y-auto custom-scrollbar"
-      >
-        <div
-          v-if="renderedMarkdown"
-          class="doc-markdown text-sm max-w-none"
-          v-html="renderedMarkdown"
-        />
-        <div
-          v-else
-          class="text-xs text-zinc-500 dark:text-zinc-400 italic py-8 text-center"
-        >
+      <div v-show="viewMode === 'split' || viewMode === 'preview'" class="flex-1 min-h-0 p-4 bg-zinc-50/50 dark:bg-zinc-800/20 border border-zinc-200/80 dark:border-zinc-800 rounded-xl overflow-y-auto custom-scrollbar">
+        <div v-if="renderedMarkdown" class="doc-markdown text-sm max-w-none" v-html="renderedMarkdown" />
+        <div v-else class="text-xs text-zinc-500 dark:text-zinc-400 italic py-8 text-center">
           작성된 내용이 실시간으로 여기에 렌더링됩니다.
         </div>
       </div>
     </div>
 
     <!-- 하단 태그 입력 영역 -->
-    <div
-      class="pt-3 mt-3 border-t border-zinc-100 dark:border-zinc-800 flex items-center gap-2 text-xs"
-    >
-      <UIcon
-        name="i-lucide-tag"
-        class="text-zinc-500 dark:text-zinc-400 text-sm"
-      />
+    <div class="pt-3 mt-3 border-t border-zinc-100 dark:border-zinc-800 flex items-center gap-2 text-xs">
+      <UIcon name="i-lucide-tag" class="text-zinc-500 dark:text-zinc-400 text-sm" />
       <input
         v-model="journalData.tags"
         type="text"

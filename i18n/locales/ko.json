@@ -1,0 +1,63 @@
+{
+  "menu": {
+    "activity": "활동",
+    "location": "장소",
+    "locationDesc": "GPS 방문 장소 및 이동 경로를 지도와 함께 검토",
+    "messages": "메시지 · 지출",
+    "messagesDesc": "WhatsApp 메모·사진 및 카드/Pay 결제 내역 검토",
+    "browse": "웹 기록",
+    "browseDesc": "Chrome 방문 기록 검토 및 일기 반영",
+    "diary": "일기",
+    "calendar": "캘린더",
+    "doc": "문서",
+    "settings": "설정"
+  },
+  "sync": {
+    "button": "동기화",
+    "ariaLabel": "활동 데이터 동기화",
+    "tooltip": "장소 GPS · 사진 · 결제 푸시 · Chrome 웹 기록 동기화",
+    "sectionLocation": "장소 (GPS · 타임라인)",
+    "gpsLatest": "GPS 동기화 (최신)",
+    "gpsByDate": "선택 날짜({date}) GPS 동기화",
+    "gpsFull": "전체 GPS 재동기화",
+    "gpsFullConfirmTitle": "전체 GPS 재동기화",
+    "gpsFullConfirmMessage": "수집된 전체 위치 데이터를 처음부터 분할 재동기화할까요?\n이미 등록된 항목은 중복 저장되지 않고 건너뜁니다.",
+    "gpsFullConfirmLabel": "전체 재동기화",
+    "gpsSuccess": "GPS 동기화 완료",
+    "gpsFailed": "GPS 동기화 실패",
+    "storageByDate": "저장소 타임라인 ({date})",
+    "storageRecent7d": "저장소 타임라인 최근 7일",
+    "storageSuccess": "타임라인 저장소 동기화 완료",
+    "storageFailed": "타임라인 저장소 동기화 실패",
+    "photoAutoAttach": "사진 자동 첨부 (EXIF · 폴더)",
+    "sectionMessages": "메시지 · 지출",
+    "expenseRelay": "결제 푸시 동기화",
+    "expenseSuccess": "결제 푸시 동기화 완료",
+    "expenseFailed": "결제 푸시 동기화 실패",
+    "sectionBrowse": "웹 브라우징",
+    "chromeByDate": "Chrome 웹 기록 동기화 ({date})",
+    "chromeSuccess": "웹 기록 동기화 완료",
+    "chromeFailed": "웹 기록 동기화 실패"
+  },
+  "date": {
+    "groupLabel": "공통 날짜 선택",
+    "prevDay": "이전 날짜",
+    "nextDay": "다음 날짜",
+    "selectDate": "날짜 선택",
+    "dateInput": "날짜 입력"
+  },
+  "user": {
+    "orgPrefix": "조직",
+    "orgManage": "조직 및 멤버 관리",
+    "deviceManage": "OwnTracks 기기 연동",
+    "signingOut": "로그아웃 중...",
+    "loginModalTitle": "가족 계정 로그인",
+    "loginModalDesc": "Google 또는 계정으로 로그인하여 가족 기기를 연동하세요.",
+    "tabGoogle": "Google 소셜 로그인",
+    "tabEmail": "이메일 / 테스트"
+  },
+  "appearance": {
+    "languageTitle": "표시 언어 (Language)",
+    "languageDesc": "메뉴, 버튼 및 인터페이스 언어를 선택합니다. 선택 내용은 브라우저 쿠키에 자동 저장됩니다."
+  }
+}

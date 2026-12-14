@@ -59,7 +59,7 @@
               {{ user.email }}
             </p>
             <p v-if="activeOrg" class="text-[10px] text-primary-700 dark:text-primary-400 font-semibold truncate mt-0.5">
-              조직: {{ activeOrg.name }} ({{ activeOrg.role }})
+              {{ $t('user.orgPrefix') }}: {{ activeOrg.name }} ({{ activeOrg.role }})
             </p>
           </div>
         </div>
@@ -72,7 +72,7 @@
           >
             <div class="flex items-center gap-2">
               <UIcon name="i-lucide-building" class="text-primary-500" />
-              <span>조직 및 멤버 관리</span>
+              <span>{{ $t('user.orgManage') }}</span>
             </div>
             <span
               v-if="receivedInvites.length > 0"
@@ -88,8 +88,34 @@
             @click="isDropdownOpen = false"
           >
             <UIcon name="i-lucide-smartphone" class="text-primary-500" />
-            <span>OwnTracks 기기 연동</span>
+            <span>{{ $t('user.deviceManage') }}</span>
           </NuxtLink>
+        </div>
+
+        <!-- 언어 선택 (nuxtbase i18n 연동, 쿠키 i18n_locale 자동 저장) -->
+        <div class="pt-2 border-t border-zinc-100 dark:border-zinc-800">
+          <div class="flex items-center justify-between gap-2 px-2.5 py-1">
+            <span class="flex items-center gap-1.5 text-xs text-zinc-500 dark:text-zinc-400">
+              <UIcon name="i-lucide-languages" class="size-3.5 text-primary-500" />
+              <span>{{ $t('nuxtbase.user.language') }}</span>
+            </span>
+            <div class="inline-flex items-center gap-1">
+              <button
+                v-for="item in localeOptions"
+                :key="item.code"
+                type="button"
+                :class="[
+                  'px-2 py-0.5 rounded-md text-[11px] font-medium transition-colors cursor-pointer',
+                  locale === item.code
+                    ? 'bg-primary text-white'
+                    : 'text-zinc-600 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800'
+                ]"
+                @click="setLocale(item.code)"
+              >
+                {{ item.name }}
+              </button>
+            </div>
+          </div>
         </div>
 
         <div class="pt-2 border-t border-zinc-100 dark:border-zinc-800">
@@ -100,7 +126,7 @@
             @click="handleSignOut"
           >
             <UIcon name="i-lucide-log-out" class="text-xs" />
-            <span>{{ isSigningOut ? '로그아웃 중...' : '로그아웃' }}</span>
+            <span>{{ isSigningOut ? $t('user.signingOut') : $t('nuxtbase.user.logout') }}</span>
           </button>
         </div>
       </div>
@@ -111,10 +137,11 @@
       <button
         type="button"
         class="h-[30px] inline-flex items-center gap-1.5 px-2.5 rounded-lg bg-white/15 hover:bg-white/25 border border-white/25 text-white text-xs font-semibold transition-colors cursor-pointer"
+        :aria-label="$t('nuxtbase.user.login')"
         @click="isLoginModalOpen = !isLoginModalOpen"
       >
         <UIcon name="i-lucide-log-in" class="size-3.5" />
-        <span class="hidden lg:inline">로그인</span>
+        <span class="hidden lg:inline">{{ $t('nuxtbase.user.login') }}</span>
       </button>
 
       <!-- 닫기용 투명 백드롭 -->
@@ -137,10 +164,10 @@
             </div>
             <div>
               <h3 class="font-bold text-base text-zinc-800 dark:text-zinc-100">
-                가족 계정 로그인
+                {{ $t('user.loginModalTitle') }}
               </h3>
               <p class="text-xs text-zinc-500 dark:text-zinc-400">
-                Google 또는 계정으로 로그인하여 가족 기기를 연동하세요.
+                {{ $t('user.loginModalDesc') }}
               </p>
             </div>
           </div>
@@ -166,7 +193,7 @@
             @click="activeTab = 'google'"
           >
             <UIcon name="i-lucide-mail" />
-            <span>Google 소셜 로그인</span>
+            <span>{{ $t('user.tabGoogle') }}</span>
           </button>
           <button
             type="button"
@@ -179,7 +206,7 @@
             @click="activeTab = 'email'"
           >
             <UIcon name="i-lucide-key-round" />
-            <span>이메일 / 테스트</span>
+            <span>{{ $t('user.tabEmail') }}</span>
           </button>
         </div>
 
@@ -336,6 +363,30 @@
         <div v-if="authError" class="p-2.5 rounded-xl bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800 text-xs">
           {{ authError }}
         </div>
+
+        <!-- 언어 선택 -->
+        <div class="pt-3 border-t border-zinc-100 dark:border-zinc-800 flex items-center justify-between gap-2">
+          <span class="flex items-center gap-1.5 text-xs text-zinc-500 dark:text-zinc-400">
+            <UIcon name="i-lucide-languages" class="size-3.5 text-primary-500" />
+            <span>{{ $t('nuxtbase.user.language') }}</span>
+          </span>
+          <div class="inline-flex items-center gap-1">
+            <button
+              v-for="item in localeOptions"
+              :key="item.code"
+              type="button"
+              :class="[
+                'px-2 py-0.5 rounded-md text-[11px] font-medium transition-colors cursor-pointer',
+                locale === item.code
+                  ? 'bg-primary text-white'
+                  : 'text-zinc-600 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800'
+              ]"
+              @click="setLocale(item.code)"
+            >
+              {{ item.name }}
+            </button>
+          </div>
+        </div>
       </div>
     </div>
   </div>
@@ -347,6 +398,14 @@ import { authClient } from '~/utils/auth-client'
 
 const session = authClient.useSession()
 const user = computed(() => session.value?.data?.user || null)
+const { locale, locales, setLocale } = useI18n()
+
+const localeOptions = computed(() =>
+  locales.value.map(item => ({
+    code: item.code,
+    name: item.name ?? item.code
+  }))
+)
 
 // 조직 상세 정보 및 초대장 상태는 프로필 드롭다운을 열 때만 지연 조회 (설정 페이지와 캐시 키 공유)
 const { data: orgData, execute: fetchOrgData } = useLazyFetch<OrganizationDetails>('/api/organization/details', {

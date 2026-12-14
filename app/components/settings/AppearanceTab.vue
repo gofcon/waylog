@@ -120,6 +120,29 @@
           </UButton>
         </div>
       </div>
+
+      <!-- 3) 표시 언어 선택 (nuxtbase @nuxtjs/i18n 연동) -->
+      <div class="pt-4 border-t border-zinc-100 dark:border-zinc-800">
+        <label class="block font-semibold text-xs text-zinc-700 dark:text-zinc-200 mb-1">
+          {{ $t('appearance.languageTitle') }}
+        </label>
+        <p class="text-[11px] text-zinc-500 dark:text-zinc-400 mb-2.5">
+          {{ $t('appearance.languageDesc') }}
+        </p>
+        <div class="flex items-center gap-2">
+          <UButton
+            v-for="item in localeOptions"
+            :key="item.code"
+            :color="locale === item.code ? 'primary' : 'neutral'"
+            :variant="locale === item.code ? 'solid' : 'outline'"
+            size="sm"
+            icon="i-lucide-languages"
+            @click="setLocale(item.code)"
+          >
+            {{ item.name }}
+          </UButton>
+        </div>
+      </div>
     </div>
   </div>
 </template>
@@ -135,4 +158,12 @@ const emit = defineEmits<{
 
 const activityTheme = useActivityTheme()
 const colorMode = useColorMode()
+const { locale, locales, setLocale } = useI18n()
+
+const localeOptions = computed(() =>
+  locales.value.map(item => ({
+    code: item.code,
+    name: item.name ?? item.code
+  }))
+)
 </script>

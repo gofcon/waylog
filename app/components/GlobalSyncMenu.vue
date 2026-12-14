@@ -8,13 +8,13 @@
       icon="i-lucide-refresh-cw"
       :trailing-icon="isDesktop ? 'i-lucide-chevron-down' : undefined"
       :loading="isAnySyncing"
-      label="동기화"
+      :label="$t('sync.button')"
       :ui="{
         leadingIcon: 'size-5 lg:size-3.5',
         label: 'sr-only lg:not-sr-only'
       }"
-      aria-label="활동 데이터 동기화"
-      title="장소 GPS · 사진 · 결제 푸시 · Chrome 웹 기록 동기화"
+      :aria-label="$t('sync.ariaLabel')"
+      :title="$t('sync.tooltip')"
     />
   </UDropdownMenu>
 </template>

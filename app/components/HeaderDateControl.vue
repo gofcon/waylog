@@ -27,13 +27,13 @@ const openNativePicker = () => {
   <div
     class="h-[30px] inline-flex items-center gap-0.5 rounded-lg bg-white/10 border border-white/20 px-1 text-white"
     role="group"
-    aria-label="공통 날짜 선택"
+    :aria-label="$t('date.groupLabel')"
   >
     <button
       type="button"
       class="inline-flex items-center justify-center size-6 rounded-md hover:bg-white/15 text-white/85 hover:text-white transition-colors cursor-pointer"
-      title="이전 날짜"
-      aria-label="이전 날짜"
+      :title="$t('date.prevDay')"
+      :aria-label="$t('date.prevDay')"
       @click="prevDay"
     >
       <UIcon name="i-lucide-chevron-left" class="size-3.5" />
@@ -43,7 +43,7 @@ const openNativePicker = () => {
       <button
         type="button"
         class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md hover:bg-white/15 text-xs font-semibold tabular-nums text-white transition-colors cursor-pointer"
-        title="날짜 선택"
+        :title="$t('date.selectDate')"
         @click="openNativePicker"
       >
         <UIcon
@@ -59,7 +59,7 @@ const openNativePicker = () => {
         ref="dateInputRef"
         type="date"
         :value="selectedDate"
-        aria-label="날짜 입력"
+        :aria-label="$t('date.dateInput')"
         class="sr-only"
         @input="onDateInput"
         @change="onDateInput"
@@ -69,8 +69,8 @@ const openNativePicker = () => {
     <button
       type="button"
       class="inline-flex items-center justify-center size-6 rounded-md hover:bg-white/15 text-white/85 hover:text-white transition-colors cursor-pointer"
-      title="다음 날짜"
-      aria-label="다음 날짜"
+      :title="$t('date.nextDay')"
+      :aria-label="$t('date.nextDay')"
       @click="nextDay"
     >
       <UIcon name="i-lucide-chevron-right" class="size-3.5" />

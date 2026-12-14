@@ -24,6 +24,7 @@
     "@libsql/kysely-libsql": "^0.4.1",
     "@nuxt/image": "2.2.1",
     "@nuxt/ui": "4.13.1",
+    "@nuxtjs/i18n": "^10.8.0",
     "@tauri-apps/api": "^2.11.1",
     "better-auth": "^1.7.3",
     "better-sqlite3": "^13.0.3",

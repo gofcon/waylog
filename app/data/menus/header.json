@@ -1,46 +1,45 @@
 [
   {
-    "label": "Activity",
+    "label": "menu.activity",
     "icon": "i-lucide-activity",
     "children": [
       {
-        "label": "장소",
-        "description": "GPS 방문 장소 및 이동 경로를 지도와 함께 검토",
+        "label": "menu.location",
+        "description": "menu.locationDesc",
         "icon": "i-lucide-map-pin",
         "to": "/activity/location"
       },
       {
-        "label": "메시지 · 지출",
-        "description": "WhatsApp 메모·사진 및 카드/Pay 결제 내역 검토",
+        "label": "menu.messages",
+        "description": "menu.messagesDesc",
         "icon": "i-lucide-message-circle",
         "to": "/activity/messages"
       },
       {
-        "label": "웹 기록",
-        "description": "Chrome 방문 기록 검토 및 일기 반영",
+        "label": "menu.browse",
+        "description": "menu.browseDesc",
         "icon": "i-lucide-globe",
         "to": "/activity/browse"
       }
     ]
   },
   {
-    "label": "Diary",
+    "label": "menu.diary",
     "icon": "i-lucide-book-open",
     "to": "/"
   },
   {
-    "label": "Calendar",
+    "label": "menu.calendar",
     "icon": "i-lucide-calendar-days",
     "to": "/calendar"
   },
-
   {
-    "label": "Doc",
+    "label": "menu.doc",
     "icon": "i-lucide-file-text",
     "to": "/doc"
   },
   {
-    "label": "Settings",
+    "label": "menu.settings",
     "icon": "i-lucide-settings",
     "to": "/settings"
   }

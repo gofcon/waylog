@@ -1,0 +1,63 @@
+{
+  "menu": {
+    "activity": "Activity",
+    "location": "Places",
+    "locationDesc": "Review GPS visited places and travel routes on the map",
+    "messages": "Messages & Expenses",
+    "messagesDesc": "Review WhatsApp notes, photos, and card/Pay transactions",
+    "browse": "Web History",
+    "browseDesc": "Review Chrome browsing history and reflect into journal",
+    "diary": "Diary",
+    "calendar": "Calendar",
+    "doc": "Docs",
+    "settings": "Settings"
+  },
+  "sync": {
+    "button": "Sync",
+    "ariaLabel": "Sync activity data",
+    "tooltip": "Sync GPS places, photos, payment pushes, and Chrome history",
+    "sectionLocation": "Places (GPS & Timeline)",
+    "gpsLatest": "GPS Sync (Latest)",
+    "gpsByDate": "GPS Sync for {date}",
+    "gpsFull": "Full GPS Re-sync",
+    "gpsFullConfirmTitle": "Full GPS Re-sync",
+    "gpsFullConfirmMessage": "Re-sync all collected GPS location data in batches from the beginning?\nAlready saved items will be skipped without duplicates.",
+    "gpsFullConfirmLabel": "Full Re-sync",
+    "gpsSuccess": "GPS Sync Complete",
+    "gpsFailed": "GPS Sync Failed",
+    "storageByDate": "Storage Timeline ({date})",
+    "storageRecent7d": "Storage Timeline (Last 7 Days)",
+    "storageSuccess": "Timeline Storage Sync Complete",
+    "storageFailed": "Timeline Storage Sync Failed",
+    "photoAutoAttach": "Auto-attach Photos (EXIF / Folder)",
+    "sectionMessages": "Messages & Expenses",
+    "expenseRelay": "Sync Payment Pushes",
+    "expenseSuccess": "Payment Push Sync Complete",
+    "expenseFailed": "Payment Push Sync Failed",
+    "sectionBrowse": "Web Browsing",
+    "chromeByDate": "Sync Chrome History ({date})",
+    "chromeSuccess": "Web History Sync Complete",
+    "chromeFailed": "Web History Sync Failed"
+  },
+  "date": {
+    "groupLabel": "Global date selector",
+    "prevDay": "Previous day",
+    "nextDay": "Next day",
+    "selectDate": "Select date",
+    "dateInput": "Date input"
+  },
+  "user": {
+    "orgPrefix": "Org",
+    "orgManage": "Organizations & Members",
+    "deviceManage": "OwnTracks Devices",
+    "signingOut": "Logging out...",
+    "loginModalTitle": "Family Account Login",
+    "loginModalDesc": "Sign in with Google or email to link family devices.",
+    "tabGoogle": "Google Sign-In",
+    "tabEmail": "Email / Test"
+  },
+  "appearance": {
+    "languageTitle": "Display Language",
+    "languageDesc": "Choose the interface language for menus and controls. Your choice is saved in a browser cookie."
+  }
+}

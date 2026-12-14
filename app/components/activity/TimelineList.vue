@@ -115,11 +115,7 @@
         </p>
 
         <!-- 첨부 사진 썸네일 스트립 -->
-        <div
-          v-if="item.photos && item.photos.length > 0"
-          class="flex items-center gap-1.5 mt-2 overflow-x-auto pb-0.5"
-          @click.stop
-        >
+        <div          v-if="item.photos && item.photos.length > 0"          class="flex items-center gap-1.5 mt-2 overflow-x-auto pb-0.5"          @click.stop        >
           <button
             v-for="(photo, pIdx) in item.photos.slice(0, 6)"
             :key="photo.id"

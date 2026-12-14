@@ -1,6 +1,6 @@
 // https://nuxt.com/docs/api/configuration/nuxt-config
 export default defineNuxtConfig({
-  extends: ['github:gofcon/nuxtbase#v1.2.6'],
+  extends: ['github:gofcon/nuxtbase#v1.3.1'],
   modules: ['@nuxt/content', '@nuxt/eslint'],
   ssr: false,
   app: {
@@ -69,6 +69,12 @@ export default defineNuxtConfig({
     families: [
       // Pretendard Variable은 nuxtbase의 npm 패키지(pretendard)에서 직접 제공하므로 외부 폰트 조회 제외
       { name: 'Pretendard Variable', provider: 'none' }
+    ]
+  },
+  i18n: {
+    locales: [
+      { code: 'ko', language: 'ko-KR', name: '한국어', file: 'ko.json' },
+      { code: 'en', language: 'en-US', name: 'English', file: 'en.json' }
     ]
   }
 })
