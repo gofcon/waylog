@@ -7,8 +7,8 @@ import {
   parsePhotoLibraryPaths,
   readFileHeaderBytes
 } from '../../utils/photoFolderScanner'
-import { matchPhotoToEvent, type PhotoMatchEventCandidate } from '../../utils/photoMatcher'
-import { getConfiguredPhotoLibraryRoots } from '../../utils/photoStorage'
+import { matchPhotoToEvent } from '../../utils/photoMatcher'
+import { createPhotoCandidateLoader, getConfiguredPhotoLibraryRoots } from '../../utils/photoStorage'
 import { isValidDateStr, toKstLocalIso } from '#shared/utils/date'
 
 export default defineEventHandler(async (event) => {
@@ -62,36 +62,7 @@ export default defineEventHandler(async (event) => {
   )
   const existingSet = new Set<string>(existingRows.map(r => normalizeComparePath(r.external_path)))
 
-  const candidateCache = new Map<string, PhotoMatchEventCandidate[]>()
-  const getCandidatesForDate = async (dateStr: string): Promise<PhotoMatchEventCandidate[]> => {
-    if (!dateStr) return []
-    if (candidateCache.has(dateStr)) return candidateCache.get(dateStr)!
-
-    const rows = await db.all<PhotoMatchEventCandidate>(
-      `
-      SELECT
-        e.id, e.journal_date, e.timestamp, e.title, e.custom_title,
-        e.lat, e.lng, e.metadata_json, e.source, e.category,
-        (
-          SELECT COALESCE(lc.radius, 30)
-          FROM location_cache lc
-          WHERE e.lat IS NOT NULL AND e.lng IS NOT NULL
-            AND ABS(lc.lat - e.lat) <= 0.0005
-            AND ABS(lc.lng - e.lng) <= 0.0005
-          ORDER BY ((lc.lat - e.lat) * (lc.lat - e.lat) + (lc.lng - e.lng) * (lc.lng - e.lng)) ASC
-          LIMIT 1
-        ) as radius
-      FROM timeline_events e
-      WHERE e.journal_date = ?
-        AND (e.is_hidden IS NULL OR e.is_hidden = 0)
-        AND e.source IN ('owntracks', 'timeline', 'manual')
-      ORDER BY e.timestamp ASC
-    `,
-      [dateStr]
-    )
-    candidateCache.set(dateStr, rows)
-    return rows
-  }
+  const getCandidatesForDate = createPhotoCandidateLoader(db)
 
   let alreadyLinkedCount = 0
   let skippedOtherDateCount = 0

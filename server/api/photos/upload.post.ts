@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { getDb, isVercelEnvironment } from '../../utils/db'
 import { detectImageMimeFromMagicBytes, extractExifFromJpeg } from '../../utils/exifParser'
 import { matchPhotoToEvent, type PhotoMatchEventCandidate } from '../../utils/photoMatcher'
-import { buildPhotoObjectKey, resolvePhotoClientUrl, savePhotoBuffer } from '../../utils/photoStorage'
+import { buildPhotoObjectKey, createPhotoCandidateLoader, resolvePhotoClientUrl, savePhotoBuffer } from '../../utils/photoStorage'
 import { getS3Config, putS3Object } from '../../utils/s3Client'
 import { toKstLocalIso } from '#shared/utils/date'
 
@@ -75,36 +75,7 @@ export default defineEventHandler(async (event) => {
     }
   }
 
-  const candidateCache = new Map<string, PhotoMatchEventCandidate[]>()
-  const getCandidatesForDate = async (dateStr: string): Promise<PhotoMatchEventCandidate[]> => {
-    if (!dateStr) return []
-    if (candidateCache.has(dateStr)) return candidateCache.get(dateStr)!
-
-    const rows = await db.all<PhotoMatchEventCandidate>(
-      `
-      SELECT
-        e.id, e.journal_date, e.timestamp, e.title, e.custom_title,
-        e.lat, e.lng, e.metadata_json, e.source, e.category,
-        (
-          SELECT COALESCE(lc.radius, 30)
-          FROM location_cache lc
-          WHERE e.lat IS NOT NULL AND e.lng IS NOT NULL
-            AND ABS(lc.lat - e.lat) <= 0.0005
-            AND ABS(lc.lng - e.lng) <= 0.0005
-          ORDER BY ((lc.lat - e.lat) * (lc.lat - e.lat) + (lc.lng - e.lng) * (lc.lng - e.lng)) ASC
-          LIMIT 1
-        ) as radius
-      FROM timeline_events e
-      WHERE e.journal_date = ?
-        AND (e.is_hidden IS NULL OR e.is_hidden = 0)
-        AND e.source IN ('owntracks', 'timeline', 'manual')
-      ORDER BY e.timestamp ASC
-    `,
-      [dateStr]
-    )
-    candidateCache.set(dateStr, rows)
-    return rows
-  }
+  const getCandidatesForDate = createPhotoCandidateLoader(db)
 
   const storeImage = async (
     photoId: string,

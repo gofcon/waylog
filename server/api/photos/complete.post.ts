@@ -1,7 +1,8 @@
 import { randomUUID } from 'node:crypto'
 import { getDb } from '../../utils/db'
 import { matchPhotoToEvent, type PhotoMatchEventCandidate } from '../../utils/photoMatcher'
-import { resolvePhotoClientUrl } from '../../utils/photoStorage'
+import { createPhotoCandidateLoader, resolvePhotoClientUrl } from '../../utils/photoStorage'
+import { resolveLocationActor } from '../../utils/security'
 
 interface CompletePhotoItem {
   photoId?: string
@@ -25,7 +26,10 @@ export default defineEventHandler(async (event) => {
     throw createError({ statusCode: 400, statusMessage: '완료 처리할 사진 목록(items)이 필요합니다.' })
   }
 
-  const db = await getDb()
+  const [db, actor] = await Promise.all([
+    getDb(),
+    resolveLocationActor(event)
+  ])
 
   interface DirectTargetEvent {
     id: string
@@ -47,36 +51,7 @@ export default defineEventHandler(async (event) => {
     }
   }
 
-  const candidateCache = new Map<string, PhotoMatchEventCandidate[]>()
-  const getCandidatesForDate = async (dateStr: string): Promise<PhotoMatchEventCandidate[]> => {
-    if (!dateStr) return []
-    if (candidateCache.has(dateStr)) return candidateCache.get(dateStr)!
-
-    const rows = await db.all<PhotoMatchEventCandidate>(
-      `
-      SELECT
-        e.id, e.journal_date, e.timestamp, e.title, e.custom_title,
-        e.lat, e.lng, e.metadata_json, e.source, e.category,
-        (
-          SELECT COALESCE(lc.radius, 30)
-          FROM location_cache lc
-          WHERE e.lat IS NOT NULL AND e.lng IS NOT NULL
-            AND ABS(lc.lat - e.lat) <= 0.0005
-            AND ABS(lc.lng - e.lng) <= 0.0005
-          ORDER BY ((lc.lat - e.lat) * (lc.lat - e.lat) + (lc.lng - e.lng) * (lc.lng - e.lng)) ASC
-          LIMIT 1
-        ) as radius
-      FROM timeline_events e
-      WHERE e.journal_date = ?
-        AND (e.is_hidden IS NULL OR e.is_hidden = 0)
-        AND e.source IN ('owntracks', 'timeline', 'manual')
-      ORDER BY e.timestamp ASC
-    `,
-      [dateStr]
-    )
-    candidateCache.set(dateStr, rows)
-    return rows
-  }
+  const getCandidatesForDate = createPhotoCandidateLoader(db, actor.isAuthenticated ? actor.userId : null)
 
   const attached: Record<string, unknown>[] = []
   const unmatched: Record<string, unknown>[] = []

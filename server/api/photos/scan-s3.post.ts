@@ -32,10 +32,42 @@ export default defineEventHandler(async (event) => {
   if (targetDate && !isValidDateStr(targetDate)) {
     throw createError({ statusCode: 400, statusMessage: '날짜 형식이 올바르지 않습니다. (YYYY-MM-DD)' })
   }
+  const directEventId = typeof body.eventId === 'string' ? body.eventId.trim() : ''
+  const selectedKeysRaw: string[] = Array.isArray(body.keys)
+    ? body.keys.filter((k: unknown): k is string => typeof k === 'string' && k.trim().length > 0).map((k: string) => k.trim())
+    : []
 
   const maxFiles = Math.max(10, Math.min(500, Number(body.maxFiles) || 200))
   const db = await getDb()
   const userPrefix = await resolveUserS3PhotoPrefix(db, userId)
+
+  // 직접 지정할 타임라인 이벤트 검증 (선택)
+  let directEvent: {
+    id: string
+    journal_date: string
+    title: string
+    custom_title?: string | null
+    lat?: number | null
+    lng?: number | null
+  } | null = null
+  if (directEventId) {
+    directEvent = (await db.get<{
+      id: string
+      journal_date: string
+      title: string
+      custom_title?: string | null
+      lat?: number | null
+      lng?: number | null
+    }>(
+      `SELECT id, journal_date, title, custom_title, lat, lng
+       FROM timeline_events
+       WHERE id = ? AND (user_id = ? OR user_id IS NULL)`,
+      [directEventId, userId]
+    )) || null
+    if (!directEvent) {
+      throw createError({ statusCode: 404, statusMessage: '사진을 첨부할 타임라인 이벤트를 찾을 수 없습니다.' })
+    }
+  }
 
   let listRes: Awaited<ReturnType<typeof listS3Objects>>
   try {
@@ -47,7 +79,15 @@ export default defineEventHandler(async (event) => {
     })
   }
 
-  const imageObjects = listRes.objects.filter(obj => obj.key && !obj.key.endsWith('/') && IMAGE_EXT_RE.test(obj.key))
+  const selectedKeySet = selectedKeysRaw.length > 0
+    ? new Set(selectedKeysRaw.filter(k => k.startsWith(userPrefix) && !k.includes('..')))
+    : null
+
+  const imageObjects = listRes.objects.filter((obj) => {
+    if (!obj.key || obj.key.endsWith('/') || !IMAGE_EXT_RE.test(obj.key)) return false
+    if (selectedKeySet && !selectedKeySet.has(obj.key)) return false
+    return true
+  })
 
   const existingRows = await db.all<{ file_path: string }>(
     `SELECT file_path
@@ -191,6 +231,28 @@ export default defineEventHandler(async (event) => {
   }[] = []
 
   for (const meta of scannedMetaList) {
+    if (directEvent) {
+      const id = randomUUID()
+      const baseName = (meta.obj.key.split('/').pop() || 'photo.jpg').slice(0, 255)
+      pendingInserts.push({
+        id,
+        eventId: directEvent.id,
+        journalDate: directEvent.journal_date,
+        filePath: meta.obj.key,
+        fileName: baseName,
+        mime: meta.mime,
+        size: meta.obj.size,
+        lat: meta.lat ?? directEvent.lat ?? null,
+        lng: meta.lng ?? directEvent.lng ?? null,
+        takenAt: meta.takenAt,
+        externalPath: `s3://${s3.bucket}/${meta.obj.key}`,
+        eventTitle: directEvent.custom_title || directEvent.title,
+        matchReason: 'manual',
+        distanceMeters: null
+      })
+      continue
+    }
+
     const photoDate = meta.takenAt ? meta.takenAt.slice(0, 10) : ''
     if (targetDate && photoDate && photoDate !== targetDate) {
       skippedOtherDateCount++

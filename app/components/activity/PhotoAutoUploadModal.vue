@@ -36,203 +36,220 @@
 
         <!-- 본문 -->
         <div class="p-5 overflow-y-auto space-y-4 text-xs">
-          <!-- 로컬 / Google Drive 지정 폴더 스캔 바 -->
-          <div class="flex flex-wrap items-center justify-between gap-2.5 p-3 rounded-xl bg-primary-50/70 dark:bg-primary-950/30 border border-primary-200/70 dark:border-primary-900">
-            <div class="min-w-0">
-              <GIconText
-                as="p"
-                icon="i-lucide-folder-search"
-                :truncate="false"
-                class="font-bold text-primary-800 dark:text-primary-200"
-              >
-                {{ $t('activity.photoModal.folderTitle') }}
-              </GIconText>
-              <p class="text-[11px] text-primary-700/80 dark:text-primary-300/80 mt-0.5">
-                {{ $t('activity.photoModal.folderDesc', { date: currentDate || $t('activity.photoModal.allDates') }) }}
-              </p>
-            </div>
-            <div class="flex items-center gap-1.5 shrink-0">
-              <UButton
-                size="xs"
-                color="primary"
-                variant="solid"
-                icon="i-lucide-scan-search"
-                :loading="isScanningFolder"
-                @click="scanConfiguredPhotoFolder"
-              >
-                {{ $t('activity.photoModal.scanFolder') }}
-              </UButton>
-              <NuxtLink
-                to="/settings?tab=integrations"
-                class="text-[11px] px-2 py-1 rounded-lg border border-primary-300 dark:border-primary-800 text-primary-700 dark:text-primary-300 hover:bg-primary-100/70 dark:hover:bg-primary-900/50 transition-colors"
-                @click="closeModal"
-              >
-                {{ $t('activity.photoModal.folderSettings') }}
-              </NuxtLink>
-            </div>
-          </div>
+          <!-- 모드 전환 탭: 직접 업로드 vs R2 클라우드 사진 목록 -->
+          <UTabs
+            v-model="activeModalTab"
+            :items="modalTabItems"
+            :content="false"
+            size="xs"
+          />
 
-          <div
-            v-if="folderScanMessage"
-            class="px-3 py-2 rounded-xl bg-elevated text-default text-[11px] font-medium"
-          >
-            {{ folderScanMessage }}
-          </div>
+          <ActivityCloudPhotoBrowser
+            v-if="activeModalTab === 'cloud'"
+            :events="events"
+            :current-date="currentDate"
+            @attached="emit('uploaded')"
+          />
 
-          <!-- 드래그 앤 드롭 업로드 존 -->
-          <div
-            :class="[
-              'border-2 border-dashed rounded-2xl p-6 text-center transition-all cursor-pointer',
-              isDragging
-                ? 'border-primary-500 bg-primary-50/50 dark:bg-primary-950/30'
-                : 'border-accented hover:border-primary-400 bg-muted/60'
-            ]"
-            @dragover.prevent="isDragging = true"
-            @dragleave.prevent="isDragging = false"
-            @drop.prevent="handleDrop"
-            @click="triggerPicker"
-          >
-            <input
-              ref="fileInputRef"
-              type="file"
-              multiple
-              accept="image/jpeg,image/png,image/webp,image/gif"
-              class="hidden"
-              @change="handleFileSelect"
-            >
-            <GLoading
-              v-if="isUploading"
-              class="py-1"
-              :label="$t('activity.photoModal.uploadingText')"
-              :ui="{ icon: 'text-primary-500', label: 'font-semibold text-default' }"
-            />
-            <template v-else>
-              <UIcon
-                name="i-lucide-camera"
-                class="text-3xl mb-2 inline-block text-muted"
-              />
-              <p class="font-semibold text-default">
-                {{ $t('activity.photoModal.dropzoneText') }}
-              </p>
-            </template>
-            <p class="text-[11px] text-muted mt-1">
-              {{ $t('activity.photoModal.dropzoneHint') }} <strong class="font-mono">{{ currentDate || $t('activity.photoModal.exifDateAuto') }}</strong>
-            </p>
-          </div>
-
-          <!-- 자동 매칭 첨부 성공 목록 -->
-          <div v-if="attachedItems.length > 0" class="space-y-2">
-            <GIconText
-              as="h4"
-              icon="i-lucide-check-circle-2"
-              :truncate="false"
-              class="font-bold text-primary-700 dark:text-primary-400"
-            >
-              {{ $t('activity.photoModal.attachedHeading', { count: attachedItems.length }) }}
-            </GIconText>
-            <div class="space-y-1.5 max-h-48 overflow-y-auto pr-1">
-              <div
-                v-for="item in attachedItems"
-                :key="item.photo.id"
-                class="flex items-center gap-3 p-2 rounded-xl bg-primary-50/60 dark:bg-primary-950/20 border border-primary-200/70 dark:border-primary-900"
-              >
-                <NuxtImg
-                  provider="none"
-                  :src="item.photo.url"
-                  :alt="item.fileName"
-                  class="w-11 h-11 rounded-lg object-cover shrink-0 border border-default"
-                />
-                <div class="flex-1 min-w-0">
-                  <GIconText
-                    as="p"
-                    icon="i-lucide-map-pin"
-                    icon-class="text-primary-600 dark:text-primary-400"
-                    class="font-semibold text-highlighted max-w-full"
-                  >
-                    {{ item.eventTitle }}
-                  </GIconText>
-                  <p class="text-[11px] text-muted truncate">
-                    {{ item.fileName }} · {{ item.journalDate }}
-                  </p>
-                </div>
-                <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-primary-100 dark:bg-primary-900 text-primary-700 dark:text-primary-300 shrink-0">
-                  {{ formatMatchBadge(item.matchReason, item.distanceMeters) }}
-                </span>
+          <template v-else>
+            <!-- 로컬 / Google Drive 지정 폴더 스캔 바 -->
+            <div class="flex flex-wrap items-center justify-between gap-2.5 p-3 rounded-xl bg-primary-50/70 dark:bg-primary-950/30 border border-primary-200/70 dark:border-primary-900">
+              <div class="min-w-0">
+                <GIconText
+                  as="p"
+                  icon="i-lucide-folder-search"
+                  :truncate="false"
+                  class="font-bold text-primary-800 dark:text-primary-200"
+                >
+                  {{ $t('activity.photoModal.folderTitle') }}
+                </GIconText>
+                <p class="text-[11px] text-primary-700/80 dark:text-primary-300/80 mt-0.5">
+                  {{ $t('activity.photoModal.folderDesc', { date: currentDate || $t('activity.photoModal.allDates') }) }}
+                </p>
+              </div>
+              <div class="flex items-center gap-1.5 shrink-0">
+                <UButton
+                  size="xs"
+                  color="primary"
+                  variant="solid"
+                  icon="i-lucide-scan-search"
+                  :loading="isScanningFolder"
+                  @click="scanConfiguredPhotoFolder"
+                >
+                  {{ $t('activity.photoModal.scanFolder') }}
+                </UButton>
+                <NuxtLink
+                  to="/settings?tab=integrations"
+                  class="text-[11px] px-2 py-1 rounded-lg border border-primary-300 dark:border-primary-800 text-primary-700 dark:text-primary-300 hover:bg-primary-100/70 dark:hover:bg-primary-900/50 transition-colors"
+                  @click="closeModal"
+                >
+                  {{ $t('activity.photoModal.folderSettings') }}
+                </NuxtLink>
               </div>
             </div>
-          </div>
 
-          <!-- 미매칭 사진 -> 수동 장소 지정 첨부 -->
-          <div v-if="unmatchedItems.length > 0" class="space-y-2">
-            <GIconText
-              as="h4"
-              icon="i-lucide-alert-circle"
-              :truncate="false"
-              class="font-bold text-warning-700 dark:text-warning-300"
+            <div
+              v-if="folderScanMessage"
+              class="px-3 py-2 rounded-xl bg-elevated text-default text-[11px] font-medium"
             >
-              {{ $t('activity.photoModal.unmatchedHeading', { count: unmatchedItems.length }) }}
-            </GIconText>
-            <p class="text-[11px] text-muted">
-              {{ $t('activity.photoModal.unmatchedDesc') }}
-            </p>
-            <div class="space-y-2 max-h-56 overflow-y-auto pr-1">
-              <div
-                v-for="(item, idx) in unmatchedItems"
-                :key="item.fileName + idx"
-                class="p-2.5 rounded-xl bg-warning-50/50 dark:bg-warning-950/20 border border-warning-200/70 dark:border-warning-900 space-y-2"
+              {{ folderScanMessage }}
+            </div>
+
+            <!-- 드래그 앤 드롭 업로드 존 -->
+            <div
+              :class="[
+                'border-2 border-dashed rounded-2xl p-6 text-center transition-all cursor-pointer',
+                isDragging
+                  ? 'border-primary-500 bg-primary-50/50 dark:bg-primary-950/30'
+                  : 'border-accented hover:border-primary-400 bg-muted/60'
+              ]"
+              @dragover.prevent="isDragging = true"
+              @dragleave.prevent="isDragging = false"
+              @drop.prevent="handleDrop"
+              @click="triggerPicker"
+            >
+              <input
+                ref="fileInputRef"
+                type="file"
+                multiple
+                accept="image/jpeg,image/png,image/webp,image/gif"
+                class="hidden"
+                @change="handleFileSelect"
               >
-                <div class="flex items-center gap-2.5">
+              <GLoading
+                v-if="isUploading"
+                class="py-1"
+                :label="$t('activity.photoModal.uploadingText')"
+                :ui="{ icon: 'text-primary-500', label: 'font-semibold text-default' }"
+              />
+              <template v-else>
+                <UIcon
+                  name="i-lucide-camera"
+                  class="text-3xl mb-2 inline-block text-muted"
+                />
+                <p class="font-semibold text-default">
+                  {{ $t('activity.photoModal.dropzoneText') }}
+                </p>
+              </template>
+              <p class="text-[11px] text-muted mt-1">
+                {{ $t('activity.photoModal.dropzoneHint') }} <strong class="font-mono">{{ currentDate || $t('activity.photoModal.exifDateAuto') }}</strong>
+              </p>
+            </div>
+
+            <!-- 자동 매칭 첨부 성공 목록 -->
+            <div v-if="attachedItems.length > 0" class="space-y-2">
+              <GIconText
+                as="h4"
+                icon="i-lucide-check-circle-2"
+                :truncate="false"
+                class="font-bold text-primary-700 dark:text-primary-400"
+              >
+                {{ $t('activity.photoModal.attachedHeading', { count: attachedItems.length }) }}
+              </GIconText>
+              <div class="space-y-1.5 max-h-48 overflow-y-auto pr-1">
+                <div
+                  v-for="item in attachedItems"
+                  :key="item.photo.id"
+                  class="flex items-center gap-3 p-2 rounded-xl bg-primary-50/60 dark:bg-primary-950/20 border border-primary-200/70 dark:border-primary-900"
+                >
                   <NuxtImg
-                    v-if="item.previewUrl"
                     provider="none"
-                    :src="item.previewUrl"
+                    :src="item.photo.url"
                     :alt="item.fileName"
-                    class="w-10 h-10 rounded-lg object-cover shrink-0"
+                    class="w-11 h-11 rounded-lg object-cover shrink-0 border border-default"
                   />
                   <div class="flex-1 min-w-0">
-                    <p class="font-semibold text-highlighted truncate">
-                      {{ item.fileName }}
-                    </p>
-                    <p class="text-[10px] text-muted truncate">
-                      {{ item.reason }}
+                    <GIconText
+                      as="p"
+                      icon="i-lucide-map-pin"
+                      icon-class="text-primary-600 dark:text-primary-400"
+                      class="font-semibold text-highlighted max-w-full"
+                    >
+                      {{ item.eventTitle }}
+                    </GIconText>
+                    <p class="text-[11px] text-muted truncate">
+                      {{ item.fileName }} · {{ item.journalDate }}
                     </p>
                   </div>
-                </div>
-
-                <div class="flex items-center gap-2">
-                  <USelect
-                    :model-value="item.selectedEventId || undefined"
-                    :items="selectablePlaceItems"
-                    :placeholder="$t('activity.photoModal.selectPlacePlaceholder')"
-                    size="xs"
-                    :ui="{ content: 'z-[60]' }"
-                    class="flex-1 min-w-0 h-7"
-                    @update:model-value="val => { item.selectedEventId = val ? String(val) : '' }"
-                  />
-                  <UButton
-                    size="xs"
-                    color="primary"
-                    class="h-7"
-                    :disabled="!item.selectedEventId"
-                    :loading="item.isAssigning"
-                    @click="assignManualPhoto(idx)"
-                  >
-                    {{ $t('activity.photoModal.attachButton') }}
-                  </UButton>
+                  <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-primary-100 dark:bg-primary-900 text-primary-700 dark:text-primary-300 shrink-0">
+                    {{ formatMatchBadge(item.matchReason, item.distanceMeters) }}
+                  </span>
                 </div>
               </div>
             </div>
-          </div>
 
-          <!-- 에러 목록 -->
-          <div v-if="uploadErrors.length > 0" class="p-3 rounded-xl bg-error-50 dark:bg-error-950/30 border border-error-200 dark:border-error-900 space-y-1">
-            <p class="font-bold text-error-700 dark:text-error-300">
-              {{ $t('activity.photoModal.uploadExcludedHeading', { count: uploadErrors.length }) }}
-            </p>
-            <p v-for="err in uploadErrors" :key="err.fileName" class="text-[11px] text-error-500">
-              • {{ err.fileName }}: {{ err.message }}
-            </p>
-          </div>
+            <!-- 미매칭 사진 -> 수동 장소 지정 첨부 -->
+            <div v-if="unmatchedItems.length > 0" class="space-y-2">
+              <GIconText
+                as="h4"
+                icon="i-lucide-alert-circle"
+                :truncate="false"
+                class="font-bold text-warning-700 dark:text-warning-300"
+              >
+                {{ $t('activity.photoModal.unmatchedHeading', { count: unmatchedItems.length }) }}
+              </GIconText>
+              <p class="text-[11px] text-muted">
+                {{ $t('activity.photoModal.unmatchedDesc') }}
+              </p>
+              <div class="space-y-2 max-h-56 overflow-y-auto pr-1">
+                <div
+                  v-for="(item, idx) in unmatchedItems"
+                  :key="item.fileName + idx"
+                  class="p-2.5 rounded-xl bg-warning-50/50 dark:bg-warning-950/20 border border-warning-200/70 dark:border-warning-900 space-y-2"
+                >
+                  <div class="flex items-center gap-2.5">
+                    <NuxtImg
+                      v-if="item.previewUrl"
+                      provider="none"
+                      :src="item.previewUrl"
+                      :alt="item.fileName"
+                      class="w-10 h-10 rounded-lg object-cover shrink-0"
+                    />
+                    <div class="flex-1 min-w-0">
+                      <p class="font-semibold text-highlighted truncate">
+                        {{ item.fileName }}
+                      </p>
+                      <p class="text-[10px] text-muted truncate">
+                        {{ item.reason }}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div class="flex items-center gap-2">
+                    <USelect
+                      :model-value="item.selectedEventId || undefined"
+                      :items="selectablePlaceItems"
+                      :placeholder="$t('activity.photoModal.selectPlacePlaceholder')"
+                      size="xs"
+                      :ui="{ content: 'z-[60]' }"
+                      class="flex-1 min-w-0 h-7"
+                      @update:model-value="val => { item.selectedEventId = val ? String(val) : '' }"
+                    />
+                    <UButton
+                      size="xs"
+                      color="primary"
+                      class="h-7"
+                      :disabled="!item.selectedEventId"
+                      :loading="item.isAssigning"
+                      @click="assignManualPhoto(idx)"
+                    >
+                      {{ $t('activity.photoModal.attachButton') }}
+                    </UButton>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- 에러 목록 -->
+            <div v-if="uploadErrors.length > 0" class="p-3 rounded-xl bg-error-50 dark:bg-error-950/30 border border-error-200 dark:border-error-900 space-y-1">
+              <p class="font-bold text-error-700 dark:text-error-300">
+                {{ $t('activity.photoModal.uploadExcludedHeading', { count: uploadErrors.length }) }}
+              </p>
+              <p v-for="err in uploadErrors" :key="err.fileName" class="text-[11px] text-error-500">
+                • {{ err.fileName }}: {{ err.message }}
+              </p>
+            </div>
+          </template>
         </div>
 
         <!-- 하단 버튼 -->
@@ -298,6 +315,11 @@ const notify = useNotify()
 const { uploadPhotos, completePresignedPhotoToEvent } = usePhotoUpload()
 
 const fileInputRef = ref<HTMLInputElement | null>(null)
+const activeModalTab = ref<'upload' | 'cloud'>('upload')
+const modalTabItems = computed<{ value: 'upload' | 'cloud', label: string, icon: string }[]>(() => [
+  { value: 'upload', label: t('activity.photoModal.tabUpload'), icon: 'i-lucide-upload' },
+  { value: 'cloud', label: t('activity.photoModal.tabCloudR2'), icon: 'i-lucide-cloud' }
+])
 const isDragging = ref(false)
 const isUploading = ref(false)
 const isScanningFolder = ref(false)

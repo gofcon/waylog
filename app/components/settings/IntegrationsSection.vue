@@ -212,6 +212,15 @@
                   size="sm"
                   color="neutral"
                   variant="outline"
+                  icon="i-lucide-images"
+                  @click="showCloudPhotoBrowser = !showCloudPhotoBrowser"
+                >
+                  {{ showCloudPhotoBrowser ? $t('settings.integrations.photos.hideGalleryButton') : $t('settings.integrations.photos.browseGalleryButton') }}
+                </UButton>
+                <UButton
+                  size="sm"
+                  color="neutral"
+                  variant="outline"
                   icon="i-lucide-scan-search"
                   :loading="isScanningS3Photos"
                   @click="runS3PhotoScan"
@@ -221,6 +230,11 @@
               </div>
             </UFormField>
           </div>
+
+          <ActivityCloudPhotoBrowser
+            v-if="showCloudPhotoBrowser"
+            @attached="refreshPhotoStorage()"
+          />
 
           <UAlert
             v-if="s3PhotoScanMsg"
@@ -1301,6 +1315,7 @@ const {
 })
 
 const photoStorage = computed<UserPhotoStorageState>(() => photoStorageData.value || EMPTY_PHOTO_STORAGE)
+const showCloudPhotoBrowser = ref(false)
 const isScanningS3Photos = ref(false)
 const s3PhotoScanMsg = ref('')
 

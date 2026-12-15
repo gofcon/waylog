@@ -3,6 +3,7 @@ import path from 'node:path'
 import type { EventPhoto } from '#shared/types/domain'
 import type { WaylogDb } from './db'
 import { parsePhotoLibraryPaths } from './photoFolderScanner'
+import type { PhotoMatchEventCandidate } from './photoMatcher'
 import { deleteS3Object, getS3Config, getS3ObjectReadUrl } from './s3Client'
 
 export const PHOTOS_ROOT_DIR = path.resolve(process.cwd(), 'data', 'uploads', 'photos')
@@ -203,4 +204,72 @@ export async function attachPhotosToEvents<T extends { id: string, photos?: Even
     ev.photos = photoMap.get(ev.id) || []
   }
   return events
+}
+
+/**
+ * Turso(libSQL) 호환 날짜별 사진 매칭 후보 로더
+ * - 상관 서브쿼리(e.lat 참조) 대신 location_cache를 1회 별도 조회 후 메모리에서 반경 매칭
+ */
+export function createPhotoCandidateLoader(
+  db: WaylogDb,
+  userId?: string | null
+): (dateStr: string) => Promise<PhotoMatchEventCandidate[]> {
+  let locationRadiusRowsPromise: Promise<Array<{ lat: number, lng: number, radius: number }>> | null = null
+  const candidateCache = new Map<string, PhotoMatchEventCandidate[]>()
+
+  const getLocationRadii = () => {
+    if (!locationRadiusRowsPromise) {
+      locationRadiusRowsPromise = db.all<{ lat: number, lng: number, radius: number }>(
+        'SELECT lat, lng, COALESCE(radius, 30) as radius FROM location_cache WHERE lat IS NOT NULL AND lng IS NOT NULL'
+      )
+    }
+    return locationRadiusRowsPromise
+  }
+
+  return async (dateStr: string): Promise<PhotoMatchEventCandidate[]> => {
+    if (!dateStr) return []
+    if (candidateCache.has(dateStr)) return candidateCache.get(dateStr)!
+
+    const whereUser = userId ? 'AND (e.user_id = ? OR e.user_id IS NULL)' : ''
+    const params: (string | number)[] = userId ? [dateStr, userId] : [dateStr]
+
+    const [rows, locationRadii] = await Promise.all([
+      db.all<PhotoMatchEventCandidate>(
+        `
+        SELECT
+          e.id, e.journal_date, e.timestamp, e.title, e.custom_title,
+          e.lat, e.lng, e.metadata_json, e.source, e.category
+        FROM timeline_events e
+        WHERE e.journal_date = ?
+          AND (e.is_hidden IS NULL OR e.is_hidden = 0)
+          AND e.source IN ('owntracks', 'timeline', 'manual')
+          ${whereUser}
+        ORDER BY e.timestamp ASC
+      `,
+        params
+      ),
+      getLocationRadii()
+    ])
+
+    const enriched = rows.map((ev) => {
+      let bestDistSq = Infinity
+      let bestRadius = 30
+      if (ev.lat != null && ev.lng != null) {
+        for (const loc of locationRadii) {
+          const dLat = loc.lat - ev.lat
+          const dLng = loc.lng - ev.lng
+          if (Math.abs(dLat) > 0.0005 || Math.abs(dLng) > 0.0005) continue
+          const distSq = dLat * dLat + dLng * dLng
+          if (distSq < bestDistSq) {
+            bestDistSq = distSq
+            bestRadius = Number(loc.radius) || 30
+          }
+        }
+      }
+      return { ...ev, radius: bestRadius }
+    })
+
+    candidateCache.set(dateStr, enriched)
+    return enriched
+  }
 }

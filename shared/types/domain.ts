@@ -336,6 +336,33 @@ export interface UserPhotoStorageState {
   webhookReceivedCount: number
 }
 
+export interface S3CloudPhotoItem {
+  key: string
+  relPath: string
+  fileName: string
+  size: number
+  lastModified: string | null
+  previewUrl: string
+  linked: boolean
+  linkedPhotoId: string | null
+  linkedEventId: string | null
+  linkedJournalDate: string | null
+  linkedEventTitle: string | null
+  takenAt: string | null
+}
+
+export interface S3CloudPhotoListResponse {
+  success: boolean
+  s3Configured: boolean
+  bucket: string
+  prefix: string
+  totalCount: number
+  linkedCount: number
+  unlinkedCount: number
+  truncated: boolean
+  items: S3CloudPhotoItem[]
+}
+
 export interface RelaySyncResponse {
   success: boolean
   totalPoints: number
