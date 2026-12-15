@@ -12,8 +12,9 @@ export interface SavedLocationCandidate {
   source: string
   radius?: number | null
   user_id?: string | null
+  organization_id?: string | null
   owner_admin_yn?: 'Y' | 'N' | string | null
-  scope?: 'personal' | 'system'
+  scope?: 'personal' | 'org' | 'system'
 }
 
 /**
@@ -21,7 +22,7 @@ export interface SavedLocationCandidate {
  */
 export function isSystemLocationCandidate(row: SavedLocationCandidate): boolean {
   if (row.scope === 'system') return true
-  if (row.scope === 'personal') return false
+  if (row.scope === 'personal' || row.scope === 'org') return false
   // user_id가 'system'이거나 비어 있으면 LEFT JOIN user의 COALESCE('N')과 무관하게 항상 시스템 공용
   if (!row.user_id || row.user_id === 'system') return true
   if (typeof row.owner_admin_yn === 'string' && row.owner_admin_yn.trim() !== '') {
@@ -52,7 +53,11 @@ export function isUpgradableLocationSource(source?: string | null): boolean {
   return !source || source === 'osm' || source === 'fallback'
 }
 
-export function getLocationSourcePriority(source?: string | null, isPersonal = false): number {
+export function getLocationSourcePriority(
+  source?: string | null,
+  isPersonal = false,
+  isOrgShared = false
+): number {
   let base: number
   switch (source) {
     case 'custom':
@@ -71,8 +76,10 @@ export function getLocationSourcePriority(source?: string | null, isPersonal = f
       base = 0
       break
   }
-  // 사용자 개별 커스텀(user_id 일치)은 시스템 공용(admin/auto)보다 항상 최우선
-  return isPersonal ? base + 10 : base
+  // 우선순위: 개인 커스텀(+20) > 조직 공유 커스텀(+10) > 시스템 공용(+0)
+  if (isPersonal) return base + 20
+  if (isOrgShared) return base + 10
+  return base
 }
 
 export function calculateDistanceMeters(
@@ -104,20 +111,29 @@ export function selectBestSavedLocation(
   lat: number,
   lng: number,
   hasKakaoKey: boolean,
-  currentUserId?: string | null
+  currentUserId?: string | null,
+  allowedOrgIds?: Set<string> | string[] | null
 ): MatchedSavedLocation | null {
   if (!candidates || candidates.length === 0) return null
 
-  const matched: (MatchedSavedLocation & { _isPersonal: boolean })[] = []
+  const orgIdSet = allowedOrgIds
+    ? (allowedOrgIds instanceof Set ? allowedOrgIds : new Set(allowedOrgIds.filter(Boolean)))
+    : null
+
+  const matched: (MatchedSavedLocation & { _isPersonal: boolean, _isOrgShared: boolean })[] = []
 
   for (const row of candidates) {
     if (!row.title || !row.title.trim()) continue
-    const isSystem = isSystemLocationCandidate(row)
-    // 다른 일반 사용자의 개인 위치는 절대 노출/매칭하지 않음
-    if (!isSystem && row.user_id !== currentUserId) continue
+    const isOrgShared = Boolean(
+      row.organization_id && orgIdSet && orgIdSet.has(row.organization_id)
+    )
+    const isSystem = !isOrgShared && isSystemLocationCandidate(row)
+    const isPersonal = !isSystem && !isOrgShared && Boolean(currentUserId && row.user_id === currentUserId)
 
-    const isPersonal = !isSystem && Boolean(currentUserId && row.user_id === currentUserId)
-    if (!isPersonal && hasKakaoKey && isUpgradableLocationSource(row.source)) continue
+    // 다른 일반 사용자의 비공유 개인 위치는 절대 노출/매칭하지 않음
+    if (!isSystem && !isOrgShared && !isPersonal) continue
+
+    if (!isPersonal && !isOrgShared && hasKakaoKey && isUpgradableLocationSource(row.source)) continue
 
     const effectiveRadius = normalizeLocationRadius(row.radius, DEFAULT_LOCATION_RADIUS_METERS)
     const distanceMeters = calculateDistanceMeters(lat, lng, row.lat, row.lng)
@@ -127,7 +143,8 @@ export function selectBestSavedLocation(
         ...row,
         radius: effectiveRadius,
         distanceMeters,
-        _isPersonal: isPersonal
+        _isPersonal: isPersonal,
+        _isOrgShared: isOrgShared
       })
     }
   }
@@ -136,15 +153,15 @@ export function selectBestSavedLocation(
 
   matched.sort((a, b) => {
     const prioDiff
-      = getLocationSourcePriority(b.source, b._isPersonal)
-        - getLocationSourcePriority(a.source, a._isPersonal)
+      = getLocationSourcePriority(b.source, b._isPersonal, b._isOrgShared)
+        - getLocationSourcePriority(a.source, a._isPersonal, a._isOrgShared)
     if (prioDiff !== 0) return prioDiff
     return a.distanceMeters - b.distanceMeters
   })
 
   const winner = matched[0]
   if (!winner) return null
-  const { _isPersonal: _, ...clean } = winner
+  const { _isPersonal: _, _isOrgShared: _org, ...clean } = winner
   return clean
 }
 
@@ -264,14 +281,16 @@ export interface GroupedLocationNode<T extends SavedLocationCandidate> {
  */
 export function groupLocationsByRadius<
   T extends SavedLocationCandidate & { id?: number, updated_at?: string, created_at?: string }
->(rows: T[], currentUserId?: string | null): GroupedLocationNode<T>[] {
+>(rows: T[], currentUserId?: string | null, activeOrgId?: string | null): GroupedLocationNode<T>[] {
   if (!rows || rows.length === 0) return []
 
   const sorted = [...rows].sort((a, b) => {
-    const personalA = !isSystemLocationCandidate(a) && Boolean(currentUserId && a.user_id === currentUserId)
-    const personalB = !isSystemLocationCandidate(b) && Boolean(currentUserId && b.user_id === currentUserId)
-    const prioA = getLocationSourcePriority(a.source, personalA)
-    const prioB = getLocationSourcePriority(b.source, personalB)
+    const orgA = Boolean(activeOrgId && a.organization_id === activeOrgId)
+    const orgB = Boolean(activeOrgId && b.organization_id === activeOrgId)
+    const personalA = !orgA && !isSystemLocationCandidate(a) && Boolean(currentUserId && a.user_id === currentUserId)
+    const personalB = !orgB && !isSystemLocationCandidate(b) && Boolean(currentUserId && b.user_id === currentUserId)
+    const prioA = getLocationSourcePriority(a.source, personalA, orgA)
+    const prioB = getLocationSourcePriority(b.source, personalB, orgB)
     if (prioB !== prioA) return prioB - prioA
     const tsA = a.updated_at || a.created_at || ''
     const tsB = b.updated_at || b.created_at || ''

@@ -35,7 +35,9 @@ import {
 import {
   buildOwnTracksConfigPayload,
   buildOwnTracksDeepLink,
-  generateAutoDeviceCredentials
+  buildOwnTracksWaypoints,
+  generateAutoDeviceCredentials,
+  MAX_OWNTRACKS_WAYPOINTS
 } from '../shared/utils/owntracksConfig.ts'
 import { createHmac } from 'node:crypto'
 import { extractExifFromJpegBytes } from '../shared/utils/exifParser.ts'
@@ -828,16 +830,38 @@ test('owntracksConfig generates unique device credentials and valid .otrc deep l
   assert.notEqual(second.tracker_id, first.tracker_id)
   assert.equal(second.tracker_id.length, 2)
 
+  const waypoints = buildOwnTracksWaypoints([
+    { title: '우리 집', lat: 37.5, lng: 127.0, radius: 5 },
+    { title: '회사', lat: 37.55, lng: 127.05, radius: 2000 }
+  ], 1700000000)
+  assert.equal(waypoints.length, 2)
+  assert.equal(waypoints[0]._type, 'waypoint')
+  assert.equal(waypoints[0].rad, 10)
+  assert.equal(waypoints[1].rad, 1000)
+  assert.equal(MAX_OWNTRACKS_WAYPOINTS, 10)
+
+  const cappedWaypoints = buildOwnTracksWaypoints(
+    Array.from({ length: 15 }, (_, i) => ({
+      title: `장소 ${i + 1}`,
+      lat: 37.5 + i * 0.001,
+      lng: 127.0,
+      radius: 30
+    }))
+  )
+  assert.equal(cappedWaypoints.length, 10)
+
   const payload = buildOwnTracksConfigPayload({
     url: 'https://diary.gactuary.com/api/owntracks/push?token=testtoken12345678',
     username: first.owntracks_username,
     deviceId: first.device_id,
-    trackerId: first.tracker_id
+    trackerId: first.tracker_id,
+    waypoints
   })
   assert.equal(payload._type, 'configuration')
   assert.equal(payload.mode, 3)
   assert.equal(payload.monitoring, 1)
   assert.equal(payload.tid, 'HO')
+  assert.equal(payload.waypoints?.length, 2)
 
   const link = buildOwnTracksDeepLink(payload)
   assert.ok(link.startsWith('owntracks:///config?inline='))
@@ -845,4 +869,60 @@ test('owntracksConfig generates unique device credentials and valid .otrc deep l
   assert.equal(decoded.url, payload.url)
   assert.equal(decoded.username, 'honggildong')
   assert.equal(decoded.tid, 'HO')
+  assert.equal(decoded.waypoints.length, 2)
+  assert.equal(decoded.waypoints[0].desc, '우리 집')
+})
+
+test('locationMatcher prioritizes personal > org-shared > system and isolates other orgs', () => {
+  const candidates = [
+    {
+      id: 1,
+      coord_key: '37.50000,127.00000',
+      lat: 37.5,
+      lng: 127.0,
+      title: '시스템 공용 아파트',
+      address: '서울시 강남구',
+      source: 'custom',
+      radius: 50,
+      user_id: 'admin-1',
+      owner_admin_yn: 'Y'
+    },
+    {
+      id: 2,
+      coord_key: '37.50000,127.00000',
+      lat: 37.5,
+      lng: 127.0,
+      title: '우리 가족 집',
+      address: '서울시 강남구',
+      source: 'custom',
+      radius: 50,
+      user_id: 'dad-1',
+      organization_id: 'org-family',
+      owner_admin_yn: 'N'
+    },
+    {
+      id: 3,
+      coord_key: '37.50000,127.00000',
+      lat: 37.5,
+      lng: 127.0,
+      title: '내 방',
+      address: '서울시 강남구',
+      source: 'custom',
+      radius: 50,
+      user_id: 'mom-1',
+      owner_admin_yn: 'N'
+    }
+  ]
+
+  // 1) 조직 멤버(개인 설정 없음) → 조직 공유가 시스템 공용보다 우선
+  const forKid = selectBestSavedLocation(candidates, 37.5, 127.0, true, 'kid-1', ['org-family'])
+  assert.equal(forKid?.title, '우리 가족 집')
+
+  // 2) 조직 멤버 + 본인 개인 설정 있음 → 개인 설정이 조직 공유보다 최우선
+  const forMom = selectBestSavedLocation(candidates, 37.5, 127.0, true, 'mom-1', ['org-family'])
+  assert.equal(forMom?.title, '내 방')
+
+  // 3) 다른 조직 사용자 → 타 조직 공유 장소는 볼 수 없고 시스템 공용으로 매칭
+  const forOutsider = selectBestSavedLocation(candidates, 37.5, 127.0, true, 'other-1', ['org-other'])
+  assert.equal(forOutsider?.title, '시스템 공용 아파트')
 })

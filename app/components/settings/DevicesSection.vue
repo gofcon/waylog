@@ -200,6 +200,34 @@
               <p class="text-muted">
                 {{ $t('settings.devices.quick.step2Desc') }}
               </p>
+
+              <!-- 주요 장소(.otrc waypoints) 포함 옵션 -->
+              <div class="rounded-lg border border-default bg-muted/40 px-3 py-2 space-y-1.5">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <UCheckbox
+                    v-model="includeWaypoints"
+                    :disabled="exportPlaces.length === 0"
+                    :label="$t('settings.devices.quick.includeWaypointsLabel', { count: exportPlaces.length })"
+                    size="sm"
+                  />
+                  <UButton
+                    size="xs"
+                    color="neutral"
+                    variant="link"
+                    icon="i-lucide-map-pin"
+                    @click="emit('managePlaces')"
+                  >
+                    {{ $t('settings.devices.quick.managePlacesButton') }}
+                  </UButton>
+                </div>
+                <p
+                  v-if="includeWaypoints && exportPlaces.length > MAX_QR_WAYPOINTS"
+                  class="text-[10px] text-warning-600 dark:text-warning-400"
+                >
+                  {{ $t('settings.devices.quick.qrWaypointsSkippedHint', { max: MAX_QR_WAYPOINTS }) }}
+                </p>
+              </div>
+
               <div class="flex flex-wrap items-center gap-2 pt-0.5">
                 <UButton
                   :to="activeSetupDeepLink"
@@ -553,11 +581,19 @@
 <script setup lang="ts">
 import QRCode from 'qrcode'
 import type { AccordionItem } from '@nuxt/ui'
-import type { DeviceSignal, DeviceSignalsApiResponse, UserDevice } from '#shared/types/domain'
+import type {
+  DeviceSignal,
+  DeviceSignalsApiResponse,
+  LocationCacheItem,
+  LocationCachePageResponse,
+  UserDevice
+} from '#shared/types/domain'
 import {
   buildOwnTracksConfigPayload,
   buildOwnTracksDeepLink,
-  generateAutoDeviceCredentials
+  buildOwnTracksWaypoints,
+  generateAutoDeviceCredentials,
+  MAX_QR_WAYPOINTS
 } from '#shared/utils/owntracksConfig'
 
 const props = withDefaults(defineProps<{
@@ -579,6 +615,7 @@ const emit = defineEmits<{
   refreshDevices: []
   refreshOrg: []
   manageDevices: []
+  managePlaces: []
 }>()
 
 const { t } = useI18n()
@@ -600,6 +637,19 @@ const extraAccordionItems = computed<AccordionItem[]>(() => [
 ])
 
 const { data: signalsData, refresh: refreshSignals, status: signalsStatus } = useLazyFetch<DeviceSignalsApiResponse>('/api/user/devices/signals')
+
+const { data: exportPlacesData, refresh: refreshExportPlaces } = useLazyFetch<LocationCachePageResponse>('/api/settings/location-cache', {
+  key: 'waylog-devices-export-places',
+  query: {
+    source: 'custom',
+    owntracks_export: '1',
+    grouped: 'false',
+    limit: '100'
+  }
+})
+
+const exportPlaces = computed<LocationCacheItem[]>(() => exportPlacesData.value?.list || [])
+const includeWaypoints = ref(true)
 
 const detectedSignals = computed<DeviceSignal[]>(() => signalsData.value?.signals || [])
 const isLoadingSignals = computed(() => signalsStatus.value === 'pending')
@@ -701,17 +751,26 @@ const copyOwntracksUrl = () => {
   }
 }
 
-const buildDeviceConfig = (dev: Pick<UserDevice, 'owntracks_username' | 'device_id' | 'tracker_id'>) =>
-  buildOwnTracksConfigPayload({
+const buildDeviceConfig = (
+  dev: Pick<UserDevice, 'owntracks_username' | 'device_id' | 'tracker_id'>,
+  options?: { forQr?: boolean }
+) => {
+  const canAttachWaypoints = includeWaypoints.value
+    && exportPlaces.value.length > 0
+    && (!options?.forQr || exportPlaces.value.length <= MAX_QR_WAYPOINTS)
+
+  return buildOwnTracksConfigPayload({
     url: owntracksDirectUrl.value,
     username: dev.owntracks_username || 'user',
     deviceId: dev.device_id || 'phone',
-    trackerId: dev.tracker_id || 'GL'
+    trackerId: dev.tracker_id || 'GL',
+    waypoints: canAttachWaypoints ? buildOwnTracksWaypoints(exportPlaces.value) : undefined
   })
+}
 
 const activeSetupDeepLink = computed(() => {
   if (!activeSetupDevice.value) return ''
-  return buildOwnTracksDeepLink(buildDeviceConfig(activeSetupDevice.value))
+  return buildOwnTracksDeepLink(buildDeviceConfig(activeSetupDevice.value, { forQr: true }))
 })
 
 const getDeviceSignal = (dev: Pick<UserDevice, 'tracker_id' | 'owntracks_username' | 'device_id'>): DeviceSignal | null => {
@@ -752,14 +811,14 @@ const startSignalPolling = () => {
   }, 5000)
 }
 
-watch([activeSetupDevice, owntracksDirectUrl], async ([dev]) => {
+watch([activeSetupDevice, owntracksDirectUrl, includeWaypoints, exportPlaces], async ([dev]) => {
   if (!dev) {
     qrDataUrl.value = ''
     stopSignalPolling()
     return
   }
   try {
-    const deepLink = buildOwnTracksDeepLink(buildDeviceConfig(dev))
+    const deepLink = buildOwnTracksDeepLink(buildDeviceConfig(dev, { forQr: true }))
     qrDataUrl.value = await QRCode.toDataURL(deepLink, {
       width: 240,
       margin: 1,
@@ -791,6 +850,7 @@ const openSetupPanel = (dev: Pick<UserDevice, 'device_name' | 'owntracks_usernam
     tracker_id: dev.tracker_id
   }
   refreshSignals()
+  refreshExportPlaces()
 }
 
 const closeSetupPanel = () => {
@@ -799,7 +859,7 @@ const closeSetupPanel = () => {
 }
 
 const downloadOtrcFile = (dev: Pick<UserDevice, 'owntracks_username' | 'device_id' | 'tracker_id'>) => {
-  const payload = buildDeviceConfig(dev)
+  const payload = buildDeviceConfig(dev, { forQr: false })
   const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' })
   const filename = `glog-${payload.username}-${payload.deviceId}.otrc`
   const url = URL.createObjectURL(blob)
@@ -811,9 +871,12 @@ const downloadOtrcFile = (dev: Pick<UserDevice, 'owntracks_username' | 'device_i
   document.body.removeChild(a)
   URL.revokeObjectURL(url)
 
+  const waypointCount = payload.waypoints?.length || 0
   notify.success(
     t('settings.devices.quick.otrcDownloadedTitle'),
-    t('settings.devices.quick.otrcDownloadedDesc', { filename })
+    waypointCount > 0
+      ? t('settings.devices.quick.otrcDownloadedWithPlacesDesc', { filename, count: waypointCount })
+      : t('settings.devices.quick.otrcDownloadedDesc', { filename })
   )
 }
 

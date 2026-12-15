@@ -120,16 +120,29 @@
         :all-family-devices="allFamilyDevices"
         @refresh-devices="refreshDevices"
         @refresh-org="refreshOrgData"
+        @manage-places="setSection('places')"
+      />
+
+      <SettingsFavoritePlacesSection
+        v-else-if="activeSection === 'places'"
+        @go-to-devices="setSection('devices')"
+        @go-to-geocoding="setSection('geocoding')"
+      />
+
+      <SettingsLocationSyncSection
+        v-else-if="activeSection === 'locationSync'"
+        :settings="settings"
+        :runtime-info="runtimeInfo"
+        :current-user="currentUser"
+        :is-saving="isSavingSettings"
+        @save="saveSettings"
       />
 
       <SettingsRelaySection
-        v-else-if="activeSection === 'relay'"
+        v-else-if="activeSection === 'relay' && isAdmin"
         :settings="settings"
         :secret-status="secretStatus"
         :env-status="envStatus"
-        :runtime-info="runtimeInfo"
-        :current-user="currentUser"
-        :is-admin="isAdmin"
         :is-saving="isSavingSettings"
         @save="saveSettings"
       />
@@ -219,8 +232,10 @@ watch(
 )
 
 // 설정 섹션 상태 및 URL 쿼리 연동 (?tab= 호환 유지, legacy ?tab=export는 database로 안내)
-const validSections = ['family', 'appearance', 'geocoding', 'devices', 'relay', 'integrations', 'database'] as const
+const validSections = ['family', 'appearance', 'devices', 'places', 'locationSync', 'integrations', 'relay', 'geocoding', 'database'] as const
 type SectionId = typeof validSections[number]
+
+const ADMIN_ONLY_SECTIONS = new Set<SectionId>(['relay'])
 
 const resolveSectionId = (raw: unknown): SectionId | null => {
   if (raw === 'export') return 'database'
@@ -240,6 +255,11 @@ watch(
 )
 
 const setSection = (sectionId: SectionId) => {
+  if (ADMIN_ONLY_SECTIONS.has(sectionId) && !isAdmin.value) {
+    activeSection.value = 'locationSync'
+    router.replace({ query: { ...route.query, tab: 'locationSync' } })
+    return
+  }
   activeSection.value = sectionId
   router.replace({ query: { ...route.query, tab: sectionId } })
 }
@@ -250,9 +270,10 @@ interface NavItem {
   icon: string
   badge?: string
   tag?: string
+  adminOnly?: boolean
 }
 
-const navGroups = computed<{ title: string, items: NavItem[] }[]>(() => [
+const rawNavGroups = computed<{ title: string, items: NavItem[] }[]>(() => [
   {
     title: t('settings.nav.groups.organization'),
     items: [
@@ -285,10 +306,14 @@ const navGroups = computed<{ title: string, items: NavItem[] }[]>(() => [
         icon: 'i-lucide-smartphone'
       },
       {
-        id: 'relay',
-        label: t('settings.nav.items.relay'),
-        icon: 'i-lucide-satellite',
-        tag: t('settings.nav.tags.alwaysOn')
+        id: 'places',
+        label: t('settings.nav.items.places'),
+        icon: 'i-lucide-map-pin'
+      },
+      {
+        id: 'locationSync',
+        label: t('settings.nav.items.locationSync'),
+        icon: 'i-lucide-refresh-cw'
       },
       {
         id: 'integrations',
@@ -300,6 +325,13 @@ const navGroups = computed<{ title: string, items: NavItem[] }[]>(() => [
   {
     title: t('settings.nav.groups.system'),
     items: [
+      {
+        id: 'relay',
+        label: t('settings.nav.items.relay'),
+        icon: 'i-lucide-satellite',
+        tag: t('settings.nav.tags.alwaysOn'),
+        adminOnly: true
+      },
       {
         id: 'geocoding',
         label: t('settings.nav.items.geocoding'),
@@ -313,6 +345,15 @@ const navGroups = computed<{ title: string, items: NavItem[] }[]>(() => [
     ]
   }
 ])
+
+const navGroups = computed(() =>
+  rawNavGroups.value
+    .map(group => ({
+      ...group,
+      items: group.items.filter(item => !item.adminOnly || isAdmin.value)
+    }))
+    .filter(group => group.items.length > 0)
+)
 
 const sectionSelectItems = computed<SelectItem[][]>(() =>
   navGroups.value.map(group => [
@@ -391,6 +432,16 @@ const isAdmin = computed(() => {
   const userAdminYn = (currentUser.value as { admin_yn?: string | null } | null)?.admin_yn
   return userAdminYn?.toUpperCase() === 'Y'
 })
+
+watch(
+  [() => initialSettings.value, isAdmin, activeSection],
+  ([loaded, admin, section]) => {
+    if (loaded && !admin && ADMIN_ONLY_SECTIONS.has(section)) {
+      setSection('locationSync')
+    }
+  },
+  { immediate: true }
+)
 
 watch(
   initialSettings,

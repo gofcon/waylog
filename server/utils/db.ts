@@ -262,6 +262,7 @@ async function initializeSchema(db: WaylogDb) {
       source TEXT NOT NULL,
       radius INTEGER NOT NULL DEFAULT 30,
       user_id TEXT NOT NULL DEFAULT 'system',
+      organization_id TEXT DEFAULT NULL,
       created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
       updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
     );
@@ -371,6 +372,17 @@ async function initializeSchema(db: WaylogDb) {
       FOREIGN KEY (organization_id) REFERENCES organization(id) ON DELETE SET NULL
     );
 
+    CREATE TABLE IF NOT EXISTS user_owntracks_places (
+      user_id TEXT NOT NULL,
+      location_id INTEGER NOT NULL,
+      enabled INTEGER NOT NULL DEFAULT 1,
+      created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+      PRIMARY KEY (user_id, location_id),
+      FOREIGN KEY (location_id) REFERENCES location_cache(id) ON DELETE CASCADE
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_user_owntracks_places_user ON user_owntracks_places(user_id);
+
     CREATE TABLE IF NOT EXISTS schema_migrations (
       id TEXT PRIMARY KEY,
       applied_at DATETIME DEFAULT CURRENT_TIMESTAMP
@@ -433,6 +445,8 @@ async function initializeSchema(db: WaylogDb) {
     { table: 'journals', column: 'user_id', definition: 'TEXT DEFAULT NULL' },
     { table: 'location_cache', column: 'radius', definition: 'INTEGER DEFAULT 30' },
     { table: 'location_cache', column: 'user_id', definition: 'TEXT NOT NULL DEFAULT \'system\'' },
+    { table: 'location_cache', column: 'organization_id', definition: 'TEXT DEFAULT NULL' },
+    { table: 'user_owntracks_places', column: 'enabled', definition: 'INTEGER NOT NULL DEFAULT 1' },
     { table: 'event_photos', column: 'storage_type', definition: 'TEXT DEFAULT \'local_upload\'' },
     { table: 'event_photos', column: 'external_path', definition: 'TEXT DEFAULT NULL' }
   ]
@@ -465,6 +479,7 @@ async function initializeSchema(db: WaylogDb) {
     CREATE INDEX IF NOT EXISTS idx_events_source_date ON timeline_events(source, journal_date);
     CREATE INDEX IF NOT EXISTS idx_event_photos_external ON event_photos(external_path);
     CREATE INDEX IF NOT EXISTS idx_location_cache_user ON location_cache(user_id);
+    CREATE INDEX IF NOT EXISTS idx_location_cache_org ON location_cache(organization_id);
   `)
 
   const appliedMigrationRows = await db.all<{ id: string }>('SELECT id FROM schema_migrations')

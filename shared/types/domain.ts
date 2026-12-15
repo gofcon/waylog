@@ -216,8 +216,11 @@ export interface LocationCacheItem {
   source: string
   radius?: number
   user_id?: string
+  organization_id?: string | null
   owner_admin_yn?: 'Y' | 'N'
-  scope?: 'personal' | 'system'
+  scope?: 'personal' | 'org' | 'system'
+  owntracks_export?: number
+  owntracks_export_inherited?: boolean
   created_at?: string
   updated_at?: string
   distance_from_parent?: number
@@ -243,6 +246,8 @@ export interface LocationCachePageResponse {
   limit: number
   totalPages: number
   currentUserId?: string | null
+  activeOrgId?: string | null
+  canShareWithOrg?: boolean
   isAdmin?: boolean
   adminYn?: 'Y' | 'N'
   isAuthenticated?: boolean

@@ -5,6 +5,12 @@ export const orgRoleBadges = defineBadgeMap({
 })
 
 export const locationSourceBadges = defineBadgeMap({
+  'org': {
+    label: 'settings.geocoding.scope.org',
+    color: 'info',
+    icon: 'i-lucide-building-2',
+    title: 'settings.geocoding.sourceBadgeTitle.org'
+  },
   'personal': {
     label: 'settings.geocoding.scope.personal',
     color: 'primary',
@@ -68,10 +74,11 @@ export const locationSourceBadges = defineBadgeMap({
 })
 
 export function getLocationSourceBadgeKey(row: {
-  scope?: 'personal' | 'system' | string | null
+  scope?: 'personal' | 'org' | 'system' | string | null
   owner_admin_yn?: string | null
   source?: string | null
 }): string {
+  if (row.scope === 'org') return 'org'
   const isPersonal = row.scope === 'personal' || (row.scope !== 'system' && row.owner_admin_yn === 'N')
   const src = (row.source || '').trim()
 

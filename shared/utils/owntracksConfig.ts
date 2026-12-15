@@ -16,11 +16,21 @@ export interface GeneratedDeviceCredentials {
   tracker_id: string
 }
 
+export interface OwnTracksWaypoint {
+  _type: 'waypoint'
+  desc: string
+  lat: number
+  lon: number
+  rad: number
+  tst: number
+}
+
 export interface OwnTracksConfigInput {
   url: string
   username: string
   deviceId: string
   trackerId: string
+  waypoints?: OwnTracksWaypoint[]
 }
 
 export interface OwnTracksConfigPayload {
@@ -37,7 +47,11 @@ export interface OwnTracksConfigPayload {
   ignoreInaccurateLocations: number
   ignoreStaleLocations: number
   pubExtendedData: true
+  waypoints?: OwnTracksWaypoint[]
 }
+
+export const MAX_OWNTRACKS_WAYPOINTS = 10
+export const MAX_QR_WAYPOINTS = 5
 
 const ALPHANUM_CHARS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789'
 
@@ -120,12 +134,32 @@ export function generateAutoDeviceCredentials(
 }
 
 /**
+ * 저장된 주요 장소 목록을 OwnTracks 공식 waypoint 배열로 변환 (iOS 20개 제한 대응)
+ */
+export function buildOwnTracksWaypoints(
+  places: Array<{ title: string, lat: number, lng: number, radius?: number | null }>,
+  baseTimestampSec = Math.floor(Date.now() / 1000)
+): OwnTracksWaypoint[] {
+  return places
+    .filter(p => Number.isFinite(Number(p.lat)) && Number.isFinite(Number(p.lng)) && String(p.title || '').trim().length > 0)
+    .slice(0, MAX_OWNTRACKS_WAYPOINTS)
+    .map((p, idx) => ({
+      _type: 'waypoint',
+      desc: String(p.title).trim(),
+      lat: Number(p.lat),
+      lon: Number(p.lng),
+      rad: Math.max(10, Math.min(1000, Math.round(Number(p.radius) || 30))),
+      tst: baseTimestampSec + idx
+    }))
+}
+
+/**
  * OwnTracks Android / iOS 공용 .otrc 설정 JSON 생성
  * - mode: 3 (HTTP)
  * - monitoring: 1 (Significant Changes — 배터리 절약 + 이동 감지)
  */
 export function buildOwnTracksConfigPayload(input: OwnTracksConfigInput): OwnTracksConfigPayload {
-  return {
+  const payload: OwnTracksConfigPayload = {
     _type: 'configuration',
     mode: 3,
     url: input.url.trim(),
@@ -140,6 +174,12 @@ export function buildOwnTracksConfigPayload(input: OwnTracksConfigInput): OwnTra
     ignoreStaleLocations: 0,
     pubExtendedData: true
   }
+
+  if (input.waypoints && input.waypoints.length > 0) {
+    payload.waypoints = input.waypoints.slice(0, MAX_OWNTRACKS_WAYPOINTS)
+  }
+
+  return payload
 }
 
 function encodeUtf8Base64(text: string): string {

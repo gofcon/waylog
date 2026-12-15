@@ -60,9 +60,17 @@ export async function reverseGeocode(
     const cosLat = Math.max(0.2, Math.cos((lat * Math.PI) / 180))
     const lngDelta = latDelta / cosLat
 
-    const scopeClause = normalizedUserId
-      ? `(${SYSTEM_LOCATION_SQL_EXPR} OR lc.user_id = ?)`
-      : SYSTEM_LOCATION_SQL_EXPR
+    const memberOrgIds: string[] = []
+    if (normalizedUserId) {
+      const orgRows = await db.all<{ organizationId: string }>(
+        'SELECT organizationId FROM member WHERE userId = ?',
+        [normalizedUserId]
+      )
+      for (const r of orgRows) {
+        if (r.organizationId) memberOrgIds.push(r.organizationId)
+      }
+    }
+
     const queryParams: SqlArg[] = [
       DEFAULT_LOCATION_RADIUS_METERS,
       lat - latDelta,
@@ -70,14 +78,22 @@ export async function reverseGeocode(
       lng - lngDelta,
       lng + lngDelta
     ]
+
+    const scopeParts = [SYSTEM_LOCATION_SQL_EXPR]
     if (normalizedUserId) {
+      scopeParts.push('lc.user_id = ?')
       queryParams.push(normalizedUserId)
     }
+    if (memberOrgIds.length > 0) {
+      scopeParts.push(`lc.organization_id IN (${memberOrgIds.map(() => '?').join(',')})`)
+      queryParams.push(...memberOrgIds)
+    }
+    const scopeClause = `(${scopeParts.join(' OR ')})`
 
     nearbyCandidates = await db.all<SavedLocationCandidate>(
       `
       SELECT lc.id, lc.coord_key, lc.lat, lc.lng, lc.title, lc.address, lc.source,
-             COALESCE(lc.radius, ?) as radius, lc.user_id,
+             COALESCE(lc.radius, ?) as radius, lc.user_id, lc.organization_id,
              UPPER(COALESCE(u.admin_yn, 'N')) as owner_admin_yn
       FROM location_cache lc
       LEFT JOIN user u ON lc.user_id = u.id
@@ -87,7 +103,7 @@ export async function reverseGeocode(
       queryParams
     )
 
-    const bestMatch = selectBestSavedLocation(nearbyCandidates, lat, lng, hasKakaoKey, normalizedUserId)
+    const bestMatch = selectBestSavedLocation(nearbyCandidates, lat, lng, hasKakaoKey, normalizedUserId, memberOrgIds)
     if (bestMatch) {
       const matchedResult = {
         title: bestMatch.title,

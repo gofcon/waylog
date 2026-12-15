@@ -5,13 +5,14 @@ import {
   groupLocationsByRadius,
   isSystemLocationCandidate
 } from '../../utils/locationMatcher'
-import { resolveLocationActor, SYSTEM_LOCATION_SQL_EXPR } from '../../utils/security'
+import { isOrgAdminOrOwner, resolveLocationActor, SYSTEM_LOCATION_SQL_EXPR } from '../../utils/security'
 
 export default defineEventHandler(async (event) => {
   const query = getQuery(event)
   const search = typeof query.search === 'string' ? query.search.trim() : ''
   const source = typeof query.source === 'string' ? query.source.trim() : 'all'
   const scope = typeof query.scope === 'string' ? query.scope.trim() : 'all'
+  const owntracksExportOnly = query.owntracks_export === '1' || query.owntracks_export === 'true'
   const grouped = query.grouped !== 'false'
   const page = Math.max(1, parseInt(query.page as string, 10) || 1)
   const limit = query.limit === 'all' ? 1000 : Math.max(1, Math.min(200, parseInt(query.limit as string, 10) || 25))
@@ -21,24 +22,43 @@ export default defineEventHandler(async (event) => {
   const db = await getDb()
 
   try {
+    const canShareWithOrg = actor.isAuthenticated && actor.activeOrgId
+      ? await isOrgAdminOrOwner(actor.userId, actor.activeOrgId)
+      : false
+
     let whereClause = '1=1'
     const params: SqlArg[] = []
 
-    // 사용자 가시성 격리 (user.admin_yn 기준):
-    // - 관리자(admin_yn = 'Y'): 시스템 공용(admin 소유) 위치 조회
-    // - 일반 사용자(admin_yn = 'N'): 시스템 공용(admin 소유) + 본인 개인 커스텀(lc.user_id = actor.userId)만 조회
-    if (actor.isAdmin) {
+    // 3단계 가시성 격리 (개인 > 조직 공유 > 시스템 공용):
+    // - 관리자(admin_yn = 'Y'): 시스템 공용 + 활성 조직 공유 위치 조회
+    // - 일반 사용자(admin_yn = 'N'): 시스템 공용 + 활성 조직 공유 + 본인 개인 커스텀 조회
+    if (scope === 'org') {
+      if (actor.activeOrgId) {
+        whereClause += ' AND lc.organization_id = ?'
+        params.push(actor.activeOrgId)
+      } else {
+        whereClause += ' AND 1=0'
+      }
+    } else if (actor.isAdmin) {
       if (scope === 'personal') {
         whereClause += ' AND 1=0'
+      } else if (scope === 'system') {
+        whereClause += ` AND ${SYSTEM_LOCATION_SQL_EXPR} AND (lc.organization_id IS NULL OR TRIM(lc.organization_id) = '')`
+      } else if (actor.activeOrgId) {
+        whereClause += ` AND (${SYSTEM_LOCATION_SQL_EXPR} OR lc.organization_id = ?)`
+        params.push(actor.activeOrgId)
       } else {
         whereClause += ` AND ${SYSTEM_LOCATION_SQL_EXPR}`
       }
     } else {
       if (scope === 'personal') {
-        whereClause += ` AND lc.user_id = ? AND NOT ${SYSTEM_LOCATION_SQL_EXPR}`
+        whereClause += ` AND lc.user_id = ? AND NOT ${SYSTEM_LOCATION_SQL_EXPR} AND (lc.organization_id IS NULL OR TRIM(lc.organization_id) = '')`
         params.push(actor.userId)
       } else if (scope === 'system') {
-        whereClause += ` AND ${SYSTEM_LOCATION_SQL_EXPR}`
+        whereClause += ` AND ${SYSTEM_LOCATION_SQL_EXPR} AND (lc.organization_id IS NULL OR TRIM(lc.organization_id) = '')`
+      } else if (actor.activeOrgId) {
+        whereClause += ` AND (${SYSTEM_LOCATION_SQL_EXPR} OR lc.user_id = ? OR lc.organization_id = ?)`
+        params.push(actor.userId, actor.activeOrgId)
       } else {
         whereClause += ` AND (${SYSTEM_LOCATION_SQL_EXPR} OR lc.user_id = ?)`
         params.push(actor.userId)
@@ -61,16 +81,76 @@ export default defineEventHandler(async (event) => {
       params.push(source)
     }
 
+    // 사용자별 OwnTracks 내보내기(주요 장소) 명시 설정(enabled=1/0) 별도 조회 후 메모리 매칭 (Turso 상관 서브쿼리 회피)
+    const exportRows = await db.all<{ location_id: number, enabled: number }>(
+      'SELECT location_id, COALESCE(enabled, 1) as enabled FROM user_owntracks_places WHERE user_id = ?',
+      [actor.userId]
+    )
+    const exportPrefMap = new Map<number, number>(
+      exportRows.map(r => [Number(r.location_id), Number(r.enabled) ? 1 : 0])
+    )
+
     const annotateRow = (row: SavedLocationCandidate & { created_at?: string, updated_at?: string }) => {
-      const isSystem = isSystemLocationCandidate(row)
+      const isOrgShared = Boolean(actor.activeOrgId && row.organization_id === actor.activeOrgId)
+      const isSystem = !isOrgShared && isSystemLocationCandidate(row)
+      const resolvedScope: 'org' | 'system' | 'personal' = isOrgShared
+        ? 'org'
+        : isSystem
+          ? 'system'
+          : 'personal'
+
+      const explicitPref = exportPrefMap.get(Number(row.id))
+      const owntracksExport = explicitPref !== undefined
+        ? explicitPref
+        : (isOrgShared ? 1 : 0)
+      const owntracksExportInherited = explicitPref === undefined && isOrgShared
+
       return {
         ...row,
         owner_admin_yn: isSystem ? ('Y' as const) : ('N' as const),
-        scope: isSystem ? ('system' as const) : ('personal' as const)
+        scope: resolvedScope,
+        owntracks_export: owntracksExport,
+        owntracks_export_inherited: owntracksExportInherited
       }
     }
 
     if (!grouped) {
+      if (owntracksExportOnly) {
+        // 조직 공유 상속 항목까지 포함해 정확히 필터링하기 위해 전체 후보를 로드 후 메모리 필터
+        const rawAll = await db.all<SavedLocationCandidate & { created_at?: string, updated_at?: string }>(
+          `
+          SELECT lc.id, lc.coord_key, lc.lat, lc.lng, lc.title, lc.address, lc.source,
+                 COALESCE(lc.radius, ?) as radius, lc.user_id, lc.organization_id,
+                 UPPER(COALESCE(u.admin_yn, 'N')) as owner_admin_yn,
+                 lc.created_at, lc.updated_at
+          FROM location_cache lc
+          LEFT JOIN user u ON lc.user_id = u.id
+          WHERE ${whereClause}
+          ORDER BY lc.updated_at DESC, lc.id DESC
+        `,
+          [DEFAULT_LOCATION_RADIUS_METERS, ...params]
+        )
+        const filtered = rawAll.map(annotateRow).filter(r => r.owntracks_export === 1)
+        const total = filtered.length
+        const paged = filtered.slice(offset, offset + limit)
+
+        return {
+          success: true,
+          list: paged,
+          total,
+          totalGroups: total,
+          page,
+          limit,
+          totalPages: Math.max(1, Math.ceil(total / limit)),
+          currentUserId: actor.userId,
+          activeOrgId: actor.activeOrgId,
+          canShareWithOrg,
+          isAdmin: actor.isAdmin,
+          adminYn: actor.adminYn,
+          isAuthenticated: actor.isAuthenticated
+        }
+      }
+
       const countRow = await db.get<{ count: number }>(
         `SELECT COUNT(*) as count FROM location_cache lc LEFT JOIN user u ON lc.user_id = u.id WHERE ${whereClause}`,
         params
@@ -79,7 +159,7 @@ export default defineEventHandler(async (event) => {
       const rawList = await db.all<SavedLocationCandidate & { created_at?: string, updated_at?: string }>(
         `
         SELECT lc.id, lc.coord_key, lc.lat, lc.lng, lc.title, lc.address, lc.source,
-               COALESCE(lc.radius, ?) as radius, lc.user_id,
+               COALESCE(lc.radius, ?) as radius, lc.user_id, lc.organization_id,
                UPPER(COALESCE(u.admin_yn, 'N')) as owner_admin_yn,
                lc.created_at, lc.updated_at
         FROM location_cache lc
@@ -102,17 +182,19 @@ export default defineEventHandler(async (event) => {
         limit,
         totalPages: Math.max(1, Math.ceil(total / limit)),
         currentUserId: actor.userId,
+        activeOrgId: actor.activeOrgId,
+        canShareWithOrg,
         isAdmin: actor.isAdmin,
         adminYn: actor.adminYn,
         isAuthenticated: actor.isAuthenticated
       }
     }
 
-    // 반경(radius) 기반 트리 그룹핑 (일반 사용자의 개인 커스텀이 관리자 시스템 공용보다 우선 부모로 배치)
+    // 반경(radius) 기반 트리 그룹핑 (개인 커스텀 > 조직 공유 > 시스템 공용 우선순위)
     const rawRows = await db.all<SavedLocationCandidate & { created_at?: string, updated_at?: string }>(
       `
       SELECT lc.id, lc.coord_key, lc.lat, lc.lng, lc.title, lc.address, lc.source,
-             COALESCE(lc.radius, ?) as radius, lc.user_id,
+             COALESCE(lc.radius, ?) as radius, lc.user_id, lc.organization_id,
              UPPER(COALESCE(u.admin_yn, 'N')) as owner_admin_yn,
              lc.created_at, lc.updated_at
       FROM location_cache lc
@@ -124,7 +206,7 @@ export default defineEventHandler(async (event) => {
     )
 
     const allRows = rawRows.map(annotateRow)
-    const groups = groupLocationsByRadius(allRows, actor.userId)
+    const groups = groupLocationsByRadius(allRows, actor.userId, actor.activeOrgId)
     const total = allRows.length
     const totalGroups = groups.length
     const pagedGroups = groups.slice(offset, offset + limit).map(g => ({
@@ -142,6 +224,8 @@ export default defineEventHandler(async (event) => {
       limit,
       totalPages: Math.max(1, Math.ceil(totalGroups / limit)),
       currentUserId: actor.userId,
+      activeOrgId: actor.activeOrgId,
+      canShareWithOrg,
       isAdmin: actor.isAdmin,
       adminYn: actor.adminYn,
       isAuthenticated: actor.isAuthenticated
