@@ -13,6 +13,7 @@
       "children": [
         { "label": "장소", "icon": "i-lucide-map-pin", "to": "/activity/location" },
         { "label": "메시지 · 지출", "icon": "i-lucide-message-circle", "to": "/activity/messages" },
+        { "label": "사진", "icon": "i-lucide-images", "to": "/activity/photos" },
         { "label": "웹 브라우징 기록", "icon": "i-lucide-globe", "to": "/activity/browse" }
       ]
     }

@@ -16,6 +16,12 @@
         "to": "/activity/messages"
       },
       {
+        "label": "menu.photos",
+        "description": "menu.photosDesc",
+        "icon": "i-lucide-images",
+        "to": "/activity/photos"
+      },
+      {
         "label": "menu.browse",
         "description": "menu.browseDesc",
         "icon": "i-lucide-globe",
