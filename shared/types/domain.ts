@@ -329,6 +329,11 @@ export interface UserPhotoStorageState {
   region: string
   userPrefix: string
   linkedS3PhotoCount: number
+  webhookConfigured: boolean
+  webhookToken: string
+  webhookEnabled: boolean
+  webhookLastReceivedAt: string | null
+  webhookReceivedCount: number
 }
 
 export interface RelaySyncResponse {
