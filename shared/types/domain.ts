@@ -321,6 +321,16 @@ export interface UserExpenseWebhookState {
   receivedCount: number
 }
 
+export interface UserPhotoStorageState {
+  isAuthenticated: boolean
+  s3Configured: boolean
+  bucket: string
+  endpointHost: string
+  region: string
+  userPrefix: string
+  linkedS3PhotoCount: number
+}
+
 export interface RelaySyncResponse {
   success: boolean
   totalPoints: number

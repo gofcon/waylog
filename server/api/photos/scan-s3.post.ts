@@ -1,0 +1,305 @@
+import { randomUUID } from 'node:crypto'
+import { getDb } from '../../utils/db'
+import { detectImageMimeFromMagicBytes, extractExifFromJpeg } from '../../utils/exifParser'
+import { matchPhotoToEvent, type PhotoMatchEventCandidate } from '../../utils/photoMatcher'
+import { buildUserS3PhotoPrefix, resolvePhotoClientUrl } from '../../utils/photoStorage'
+import { getS3Config, getS3ObjectRange, listS3Objects, type S3ListedObject } from '../../utils/s3Client'
+import { requireAuthSession } from '../../utils/security'
+import { isValidDateStr, toKstLocalIso } from '#shared/utils/date'
+
+const IMAGE_EXT_RE = /\.(?:jpe?g|png|webp|gif)$/i
+const HEADER_RANGE_BYTES = 131072
+const FETCH_CONCURRENCY = 6
+
+/**
+ * 시스템 공용 R2/S3 버킷 내 사용자 전용 Prefix(photos/u/{userId}/)를 스캔해
+ * 신규 이미지의 앞 128KB 헤더(EXIF GPS·촬영 시각)만 고속 추출 후 타임라인 방문 장소에 자동 매칭
+ */
+export default defineEventHandler(async (event) => {
+  const session = await requireAuthSession(event)
+  const userId = session.user.id
+
+  const s3 = getS3Config()
+  if (!s3) {
+    throw createError({
+      statusCode: 503,
+      statusMessage: '시스템 공용 R2/S3 스토리지가 설정되지 않았습니다. 환경변수(S3_ENDPOINT, S3_BUCKET, S3_ACCESS_KEY_ID, S3_SECRET_ACCESS_KEY)를 먼저 등록해 주세요.'
+    })
+  }
+
+  const body = (await readBody(event).catch(() => ({}))) || {}
+  const targetDate = typeof body.date === 'string' && body.date.trim() ? body.date.trim() : ''
+  if (targetDate && !isValidDateStr(targetDate)) {
+    throw createError({ statusCode: 400, statusMessage: '날짜 형식이 올바르지 않습니다. (YYYY-MM-DD)' })
+  }
+
+  const maxFiles = Math.max(10, Math.min(500, Number(body.maxFiles) || 200))
+  const userPrefix = buildUserS3PhotoPrefix(userId)
+
+  let listRes: Awaited<ReturnType<typeof listS3Objects>>
+  try {
+    listRes = await listS3Objects(s3, userPrefix, { maxObjects: maxFiles })
+  } catch (err: unknown) {
+    throw createError({
+      statusCode: 502,
+      statusMessage: `R2/S3 버킷 목록 조회 실패: ${getErrorMessage(err)}`
+    })
+  }
+
+  const imageObjects = listRes.objects.filter(obj => obj.key && !obj.key.endsWith('/') && IMAGE_EXT_RE.test(obj.key))
+
+  const db = await getDb()
+  const existingRows = await db.all<{ file_path: string }>(
+    `SELECT file_path
+     FROM event_photos
+     WHERE COALESCE(storage_type, 'local_upload') IN ('s3', 's3_ref')
+       AND file_path LIKE ?`,
+    [`${userPrefix}%`]
+  )
+  const existingSet = new Set<string>(existingRows.map(r => r.file_path))
+
+  const newObjects: S3ListedObject[] = []
+  let alreadyLinkedCount = 0
+  for (const obj of imageObjects) {
+    if (existingSet.has(obj.key)) {
+      alreadyLinkedCount++
+    } else {
+      newObjects.push(obj)
+    }
+  }
+
+  // 날짜별 타임라인 후보 조회 (Turso 상관 서브쿼리 회피: 별도 조회 후 메모리 매칭)
+  const locationRadiusRows = await db.all<{ lat: number, lng: number, radius: number }>(
+    'SELECT lat, lng, COALESCE(radius, 30) as radius FROM location_cache WHERE lat IS NOT NULL AND lng IS NOT NULL'
+  )
+  const findNearestRadius = (lat: number | null, lng: number | null): number => {
+    if (lat === null || lng === null) return 30
+    let bestDistSq = Infinity
+    let bestRadius = 30
+    for (const loc of locationRadiusRows) {
+      const dLat = loc.lat - lat
+      const dLng = loc.lng - lng
+      if (Math.abs(dLat) > 0.0005 || Math.abs(dLng) > 0.0005) continue
+      const distSq = dLat * dLat + dLng * dLng
+      if (distSq < bestDistSq) {
+        bestDistSq = distSq
+        bestRadius = Number(loc.radius) || 30
+      }
+    }
+    return bestRadius
+  }
+
+  const candidateCache = new Map<string, PhotoMatchEventCandidate[]>()
+  const getCandidatesForDate = async (dateStr: string): Promise<PhotoMatchEventCandidate[]> => {
+    if (!dateStr) return []
+    if (candidateCache.has(dateStr)) return candidateCache.get(dateStr)!
+
+    const rows = await db.all<PhotoMatchEventCandidate>(
+      `
+      SELECT
+        e.id, e.journal_date, e.timestamp, e.title, e.custom_title,
+        e.lat, e.lng, e.metadata_json, e.source, e.category
+      FROM timeline_events e
+      WHERE e.journal_date = ?
+        AND (e.is_hidden IS NULL OR e.is_hidden = 0)
+        AND e.source IN ('owntracks', 'timeline', 'manual')
+        AND (e.user_id = ? OR e.user_id IS NULL)
+      ORDER BY e.timestamp ASC
+    `,
+      [dateStr, userId]
+    )
+    const enriched = rows.map(r => ({
+      ...r,
+      radius: findNearestRadius(r.lat ?? null, r.lng ?? null)
+    }))
+    candidateCache.set(dateStr, enriched)
+    return enriched
+  }
+
+  interface ScannedPhotoMeta {
+    obj: S3ListedObject
+    mime: string
+    lat: number | null
+    lng: number | null
+    takenAt: string | null
+  }
+
+  // 앞 128KB 헤더를 병렬 배치(동시 6건)로 읽어 EXIF 추출
+  const scannedMetaList: ScannedPhotoMeta[] = []
+  for (let i = 0; i < newObjects.length; i += FETCH_CONCURRENCY) {
+    const chunk = newObjects.slice(i, i + FETCH_CONCURRENCY)
+    const results = await Promise.all(
+      chunk.map(async (obj): Promise<ScannedPhotoMeta | null> => {
+        try {
+          const headerBuf = await getS3ObjectRange(s3, obj.key, HEADER_RANGE_BYTES)
+          const detected = detectImageMimeFromMagicBytes(headerBuf)
+          if (!detected) return null
+
+          const exif = detected.mime === 'image/jpeg'
+            ? extractExifFromJpeg(headerBuf)
+            : { lat: null, lng: null, takenAt: null }
+
+          const lastModMs = obj.lastModified ? Date.parse(obj.lastModified) : NaN
+          const fallbackTakenAt = Number.isFinite(lastModMs) ? toKstLocalIso(lastModMs) : null
+          return {
+            obj,
+            mime: detected.mime,
+            lat: exif.lat,
+            lng: exif.lng,
+            takenAt: exif.takenAt || fallbackTakenAt
+          }
+        } catch {
+          return null
+        }
+      })
+    )
+    for (const r of results) {
+      if (r) scannedMetaList.push(r)
+    }
+  }
+
+  let skippedOtherDateCount = 0
+  let newlyLinkedCount = 0
+  let unmatchedCount = 0
+  const matchedDates = new Set<string>()
+  const linkedSamples: {
+    id: string
+    fileName: string
+    eventId: string
+    eventTitle: string
+    journalDate: string
+    matchReason: string
+    distanceMeters: number | null
+    url: string
+  }[] = []
+
+  const pendingInserts: {
+    id: string
+    eventId: string
+    journalDate: string
+    filePath: string
+    fileName: string
+    mime: string
+    size: number
+    lat: number | null
+    lng: number | null
+    takenAt: string | null
+    externalPath: string
+    eventTitle: string
+    matchReason: string
+    distanceMeters: number | null
+  }[] = []
+
+  for (const meta of scannedMetaList) {
+    const photoDate = meta.takenAt ? meta.takenAt.slice(0, 10) : ''
+    if (targetDate && photoDate && photoDate !== targetDate) {
+      skippedOtherDateCount++
+      continue
+    }
+
+    const queryDate = targetDate || photoDate
+    if (!queryDate) {
+      unmatchedCount++
+      continue
+    }
+
+    const candidates = await getCandidatesForDate(queryDate)
+    if (candidates.length === 0) {
+      unmatchedCount++
+      continue
+    }
+
+    const match = matchPhotoToEvent(candidates, {
+      lat: meta.lat,
+      lng: meta.lng,
+      takenAt: meta.takenAt,
+      preferredDate: queryDate
+    })
+
+    if (!match) {
+      unmatchedCount++
+      continue
+    }
+
+    const id = randomUUID()
+    const baseName = (meta.obj.key.split('/').pop() || 'photo.jpg').slice(0, 255)
+    pendingInserts.push({
+      id,
+      eventId: match.event.id,
+      journalDate: match.event.journal_date,
+      filePath: meta.obj.key,
+      fileName: baseName,
+      mime: meta.mime,
+      size: meta.obj.size,
+      lat: meta.lat ?? match.event.lat ?? null,
+      lng: meta.lng ?? match.event.lng ?? null,
+      takenAt: meta.takenAt,
+      externalPath: `s3://${s3.bucket}/${meta.obj.key}`,
+      eventTitle: match.event.custom_title || match.event.title,
+      matchReason: match.matchReason,
+      distanceMeters: match.distanceMeters
+    })
+  }
+
+  if (pendingInserts.length > 0) {
+    await db.batch(
+      pendingInserts.map(item => ({
+        sql: `
+          INSERT INTO event_photos (
+            id, event_id, journal_date, file_path, original_name, mime_type, file_size,
+            lat, lng, taken_at, caption, storage_type, external_path
+          )
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '', 's3_ref', ?)
+        `,
+        args: [
+          item.id,
+          item.eventId,
+          item.journalDate,
+          item.filePath,
+          item.fileName,
+          item.mime,
+          item.size,
+          item.lat,
+          item.lng,
+          item.takenAt,
+          item.externalPath
+        ]
+      }))
+    )
+
+    for (const item of pendingInserts) {
+      newlyLinkedCount++
+      matchedDates.add(item.journalDate)
+      if (linkedSamples.length < 30) {
+        linkedSamples.push({
+          id: item.id,
+          fileName: item.fileName,
+          eventId: item.eventId,
+          eventTitle: item.eventTitle,
+          journalDate: item.journalDate,
+          matchReason: item.matchReason,
+          distanceMeters: item.distanceMeters,
+          url: resolvePhotoClientUrl({ id: item.id, storage_type: 's3_ref', file_path: item.filePath })
+        })
+      }
+    }
+  }
+
+  return {
+    success: true,
+    bucket: s3.bucket,
+    prefix: userPrefix,
+    scannedFiles: imageObjects.length,
+    alreadyLinkedCount,
+    skippedOtherDateCount,
+    newlyLinkedCount,
+    unmatchedCount,
+    truncated: listRes.truncated,
+    matchedDates: Array.from(matchedDates).sort(),
+    linkedSamples,
+    message:
+      newlyLinkedCount > 0
+        ? `R2/S3(${userPrefix}) 이미지 ${imageObjects.length}장 스캔 · 신규 ${newlyLinkedCount}장 위치 자동 연결 완료 (기존 ${alreadyLinkedCount}장 유지)`
+        : `R2/S3(${userPrefix}) 이미지 ${imageObjects.length}장 스캔 · 새로 연결할 사진이 없습니다. (기존 ${alreadyLinkedCount}장, 미매칭 ${unmatchedCount}장)`
+  }
+})

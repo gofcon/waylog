@@ -165,6 +165,7 @@
         :settings="settings"
         :secret-status="secretStatus"
         :env-status="envStatus"
+        :runtime-info="runtimeInfo"
         :is-saving="isSavingSettings"
         :is-admin="isAdmin"
         @save="saveSettings"

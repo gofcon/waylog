@@ -133,15 +133,28 @@
         :description="$t('settings.locationSync.photoAttachDesc')"
         icon="i-lucide-images"
       >
-        <UButton
-          size="sm"
-          color="neutral"
-          variant="outline"
-          icon="i-lucide-images"
-          @click="openPhotoUploadModal()"
-        >
-          {{ $t('settings.locationSync.openButton') }}
-        </UButton>
+        <div class="flex flex-wrap items-center gap-1.5">
+          <UButton
+            v-if="runtimeInfo?.s3Configured"
+            size="sm"
+            color="primary"
+            variant="soft"
+            icon="i-lucide-cloud-download"
+            :loading="isScanningS3Photos"
+            @click="triggerS3PhotoScan()"
+          >
+            {{ $t('settings.integrations.photos.scanS3ShortButton') }}
+          </UButton>
+          <UButton
+            size="sm"
+            color="neutral"
+            variant="outline"
+            icon="i-lucide-images"
+            @click="openPhotoUploadModal()"
+          >
+            {{ $t('settings.locationSync.openButton') }}
+          </UButton>
+        </div>
       </GBlockSettingRow>
     </GBlockSection>
 
@@ -586,6 +599,22 @@ const {
   triggerTimelineStorageSync,
   openPhotoUploadModal
 } = useActivitySync()
+
+const isScanningS3Photos = ref(false)
+const triggerS3PhotoScan = async () => {
+  isScanningS3Photos.value = true
+  try {
+    const res = await $fetch<{ success: boolean, message: string }>('/api/photos/scan-s3', {
+      method: 'POST',
+      body: { date: selectedDate.value }
+    })
+    notify.success(t('settings.integrations.photos.s3ScanCompleteTitle'), res.message)
+  } catch (err) {
+    notify.fromError(err, t('settings.integrations.photos.s3ScanFailedTitle'))
+  } finally {
+    isScanningS3Photos.value = false
+  }
+}
 
 // ① 저장소(S3/R2 · 로컬 경로)에서 Timeline 동기화 상태
 type StorageSyncRange = '7' | '30' | '90' | 'all'

@@ -14,9 +14,18 @@ export async function getConfiguredPhotoLibraryRoots(db: WaylogDb): Promise<stri
   return parsePhotoLibraryPaths(row?.value || '')
 }
 
-export function buildPhotoObjectKey(id: string, dateStr: string, ext: string): string {
+export function buildUserS3PhotoPrefix(userId: string): string {
+  const safeUser = String(userId || '').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 64)
+  if (!safeUser) return 'photos/'
+  return `photos/u/${safeUser}/`
+}
+
+export function buildPhotoObjectKey(id: string, dateStr: string, ext: string, userId?: string | null): string {
   const monthDir = /^\d{4}-\d{2}/.test(dateStr) ? dateStr.slice(0, 7) : 'misc'
   const safeExt = ext.replace(/[^a-z0-9]/gi, '').toLowerCase() || 'jpg'
+  if (userId && userId.trim()) {
+    return `${buildUserS3PhotoPrefix(userId)}${monthDir}/${id}.${safeExt}`
+  }
   return `photos/${monthDir}/${id}.${safeExt}`
 }
 
@@ -57,8 +66,8 @@ export function deletePhotoFileQuietly(relPath: string) {
 }
 
 export async function deleteStoredPhotoBacking(storageType: string, filePath: string) {
-  if (storageType === 'external_ref' || !filePath) {
-    // 외부 폴더 참조 사진은 원본 파일을 절대 삭제하지 않음
+  if (storageType === 'external_ref' || storageType === 's3_ref' || !filePath) {
+    // 외부 폴더 / S3(R2) 참조 사진은 원본 백업 파일을 절대 삭제하지 않음
     return
   }
   if (storageType === 's3') {
@@ -92,7 +101,7 @@ export async function deletePhotosForEventIds(db: WaylogDb, eventIds: string[]) 
 }
 
 export function resolvePhotoClientUrl(row: { id: string, storage_type?: string | null, file_path?: string | null }): string {
-  if (row.storage_type === 's3' && row.file_path) {
+  if ((row.storage_type === 's3' || row.storage_type === 's3_ref') && row.file_path) {
     const s3 = getS3Config()
     if (s3) {
       return getS3ObjectReadUrl(s3, row.file_path, 3600)

@@ -958,3 +958,49 @@ test('macrodroidTemplate builds valid .macro JSON and parseFlexibleWebhookBody r
   const plainParsed = parseFlexibleWebhookBody('[현대카드] 승인 28,000원 교보문고', 'text/plain')
   assert.equal(plainParsed.rawText, '[현대카드] 승인 28,000원 교보문고')
 })
+
+test('s3Client signs ListObjectsV2 URL and parses XML response with XML entity decoding', async () => {
+  const { presignS3ListUrl, parseS3ListObjectsXml } = await import('../server/utils/s3Client.ts')
+
+  const cfg = {
+    endpoint: 'https://account123.r2.cloudflarestorage.com',
+    bucket: 'glog-photos',
+    region: 'auto',
+    accessKeyId: 'AKIAEXAMPLE',
+    secretAccessKey: 'SECRETEXAMPLE'
+  }
+
+  const listUrl = presignS3ListUrl(
+    cfg,
+    { prefix: 'photos/u/user_01/', maxKeys: 200 },
+    { now: new Date('2026-12-15T00:00:00Z'), expiresIn: 300 }
+  )
+  assert.ok(listUrl.startsWith('https://account123.r2.cloudflarestorage.com/glog-photos?'))
+  assert.ok(listUrl.includes('list-type=2'))
+  assert.ok(listUrl.includes('prefix=photos%2Fu%2Fuser_01%2F'))
+  assert.ok(listUrl.includes('X-Amz-Signature='))
+
+  const xml = `<?xml version="1.0" encoding="UTF-8"?>
+    <ListBucketResult>
+      <IsTruncated>true</IsTruncated>
+      <NextContinuationToken>tok+123</NextContinuationToken>
+      <Contents>
+        <Key>photos/u/user_01/2026-12/IMG_001&amp;2.jpg</Key>
+        <LastModified>2026-12-15T03:00:00.000Z</LastModified>
+        <Size>123456</Size>
+      </Contents>
+      <Contents>
+        <Key>photos/u/user_01/2026-12/IMG_002.webp</Key>
+        <LastModified>2026-12-15T04:00:00.000Z</LastModified>
+        <Size>65432</Size>
+      </Contents>
+    </ListBucketResult>`
+
+  const parsed = parseS3ListObjectsXml(xml)
+  assert.equal(parsed.isTruncated, true)
+  assert.equal(parsed.nextContinuationToken, 'tok+123')
+  assert.equal(parsed.objects.length, 2)
+  assert.equal(parsed.objects[0].key, 'photos/u/user_01/2026-12/IMG_001&2.jpg')
+  assert.equal(parsed.objects[0].size, 123456)
+  assert.equal(parsed.objects[1].key, 'photos/u/user_01/2026-12/IMG_002.webp')
+})

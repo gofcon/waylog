@@ -183,6 +183,209 @@ export async function getS3ObjectText(
   }
 }
 
+export interface S3ListedObject {
+  key: string
+  size: number
+  lastModified: string | null
+}
+
+export interface S3ListObjectsResult {
+  objects: S3ListedObject[]
+  truncated: boolean
+}
+
+function decodeXmlEntities(str: string): string {
+  return str
+    .replace(/&amp;/g, '&')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&apos;/g, '\'')
+    .replace(/&#39;/g, '\'')
+}
+
+/**
+ * S3 ListObjectsV2 XML 응답 파서 (Cloudflare R2 / AWS S3 / OCI Object Storage 호환)
+ */
+export function parseS3ListObjectsXml(xml: string): {
+  objects: S3ListedObject[]
+  isTruncated: boolean
+  nextContinuationToken: string | null
+} {
+  const objects: S3ListedObject[] = []
+  const contentsRe = /<Contents>([\s\S]*?)<\/Contents>/g
+  let match: RegExpExecArray | null
+
+  while ((match = contentsRe.exec(xml)) !== null) {
+    const block = match[1] || ''
+    const keyMatch = block.match(/<Key>([\s\S]*?)<\/Key>/)
+    if (!keyMatch?.[1]) continue
+    const sizeMatch = block.match(/<Size>(\d+)<\/Size>/)
+    const modMatch = block.match(/<LastModified>([\s\S]*?)<\/LastModified>/)
+
+    objects.push({
+      key: decodeXmlEntities(keyMatch[1].trim()),
+      size: sizeMatch ? Number(sizeMatch[1]) : 0,
+      lastModified: modMatch?.[1] ? decodeXmlEntities(modMatch[1].trim()) : null
+    })
+  }
+
+  const truncatedMatch = xml.match(/<IsTruncated>(true|false)<\/IsTruncated>/i)
+  const isTruncated = truncatedMatch?.[1]?.toLowerCase() === 'true'
+  const tokenMatch = xml.match(/<NextContinuationToken>([\s\S]*?)<\/NextContinuationToken>/)
+  const nextContinuationToken = tokenMatch?.[1] ? decodeXmlEntities(tokenMatch[1].trim()) : null
+
+  return { objects, isTruncated, nextContinuationToken }
+}
+
+/**
+ * AWS SigV4 서명된 S3 ListObjectsV2 요청 URL 생성
+ */
+export function presignS3ListUrl(
+  cfg: S3Config,
+  params: { prefix: string, maxKeys?: number, continuationToken?: string | null },
+  options?: { expiresIn?: number, now?: Date }
+): string {
+  const expiresIn = Math.max(60, Math.min(3600, Math.round(options?.expiresIn ?? 300)))
+  const { amzDate, dateStamp } = formatAmzDates(options?.now ?? new Date())
+
+  const endpointUrl = new URL(cfg.endpoint)
+  const encodedBucket = encodeRfc3986(cfg.bucket)
+  const basePath = endpointUrl.pathname.replace(/\/+$/, '')
+  const canonicalUri = `${basePath}/${encodedBucket}`
+  const host = endpointUrl.host
+
+  const credentialScope = `${dateStamp}/${cfg.region}/s3/aws4_request`
+  const credential = `${cfg.accessKeyId}/${credentialScope}`
+
+  const queryParams: [string, string][] = [
+    ['X-Amz-Algorithm', 'AWS4-HMAC-SHA256'],
+    ['X-Amz-Credential', credential],
+    ['X-Amz-Date', amzDate],
+    ['X-Amz-Expires', String(expiresIn)],
+    ['X-Amz-SignedHeaders', 'host'],
+    ['list-type', '2'],
+    ['max-keys', String(Math.max(1, Math.min(1000, Math.round(params.maxKeys ?? 500))))],
+    ['prefix', params.prefix.replace(/^\/+/, '')]
+  ]
+  if (params.continuationToken) {
+    queryParams.push(['continuation-token', params.continuationToken])
+  }
+  queryParams.sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0))
+
+  const canonicalQuery = queryParams
+    .map(([k, v]) => `${encodeRfc3986(k)}=${encodeRfc3986(v)}`)
+    .join('&')
+
+  const canonicalHeaders = `host:${host}\n`
+  const signedHeaders = 'host'
+  const payloadHash = 'UNSIGNED-PAYLOAD'
+
+  const canonicalRequest = [
+    'GET',
+    canonicalUri,
+    canonicalQuery,
+    canonicalHeaders,
+    signedHeaders,
+    payloadHash
+  ].join('\n')
+
+  const stringToSign = [
+    'AWS4-HMAC-SHA256',
+    amzDate,
+    credentialScope,
+    sha256Hex(canonicalRequest)
+  ].join('\n')
+
+  const kDate = hmacSha256(`AWS4${cfg.secretAccessKey}`, dateStamp)
+  const kRegion = hmacSha256(kDate, cfg.region)
+  const kService = hmacSha256(kRegion, 's3')
+  const kSigning = hmacSha256(kService, 'aws4_request')
+  const signature = createHmac('sha256', kSigning).update(stringToSign, 'utf8').digest('hex')
+
+  return `${endpointUrl.origin}${canonicalUri}?${canonicalQuery}&X-Amz-Signature=${signature}`
+}
+
+/**
+ * 특정 prefix 아래의 S3/R2 객체 목록 조회 (페이지네이션 지원)
+ */
+export async function listS3Objects(
+  cfg: S3Config,
+  prefix: string,
+  options?: { maxObjects?: number }
+): Promise<S3ListObjectsResult> {
+  const maxObjects = Math.max(1, Math.min(2000, Math.round(options?.maxObjects ?? 500)))
+  const normalizedPrefix = prefix.replace(/^\/+/, '')
+  const objects: S3ListedObject[] = []
+  let continuationToken: string | null = null
+  let truncated = false
+
+  for (let page = 0; page < 5; page++) {
+    const remaining = maxObjects - objects.length
+    if (remaining <= 0) {
+      truncated = true
+      break
+    }
+
+    const url = presignS3ListUrl(cfg, {
+      prefix: normalizedPrefix,
+      maxKeys: Math.min(1000, remaining),
+      continuationToken
+    })
+
+    const res = await fetch(url, {
+      method: 'GET',
+      signal: AbortSignal.timeout(15000)
+    })
+    if (!res.ok) {
+      const errText = await res.text().catch(() => '')
+      throw new Error(`S3 목록 조회 실패 (${res.status}): ${errText.slice(0, 200)}`)
+    }
+
+    const xml = await res.text()
+    const parsed = parseS3ListObjectsXml(xml)
+    for (const item of parsed.objects) {
+      if (objects.length < maxObjects) {
+        objects.push(item)
+      }
+    }
+
+    if (parsed.isTruncated && parsed.nextContinuationToken && objects.length < maxObjects) {
+      continuationToken = parsed.nextContinuationToken
+    } else {
+      truncated = parsed.isTruncated
+      break
+    }
+  }
+
+  return { objects, truncated }
+}
+
+/**
+ * S3/R2 객체의 앞부분 바이트(기본 128KB)만 부분 다운로드 (EXIF/매직바이트 고속 추출용)
+ */
+export async function getS3ObjectRange(
+  cfg: S3Config,
+  key: string,
+  maxBytes = 131072
+): Promise<Buffer> {
+  const url = presignS3Url(cfg, 'GET', key, { expiresIn: 300 })
+  const res = await fetch(url, {
+    method: 'GET',
+    headers: {
+      Range: `bytes=0-${Math.max(1024, maxBytes) - 1}`
+    },
+    signal: AbortSignal.timeout(12000)
+  })
+  if (!res.ok && res.status !== 206) {
+    const errText = await res.text().catch(() => '')
+    throw new Error(`S3 헤더 조회 실패 (${res.status}): ${errText.slice(0, 200)}`)
+  }
+  const ab = await res.arrayBuffer()
+  const buf = Buffer.from(ab)
+  return buf.length > maxBytes ? buf.subarray(0, maxBytes) : buf
+}
+
 export async function deleteS3Object(cfg: S3Config, key: string): Promise<void> {
   const url = presignS3Url(cfg, 'DELETE', key, { expiresIn: 300 })
   const res = await fetch(url, { method: 'DELETE' })

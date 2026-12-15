@@ -31,7 +31,7 @@ export default defineEventHandler(async (event) => {
     throw createError({ statusCode: 404, statusMessage: '사진을 찾을 수 없습니다.' })
   }
 
-  if (row.storage_type === 's3') {
+  if (row.storage_type === 's3' || row.storage_type === 's3_ref') {
     const s3 = getS3Config()
     if (!s3 || !row.file_path) {
       throw createError({ statusCode: 503, statusMessage: 'S3/R2 스토리지 환경변수가 설정되지 않았습니다.' })

@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { getS3Config, presignS3Url } from '../../utils/s3Client'
 import { buildPhotoObjectKey } from '../../utils/photoStorage'
+import { resolveLocationActor } from '../../utils/security'
 import { getTodayKst } from '#shared/utils/date'
 
 const ALLOWED_MIMES: Record<string, string> = {
@@ -23,8 +24,12 @@ export default defineEventHandler(async (event) => {
     }
   }
 
-  const body = (await readBody(event).catch(() => ({}))) || {}
-  const files = Array.isArray(body.files) ? body.files : []
+  const [body, actor] = await Promise.all([
+    readBody(event).catch(() => ({})),
+    resolveLocationActor(event)
+  ])
+  const safeBody = body || {}
+  const files = Array.isArray(safeBody.files) ? safeBody.files : []
   if (files.length === 0) {
     throw createError({ statusCode: 400, statusMessage: '업로드할 파일 메타데이터 목록(files)이 필요합니다.' })
   }
@@ -32,9 +37,10 @@ export default defineEventHandler(async (event) => {
     throw createError({ statusCode: 400, statusMessage: '한 번에 최대 30장까지 업로드할 수 있습니다.' })
   }
 
-  const defaultDate = typeof body.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(body.date)
-    ? body.date
+  const defaultDate = typeof safeBody.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(safeBody.date)
+    ? safeBody.date
     : getTodayKst()
+  const ownerUserId = actor.isAuthenticated ? actor.userId : null
 
   const items: {
     photoId: string
@@ -69,7 +75,7 @@ export default defineEventHandler(async (event) => {
         : defaultDate
 
     const photoId = randomUUID()
-    const objectKey = buildPhotoObjectKey(photoId, takenDate, ext)
+    const objectKey = buildPhotoObjectKey(photoId, takenDate, ext, ownerUserId)
     const uploadUrl = presignS3Url(s3, 'PUT', objectKey, { expiresIn: 600 })
 
     items.push({

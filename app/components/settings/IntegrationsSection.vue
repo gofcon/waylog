@@ -109,60 +109,192 @@
       </UAlert>
     </GBlockSection>
 
-    <!-- 0. 로컬 / Google Drive 사진 폴더 자동 연동 -->
+    <!-- 0. 클라우드 사진 연동 (시스템 공용 R2/S3 사용자별 자동 Prefix + 로컬 폴더 폴백) -->
     <GBlockSection
       variant="card"
       as="h3"
-      :title="$t('settings.integrations.photos.title')"
-      :tooltip="$t('settings.integrations.photos.description')"
-      icon="i-lucide-folder-search"
+      :title="$t('settings.integrations.photos.cloudTitle')"
+      :tooltip="$t('settings.integrations.photos.cloudDescription')"
+      icon="i-lucide-cloud-upload"
       icon-class="text-primary-500"
-      :ui="{ body: 'space-y-3 text-xs' }"
+      :ui="{ body: 'space-y-4 text-xs' }"
     >
       <template #actions>
-        <UButton
-          size="xs"
-          color="primary"
-          variant="soft"
-          icon="i-lucide-scan-search"
-          :loading="isScanningPhotoFolder"
-          :disabled="!settings.photo_library_paths.trim()"
-          @click="runPhotoFolderScan"
-        >
-          {{ $t('settings.integrations.photos.scanButton') }}
-        </UButton>
+        <div class="flex items-center gap-1.5 flex-wrap">
+          <UBadge
+            :color="photoStorage.s3Configured ? 'success' : 'neutral'"
+            variant="subtle"
+            size="sm"
+          >
+            {{ photoStorage.s3Configured ? $t('settings.integrations.photos.s3ConnectedBadge', { bucket: photoStorage.bucket }) : $t('settings.integrations.photos.s3NotConfiguredBadge') }}
+          </UBadge>
+          <UBadge
+            v-if="photoStorage.isAuthenticated && photoStorage.linkedS3PhotoCount > 0"
+            color="primary"
+            variant="soft"
+            size="sm"
+          >
+            {{ $t('settings.integrations.photos.linkedCountBadge', { count: f.number(photoStorage.linkedS3PhotoCount) }) }}
+          </UBadge>
+        </div>
       </template>
 
-      <UFormField :label="$t('settings.integrations.photos.pathsLabel')" size="xs">
-        <UTextarea
-          v-model="settings.photo_library_paths"
-          :rows="3"
-          :placeholder="$t('settings.integrations.photos.pathsPlaceholder')"
-          size="sm"
-          class="w-full font-mono"
-        />
-        <template #help>
-          <i18n-t keypath="settings.integrations.photos.hint" tag="span" class="text-[11px] text-muted">
-            <template #highlight>
-              <strong>{{ $t('settings.integrations.photos.hintHighlight') }}</strong>
-            </template>
-          </i18n-t>
-        </template>
-      </UFormField>
+      <GLoading
+        v-if="photoStoragePending"
+        variant="inline"
+        size="xs"
+        :label="$t('settings.integrations.photos.loadingStorage')"
+      />
 
-      <UAlert
-        v-if="photoScanMsg"
-        color="primary"
-        variant="subtle"
-        icon="i-lucide-check-circle"
-        :title="photoScanMsg"
-      >
-        <template v-if="photoScanMissingRoots.length > 0" #description>
-          <span class="text-[11px] text-warning-700 dark:text-warning-300">
-            {{ $t('settings.integrations.photos.missingRoots', { paths: photoScanMissingRoots.join(', ') }) }}
-          </span>
+      <template v-else>
+        <!-- 시스템 R2 미설정 안내 -->
+        <UAlert
+          v-if="!photoStorage.s3Configured"
+          color="neutral"
+          variant="subtle"
+          icon="i-lucide-info"
+          :title="$t('settings.integrations.photos.s3NotConfiguredTitle')"
+          :description="$t('settings.integrations.photos.s3NotConfiguredDesc')"
+        />
+
+        <!-- 미로그인 안내 -->
+        <UAlert
+          v-else-if="!photoStorage.isAuthenticated"
+          color="warning"
+          variant="subtle"
+          icon="i-lucide-log-in"
+          :description="$t('settings.integrations.photos.loginRequiredDesc')"
+        />
+
+        <!-- 로그인 사용자: 자동 생성 Prefix + 직접 업로드 + R2 스캔 -->
+        <template v-else>
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-3">
+            <UFormField
+              :label="$t('settings.integrations.photos.prefixLabel')"
+              :help="$t('settings.integrations.photos.prefixHelp')"
+              size="xs"
+            >
+              <div class="flex items-center gap-1.5">
+                <UInput
+                  :model-value="photoStorage.userPrefix"
+                  readonly
+                  size="sm"
+                  class="flex-1 font-mono"
+                  :ui="{ base: 'text-[11px] text-toned select-all' }"
+                />
+                <UButton
+                  size="xs"
+                  color="neutral"
+                  variant="subtle"
+                  icon="i-lucide-copy"
+                  @click="copyUserPhotoPrefix"
+                >
+                  {{ $t('settings.integrations.copy') }}
+                </UButton>
+              </div>
+            </UFormField>
+
+            <UFormField
+              :label="$t('settings.integrations.photos.bucketInfoLabel')"
+              :help="photoStorage.endpointHost ? `${photoStorage.endpointHost} (${photoStorage.region || 'auto'})` : undefined"
+              size="xs"
+            >
+              <div class="flex flex-wrap items-center gap-2 pt-0.5">
+                <UButton
+                  size="sm"
+                  color="primary"
+                  icon="i-lucide-upload"
+                  @click="openPhotoUploadModal()"
+                >
+                  {{ $t('settings.integrations.photos.uploadNowButton') }}
+                </UButton>
+                <UButton
+                  size="sm"
+                  color="neutral"
+                  variant="outline"
+                  icon="i-lucide-scan-search"
+                  :loading="isScanningS3Photos"
+                  @click="runS3PhotoScan"
+                >
+                  {{ $t('settings.integrations.photos.scanS3Button') }}
+                </UButton>
+              </div>
+            </UFormField>
+          </div>
+
+          <UAlert
+            v-if="s3PhotoScanMsg"
+            color="primary"
+            variant="subtle"
+            icon="i-lucide-check-circle"
+            :title="s3PhotoScanMsg"
+          />
+
+          <UAlert
+            color="neutral"
+            variant="soft"
+            icon="i-lucide-info"
+            :ui="{ root: 'p-2.5', description: 'text-[11px] text-muted' }"
+            :description="$t('settings.integrations.photos.cloudSyncHint')"
+          />
         </template>
-      </UAlert>
+      </template>
+
+      <!-- 로컬 PC / Google Drive 마운트 폴더 스캔 (로컬 실행 환경 전용 아코디언) -->
+      <UAccordion v-if="!runtimeInfo?.isVercel" :items="localPhotoFolderItems">
+        <template #content>
+          <div class="pt-2 space-y-3">
+            <div class="flex items-center justify-between gap-2">
+              <p class="text-[11px] text-muted">
+                {{ $t('settings.integrations.photos.description') }}
+              </p>
+              <UButton
+                size="xs"
+                color="primary"
+                variant="soft"
+                icon="i-lucide-scan-search"
+                class="shrink-0"
+                :loading="isScanningPhotoFolder"
+                :disabled="!settings.photo_library_paths.trim()"
+                @click="runPhotoFolderScan"
+              >
+                {{ $t('settings.integrations.photos.scanButton') }}
+              </UButton>
+            </div>
+
+            <UFormField :label="$t('settings.integrations.photos.pathsLabel')" size="xs">
+              <UTextarea
+                v-model="settings.photo_library_paths"
+                :rows="3"
+                :placeholder="$t('settings.integrations.photos.pathsPlaceholder')"
+                size="sm"
+                class="w-full font-mono"
+              />
+              <template #help>
+                <i18n-t keypath="settings.integrations.photos.hint" tag="span" class="text-[11px] text-muted">
+                  <template #highlight>
+                    <strong>{{ $t('settings.integrations.photos.hintHighlight') }}</strong>
+                  </template>
+                </i18n-t>
+              </template>
+            </UFormField>
+
+            <UAlert
+              v-if="photoScanMsg"
+              color="primary"
+              variant="subtle"
+              icon="i-lucide-check-circle"
+              :title="photoScanMsg"
+            >
+              <template v-if="photoScanMissingRoots.length > 0" #description>
+                <span class="text-[11px] text-warning-700 dark:text-warning-300">
+                  {{ $t('settings.integrations.photos.missingRoots', { paths: photoScanMissingRoots.join(', ') }) }}
+                </span>
+              </template>
+            </UAlert>
+          </div>
+        </template>
+      </UAccordion>
     </GBlockSection>
 
     <!-- 1. Google Chrome 방문 기록 설정 -->
@@ -895,9 +1027,11 @@
 <script setup lang="ts">
 import type {
   EnvStatusState,
+  RuntimeInfoState,
   SecretStatusState,
   SettingsFormState,
   UserExpenseWebhookState,
+  UserPhotoStorageState,
   UserWhatsAppLinkState
 } from '#shared/types/domain'
 import {
@@ -911,6 +1045,7 @@ const settings = defineModel<SettingsFormState>('settings', { required: true })
 defineProps<{
   secretStatus?: SecretStatusState
   envStatus?: EnvStatusState
+  runtimeInfo?: RuntimeInfoState
   isSaving?: boolean
   isAdmin?: boolean
 }>()
@@ -924,6 +1059,67 @@ const { t } = useI18n()
 const notify = useNotify()
 const confirm = useConfirm()
 const f = useFormat()
+const { openPhotoUploadModal } = useActivitySync()
+
+const EMPTY_PHOTO_STORAGE: UserPhotoStorageState = {
+  isAuthenticated: false,
+  s3Configured: false,
+  bucket: '',
+  endpointHost: '',
+  region: '',
+  userPrefix: '',
+  linkedS3PhotoCount: 0
+}
+
+const {
+  data: photoStorageData,
+  pending: photoStoragePending,
+  refresh: refreshPhotoStorage
+} = useLazyFetch<UserPhotoStorageState>('/api/user/photo-storage', {
+  key: 'waylog-user-photo-storage'
+})
+
+const photoStorage = computed<UserPhotoStorageState>(() => photoStorageData.value || EMPTY_PHOTO_STORAGE)
+const isScanningS3Photos = ref(false)
+const s3PhotoScanMsg = ref('')
+
+const localPhotoFolderItems = computed(() => [
+  {
+    label: t('settings.integrations.photos.localFolderAccordion'),
+    icon: 'i-lucide-folder-search'
+  }
+])
+
+const copyUserPhotoPrefix = () => {
+  if (navigator.clipboard && photoStorage.value.userPrefix) {
+    navigator.clipboard.writeText(photoStorage.value.userPrefix)
+    notify.success(
+      t('settings.integrations.toast.copiedTitle'),
+      t('settings.integrations.photos.prefixCopiedToast')
+    )
+  }
+}
+
+const runS3PhotoScan = async () => {
+  isScanningS3Photos.value = true
+  s3PhotoScanMsg.value = ''
+  try {
+    const res = await $fetch<{
+      success: boolean
+      message: string
+    }>('/api/photos/scan-s3', {
+      method: 'POST',
+      body: {}
+    })
+    s3PhotoScanMsg.value = res.message
+    await refreshPhotoStorage()
+    notify.success(t('settings.integrations.photos.s3ScanCompleteTitle'), res.message)
+  } catch (err) {
+    notify.fromError(err, t('settings.integrations.photos.s3ScanFailedTitle'))
+  } finally {
+    isScanningS3Photos.value = false
+  }
+}
 
 const EMPTY_WA_LINK: UserWhatsAppLinkState = {
   isAuthenticated: false,
