@@ -2,7 +2,7 @@ import { createHash, randomUUID } from 'node:crypto'
 import { getDb, isVercelEnvironment } from '../../utils/db'
 import { detectImageMimeFromMagicBytes, extractExifFromJpeg } from '../../utils/exifParser'
 import { matchPhotoToEvent, type PhotoMatchEventCandidate } from '../../utils/photoMatcher'
-import { buildPhotoObjectKey, resolvePhotoClientUrl, savePhotoBuffer } from '../../utils/photoStorage'
+import { buildPhotoObjectKey, resolvePhotoClientUrl, resolveUserS3PhotoPrefix, savePhotoBuffer } from '../../utils/photoStorage'
 import { getS3Config, putS3Object } from '../../utils/s3Client'
 import { getTodayKst, isValidDateStr } from '#shared/utils/date'
 
@@ -132,7 +132,8 @@ export default defineEventHandler(async (event) => {
   const finalFileName = originalName || `shortcut_${photoDate}_${hash16.slice(0, 6)}.${detected.ext}`
 
   const s3 = getS3Config()
-  const s3ObjectKey = buildPhotoObjectKey(deterministicId, photoDate, detected.ext, userId)
+  const userPrefix = await resolveUserS3PhotoPrefix(db, userId)
+  const s3ObjectKey = buildPhotoObjectKey(deterministicId, photoDate, detected.ext, userPrefix)
 
   // 이미 동일 해시 사진이 등록되어 있으면 중복 업로드/저장 방지
   const existingPhoto = await db.get<{ id: string, event_id: string, journal_date: string }>(

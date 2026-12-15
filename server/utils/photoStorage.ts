@@ -14,17 +14,69 @@ export async function getConfiguredPhotoLibraryRoots(db: WaylogDb): Promise<stri
   return parsePhotoLibraryPaths(row?.value || '')
 }
 
-export function buildUserS3PhotoPrefix(userId: string): string {
-  const safeUser = String(userId || '').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 64)
-  if (!safeUser) return 'photos/'
-  return `photos/u/${safeUser}/`
+export function extractEmailSlug(
+  email?: string | null,
+  fallbackName?: string | null,
+  fallbackId?: string | null
+): string {
+  const emailLocal = String(email || '').split('@')[0] || ''
+  const raw = emailLocal || String(fallbackName || '') || String(fallbackId || '')
+  const cleaned = raw
+    .toLowerCase()
+    .replace(/[^a-z0-9_-]/g, '')
+    .replace(/^[-_]+|[-_]+$/g, '')
+    .slice(0, 24)
+  if (cleaned) return cleaned
+  const idPart = String(fallbackId || '').replace(/[^a-zA-Z0-9]/g, '').toLowerCase().slice(0, 8)
+  return idPart || 'user'
 }
 
-export function buildPhotoObjectKey(id: string, dateStr: string, ext: string, userId?: string | null): string {
+export function buildUserS3PhotoPrefix(slugOrUserId: string): string {
+  const safe = String(slugOrUserId || '').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 64)
+  if (!safe) return 'photos/'
+  return `photos/u/${safe}/`
+}
+
+/**
+ * 스마트폰(FolderSync 등)에서도 쉽게 입력할 수 있도록
+ * 이메일 아이디(@ 앞부분) 기반의 짧은 사용자 전용 Prefix(예: photos/u/hong/)를 결정적으로 생성
+ * (동일 앞부분 충돌 시에만 가입순 -2, -3 접미사 부여)
+ */
+export async function resolveUserS3PhotoPrefix(db: WaylogDb, userId: string): Promise<string> {
+  const target = await db.get<{ id: string, email?: string | null, name?: string | null }>(
+    'SELECT id, email, name FROM user WHERE id = ?',
+    [userId]
+  )
+  if (!target) {
+    return buildUserS3PhotoPrefix(userId)
+  }
+
+  const baseSlug = extractEmailSlug(target.email, target.name, target.id)
+  const allUsers = await db.all<{ id: string, email?: string | null, name?: string | null }>(
+    'SELECT id, email, name FROM user ORDER BY createdAt ASC, id ASC'
+  )
+
+  let dupIndex = 0
+  for (const u of allUsers) {
+    if (extractEmailSlug(u.email, u.name, u.id) === baseSlug) {
+      dupIndex++
+      if (u.id === target.id) break
+    }
+  }
+
+  const finalSlug = dupIndex > 1 ? `${baseSlug}-${dupIndex}` : baseSlug
+  return buildUserS3PhotoPrefix(finalSlug)
+}
+
+export function buildPhotoObjectKey(id: string, dateStr: string, ext: string, prefixOrUserId?: string | null): string {
   const monthDir = /^\d{4}-\d{2}/.test(dateStr) ? dateStr.slice(0, 7) : 'misc'
   const safeExt = ext.replace(/[^a-z0-9]/gi, '').toLowerCase() || 'jpg'
-  if (userId && userId.trim()) {
-    return `${buildUserS3PhotoPrefix(userId)}${monthDir}/${id}.${safeExt}`
+  if (prefixOrUserId && prefixOrUserId.trim()) {
+    const trimmed = prefixOrUserId.trim()
+    const prefix = trimmed.startsWith('photos/')
+      ? (trimmed.endsWith('/') ? trimmed : `${trimmed}/`)
+      : buildUserS3PhotoPrefix(trimmed)
+    return `${prefix}${monthDir}/${id}.${safeExt}`
   }
   return `photos/${monthDir}/${id}.${safeExt}`
 }

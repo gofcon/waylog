@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { getDb } from '../../utils/db'
 import { detectImageMimeFromMagicBytes, extractExifFromJpeg } from '../../utils/exifParser'
 import { matchPhotoToEvent, type PhotoMatchEventCandidate } from '../../utils/photoMatcher'
-import { buildUserS3PhotoPrefix, resolvePhotoClientUrl } from '../../utils/photoStorage'
+import { resolvePhotoClientUrl, resolveUserS3PhotoPrefix } from '../../utils/photoStorage'
 import { getS3Config, getS3ObjectRange, listS3Objects, type S3ListedObject } from '../../utils/s3Client'
 import { requireAuthSession } from '../../utils/security'
 import { isValidDateStr, toKstLocalIso } from '#shared/utils/date'
@@ -34,7 +34,8 @@ export default defineEventHandler(async (event) => {
   }
 
   const maxFiles = Math.max(10, Math.min(500, Number(body.maxFiles) || 200))
-  const userPrefix = buildUserS3PhotoPrefix(userId)
+  const db = await getDb()
+  const userPrefix = await resolveUserS3PhotoPrefix(db, userId)
 
   let listRes: Awaited<ReturnType<typeof listS3Objects>>
   try {
@@ -48,7 +49,6 @@ export default defineEventHandler(async (event) => {
 
   const imageObjects = listRes.objects.filter(obj => obj.key && !obj.key.endsWith('/') && IMAGE_EXT_RE.test(obj.key))
 
-  const db = await getDb()
   const existingRows = await db.all<{ file_path: string }>(
     `SELECT file_path
      FROM event_photos

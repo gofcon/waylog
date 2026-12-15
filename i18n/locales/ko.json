@@ -1106,9 +1106,9 @@
             "saveFailedTitle": "사진 웹훅 설정 실패",
             "unlinkFailedTitle": "사진 웹훅 해제 실패"
           },
-          "fsStep1": "FolderSync 앱 좌측 상단 ≡ 메뉴(또는 하단 [계정] 탭) → [+] → [Amazon S3]를 선택합니다.",
-          "fsStep2": "위 표의 엔드포인트(버킷명 제외), 버킷, 리전(auto 미지원 시 us-east-1), Access/Secret Key를 입력하고 Path-style 옵션을 켠 뒤 [테스트] 후 저장합니다.",
-          "fsStep3": "[폴더쌍] → [+]에서 동기화 유형을 [원격 폴더로](단방향), 로컬 폴더를 /DCIM/Camera, 원격 폴더를 {prefix}로 지정합니다.",
+          "fsStep1": "FolderSync 앱 좌측 상단 ≡ 메뉴(또는 하단 [계정] 탭) → [+] → [S3 호환 (S3 Compatible)] 또는 [Amazon S3]를 선택합니다.",
+          "fsStep2": "계정 화면에서는 버킷 없이 위 표의 엔드포인트, 리전(auto 미지원 시 us-east-1), Access/Secret Key만 입력하고 [경로 스타일 액세스(Path-style)]를 켠 뒤 [테스트] → 저장합니다.",
+          "fsStep3": "[폴더쌍] → [+]에서 계정을 선택하고, 동기화 유형을 [원격 폴더로](단방향), 로컬 폴더를 /DCIM/Camera, 원격 폴더를 {remotePath} (버킷명/Prefix)로 선택 또는 직접 입력합니다.",
           "fsStep4": "권장 옵션: [삭제 동기화 끄기] · [기존 파일 건너뛰기] · [동영상(.mp4/.mov) 제외 필터] · [Wi-Fi에서만 예약 동기화] 설정 후, GLog에서 [R2/S3 폴더 스캔]을 실행하세요.",
           "psStep1": "PhotoSync 앱 → [설정 → 전송 대상 → Amazon S3]에서 위 표의 엔드포인트, 리전, Access/Secret Key를 입력해 계정을 연결합니다.",
           "psStep2": "대상 버킷을 {bucket}, 하위 폴더(Subfolder)를 {prefix}로 지정하고 연결 테스트를 완료합니다.",

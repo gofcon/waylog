@@ -1,5 +1,5 @@
 import { getDb } from '../../utils/db'
-import { buildUserS3PhotoPrefix } from '../../utils/photoStorage'
+import { resolveUserS3PhotoPrefix } from '../../utils/photoStorage'
 import { getS3Config } from '../../utils/s3Client'
 import { resolveLocationActor } from '../../utils/security'
 
@@ -40,7 +40,7 @@ export default defineEventHandler(async (event) => {
     }
   }
 
-  const userPrefix = buildUserS3PhotoPrefix(actor.userId)
+  const userPrefix = await resolveUserS3PhotoPrefix(db, actor.userId)
   const [countRow, webhookRow] = await Promise.all([
     db.get<{ cnt: number }>(
       `SELECT COUNT(*) as cnt

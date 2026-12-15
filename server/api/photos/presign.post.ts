@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto'
+import { getDb } from '../../utils/db'
 import { getS3Config, presignS3Url } from '../../utils/s3Client'
-import { buildPhotoObjectKey } from '../../utils/photoStorage'
+import { buildPhotoObjectKey, resolveUserS3PhotoPrefix } from '../../utils/photoStorage'
 import { resolveLocationActor } from '../../utils/security'
 import { getTodayKst } from '#shared/utils/date'
 
@@ -40,7 +41,11 @@ export default defineEventHandler(async (event) => {
   const defaultDate = typeof safeBody.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(safeBody.date)
     ? safeBody.date
     : getTodayKst()
-  const ownerUserId = actor.isAuthenticated ? actor.userId : null
+  let userPrefix: string | null = null
+  if (actor.isAuthenticated && actor.userId) {
+    const db = await getDb()
+    userPrefix = await resolveUserS3PhotoPrefix(db, actor.userId)
+  }
 
   const items: {
     photoId: string
@@ -75,7 +80,7 @@ export default defineEventHandler(async (event) => {
         : defaultDate
 
     const photoId = randomUUID()
-    const objectKey = buildPhotoObjectKey(photoId, takenDate, ext, ownerUserId)
+    const objectKey = buildPhotoObjectKey(photoId, takenDate, ext, userPrefix)
     const uploadUrl = presignS3Url(s3, 'PUT', objectKey, { expiresIn: 600 })
 
     items.push({

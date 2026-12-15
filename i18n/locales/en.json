@@ -1106,9 +1106,9 @@
             "saveFailedTitle": "Failed to Save Photo Webhook",
             "unlinkFailedTitle": "Failed to Remove Photo Webhook"
           },
-          "fsStep1": "Open FolderSync → top-left ≡ menu (or bottom [Accounts] tab) → [+] → select [Amazon S3].",
-          "fsStep2": "Enter the Custom Endpoint (without bucket name), Bucket, Region (use us-east-1 if auto is unavailable), Access/Secret Key, enable Path-style access, tap [Test], and save.",
-          "fsStep3": "Go to [Folderpairs] → [+], set Sync type to [To remote folder] (one-way), Local folder to /DCIM/Camera, and Remote folder to {prefix}.",
+          "fsStep1": "Open FolderSync → top-left ≡ menu (or bottom [Accounts] tab) → [+] → select [S3 Compatible] or [Amazon S3].",
+          "fsStep2": "In the Account screen (no bucket field here), enter only Custom Endpoint, Region (use us-east-1 if auto is unavailable), and Access/Secret Key, enable [Path-style access], tap [Test], and save.",
+          "fsStep3": "Go to [Folderpairs] → [+], select the account, set Sync type to [To remote folder] (one-way), Local folder to /DCIM/Camera, and Remote folder to {remotePath} (bucket/prefix).",
           "fsStep4": "Recommended: turn OFF [Sync deletions], set existing files to [Skip], exclude videos (.mp4/.mov), and enable Wi-Fi-only schedule. Then click [Scan R2/S3 Folder] in GLog.",
           "psStep1": "In PhotoSync → [Configure → Targets → Amazon S3], enter the Endpoint, Region, and Access/Secret Key from the table above.",
           "psStep2": "Select bucket {bucket} and set Subfolder to {prefix}, then run a connection test.",

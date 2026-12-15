@@ -302,7 +302,7 @@
                     <li>{{ $t('settings.integrations.photos.guide.fsStep1') }}</li>
                     <li>{{ $t('settings.integrations.photos.guide.fsStep2') }}</li>
                     <li>
-                      {{ $t('settings.integrations.photos.guide.fsStep3', { prefix: `/${photoStorage.userPrefix}` }) }}
+                      {{ $t('settings.integrations.photos.guide.fsStep3', { remotePath: `/${photoStorage.bucket}/${photoStorage.userPrefix}` }) }}
                     </li>
                     <li>{{ $t('settings.integrations.photos.guide.fsStep4') }}</li>
                   </ol>
