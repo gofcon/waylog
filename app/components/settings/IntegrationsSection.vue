@@ -213,7 +213,7 @@
       </GBlockSettingRow>
     </GBlockSection>
 
-    <!-- 3. 카드 결제 / Pay 푸시 연동 (Android · iOS · OCI 중계기) -->
+    <!-- 3. 카드 결제 / Pay 푸시 자동 연동 (사용자별 개인 웹훅 + MacroDroid .macro 원클릭 + iOS) -->
     <GBlockSection
       variant="card"
       as="h3"
@@ -224,49 +224,341 @@
       :ui="{ body: 'space-y-4 text-xs' }"
     >
       <template #actions>
-        <UButton
-          to="/activity/messages"
-          size="xs"
-          color="primary"
-          variant="soft"
-          icon="i-lucide-arrow-right"
-          :title="$t('settings.integrations.expense.syncButtonTitle')"
-        >
-          {{ $t('settings.integrations.syncFromActivity') }}
-        </UButton>
+        <div class="flex items-center gap-1.5 flex-wrap">
+          <UBadge
+            v-if="expenseWebhook.isAuthenticated && expenseWebhook.configured"
+            :color="expenseWebhook.enabled ? 'success' : 'warning'"
+            variant="soft"
+            size="sm"
+          >
+            {{ expenseWebhook.enabled ? $t('settings.integrations.expense.personal.activeBadge') : $t('settings.integrations.expense.personal.pausedBadge') }}
+          </UBadge>
+          <UBadge
+            v-if="expenseWebhook.isAuthenticated && expenseWebhook.receivedCount > 0"
+            color="primary"
+            variant="subtle"
+            size="sm"
+            :title="expenseWebhook.lastReceivedAt ? $t('settings.integrations.expense.personal.lastReceivedTooltip', { time: expenseWebhook.lastReceivedAt }) : undefined"
+          >
+            {{ $t('settings.integrations.expense.personal.receivedCountBadge', { count: f.number(expenseWebhook.receivedCount) }) }}
+          </UBadge>
+          <UButton
+            to="/activity/messages"
+            size="xs"
+            color="primary"
+            variant="soft"
+            icon="i-lucide-arrow-right"
+            :title="$t('settings.integrations.expense.syncButtonTitle')"
+          >
+            {{ $t('settings.integrations.syncFromActivity') }}
+          </UButton>
+        </div>
       </template>
 
-      <div class="grid grid-cols-1 lg:grid-cols-2 gap-3">
-        <UFormField :label="$t('settings.integrations.expense.webhookUrlLabel')" size="xs">
-          <div class="flex items-center gap-1.5">
-            <UInput
-              :model-value="webhookEndpointUrl"
-              readonly
-              size="sm"
-              class="flex-1 font-mono"
-              :ui="{ base: 'text-[11px] text-toned select-all' }"
+      <GLoading
+        v-if="expenseWebhookPending"
+        variant="inline"
+        size="xs"
+        :label="$t('settings.integrations.expense.personal.loading')"
+      />
+
+      <template v-else>
+        <!-- 미로그인 안내 -->
+        <UAlert
+          v-if="!expenseWebhook.isAuthenticated"
+          color="warning"
+          variant="subtle"
+          icon="i-lucide-log-in"
+          :description="$t('settings.integrations.expense.personal.loginRequiredDesc')"
+        />
+
+        <!-- 로그인 사용자: 본인 전용 웹훅 ON/OFF 및 URL 발급 -->
+        <template v-else>
+          <GBlockSettingRow
+            :label="$t('settings.integrations.expense.personal.enableLabel')"
+            :description="$t('settings.integrations.expense.personal.enableDesc')"
+            :ui="{ root: 'py-1', label: 'text-xs font-medium text-default', description: 'text-[11px] text-muted' }"
+          >
+            <USwitch
+              :model-value="expenseWebhook.configured && expenseWebhook.enabled"
+              color="primary"
+              :disabled="isSavingExpenseWebhook"
+              @update:model-value="handleExpenseWebhookToggle"
             />
+          </GBlockSettingRow>
+
+          <div v-if="!expenseWebhook.configured" class="flex flex-wrap items-center gap-2">
             <UButton
-              size="xs"
-              color="neutral"
-              variant="subtle"
-              icon="i-lucide-copy"
-              @click="copyWebhookUrl"
+              size="sm"
+              color="primary"
+              icon="i-lucide-key-round"
+              :loading="isSavingExpenseWebhook"
+              @click="createPersonalExpenseWebhook"
             >
-              {{ $t('settings.integrations.copy') }}
+              {{ $t('settings.integrations.expense.personal.createButton') }}
+            </UButton>
+            <span class="text-[11px] text-muted">
+              {{ $t('settings.integrations.expense.personal.createHint') }}
+            </span>
+          </div>
+
+          <UFormField
+            v-else
+            :label="$t('settings.integrations.expense.personal.urlLabel')"
+            :help="$t('settings.integrations.expense.personal.urlHelp')"
+            size="xs"
+          >
+            <div class="flex flex-col lg:flex-row items-stretch lg:items-center gap-1.5">
+              <UInput
+                :model-value="personalWebhookUrl"
+                readonly
+                size="sm"
+                class="flex-1 font-mono"
+                :ui="{ base: 'text-[11px] text-toned select-all' }"
+              />
+              <div class="flex items-center gap-1.5 shrink-0">
+                <UButton
+                  size="xs"
+                  color="neutral"
+                  variant="subtle"
+                  icon="i-lucide-copy"
+                  @click="copyPersonalWebhookUrl"
+                >
+                  {{ $t('settings.integrations.copy') }}
+                </UButton>
+                <UButton
+                  size="xs"
+                  color="neutral"
+                  variant="outline"
+                  icon="i-lucide-refresh-cw"
+                  :loading="isSavingExpenseWebhook"
+                  :title="$t('settings.integrations.expense.personal.regenerateTitle')"
+                  @click="regeneratePersonalExpenseWebhook"
+                >
+                  {{ $t('settings.integrations.expense.personal.regenerateButton') }}
+                </UButton>
+                <UButton
+                  size="xs"
+                  color="error"
+                  variant="soft"
+                  icon="i-lucide-unlink"
+                  :loading="isDeletingExpenseWebhook"
+                  @click="deletePersonalExpenseWebhook"
+                >
+                  {{ $t('settings.integrations.expense.personal.unlinkButton') }}
+                </UButton>
+              </div>
+            </div>
+          </UFormField>
+        </template>
+      </template>
+
+      <USeparator />
+
+      <!-- 기기별 간편 설정 가이드 탭 (Android MacroDroid / iOS Apple Pay / iOS 카드 SMS) -->
+      <section class="space-y-3">
+        <GBlockSectionHeader
+          as="h4"
+          :title="$t('settings.integrations.expense.guide.title')"
+          :ui="{ title: 'text-xs font-semibold text-default' }"
+        >
+          <template #actions>
+            <UTabs
+              v-model="activeGuideTab"
+              :items="guideTabs"
+              :content="false"
+              size="xs"
+            />
+          </template>
+        </GBlockSectionHeader>
+
+        <!-- Android MacroDroid (원클릭 .macro 템플릿 다운로드) -->
+        <article v-if="activeGuideTab === 'android'" class="space-y-3 text-[11px] text-toned">
+          <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 p-3 rounded-xl bg-muted/50 border border-default">
+            <div class="space-y-1 min-w-0">
+              <p class="font-semibold text-highlighted">
+                {{ $t('settings.integrations.expense.guide.macroDownloadTitle') }}
+              </p>
+              <p class="text-muted">
+                {{ $t('settings.integrations.expense.guide.macroDownloadDesc', { count: KOREAN_PAY_APPS.length }) }}
+              </p>
+            </div>
+            <UButton
+              size="sm"
+              color="primary"
+              icon="i-lucide-download"
+              class="shrink-0"
+              :disabled="!activeExpenseWebhookUrl"
+              @click="downloadMacroDroidTemplate"
+            >
+              {{ $t('settings.integrations.expense.guide.macroDownloadButton') }}
             </UButton>
           </div>
-        </UFormField>
 
-        <UFormField :label="$t('settings.integrations.expense.webhookTokenLabel')" size="xs">
-          <UInput
-            v-model="settings.expense_webhook_token"
-            size="sm"
-            class="w-full font-mono"
-            :ui="{ base: 'text-[11px]' }"
-          />
-        </UFormField>
-      </div>
+          <ol class="list-decimal list-inside space-y-1 text-muted">
+            <li>{{ $t('settings.integrations.expense.guide.androidStep1') }}</li>
+            <li>{{ $t('settings.integrations.expense.guide.androidStep2') }}</li>
+            <li>{{ $t('settings.integrations.expense.guide.androidStep3') }}</li>
+          </ol>
+
+          <UAccordion :items="androidManualItems">
+            <template #content>
+              <div class="pt-2 space-y-2">
+                <i18n-t keypath="settings.integrations.expense.guide.androidManualDesc" tag="p" class="text-muted">
+                  <template #trigger>
+                    <strong>{{ $t('settings.integrations.expense.guide.androidTrigger') }}</strong>
+                  </template>
+                  <template #action>
+                    <strong>{{ $t('settings.integrations.expense.guide.androidAction') }}</strong>
+                  </template>
+                </i18n-t>
+                <div class="relative">
+                  <pre class="bg-elevated border border-default text-default p-2.5 rounded-xl text-[11px] overflow-x-auto font-mono"><code>{{ androidJsonSnippet }}</code></pre>
+                  <UButton
+                    size="xs"
+                    color="neutral"
+                    variant="subtle"
+                    icon="i-lucide-copy"
+                    class="absolute top-2 right-2"
+                    @click="copySnippet(androidJsonSnippet)"
+                  >
+                    {{ $t('settings.integrations.copy') }}
+                  </UButton>
+                </div>
+              </div>
+            </template>
+          </UAccordion>
+        </article>
+
+        <!-- iOS Apple Pay (단축어 거래 자동화) -->
+        <article v-else-if="activeGuideTab === 'ios'" class="space-y-3 text-[11px] text-toned">
+          <ol class="list-decimal list-inside space-y-1 text-muted">
+            <li>
+              <i18n-t keypath="settings.integrations.expense.guide.iosStep1" tag="span">
+                <template #trigger>
+                  <strong class="text-default">{{ $t('settings.integrations.expense.guide.iosTrigger') }}</strong>
+                </template>
+              </i18n-t>
+            </li>
+            <li>
+              <i18n-t keypath="settings.integrations.expense.guide.iosCommonStep2" tag="span">
+                <template #action>
+                  <strong class="text-default">{{ $t('settings.integrations.expense.guide.iosAction') }}</strong>
+                </template>
+              </i18n-t>
+            </li>
+            <li>{{ $t('settings.integrations.expense.guide.iosCommonStep3') }}</li>
+          </ol>
+
+          <div class="overflow-x-auto rounded-xl border border-default">
+            <table class="w-full text-left border-collapse">
+              <thead class="bg-muted/60 text-muted border-b border-default">
+                <tr>
+                  <th class="px-3 py-1.5 font-semibold">
+                    {{ $t('settings.integrations.expense.guide.iosTableKey') }}
+                  </th>
+                  <th class="px-3 py-1.5 font-semibold">
+                    {{ $t('settings.integrations.expense.guide.iosTableType') }}
+                  </th>
+                  <th class="px-3 py-1.5 font-semibold">
+                    {{ $t('settings.integrations.expense.guide.iosTableValue') }}
+                  </th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-default">
+                <tr v-for="field in iosApplePayFields" :key="field.key">
+                  <td class="px-3 py-2 font-mono font-semibold text-highlighted">
+                    {{ field.key }}
+                  </td>
+                  <td class="px-3 py-2 text-muted">
+                    {{ $t('settings.integrations.expense.guide.iosFieldTypeText') }}
+                  </td>
+                  <td class="px-3 py-2">
+                    <div class="flex flex-wrap items-center gap-1">
+                      <UBadge color="info" variant="soft" size="xs" icon="i-lucide-sparkles">
+                        {{ field.variableChip }}
+                      </UBadge>
+                      <span v-if="field.subProperty" class="text-muted">
+                        → <strong class="text-default">{{ field.subProperty }}</strong>
+                      </span>
+                    </div>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <p class="text-muted">
+            {{ $t('settings.integrations.expense.guide.iosVariableChipHint') }}
+          </p>
+        </article>
+
+        <!-- iOS 카드 문자 SMS (단축어 메시지 자동화) -->
+        <article v-else class="space-y-3 text-[11px] text-toned">
+          <ol class="list-decimal list-inside space-y-1 text-muted">
+            <li>
+              <i18n-t keypath="settings.integrations.expense.guide.iosSmsStep1" tag="span">
+                <template #trigger>
+                  <strong class="text-default">{{ $t('settings.integrations.expense.guide.iosSmsTrigger') }}</strong>
+                </template>
+              </i18n-t>
+            </li>
+            <li>
+              <i18n-t keypath="settings.integrations.expense.guide.iosCommonStep2" tag="span">
+                <template #action>
+                  <strong class="text-default">{{ $t('settings.integrations.expense.guide.iosAction') }}</strong>
+                </template>
+              </i18n-t>
+            </li>
+            <li>{{ $t('settings.integrations.expense.guide.iosCommonStep3') }}</li>
+          </ol>
+
+          <div class="overflow-x-auto rounded-xl border border-default">
+            <table class="w-full text-left border-collapse">
+              <thead class="bg-muted/60 text-muted border-b border-default">
+                <tr>
+                  <th class="px-3 py-1.5 font-semibold">
+                    {{ $t('settings.integrations.expense.guide.iosTableKey') }}
+                  </th>
+                  <th class="px-3 py-1.5 font-semibold">
+                    {{ $t('settings.integrations.expense.guide.iosTableType') }}
+                  </th>
+                  <th class="px-3 py-1.5 font-semibold">
+                    {{ $t('settings.integrations.expense.guide.iosTableValue') }}
+                  </th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-default">
+                <tr v-for="field in iosSmsFields" :key="field.key">
+                  <td class="px-3 py-2 font-mono font-semibold text-highlighted">
+                    {{ field.key }}
+                  </td>
+                  <td class="px-3 py-2 text-muted">
+                    {{ $t('settings.integrations.expense.guide.iosFieldTypeText') }}
+                  </td>
+                  <td class="px-3 py-2">
+                    <div class="flex flex-wrap items-center gap-1">
+                      <UBadge color="info" variant="soft" size="xs" icon="i-lucide-sparkles">
+                        {{ field.variableChip }}
+                      </UBadge>
+                      <span v-if="field.subProperty" class="text-muted">
+                        → <strong class="text-default">{{ field.subProperty }}</strong>
+                      </span>
+                    </div>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <p class="text-muted">
+            {{ $t('settings.integrations.expense.guide.iosVariableChipHint') }}
+          </p>
+          <p class="text-muted">
+            {{ $t('settings.integrations.expense.guide.iosSmsHint') }}
+          </p>
+        </article>
+      </section>
 
       <USeparator />
 
@@ -364,251 +656,255 @@
         </dl>
       </section>
 
-      <USeparator />
+      <!-- 관리자 전용 레거시 공용 웹훅 토큰 / OCI 중계기 코드 -->
+      <UAccordion v-if="isAdmin" :items="legacyExpenseItems">
+        <template #content>
+          <div class="pt-2 space-y-3 text-[11px] text-toned">
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-3">
+              <UFormField :label="$t('settings.integrations.expense.webhookUrlLabel')" size="xs">
+                <div class="flex items-center gap-1.5">
+                  <UInput
+                    :model-value="legacyWebhookEndpointUrl"
+                    readonly
+                    size="sm"
+                    class="flex-1 font-mono"
+                    :ui="{ base: 'text-[11px] text-toned select-all' }"
+                  />
+                  <UButton
+                    size="xs"
+                    color="neutral"
+                    variant="subtle"
+                    icon="i-lucide-copy"
+                    @click="copyLegacyWebhookUrl"
+                  >
+                    {{ $t('settings.integrations.copy') }}
+                  </UButton>
+                </div>
+              </UFormField>
 
-      <!-- 기기별 연동 가이드 탭 (Android / iOS / OCI 중계기) -->
-      <section class="space-y-3">
-        <GBlockSectionHeader
-          as="h4"
-          :title="$t('settings.integrations.expense.guide.title')"
-          :ui="{ title: 'text-xs font-semibold text-default' }"
-        >
-          <template #actions>
-            <UTabs
-              v-model="activeGuideTab"
-              :items="guideTabs"
-              :content="false"
-              size="xs"
-            />
-          </template>
-        </GBlockSectionHeader>
+              <UFormField :label="$t('settings.integrations.expense.webhookTokenLabel')" size="xs">
+                <UInput
+                  v-model="settings.expense_webhook_token"
+                  size="sm"
+                  class="w-full font-mono"
+                  :ui="{ base: 'text-[11px]' }"
+                />
+              </UFormField>
+            </div>
 
-        <article v-if="activeGuideTab === 'android'" class="space-y-2 text-[11px] text-toned">
-          <i18n-t keypath="settings.integrations.expense.guide.androidDesc" tag="p">
-            <template #app>
-              <strong>MacroDroid</strong>
-            </template>
-            <template #trigger>
-              <strong>{{ $t('settings.integrations.expense.guide.androidTrigger') }}</strong>
-            </template>
-            <template #action>
-              <strong>{{ $t('settings.integrations.expense.guide.androidAction') }}</strong>
-            </template>
-            <template #relayUrl>
-              <code>{RELAY_URL}/api/expense</code>
-            </template>
-          </i18n-t>
-          <pre class="bg-elevated border border-default text-default p-2.5 rounded-xl text-[11px] overflow-x-auto font-mono"><code>{
-  "appName": "{not_app_name}",
-  "notificationTitle": "{not_title}",
-  "notificationBody": "{notification}",
-  "deviceId": "{{ $t('settings.integrations.expense.guide.deviceIdPlaceholder') }}"
-}</code></pre>
-        </article>
-
-        <article v-else-if="activeGuideTab === 'ios'" class="space-y-2 text-[11px] text-toned">
-          <i18n-t keypath="settings.integrations.expense.guide.iosDesc" tag="p">
-            <template #trigger>
-              <strong>{{ $t('settings.integrations.expense.guide.iosTrigger') }}</strong>
-            </template>
-            <template #action>
-              <strong>{{ $t('settings.integrations.expense.guide.iosAction') }}</strong>
-            </template>
-          </i18n-t>
-          <pre class="bg-elevated border border-default text-default p-2.5 rounded-xl text-[11px] overflow-x-auto font-mono"><code>{
-  "merchant": "{{ $t('settings.integrations.expense.guide.iosMerchant') }}",
-  "amount": "{{ $t('settings.integrations.expense.guide.iosAmount') }}",
-  "payMethod": "{{ $t('settings.integrations.expense.guide.iosPayMethod') }}",
-  "deviceId": "{{ $t('settings.integrations.expense.guide.deviceIdPlaceholder') }}"
-}</code></pre>
-        </article>
-
-        <article v-else class="space-y-2 text-[11px] text-toned">
-          <div class="flex flex-wrap items-center justify-between gap-2">
-            <i18n-t keypath="settings.integrations.expense.guide.ociDesc" tag="p">
-              <template #postRoute>
-                <code>POST /api/expense</code>
-              </template>
-              <template #getRoute>
-                <code>GET /api/expenses</code>
-              </template>
-            </i18n-t>
-            <UButton
-              size="xs"
-              color="neutral"
-              variant="subtle"
-              icon="i-lucide-copy"
-              @click="copyOciSnippet"
-            >
-              {{ $t('settings.integrations.expense.guide.copyCode') }}
-            </UButton>
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <i18n-t keypath="settings.integrations.expense.guide.ociDesc" tag="p">
+                <template #postRoute>
+                  <code>POST /api/expense</code>
+                </template>
+                <template #getRoute>
+                  <code>GET /api/expenses</code>
+                </template>
+              </i18n-t>
+              <UButton
+                size="xs"
+                color="neutral"
+                variant="subtle"
+                icon="i-lucide-copy"
+                @click="copyOciSnippet"
+              >
+                {{ $t('settings.integrations.expense.guide.copyCode') }}
+              </UButton>
+            </div>
+            <pre class="bg-elevated border border-default text-default p-2.5 rounded-xl text-[10px] overflow-x-auto font-mono max-h-56"><code>{{ ociExpenseRelaySnippet }}</code></pre>
           </div>
-          <pre class="bg-elevated border border-default text-default p-2.5 rounded-xl text-[10px] overflow-x-auto font-mono max-h-56"><code>{{ ociExpenseRelaySnippet }}</code></pre>
-        </article>
-      </section>
+        </template>
+      </UAccordion>
     </GBlockSection>
 
-    <!-- 4. Meta WhatsApp Cloud API 연동 -->
+    <!-- 4. 내 WhatsApp 연동 (개인 번호 연결 및 사용 여부 ON/OFF) -->
     <GBlockSection
       variant="card"
       as="h3"
-      :title="$t('settings.integrations.whatsapp.title')"
-      :tooltip="$t('settings.integrations.whatsapp.description')"
+      :title="$t('settings.integrations.whatsappPersonal.title')"
+      :tooltip="$t('settings.integrations.whatsappPersonal.description')"
       icon="i-lucide-message-circle"
       icon-class="text-primary-600 dark:text-primary-400"
-      :ui="{ body: 'space-y-3 text-xs' }"
+      :ui="{ body: 'space-y-4 text-xs' }"
     >
       <template #actions>
-        <UBadge
-          v-if="envStatus?.whatsapp_verify_token || settings.whatsapp_verify_token"
-          color="primary"
-          variant="subtle"
-          size="sm"
-        >
-          {{ $t('settings.integrations.whatsapp.configuredBadge') }}
-        </UBadge>
+        <div class="flex items-center gap-1.5 flex-wrap">
+          <UBadge
+            :color="waLink.systemConfigured ? 'primary' : 'neutral'"
+            variant="subtle"
+            size="sm"
+          >
+            {{ waLink.systemConfigured ? $t('settings.integrations.whatsappPersonal.systemReadyBadge') : $t('settings.integrations.whatsappPersonal.systemNotReadyBadge') }}
+          </UBadge>
+          <UBadge
+            v-if="waLink.isAuthenticated && waLink.linked"
+            :color="waLink.enabled ? 'success' : 'warning'"
+            variant="soft"
+            size="sm"
+          >
+            {{ waLink.enabled ? $t('settings.integrations.whatsappPersonal.activeBadge') : $t('settings.integrations.whatsappPersonal.pausedBadge') }}
+          </UBadge>
+        </div>
       </template>
 
-      <div class="grid grid-cols-1 lg:grid-cols-2 gap-3">
-        <UFormField :label="$t('settings.integrations.whatsapp.callbackUrlLabel')" size="xs">
-          <div class="flex items-center gap-1.5">
-            <UInput
-              :model-value="whatsappWebhookUrl"
-              readonly
-              size="sm"
-              class="flex-1 font-mono"
-              :ui="{ base: 'text-[11px] text-toned select-all' }"
-            />
+      <GLoading
+        v-if="waLinkPending"
+        variant="inline"
+        size="xs"
+        :label="$t('settings.integrations.whatsappPersonal.loading')"
+      />
+
+      <template v-else>
+        <!-- 시스템 미설정 안내 -->
+        <UAlert
+          v-if="!waLink.systemConfigured"
+          color="neutral"
+          variant="subtle"
+          icon="i-lucide-info"
+          :title="$t('settings.integrations.whatsappPersonal.systemNotReadyTitle')"
+          :description="$t('settings.integrations.whatsappPersonal.systemNotReadyDesc')"
+        >
+          <template v-if="isAdmin" #actions>
             <UButton
               size="xs"
-              color="neutral"
-              variant="subtle"
-              icon="i-lucide-copy"
-              @click="copyWhatsappWebhookUrl"
+              color="primary"
+              variant="soft"
+              icon="i-lucide-settings"
+              @click="emit('goToWhatsappAdmin')"
             >
-              {{ $t('settings.integrations.copy') }}
+              {{ $t('settings.integrations.whatsappPersonal.goToAdminButton') }}
             </UButton>
-          </div>
-        </UFormField>
-
-        <UFormField :label="$t('settings.integrations.whatsapp.verifyTokenLabel')" size="xs">
-          <template v-if="envStatus?.whatsapp_verify_token" #hint>
-            <UBadge color="primary" variant="subtle" size="xs">
-              {{ $t('settings.integrations.whatsapp.envPriorityBadge') }}
-            </UBadge>
           </template>
-          <div class="flex items-center gap-1.5">
-            <UInput
-              v-model="settings.whatsapp_verify_token"
-              :placeholder="envStatus?.whatsapp_verify_token ? $t('settings.integrations.whatsapp.verifyTokenPlaceholderEnv') : $t('settings.integrations.whatsapp.verifyTokenPlaceholderEmpty')"
-              size="sm"
-              class="flex-1 font-mono"
-              :ui="{ base: 'text-[11px]' }"
+        </UAlert>
+
+        <!-- 미로그인 안내 -->
+        <UAlert
+          v-if="!waLink.isAuthenticated"
+          color="warning"
+          variant="subtle"
+          icon="i-lucide-log-in"
+          :description="$t('settings.integrations.whatsappPersonal.loginRequiredDesc')"
+        />
+
+        <!-- 로그인 사용자: 본인 사용 여부 및 번호 설정 -->
+        <template v-else>
+          <!-- GLog 공식 WhatsApp 수신 번호 안내 (관리자가 등록한 경우) -->
+          <div
+            v-if="waLink.businessNumber"
+            class="flex flex-col lg:flex-row lg:items-center justify-between gap-2 p-3 rounded-xl bg-muted/50 border border-default"
+          >
+            <div class="space-y-0.5 min-w-0">
+              <p class="text-[11px] font-medium text-muted">
+                {{ $t('settings.integrations.whatsappPersonal.receiverNumberLabel') }}
+              </p>
+              <p class="font-mono font-bold text-highlighted">
+                {{ waLink.businessNumber }}
+              </p>
+            </div>
+            <div class="flex items-center gap-1.5 shrink-0">
+              <UButton
+                size="xs"
+                color="neutral"
+                variant="outline"
+                icon="i-lucide-copy"
+                @click="copyBusinessNumber"
+              >
+                {{ $t('settings.integrations.copy') }}
+              </UButton>
+              <UButton
+                v-if="waMeUrl"
+                :to="waMeUrl"
+                target="_blank"
+                external
+                size="xs"
+                color="primary"
+                variant="soft"
+                icon="i-lucide-external-link"
+              >
+                {{ $t('settings.integrations.whatsappPersonal.openWhatsAppButton') }}
+              </UButton>
+            </div>
+          </div>
+
+          <GBlockSettingRow
+            :label="$t('settings.integrations.whatsappPersonal.enableLabel')"
+            :description="$t('settings.integrations.whatsappPersonal.enableDesc')"
+            :ui="{ root: 'py-1', label: 'text-xs font-medium text-default', description: 'text-[11px] text-muted' }"
+          >
+            <USwitch
+              :model-value="waEnabledInput"
+              color="primary"
+              :disabled="isSavingWaLink"
+              @update:model-value="handleWaToggle"
             />
-            <UButton
-              size="xs"
-              color="neutral"
-              variant="outline"
-              icon="i-lucide-dices"
-              :title="$t('settings.integrations.whatsapp.generateTokenTitle')"
-              @click="generateWhatsappVerifyToken"
-            >
-              {{ $t('settings.integrations.whatsapp.generateTokenButton') }}
-            </UButton>
-          </div>
-        </UFormField>
+          </GBlockSettingRow>
 
-        <UFormField :label="$t('settings.integrations.whatsapp.appSecretLabel')" size="xs">
-          <template v-if="envStatus?.whatsapp_app_secret || secretStatus?.whatsapp_app_secret" #hint>
-            <UBadge color="primary" variant="subtle" size="xs">
-              {{ envStatus?.whatsapp_app_secret ? $t('settings.integrations.whatsapp.envPriorityBadge') : $t('settings.integrations.whatsapp.dbSavedBadge') }}
-            </UBadge>
-          </template>
-          <UInput
-            v-model="settings.whatsapp_app_secret"
-            type="password"
-            autocomplete="off"
-            :placeholder="secretStatus?.whatsapp_app_secret ? $t('settings.integrations.whatsapp.appSecretPlaceholderSaved') : $t('settings.integrations.whatsapp.appSecretPlaceholderEmpty')"
-            size="sm"
-            class="w-full font-mono"
-            :ui="{ base: 'text-[11px]' }"
+          <UFormField
+            :label="$t('settings.integrations.whatsappPersonal.phoneLabel')"
+            :help="$t('settings.integrations.whatsappPersonal.phoneHelp')"
+            size="xs"
+          >
+            <div class="flex flex-col lg:flex-row items-stretch lg:items-center gap-2">
+              <UInput
+                v-model="waPhoneInput"
+                icon="i-lucide-phone"
+                size="sm"
+                class="flex-1 font-mono"
+                :placeholder="$t('settings.integrations.whatsappPersonal.phonePlaceholder')"
+                @keyup.enter="saveUserWhatsApp()"
+              />
+              <div class="flex items-center gap-1.5">
+                <UButton
+                  size="sm"
+                  color="primary"
+                  icon="i-lucide-check"
+                  :loading="isSavingWaLink"
+                  :disabled="!waPhoneInput.trim()"
+                  @click="saveUserWhatsApp()"
+                >
+                  {{ waLink.linked ? $t('settings.integrations.whatsappPersonal.updateButton') : $t('settings.integrations.whatsappPersonal.connectButton') }}
+                </UButton>
+                <UButton
+                  v-if="waLink.linked"
+                  size="sm"
+                  color="error"
+                  variant="soft"
+                  icon="i-lucide-unlink"
+                  :loading="isDeletingWaLink"
+                  @click="unlinkUserWhatsApp"
+                >
+                  {{ $t('settings.integrations.whatsappPersonal.unlinkButton') }}
+                </UButton>
+              </div>
+            </div>
+          </UFormField>
+
+          <UAlert
+            color="neutral"
+            variant="soft"
+            icon="i-lucide-info"
+            :ui="{ root: 'p-2.5', description: 'text-[11px] text-muted' }"
+            :description="$t('settings.integrations.whatsappPersonal.usageHint')"
           />
-        </UFormField>
-
-        <UFormField :label="$t('settings.integrations.whatsapp.accessTokenLabel')" size="xs">
-          <template v-if="envStatus?.whatsapp_access_token || secretStatus?.whatsapp_access_token" #hint>
-            <UBadge color="primary" variant="subtle" size="xs">
-              {{ envStatus?.whatsapp_access_token ? $t('settings.integrations.whatsapp.envPriorityBadge') : $t('settings.integrations.whatsapp.dbSavedBadge') }}
-            </UBadge>
-          </template>
-          <UInput
-            v-model="settings.whatsapp_access_token"
-            type="password"
-            autocomplete="off"
-            :placeholder="secretStatus?.whatsapp_access_token ? $t('settings.integrations.whatsapp.accessTokenPlaceholderSaved') : $t('settings.integrations.whatsapp.accessTokenPlaceholderEmpty')"
-            size="sm"
-            class="w-full font-mono"
-            :ui="{ base: 'text-[11px]' }"
-          />
-        </UFormField>
-
-        <UFormField :label="$t('settings.integrations.whatsapp.allowedNumbersLabel')" size="xs">
-          <template v-if="envStatus?.whatsapp_allowed_numbers" #hint>
-            <UBadge color="primary" variant="subtle" size="xs">
-              {{ $t('settings.integrations.whatsapp.envPriorityBadge') }}
-            </UBadge>
-          </template>
-          <UInput
-            v-model="settings.whatsapp_allowed_numbers"
-            :placeholder="$t('settings.integrations.whatsapp.allowedNumbersPlaceholder')"
-            size="sm"
-            class="w-full font-mono"
-            :ui="{ base: 'text-[11px]' }"
-          />
-        </UFormField>
-
-        <UFormField :label="$t('settings.integrations.whatsapp.userMapLabel')" size="xs">
-          <template v-if="envStatus?.whatsapp_user_map" #hint>
-            <UBadge color="primary" variant="subtle" size="xs">
-              {{ $t('settings.integrations.whatsapp.envPriorityBadge') }}
-            </UBadge>
-          </template>
-          <UInput
-            v-model="settings.whatsapp_user_map"
-            :placeholder="$t('settings.integrations.whatsapp.userMapPlaceholder', { example: '821012345678:hong@gmail.com,821098765432:kim@gmail.com' })"
-            size="sm"
-            class="w-full font-mono"
-            :ui="{ base: 'text-[11px]' }"
-          />
-        </UFormField>
-      </div>
-
-      <UAlert
-        color="neutral"
-        variant="soft"
-        icon="i-lucide-info"
-        :ui="{ root: 'p-2.5', description: 'text-[11px] text-muted' }"
-      >
-        <template #description>
-          <i18n-t keypath="settings.integrations.whatsapp.hint" tag="span">
-            <template #saveButton>
-              <strong>{{ $t('settings.integrations.whatsapp.hintSaveButton') }}</strong>
-            </template>
-            <template #metaPath>
-              <strong>{{ $t('settings.integrations.whatsapp.hintMetaPath') }}</strong>
-            </template>
-            <template #messagesField>
-              <strong>messages</strong>
-            </template>
-          </i18n-t>
         </template>
-      </UAlert>
+      </template>
     </GBlockSection>
   </UContainer>
 </template>
 
 <script setup lang="ts">
-import type { EnvStatusState, SecretStatusState, SettingsFormState } from '#shared/types/domain'
+import type {
+  EnvStatusState,
+  SecretStatusState,
+  SettingsFormState,
+  UserExpenseWebhookState,
+  UserWhatsAppLinkState
+} from '#shared/types/domain'
+import {
+  buildMacroDroidExpenseTemplate,
+  buildMacroDroidFilename,
+  KOREAN_PAY_APPS
+} from '#shared/utils/macrodroidTemplate'
 
 const settings = defineModel<SettingsFormState>('settings', { required: true })
 
@@ -616,15 +912,131 @@ defineProps<{
   secretStatus?: SecretStatusState
   envStatus?: EnvStatusState
   isSaving?: boolean
+  isAdmin?: boolean
 }>()
 
 const emit = defineEmits<{
   save: []
+  goToWhatsappAdmin: []
 }>()
 
 const { t } = useI18n()
 const notify = useNotify()
+const confirm = useConfirm()
 const f = useFormat()
+
+const EMPTY_WA_LINK: UserWhatsAppLinkState = {
+  isAuthenticated: false,
+  systemConfigured: false,
+  businessNumber: '',
+  linked: false,
+  phoneNumber: '',
+  enabled: false,
+  updatedAt: null
+}
+
+const {
+  data: waLinkData,
+  pending: waLinkPending,
+  refresh: refreshWaLink
+} = useLazyFetch<UserWhatsAppLinkState>('/api/user/whatsapp', {
+  key: 'waylog-user-whatsapp'
+})
+
+const waLink = computed<UserWhatsAppLinkState>(() => waLinkData.value || EMPTY_WA_LINK)
+const waPhoneInput = ref('')
+const waEnabledInput = ref(true)
+const isSavingWaLink = ref(false)
+const isDeletingWaLink = ref(false)
+
+watch(
+  waLink,
+  (val) => {
+    waPhoneInput.value = val.phoneNumber || ''
+    waEnabledInput.value = val.linked ? val.enabled : true
+  },
+  { immediate: true }
+)
+
+const waMeUrl = computed(() => {
+  const digits = (waLink.value.businessNumber || '').replace(/\D+/g, '')
+  return digits ? `https://wa.me/${digits}` : ''
+})
+
+const copyBusinessNumber = () => {
+  if (navigator.clipboard && waLink.value.businessNumber) {
+    navigator.clipboard.writeText(waLink.value.businessNumber)
+    notify.success(
+      t('settings.integrations.toast.copiedTitle'),
+      t('settings.integrations.whatsappPersonal.toast.businessNumberCopied')
+    )
+  }
+}
+
+const saveUserWhatsApp = async (overrideEnabled?: boolean) => {
+  const phone = waPhoneInput.value.trim()
+  if (!phone) {
+    notify.warning(
+      t('settings.integrations.whatsappPersonal.toast.phoneRequiredTitle'),
+      t('settings.integrations.whatsappPersonal.toast.phoneRequiredDesc')
+    )
+    return
+  }
+
+  const nextEnabled = overrideEnabled !== undefined ? overrideEnabled : waEnabledInput.value
+  isSavingWaLink.value = true
+  try {
+    await $fetch('/api/user/whatsapp', {
+      method: 'PUT',
+      body: {
+        phoneNumber: phone,
+        enabled: nextEnabled
+      }
+    })
+    await refreshWaLink()
+    notify.success(
+      t('settings.integrations.whatsappPersonal.toast.saveSuccessTitle'),
+      nextEnabled
+        ? t('settings.integrations.whatsappPersonal.toast.saveEnabledDesc')
+        : t('settings.integrations.whatsappPersonal.toast.savePausedDesc')
+    )
+  } catch (err: unknown) {
+    notify.fromError(err, t('settings.integrations.whatsappPersonal.toast.saveFailedTitle'))
+  } finally {
+    isSavingWaLink.value = false
+  }
+}
+
+const handleWaToggle = async (nextVal: boolean) => {
+  waEnabledInput.value = nextVal
+  if (waLink.value.linked) {
+    await saveUserWhatsApp(nextVal)
+  }
+}
+
+const unlinkUserWhatsApp = async () => {
+  const ok = await confirm({
+    title: t('settings.integrations.whatsappPersonal.confirm.unlinkTitle'),
+    message: t('settings.integrations.whatsappPersonal.confirm.unlinkMessage'),
+    confirmLabel: t('settings.integrations.whatsappPersonal.unlinkButton'),
+    color: 'error'
+  })
+  if (!ok) return
+
+  isDeletingWaLink.value = true
+  try {
+    await $fetch('/api/user/whatsapp', { method: 'DELETE' })
+    await refreshWaLink()
+    notify.success(
+      t('settings.integrations.whatsappPersonal.toast.unlinkSuccessTitle'),
+      t('settings.integrations.whatsappPersonal.toast.unlinkSuccessDesc')
+    )
+  } catch (err: unknown) {
+    notify.fromError(err, t('settings.integrations.whatsappPersonal.toast.unlinkFailedTitle'))
+  } finally {
+    isDeletingWaLink.value = false
+  }
+}
 
 const importPlaceUrlInput = ref('')
 const isImportingPlaceUrl = ref(false)
@@ -746,12 +1158,241 @@ const parsedPushPreview = ref<{
   timestamp: string
 } | null>(null)
 
-const activeGuideTab = ref<'android' | 'ios' | 'oci'>('android')
-const guideTabs = computed<{ value: 'android' | 'ios' | 'oci', label: string }[]>(() => [
+const EMPTY_EXPENSE_WEBHOOK: UserExpenseWebhookState = {
+  isAuthenticated: false,
+  configured: false,
+  token: '',
+  enabled: false,
+  lastReceivedAt: null,
+  receivedCount: 0
+}
+
+const {
+  data: expenseWebhookData,
+  pending: expenseWebhookPending,
+  refresh: refreshExpenseWebhook
+} = useLazyFetch<UserExpenseWebhookState>('/api/user/expense-webhook', {
+  key: 'waylog-user-expense-webhook'
+})
+
+const expenseWebhook = computed<UserExpenseWebhookState>(() => expenseWebhookData.value || EMPTY_EXPENSE_WEBHOOK)
+const isSavingExpenseWebhook = ref(false)
+const isDeletingExpenseWebhook = ref(false)
+
+const personalWebhookUrl = computed(() => {
+  if (!expenseWebhook.value.token) return ''
+  if (typeof window !== 'undefined') {
+    return `${window.location.origin}/api/sync/expense?token=${expenseWebhook.value.token}`
+  }
+  return `/api/sync/expense?token=${expenseWebhook.value.token}`
+})
+
+const legacyWebhookEndpointUrl = computed(() => {
+  if (!settings.value.expense_webhook_token) return ''
+  if (typeof window !== 'undefined') {
+    return `${window.location.origin}/api/sync/expense?token=${settings.value.expense_webhook_token}`
+  }
+  return `/api/sync/expense?token=${settings.value.expense_webhook_token}`
+})
+
+const activeExpenseWebhookUrl = computed(() => personalWebhookUrl.value || legacyWebhookEndpointUrl.value)
+
+const createPersonalExpenseWebhook = async () => {
+  isSavingExpenseWebhook.value = true
+  try {
+    await $fetch('/api/user/expense-webhook', {
+      method: 'PUT',
+      body: { enabled: true }
+    })
+    await refreshExpenseWebhook()
+    notify.success(
+      t('settings.integrations.expense.personal.toast.createSuccessTitle'),
+      t('settings.integrations.expense.personal.toast.createSuccessDesc')
+    )
+  } catch (err: unknown) {
+    notify.fromError(err, t('settings.integrations.expense.personal.toast.saveFailedTitle'))
+  } finally {
+    isSavingExpenseWebhook.value = false
+  }
+}
+
+const handleExpenseWebhookToggle = async (nextEnabled: boolean) => {
+  isSavingExpenseWebhook.value = true
+  try {
+    await $fetch('/api/user/expense-webhook', {
+      method: 'PUT',
+      body: { enabled: nextEnabled }
+    })
+    await refreshExpenseWebhook()
+    notify.success(
+      t('settings.integrations.expense.personal.toast.toggleSuccessTitle'),
+      nextEnabled
+        ? t('settings.integrations.expense.personal.toast.enabledDesc')
+        : t('settings.integrations.expense.personal.toast.pausedDesc')
+    )
+  } catch (err: unknown) {
+    notify.fromError(err, t('settings.integrations.expense.personal.toast.saveFailedTitle'))
+  } finally {
+    isSavingExpenseWebhook.value = false
+  }
+}
+
+const regeneratePersonalExpenseWebhook = async () => {
+  const ok = await confirm({
+    title: t('settings.integrations.expense.personal.confirm.regenerateTitle'),
+    message: t('settings.integrations.expense.personal.confirm.regenerateMessage'),
+    confirmLabel: t('settings.integrations.expense.personal.regenerateButton'),
+    color: 'warning'
+  })
+  if (!ok) return
+
+  isSavingExpenseWebhook.value = true
+  try {
+    await $fetch('/api/user/expense-webhook', {
+      method: 'PUT',
+      body: { regenerate: true }
+    })
+    await refreshExpenseWebhook()
+    notify.success(
+      t('settings.integrations.expense.personal.toast.regenerateSuccessTitle'),
+      t('settings.integrations.expense.personal.toast.regenerateSuccessDesc')
+    )
+  } catch (err: unknown) {
+    notify.fromError(err, t('settings.integrations.expense.personal.toast.saveFailedTitle'))
+  } finally {
+    isSavingExpenseWebhook.value = false
+  }
+}
+
+const deletePersonalExpenseWebhook = async () => {
+  const ok = await confirm({
+    title: t('settings.integrations.expense.personal.confirm.unlinkTitle'),
+    message: t('settings.integrations.expense.personal.confirm.unlinkMessage'),
+    confirmLabel: t('settings.integrations.expense.personal.unlinkButton'),
+    color: 'error'
+  })
+  if (!ok) return
+
+  isDeletingExpenseWebhook.value = true
+  try {
+    await $fetch('/api/user/expense-webhook', { method: 'DELETE' })
+    await refreshExpenseWebhook()
+    notify.success(
+      t('settings.integrations.expense.personal.toast.unlinkSuccessTitle'),
+      t('settings.integrations.expense.personal.toast.unlinkSuccessDesc')
+    )
+  } catch (err: unknown) {
+    notify.fromError(err, t('settings.integrations.expense.personal.toast.unlinkFailedTitle'))
+  } finally {
+    isDeletingExpenseWebhook.value = false
+  }
+}
+
+const activeGuideTab = ref<'android' | 'ios' | 'iosSms'>('android')
+const guideTabs = computed<{ value: 'android' | 'ios' | 'iosSms', label: string }[]>(() => [
   { value: 'android', label: t('settings.integrations.expense.guide.tabs.android') },
   { value: 'ios', label: t('settings.integrations.expense.guide.tabs.ios') },
-  { value: 'oci', label: t('settings.integrations.expense.guide.tabs.oci') }
+  { value: 'iosSms', label: t('settings.integrations.expense.guide.tabs.iosSms') }
 ])
+
+const androidManualItems = computed(() => [
+  {
+    label: t('settings.integrations.expense.guide.androidManualAccordion'),
+    icon: 'i-lucide-code-2'
+  }
+])
+
+const legacyExpenseItems = computed(() => [
+  {
+    label: t('settings.integrations.expense.guide.legacyAdminAccordion'),
+    icon: 'i-lucide-shield'
+  }
+])
+
+const androidJsonSnippet = `{
+  "appName": "{not_app_name}",
+  "notificationTitle": "{not_title}",
+  "notificationBody": "{notification}"
+}`
+
+const iosApplePayFields = computed(() => [
+  {
+    key: 'merchant',
+    variableChip: t('settings.integrations.expense.guide.iosShortcutInputChip'),
+    subProperty: t('settings.integrations.expense.guide.iosPropMerchant')
+  },
+  {
+    key: 'amount',
+    variableChip: t('settings.integrations.expense.guide.iosShortcutInputChip'),
+    subProperty: t('settings.integrations.expense.guide.iosPropAmount')
+  },
+  {
+    key: 'payMethod',
+    variableChip: t('settings.integrations.expense.guide.iosShortcutInputChip'),
+    subProperty: t('settings.integrations.expense.guide.iosPropCard')
+  }
+])
+
+const iosSmsFields = computed(() => [
+  {
+    key: 'rawSms',
+    variableChip: t('settings.integrations.expense.guide.iosShortcutInputChip'),
+    subProperty: t('settings.integrations.expense.guide.iosPropMessageContent')
+  }
+])
+
+const downloadMacroDroidTemplate = () => {
+  const url = activeExpenseWebhookUrl.value
+  if (!url) {
+    notify.warning(
+      t('settings.integrations.expense.personal.toast.noUrlTitle'),
+      t('settings.integrations.expense.personal.toast.noUrlDesc')
+    )
+    return
+  }
+
+  const macroJson = buildMacroDroidExpenseTemplate({
+    webhookUrl: url,
+    macroName: t('settings.integrations.expense.guide.macroFileTitle'),
+    description: t('settings.integrations.expense.guide.macroFileDesc')
+  })
+
+  const blob = new Blob([JSON.stringify(macroJson, null, 2)], { type: 'application/json;charset=utf-8' })
+  const objectUrl = URL.createObjectURL(blob)
+  const link = document.createElement('a')
+  link.href = objectUrl
+  link.download = buildMacroDroidFilename()
+  document.body.appendChild(link)
+  link.click()
+  document.body.removeChild(link)
+  URL.revokeObjectURL(objectUrl)
+
+  notify.success(
+    t('settings.integrations.expense.guide.macroDownloadedTitle'),
+    t('settings.integrations.expense.guide.macroDownloadedDesc', { filename: buildMacroDroidFilename() })
+  )
+}
+
+const copyPersonalWebhookUrl = () => {
+  if (navigator.clipboard && personalWebhookUrl.value) {
+    navigator.clipboard.writeText(personalWebhookUrl.value)
+    notify.success(t('settings.integrations.toast.copiedTitle'), t('settings.integrations.toast.webhookUrlCopied'))
+  }
+}
+
+const copyLegacyWebhookUrl = () => {
+  if (navigator.clipboard && legacyWebhookEndpointUrl.value) {
+    navigator.clipboard.writeText(legacyWebhookEndpointUrl.value)
+    notify.success(t('settings.integrations.toast.copiedTitle'), t('settings.integrations.toast.webhookUrlCopied'))
+  }
+}
+
+const copySnippet = (text: string) => {
+  if (navigator.clipboard) {
+    navigator.clipboard.writeText(text)
+    notify.success(t('settings.integrations.toast.copiedTitle'), t('settings.integrations.toast.snippetCopied'))
+  }
+}
 
 const pushSamples = computed(() => [
   { label: t('settings.integrations.expense.samples.samsungPay'), appName: 'Samsung Wallet', text: '[삼성페이] 신한카드 5,500원 결제 완료 스타벅스 강남역점' },
@@ -801,44 +1442,6 @@ app.get('/api/expenses', requireRelayToken, (req, res) => {
     : db.prepare('SELECT * FROM expense_pushes ORDER BY created_at ASC LIMIT ?').all(limit);
   res.json({ success: true, expenses: rows });
 });`
-
-const webhookEndpointUrl = computed(() => {
-  if (typeof window !== 'undefined') {
-    return `${window.location.origin}/api/sync/expense?token=${settings.value.expense_webhook_token}`
-  }
-  return `/api/sync/expense?token=${settings.value.expense_webhook_token}`
-})
-
-const whatsappWebhookUrl = computed(() => {
-  if (typeof window !== 'undefined') {
-    return `${window.location.origin}/api/sync/whatsapp`
-  }
-  return '/api/sync/whatsapp'
-})
-
-const copyWhatsappWebhookUrl = () => {
-  if (navigator.clipboard) {
-    navigator.clipboard.writeText(whatsappWebhookUrl.value)
-    notify.success(t('settings.integrations.toast.copiedTitle'), t('settings.integrations.toast.whatsappUrlCopied'))
-  }
-}
-
-const generateWhatsappVerifyToken = () => {
-  const bytes = new Uint8Array(18)
-  if (typeof crypto !== 'undefined' && crypto.getRandomValues) {
-    crypto.getRandomValues(bytes)
-  }
-  const token = Array.from(bytes, b => b.toString(16).padStart(2, '0')).join('')
-  settings.value.whatsapp_verify_token = `waylog_wa_${token}`
-  notify.success(t('settings.integrations.toast.tokenGeneratedTitle'), t('settings.integrations.toast.tokenGeneratedDesc'))
-}
-
-const copyWebhookUrl = () => {
-  if (navigator.clipboard) {
-    navigator.clipboard.writeText(webhookEndpointUrl.value)
-    notify.success(t('settings.integrations.toast.copiedTitle'), t('settings.integrations.toast.webhookUrlCopied'))
-  }
-}
 
 const copyOciSnippet = () => {
   if (navigator.clipboard) {

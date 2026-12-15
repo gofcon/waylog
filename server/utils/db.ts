@@ -179,7 +179,8 @@ export async function getDb(): Promise<WaylogDb> {
   return dbInitPromise
 }
 
-const SCHEMA_FAST_VERSION = '20261213_schema_composite_idx_v1'
+// 테이블/컬럼/인덱스 추가 시 반드시 버전을 올려야 기존 DB(Turso 포함)가 fast-path를 통과하지 않고 DDL을 적용함
+const SCHEMA_FAST_VERSION = '20261215_user_expense_webhooks_v1'
 
 async function initializeSchema(db: WaylogDb) {
   // Fast-path: 최신 스키마 버전이 이미 적용된 DB(특히 Turso Cloud 콜드 스타트)는
@@ -382,6 +383,30 @@ async function initializeSchema(db: WaylogDb) {
     );
 
     CREATE INDEX IF NOT EXISTS idx_user_owntracks_places_user ON user_owntracks_places(user_id);
+
+    CREATE TABLE IF NOT EXISTS user_whatsapp_links (
+      user_id TEXT PRIMARY KEY NOT NULL,
+      phone_number TEXT NOT NULL UNIQUE,
+      enabled INTEGER NOT NULL DEFAULT 1,
+      created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+      updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+      FOREIGN KEY (user_id) REFERENCES user(id) ON DELETE CASCADE
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_user_whatsapp_links_phone ON user_whatsapp_links(phone_number);
+
+    CREATE TABLE IF NOT EXISTS user_expense_webhooks (
+      user_id TEXT PRIMARY KEY NOT NULL,
+      token TEXT NOT NULL UNIQUE,
+      enabled INTEGER NOT NULL DEFAULT 1,
+      last_received_at DATETIME DEFAULT NULL,
+      received_count INTEGER NOT NULL DEFAULT 0,
+      created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+      updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+      FOREIGN KEY (user_id) REFERENCES user(id) ON DELETE CASCADE
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_user_expense_webhooks_token ON user_expense_webhooks(token);
 
     CREATE TABLE IF NOT EXISTS schema_migrations (
       id TEXT PRIMARY KEY,

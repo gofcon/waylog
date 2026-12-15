@@ -302,7 +302,7 @@ const headerActions = computed(() => [
     size: 'sm' as const,
     color: 'primary' as const,
     variant: 'solid' as const,
-    icon: 'i-lucide-smartphone',
+    icon: 'i-lucide-qr-code',
     onClick: () => emit('goToDevices')
   }
 ])
@@ -334,6 +334,7 @@ const toggleExportPlace = async (place: LocationCacheItem, nextEnabled: boolean)
         enabled: nextEnabled
       }
     })
+    await refreshNuxtData('waylog-devices-export-places')
   } catch (err) {
     place.owntracks_export = prevValue
     place.owntracks_export_inherited = prevInherited
@@ -363,7 +364,10 @@ const toggleOrgShare = async (place: LocationCacheItem) => {
         ? t('settings.places.orgSharedSuccessDesc', { title: place.title })
         : t('settings.places.orgUnsharedSuccessDesc', { title: place.title })
     )
-    await refresh()
+    await Promise.all([
+      refresh(),
+      refreshNuxtData('waylog-devices-export-places')
+    ])
   } catch (err) {
     notify.fromError(err, t('settings.places.orgShareFailedTitle'))
   } finally {

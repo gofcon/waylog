@@ -926,3 +926,35 @@ test('locationMatcher prioritizes personal > org-shared > system and isolates ot
   const forOutsider = selectBestSavedLocation(candidates, 37.5, 127.0, true, 'other-1', ['org-other'])
   assert.equal(forOutsider?.title, '시스템 공용 아파트')
 })
+
+test('macrodroidTemplate builds valid .macro JSON and parseFlexibleWebhookBody recovers multiline JSON', async () => {
+  const { buildMacroDroidExpenseTemplate, KOREAN_PAY_APPS } = await import('../shared/utils/macrodroidTemplate.ts')
+  const { parseFlexibleWebhookBody } = await import('../server/utils/expenseParser.ts')
+
+  const url = 'https://diary.gactuary.com/api/sync/expense?token=glog_exp_testtoken1234567890'
+  const tpl = buildMacroDroidExpenseTemplate({ webhookUrl: url })
+  assert.equal(tpl.macroExportVersion, 1)
+  assert.equal(typeof tpl.macro.m_GUID, 'number')
+  assert.equal(tpl.macro.m_triggerList.length, 1)
+  assert.equal(tpl.macro.m_triggerList[0].m_classType, 'NotificationTrigger')
+  assert.equal(tpl.macro.m_triggerList[0].m_packageNameList.length, KOREAN_PAY_APPS.length)
+  assert.equal(tpl.macro.m_actionList.length, 1)
+  assert.equal(tpl.macro.m_actionList[0].m_classType, 'HttpRequestAction')
+  assert.equal(tpl.macro.m_actionList[0].requestConfig.urlToOpen, url)
+  assert.equal(tpl.macro.m_actionList[0].requestConfig.requestType, 1)
+
+  // MacroDroid multi-line notification inside JSON string
+  const brokenMultilineJson = '{"appName":"삼성월렛","notificationTitle":"결제 완료","notificationBody":"신한카드 5,500원\n스타벅스 강남역점"}'
+  const recovered = parseFlexibleWebhookBody(brokenMultilineJson, 'application/json')
+  assert.equal(recovered.appName, '삼성월렛')
+  assert.equal(recovered.notificationBody, '신한카드 5,500원\n스타벅스 강남역점')
+
+  // Form-urlencoded body
+  const formParsed = parseFlexibleWebhookBody('appName=Toss&rawText=8900%EC%9B%90', 'application/x-www-form-urlencoded')
+  assert.equal(formParsed.appName, 'Toss')
+  assert.equal(formParsed.rawText, '8900원')
+
+  // Plain text fallback
+  const plainParsed = parseFlexibleWebhookBody('[현대카드] 승인 28,000원 교보문고', 'text/plain')
+  assert.equal(plainParsed.rawText, '[현대카드] 승인 28,000원 교보문고')
+})

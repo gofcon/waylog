@@ -201,13 +201,13 @@
                 {{ $t('settings.devices.quick.step2Desc') }}
               </p>
 
-              <!-- 주요 장소(.otrc waypoints) 포함 옵션 -->
-              <div class="rounded-lg border border-default bg-muted/40 px-3 py-2 space-y-1.5">
+              <!-- 주요 장소(.otrc / QR waypoints) 포함 옵션 -->
+              <div class="rounded-lg border border-default bg-muted/40 px-3 py-2 space-y-2">
                 <div class="flex flex-wrap items-center justify-between gap-2">
                   <UCheckbox
                     v-model="includeWaypoints"
                     :disabled="exportPlaces.length === 0"
-                    :label="$t('settings.devices.quick.includeWaypointsLabel', { count: exportPlaces.length })"
+                    :label="$t('settings.devices.quick.includeWaypointsLabel', { count: Math.min(exportPlaces.length, MAX_OWNTRACKS_WAYPOINTS) })"
                     size="sm"
                   />
                   <UButton
@@ -220,11 +220,25 @@
                     {{ $t('settings.devices.quick.managePlacesButton') }}
                   </UButton>
                 </div>
+                <div
+                  v-if="includeWaypoints && includedPlaceSummary.length > 0"
+                  class="flex flex-wrap items-center gap-1"
+                >
+                  <UBadge
+                    v-for="place in includedPlaceSummary"
+                    :key="place.id"
+                    :color="place.scope === 'org' ? 'info' : 'primary'"
+                    variant="soft"
+                    size="xs"
+                  >
+                    {{ place.title }} ({{ place.radius || 30 }}m)
+                  </UBadge>
+                </div>
                 <p
-                  v-if="includeWaypoints && exportPlaces.length > MAX_QR_WAYPOINTS"
+                  v-if="includeWaypoints && qrWaypointsFallback"
                   class="text-[10px] text-warning-600 dark:text-warning-400"
                 >
-                  {{ $t('settings.devices.quick.qrWaypointsSkippedHint', { max: MAX_QR_WAYPOINTS }) }}
+                  {{ $t('settings.devices.quick.qrWaypointsSkippedHint', { max: qrIncludedWaypointCount }) }}
                 </p>
               </div>
 
@@ -593,6 +607,7 @@ import {
   buildOwnTracksDeepLink,
   buildOwnTracksWaypoints,
   generateAutoDeviceCredentials,
+  MAX_OWNTRACKS_WAYPOINTS,
   MAX_QR_WAYPOINTS
 } from '#shared/utils/owntracksConfig'
 
@@ -602,12 +617,16 @@ const props = withDefaults(defineProps<{
   owntracksIngestToken?: string
   defaultDeviceColor?: string
   currentUser?: { id?: string, name?: string | null, email?: string | null } | null
+  myDevices?: UserDevice[]
   allFamilyDevices: UserDevice[]
+  autoOpenQrTrigger?: number
   readonly?: boolean
 }>(), {
   owntracksIngestToken: '',
   defaultDeviceColor: '',
   currentUser: null,
+  myDevices: () => [],
+  autoOpenQrTrigger: 0,
   readonly: false
 })
 
@@ -649,7 +668,11 @@ const { data: exportPlacesData, refresh: refreshExportPlaces } = useLazyFetch<Lo
 })
 
 const exportPlaces = computed<LocationCacheItem[]>(() => exportPlacesData.value?.list || [])
+const includedPlaceSummary = computed(() => exportPlaces.value.slice(0, MAX_OWNTRACKS_WAYPOINTS))
 const includeWaypoints = ref(true)
+const isRefreshingQrPlaces = ref(false)
+const qrIncludedWaypointCount = ref(0)
+const qrWaypointsFallback = ref(false)
 
 const detectedSignals = computed<DeviceSignal[]>(() => signalsData.value?.signals || [])
 const isLoadingSignals = computed(() => signalsStatus.value === 'pending')
@@ -702,6 +725,16 @@ const registeredListActions = computed(() => {
 
 const setupPanelActions = computed(() => [
   {
+    label: t('settings.devices.quick.reapplyQrButton'),
+    size: 'xs' as const,
+    color: 'primary' as const,
+    variant: 'soft' as const,
+    icon: 'i-lucide-refresh-cw',
+    loading: isRefreshingQrPlaces.value,
+    tooltip: t('settings.devices.quick.reapplyQrTooltip'),
+    onClick: () => reapplyPlacesToActiveQr(true)
+  },
+  {
     label: t('settings.devices.quick.closeSetupButton'),
     size: 'xs' as const,
     color: 'neutral' as const,
@@ -753,24 +786,25 @@ const copyOwntracksUrl = () => {
 
 const buildDeviceConfig = (
   dev: Pick<UserDevice, 'owntracks_username' | 'device_id' | 'tracker_id'>,
-  options?: { forQr?: boolean }
+  options?: { forQr?: boolean, maxWaypoints?: number }
 ) => {
+  const limit = options?.maxWaypoints ?? (options?.forQr ? MAX_QR_WAYPOINTS : MAX_OWNTRACKS_WAYPOINTS)
   const canAttachWaypoints = includeWaypoints.value
     && exportPlaces.value.length > 0
-    && (!options?.forQr || exportPlaces.value.length <= MAX_QR_WAYPOINTS)
+    && limit > 0
 
   return buildOwnTracksConfigPayload({
     url: owntracksDirectUrl.value,
     username: dev.owntracks_username || 'user',
     deviceId: dev.device_id || 'phone',
     trackerId: dev.tracker_id || 'GL',
-    waypoints: canAttachWaypoints ? buildOwnTracksWaypoints(exportPlaces.value) : undefined
+    waypoints: canAttachWaypoints ? buildOwnTracksWaypoints(exportPlaces.value.slice(0, limit)) : undefined
   })
 }
 
 const activeSetupDeepLink = computed(() => {
   if (!activeSetupDevice.value) return ''
-  return buildOwnTracksDeepLink(buildDeviceConfig(activeSetupDevice.value, { forQr: true }))
+  return buildOwnTracksDeepLink(buildDeviceConfig(activeSetupDevice.value, { forQr: false }))
 })
 
 const getDeviceSignal = (dev: Pick<UserDevice, 'tracker_id' | 'owntracks_username' | 'device_id'>): DeviceSignal | null => {
@@ -811,26 +845,50 @@ const startSignalPolling = () => {
   }, 5000)
 }
 
+const generateQrForDevice = async (
+  dev: Pick<UserDevice, 'owntracks_username' | 'device_id' | 'tracker_id'>
+) => {
+  const targetCount = includeWaypoints.value
+    ? Math.min(exportPlaces.value.length, MAX_QR_WAYPOINTS)
+    : 0
+
+  qrWaypointsFallback.value = false
+  qrIncludedWaypointCount.value = 0
+
+  // 최대 10개 주요 장소를 QR에 포함 시도 (매우 긴 한글 이름으로 QR v40 용량 초과 시에만 안전하게 개수 축소)
+  for (let count = targetCount; count >= 0; count--) {
+    try {
+      const payload = buildDeviceConfig(dev, { forQr: true, maxWaypoints: count })
+      const deepLink = buildOwnTracksDeepLink(payload)
+      qrDataUrl.value = await QRCode.toDataURL(deepLink, {
+        width: 260,
+        margin: 1,
+        errorCorrectionLevel: count > 5 ? 'L' : 'M'
+      })
+      qrIncludedWaypointCount.value = payload.waypoints?.length || 0
+      qrWaypointsFallback.value = includeWaypoints.value && count < targetCount
+      return
+    } catch {
+      if (count === 0) {
+        qrDataUrl.value = ''
+      }
+    }
+  }
+}
+
 watch([activeSetupDevice, owntracksDirectUrl, includeWaypoints, exportPlaces], async ([dev]) => {
   if (!dev) {
     qrDataUrl.value = ''
+    qrIncludedWaypointCount.value = 0
+    qrWaypointsFallback.value = false
     stopSignalPolling()
     return
   }
-  try {
-    const deepLink = buildOwnTracksDeepLink(buildDeviceConfig(dev, { forQr: true }))
-    qrDataUrl.value = await QRCode.toDataURL(deepLink, {
-      width: 240,
-      margin: 1,
-      errorCorrectionLevel: 'M'
-    })
-  } catch {
-    qrDataUrl.value = ''
-  }
+  await generateQrForDevice(dev)
   if (!activeSetupSignal.value) {
     startSignalPolling()
   }
-})
+}, { deep: true })
 
 watch(activeSetupSignal, (sig) => {
   if (sig) {
@@ -838,11 +896,66 @@ watch(activeSetupSignal, (sig) => {
   }
 })
 
+const reapplyPlacesToActiveQr = async (showToast = false) => {
+  isRefreshingQrPlaces.value = true
+  try {
+    await refreshExportPlaces()
+    includeWaypoints.value = true
+
+    if (!activeSetupDevice.value) {
+      const preferred = props.myDevices?.[0] || props.allFamilyDevices?.[0]
+      if (preferred) {
+        activeSetupDevice.value = {
+          device_name: preferred.device_name,
+          owntracks_username: preferred.owntracks_username,
+          device_id: preferred.device_id,
+          tracker_id: preferred.tracker_id
+        }
+        refreshSignals()
+      }
+    } else {
+      await generateQrForDevice(activeSetupDevice.value)
+    }
+
+    if (showToast) {
+      const count = Math.min(exportPlaces.value.length, MAX_OWNTRACKS_WAYPOINTS)
+      notify.success(
+        t('settings.devices.quick.reapplyQrSuccessTitle'),
+        activeSetupDevice.value
+          ? t('settings.devices.quick.reapplyQrSuccessDesc', {
+              name: activeSetupDevice.value.device_name,
+              count
+            })
+          : t('settings.devices.quick.reapplyQrNoDeviceDesc', { count })
+      )
+    }
+  } finally {
+    isRefreshingQrPlaces.value = false
+  }
+}
+
+watch(
+  () => props.autoOpenQrTrigger,
+  (trigger) => {
+    if (trigger && trigger > 0) {
+      reapplyPlacesToActiveQr(true)
+    }
+  },
+  { immediate: true }
+)
+
+onMounted(() => {
+  if (!props.autoOpenQrTrigger) {
+    refreshExportPlaces()
+  }
+})
+
 onBeforeUnmount(() => {
   stopSignalPolling()
 })
 
-const openSetupPanel = (dev: Pick<UserDevice, 'device_name' | 'owntracks_username' | 'device_id' | 'tracker_id'>) => {
+const openSetupPanel = async (dev: Pick<UserDevice, 'device_name' | 'owntracks_username' | 'device_id' | 'tracker_id'>) => {
+  await refreshExportPlaces()
   activeSetupDevice.value = {
     device_name: dev.device_name,
     owntracks_username: dev.owntracks_username,
@@ -850,7 +963,6 @@ const openSetupPanel = (dev: Pick<UserDevice, 'device_name' | 'owntracks_usernam
     tracker_id: dev.tracker_id
   }
   refreshSignals()
-  refreshExportPlaces()
 }
 
 const closeSetupPanel = () => {
@@ -905,7 +1017,7 @@ const handleQuickRegister = async () => {
     quickDeviceName.value = ''
     emit('refreshDevices')
     emit('refreshOrg')
-    openSetupPanel({
+    await openSetupPanel({
       device_name: deviceName,
       owntracks_username: creds.owntracks_username,
       device_id: creds.device_id,
@@ -1009,7 +1121,7 @@ const handleSaveDevice = async () => {
     signalCheckResult.value = null
     emit('refreshDevices')
     emit('refreshOrg')
-    await refreshSignals()
+    await Promise.all([refreshSignals(), refreshExportPlaces()])
   } catch (err) {
     notify.fromError(err, t('settings.devices.registerFailedTitle'))
   } finally {

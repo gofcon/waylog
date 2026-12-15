@@ -270,6 +270,7 @@ export interface SettingsFormState {
   whatsapp_access_token: string
   whatsapp_allowed_numbers: string
   whatsapp_user_map: string
+  whatsapp_business_number: string
 }
 
 export interface RuntimeInfoState {
@@ -297,6 +298,27 @@ export interface EnvStatusState {
   whatsapp_access_token?: boolean
   whatsapp_allowed_numbers?: boolean
   whatsapp_user_map?: boolean
+  whatsapp_business_number?: boolean
+}
+
+export interface UserWhatsAppLinkState {
+  isAuthenticated: boolean
+  systemConfigured: boolean
+  businessNumber: string
+  linked: boolean
+  phoneNumber: string
+  enabled: boolean
+  updatedAt: string | null
+  linkedUserCount?: number
+}
+
+export interface UserExpenseWebhookState {
+  isAuthenticated: boolean
+  configured: boolean
+  token: string
+  enabled: boolean
+  lastReceivedAt: string | null
+  receivedCount: number
 }
 
 export interface RelaySyncResponse {

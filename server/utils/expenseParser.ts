@@ -38,6 +38,86 @@ export interface ParsedExpenseResult {
   appName?: string
 }
 
+/**
+ * MacroDroid / iOS 단축어 / 폼 전송 등 다양한 형식의 결제 웹훅 본문을 안전하게 파싱
+ * - MacroDroid `{notification}`에 줄바꿈(\n)이 그대로 삽입되어 JSON이 깨지는 경우 자동 복구
+ * - application/x-www-form-urlencoded 및 순수 텍스트(rawText) 폴백 지원
+ */
+export function parseFlexibleWebhookBody(
+  rawBody: string,
+  contentType = ''
+): Record<string, unknown> {
+  const trimmed = String(rawBody || '').trim()
+  if (!trimmed) return {}
+
+  // 1) 표준 JSON 파싱
+  try {
+    const parsed = JSON.parse(trimmed)
+    if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+      return parsed as Record<string, unknown>
+    }
+  } catch { /* fall through */ }
+
+  // 2) application/x-www-form-urlencoded
+  if (contentType.toLowerCase().includes('application/x-www-form-urlencoded')) {
+    const params = new URLSearchParams(trimmed)
+    const obj: Record<string, unknown> = {}
+    for (const [k, v] of params.entries()) {
+      obj[k] = v
+    }
+    if (Object.keys(obj).length > 0) return obj
+  }
+
+  // 3) JSON 문자열 내부의 이스케이프되지 않은 제어문자(\r, \n, \t) 복구 후 재파싱
+  if (trimmed.startsWith('{') && trimmed.endsWith('}')) {
+    let inString = false
+    let escaped = false
+    let sanitized = ''
+    for (let i = 0; i < trimmed.length; i++) {
+      const ch = trimmed[i]!
+      if (escaped) {
+        sanitized += ch
+        escaped = false
+        continue
+      }
+      if (ch === '\\') {
+        sanitized += ch
+        escaped = true
+        continue
+      }
+      if (ch === '"') {
+        inString = !inString
+        sanitized += ch
+        continue
+      }
+      if (inString) {
+        if (ch === '\r') {
+          continue
+        }
+        if (ch === '\n') {
+          sanitized += '\\n'
+          continue
+        }
+        if (ch === '\t') {
+          sanitized += '\\t'
+          continue
+        }
+      }
+      sanitized += ch
+    }
+
+    try {
+      const parsed = JSON.parse(sanitized)
+      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+        return parsed as Record<string, unknown>
+      }
+    } catch { /* fall through */ }
+  }
+
+  // 4) 일반 텍스트 본문은 원문(rawText)으로 수용
+  return { rawText: trimmed }
+}
+
 const ALLOWED_CATEGORIES = new Set<ExpenseCategory>([
   'expense',
   'meal',

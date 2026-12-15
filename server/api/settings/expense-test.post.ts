@@ -1,6 +1,7 @@
 import { getDb } from '../../utils/db'
 import { ingestExpenseEvent } from '../../utils/expenseIngest'
 import { parseExpensePayload } from '../../utils/expenseParser'
+import { resolveLocationActor } from '../../utils/security'
 
 export default defineEventHandler(async (event) => {
   const body = (await readBody(event).catch(() => ({}))) || {}
@@ -32,13 +33,17 @@ export default defineEventHandler(async (event) => {
     }
   }
 
-  const db = await getDb()
+  const [db, actor] = await Promise.all([
+    getDb(),
+    resolveLocationActor(event)
+  ])
   const result = await ingestExpenseEvent(db, {
     notificationTitle,
     notificationBody: rawText,
     rawText,
     appName,
-    timestamp: body.timestamp
+    timestamp: body.timestamp,
+    userId: actor.isAuthenticated ? actor.userId : undefined
   })
 
   return {

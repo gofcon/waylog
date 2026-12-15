@@ -51,7 +51,7 @@ export interface OwnTracksConfigPayload {
 }
 
 export const MAX_OWNTRACKS_WAYPOINTS = 10
-export const MAX_QR_WAYPOINTS = 5
+export const MAX_QR_WAYPOINTS = MAX_OWNTRACKS_WAYPOINTS
 
 const ALPHANUM_CHARS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789'
 

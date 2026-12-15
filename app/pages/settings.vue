@@ -117,7 +117,9 @@
         :owntracks-ingest-token="settings.owntracks_ingest_token"
         :default-device-color="deviceColor"
         :current-user="currentUser"
+        :my-devices="myFamilyDevices"
         :all-family-devices="allFamilyDevices"
+        :auto-open-qr-trigger="qrApplyTrigger"
         @refresh-devices="refreshDevices"
         @refresh-org="refreshOrgData"
         @manage-places="setSection('places')"
@@ -125,7 +127,7 @@
 
       <SettingsFavoritePlacesSection
         v-else-if="activeSection === 'places'"
-        @go-to-devices="setSection('devices')"
+        @go-to-devices="applyPlacesToDeviceQr"
         @go-to-geocoding="setSection('geocoding')"
       />
 
@@ -147,6 +149,15 @@
         @save="saveSettings"
       />
 
+      <SettingsWhatsAppAdminSection
+        v-else-if="activeSection === 'whatsappAdmin' && isAdmin"
+        :settings="settings"
+        :secret-status="secretStatus"
+        :env-status="envStatus"
+        :is-saving="isSavingSettings"
+        @save="saveSettings"
+      />
+
       <SettingsGeocodingSection v-else-if="activeSection === 'geocoding'" />
 
       <SettingsIntegrationsSection
@@ -155,7 +166,9 @@
         :secret-status="secretStatus"
         :env-status="envStatus"
         :is-saving="isSavingSettings"
+        :is-admin="isAdmin"
         @save="saveSettings"
+        @go-to-whatsapp-admin="setSection('whatsappAdmin')"
       />
 
       <SettingsDatabaseSection
@@ -217,8 +230,15 @@ const orgDetails = computed<OrganizationDetails>(() => orgData.value || EMPTY_OR
 const { data: devicesData, refresh: refreshDevices } = useLazyFetch<DevicesApiResponse>('/api/user/devices', {
   key: 'waylog-user-devices'
 })
+const myFamilyDevices = computed<UserDevice[]>(() => devicesData.value?.myDevices || [])
 const allFamilyDevices = computed<UserDevice[]>(() => devicesData.value?.allDevices || [])
 const deviceColor = ref('#4f46e5')
+const qrApplyTrigger = ref(0)
+
+const applyPlacesToDeviceQr = () => {
+  qrApplyTrigger.value++
+  setSection('devices')
+}
 
 watch(
   () => devicesData.value?.myDevices,
@@ -232,10 +252,10 @@ watch(
 )
 
 // 설정 섹션 상태 및 URL 쿼리 연동 (?tab= 호환 유지, legacy ?tab=export는 database로 안내)
-const validSections = ['family', 'appearance', 'devices', 'places', 'locationSync', 'integrations', 'relay', 'geocoding', 'database'] as const
+const validSections = ['family', 'appearance', 'devices', 'places', 'locationSync', 'integrations', 'relay', 'whatsappAdmin', 'geocoding', 'database'] as const
 type SectionId = typeof validSections[number]
 
-const ADMIN_ONLY_SECTIONS = new Set<SectionId>(['relay'])
+const ADMIN_ONLY_SECTIONS = new Set<SectionId>(['relay', 'whatsappAdmin'])
 
 const resolveSectionId = (raw: unknown): SectionId | null => {
   if (raw === 'export') return 'database'
@@ -333,6 +353,12 @@ const rawNavGroups = computed<{ title: string, items: NavItem[] }[]>(() => [
         adminOnly: true
       },
       {
+        id: 'whatsappAdmin',
+        label: t('settings.nav.items.whatsappAdmin'),
+        icon: 'i-lucide-message-circle',
+        adminOnly: true
+      },
+      {
         id: 'geocoding',
         label: t('settings.nav.items.geocoding'),
         icon: 'i-lucide-navigation'
@@ -385,7 +411,8 @@ const settings = reactive<SettingsFormState>({
   whatsapp_app_secret: '',
   whatsapp_access_token: '',
   whatsapp_allowed_numbers: '',
-  whatsapp_user_map: ''
+  whatsapp_user_map: '',
+  whatsapp_business_number: ''
 })
 
 const runtimeInfo = reactive<RuntimeInfoState>({
@@ -412,7 +439,8 @@ const envStatus = reactive<EnvStatusState>({
   whatsapp_app_secret: false,
   whatsapp_access_token: false,
   whatsapp_allowed_numbers: false,
-  whatsapp_user_map: false
+  whatsapp_user_map: false,
+  whatsapp_business_number: false
 })
 
 const { data: initialSettings } = useLazyFetch<{
@@ -465,6 +493,7 @@ watch(
       settings.whatsapp_access_token = ''
       settings.whatsapp_allowed_numbers = s.whatsapp_allowed_numbers || ''
       settings.whatsapp_user_map = s.whatsapp_user_map || ''
+      settings.whatsapp_business_number = s.whatsapp_business_number || ''
       if (s.activity_color) {
         activityTheme.setColor(s.activity_color, false)
       }
@@ -490,6 +519,7 @@ watch(
       envStatus.whatsapp_access_token = Boolean(val.envStatus.whatsapp_access_token)
       envStatus.whatsapp_allowed_numbers = Boolean(val.envStatus.whatsapp_allowed_numbers)
       envStatus.whatsapp_user_map = Boolean(val.envStatus.whatsapp_user_map)
+      envStatus.whatsapp_business_number = Boolean(val.envStatus.whatsapp_business_number)
     }
   },
   { immediate: true }
@@ -516,7 +546,8 @@ const saveSettings = async () => {
         whatsapp_app_secret: settings.whatsapp_app_secret,
         whatsapp_access_token: settings.whatsapp_access_token,
         whatsapp_allowed_numbers: settings.whatsapp_allowed_numbers,
-        whatsapp_user_map: settings.whatsapp_user_map
+        whatsapp_user_map: settings.whatsapp_user_map,
+        whatsapp_business_number: settings.whatsapp_business_number
       }
     })
     if (settings.relay_token.trim()) {
@@ -535,7 +566,7 @@ const saveSettings = async () => {
       secretStatus.whatsapp_access_token = true
       settings.whatsapp_access_token = ''
     }
-    await refreshDevices()
+    await Promise.all([refreshDevices(), refreshNuxtData('waylog-user-whatsapp')])
     notify.success(t('settings.page.saveSuccessTitle'), t('settings.page.saveSuccessDesc'))
   } catch (err: unknown) {
     notify.fromError(err, t('settings.page.saveFailedTitle'))

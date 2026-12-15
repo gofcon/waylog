@@ -1,16 +1,11 @@
 import {
+  ADMIN_ONLY_SETTING_KEYS,
   ALLOWED_SETTING_KEYS,
   MASKED_SETTING_KEYS,
   SECRET_MASK_PLACEHOLDER,
   normalizeRelayUrl,
   resolveLocationActor
 } from '../../utils/security'
-
-const ADMIN_ONLY_GPS_SETTING_KEYS = new Set([
-  'owntracks_ingest_token',
-  'relay_url',
-  'relay_token'
-])
 
 export default defineEventHandler(async (event) => {
   const body = (await readBody(event).catch(() => ({}))) || {}
@@ -31,7 +26,7 @@ export default defineEventHandler(async (event) => {
     if (!ALLOWED_SETTING_KEYS.has(key)) {
       continue
     }
-    if (!actor.isAdmin && ADMIN_ONLY_GPS_SETTING_KEYS.has(key)) {
+    if (!actor.isAdmin && ADMIN_ONLY_SETTING_KEYS.has(key)) {
       continue
     }
 

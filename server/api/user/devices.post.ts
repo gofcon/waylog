@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto'
+import { MAX_OWNTRACKS_WAYPOINTS } from '#shared/utils/owntracksConfig'
 import { getDb } from '../../utils/db'
 import { ensureUserDefaultOrganization } from '../../utils/organization'
 import { isOrgAdminOrOwner, requireAuthSession } from '../../utils/security'
@@ -134,9 +135,42 @@ export default defineEventHandler(async (event) => {
     )
   }
 
+  // 기기 등록 시 활성 조직 관리자가 공유해둔 주요 장소(커스텀)를 사용자 OwnTracks 주요 장소에 자동 추가
+  // (이미 사용자가 개별 OFF(0)한 항목은 INSERT OR IGNORE로 존중)
+  let syncedOrgPlacesCount = 0
+  if (targetOrgId) {
+    const orgSharedPlaces = await db.all<{ id: number }>(
+      `
+      SELECT id
+      FROM location_cache
+      WHERE organization_id = ?
+        AND source = 'custom'
+      ORDER BY updated_at DESC, id DESC
+      LIMIT ?
+    `,
+      [targetOrgId, MAX_OWNTRACKS_WAYPOINTS]
+    )
+
+    if (orgSharedPlaces.length > 0) {
+      await db.batch(
+        orgSharedPlaces.map(place => ({
+          sql: `
+            INSERT OR IGNORE INTO user_owntracks_places (user_id, location_id, enabled, created_at)
+            VALUES (?, ?, 1, CURRENT_TIMESTAMP)
+          `,
+          args: [targetUserId, place.id]
+        }))
+      )
+      syncedOrgPlacesCount = orgSharedPlaces.length
+    }
+  }
+
   return {
     success: true,
-    message: '기기 식별자가 성공적으로 등록되었습니다.',
+    message: syncedOrgPlacesCount > 0
+      ? `기기 식별자가 등록되었습니다. 조직 주요 장소 ${syncedOrgPlacesCount}곳이 자동 포함되었습니다.`
+      : '기기 식별자가 성공적으로 등록되었습니다.',
+    syncedOrgPlacesCount,
     device: {
       id,
       user_id: targetUserId,

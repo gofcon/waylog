@@ -88,7 +88,7 @@ export async function resolveLocationActor(event: H3Event): Promise<{
 }> {
   const session = await getOptionalSession(event)
   const sessionUserId: string | null = session?.user?.id || null
-  const activeOrgId: string | null = session?.session?.activeOrganizationId || null
+  let activeOrgId: string | null = session?.session?.activeOrganizationId || null
   const db = await getDb()
 
   if (!sessionUserId) {
@@ -100,6 +100,14 @@ export async function resolveLocationActor(event: H3Event): Promise<{
       adminYn: 'Y',
       isAuthenticated: false
     }
+  }
+
+  if (!activeOrgId) {
+    const memberOrg = await db.get<{ organizationId?: string | null }>(
+      'SELECT organizationId FROM member WHERE userId = ? ORDER BY createdAt ASC LIMIT 1',
+      [sessionUserId]
+    )
+    activeOrgId = memberOrg?.organizationId || null
   }
 
   const userRow = await db.get<{ admin_yn?: string }>('SELECT admin_yn FROM user WHERE id = ?', [sessionUserId])
@@ -133,6 +141,33 @@ export const ALLOWED_SETTING_KEYS = new Set<string>([
   'whatsapp_verify_token',
   'whatsapp_app_secret',
   'whatsapp_access_token',
+  'whatsapp_allowed_numbers',
+  'whatsapp_user_map',
+  'whatsapp_business_number'
+])
+
+/**
+ * 시스템 관리자(admin_yn = 'Y')만 수정 가능한 전역 인프라 설정 키
+ */
+export const ADMIN_ONLY_SETTING_KEYS = new Set<string>([
+  'expense_webhook_token',
+  'owntracks_ingest_token',
+  'relay_url',
+  'relay_token',
+  'whatsapp_verify_token',
+  'whatsapp_app_secret',
+  'whatsapp_access_token',
+  'whatsapp_allowed_numbers',
+  'whatsapp_user_map',
+  'whatsapp_business_number'
+])
+
+/**
+ * 일반 사용자에게 평문 조회를 차단해야 하는 관리자 전용 설정 키
+ */
+export const ADMIN_ONLY_READ_SETTING_KEYS = new Set<string>([
+  'expense_webhook_token',
+  'whatsapp_verify_token',
   'whatsapp_allowed_numbers',
   'whatsapp_user_map'
 ])

@@ -139,6 +139,20 @@ export default defineEventHandler(async (event) => {
   )
   const accessToken = process.env.WHATSAPP_ACCESS_TOKEN?.trim() || waSettings.whatsapp_access_token || ''
 
+  // 사용자별 개인 WhatsApp 연결(user_whatsapp_links) 조회 (번호 -> { user_id, enabled })
+  const userLinkRows = await db.all<{ user_id: string, phone_number: string, enabled: number }>(
+    'SELECT user_id, phone_number, enabled FROM user_whatsapp_links'
+  )
+  const userLinkByPhone = new Map<string, { userId: string, enabled: boolean }>()
+  for (const r of userLinkRows) {
+    if (r.phone_number) {
+      userLinkByPhone.set(r.phone_number, {
+        userId: r.user_id,
+        enabled: Number(r.enabled) === 1
+      })
+    }
+  }
+
   const s3 = getS3Config()
   let kakaoApiKey: string | undefined
 
@@ -146,12 +160,28 @@ export default defineEventHandler(async (event) => {
   let skippedCount = 0
 
   for (const msg of messages) {
-    if (allowedNumbers.size > 0 && !allowedNumbers.has(msg.from)) {
-      skippedCount++
-      continue
-    }
+    const personalLink = userLinkByPhone.get(msg.from)
+    let resolvedUserId: string | null
 
-    const resolvedUserId = await resolveMappedUserId(db, msg.from, userMap)
+    if (personalLink) {
+      // 사용자가 본인 WhatsApp 수신을 꺼둔 경우 즉시 스킵 (관리자 화이트리스트보다 개인 opt-out 우선)
+      if (!personalLink.enabled) {
+        skippedCount++
+        continue
+      }
+      resolvedUserId = personalLink.userId
+    } else {
+      if (allowedNumbers.size > 0 && !allowedNumbers.has(msg.from)) {
+        skippedCount++
+        continue
+      }
+      resolvedUserId = await resolveMappedUserId(db, msg.from, userMap)
+      // 개인 번호 연결을 사용하는 환경에서 미등록·미허용 발신자는 차단
+      if (allowedNumbers.size === 0 && userLinkByPhone.size > 0 && !resolvedUserId) {
+        skippedCount++
+        continue
+      }
+    }
 
     if (msg.type === 'text') {
       const classified = classifyWhatsAppText(msg.text)

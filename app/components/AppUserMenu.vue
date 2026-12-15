@@ -8,22 +8,15 @@
         color="neutral"
         variant="ghost"
         size="xs"
-        class="h-[30px] gap-1.5 pl-1 pr-2 py-0 rounded-lg bg-white/10 hover:bg-white/20 active:bg-white/20 transition-colors border border-white/20 text-white hover:text-white cursor-pointer"
+        class="h-[30px] px-1.5 py-0 rounded-lg bg-white/10 hover:bg-white/20 active:bg-white/20 transition-colors border border-white/20 text-white hover:text-white cursor-pointer"
         :avatar="{
-          src: 'user.image || undefined',
+          src: user.image || undefined,
+          alt: user.name || user.email || 'U',
           loading: 'lazy'
         }"
-
+        :aria-label="user.name || user.email || $t('user.profileAlt')"
         @click="toggleProfileDropdown"
-      >
-        <!-- <UAvatar
-          :src="user.image || undefined"
-          :alt="user.name || user.email || 'U'"
-          size="2xs"
-          class="rounded-md ring-1 ring-white/30 bg-gradient-to-br from-primary-500 to-primary-700 shadow-sm"
-          :ui="{ fallback: 'text-white font-bold text-[11px]' }"
-        /> -->
-      </UButton>
+      />
 
       <!-- 닫기용 투명 백드롭 -->
       <div v-if="isDropdownOpen" class="fixed inset-0 z-40" @click="isDropdownOpen = false" />
@@ -65,7 +58,7 @@
           </NuxtLink>
 
           <NuxtLink
-            to="/settings?tab=family"
+            to="/settings?tab=devices"
             class="flex items-center px-2.5 py-2 rounded-lg text-toned hover:bg-elevated transition-colors"
             @click="isDropdownOpen = false"
           >
