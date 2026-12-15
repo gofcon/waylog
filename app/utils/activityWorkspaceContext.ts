@@ -7,7 +7,7 @@ import type {
 } from '#shared/types/domain'
 
 export type ActivityWorkspaceMode = 'timeline' | 'messages' | 'browse'
-export type ActivityMessageSourceFilter = 'all' | 'whatsapp' | 'card' | 'manual'
+export type ActivityMessageSourceFilter = 'all' | 'telegram' | 'whatsapp' | 'card' | 'manual'
 
 export interface BrowseDomainSummary {
   domain: string
@@ -23,6 +23,7 @@ export interface ActivityWorkspaceContext {
   displayedList: ComputedRef<RefinedTimelineEvent[]>
   messageSummary: ComputedRef<{
     totalExpense: number
+    telegramCount: number
     whatsappCount: number
     cardCount: number
     manualCount: number

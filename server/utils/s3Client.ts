@@ -19,13 +19,18 @@ export function getS3Config(): S3Config | null {
     return null
   }
 
+  const rawPublicBase = (process.env.S3_PUBLIC_BASE_URL || '').trim().replace(/\/+$/, '')
+  const publicBaseUrl = rawPublicBase && !/\/\/(?:[^/]+\.)?example\.com(?:\/|$)/i.test(rawPublicBase)
+    ? rawPublicBase
+    : undefined
+
   return {
     endpoint,
     bucket,
     region: (process.env.S3_REGION || 'auto').trim() || 'auto',
     accessKeyId,
     secretAccessKey,
-    publicBaseUrl: (process.env.S3_PUBLIC_BASE_URL || '').trim().replace(/\/+$/, '') || undefined
+    publicBaseUrl
   }
 }
 
@@ -63,6 +68,15 @@ function formatAmzDates(date: Date): { amzDate: string, dateStamp: string } {
   }
 }
 
+export function inferImageContentTypeFromKey(key: string): string | undefined {
+  const lower = String(key || '').toLowerCase()
+  if (lower.endsWith('.jpg') || lower.endsWith('.jpeg')) return 'image/jpeg'
+  if (lower.endsWith('.png')) return 'image/png'
+  if (lower.endsWith('.webp')) return 'image/webp'
+  if (lower.endsWith('.gif')) return 'image/gif'
+  return undefined
+}
+
 /**
  * AWS Signature Version 4 Pre-signed URL 생성 (Cloudflare R2 / OCI Object Storage / AWS S3 / MinIO 호환)
  */
@@ -70,7 +84,7 @@ export function presignS3Url(
   cfg: S3Config,
   method: 'GET' | 'PUT' | 'DELETE',
   key: string,
-  options?: { expiresIn?: number, now?: Date }
+  options?: { expiresIn?: number, now?: Date, responseContentType?: string }
 ): string {
   const expiresIn = Math.max(60, Math.min(604800, Math.round(options?.expiresIn ?? 3600)))
   const { amzDate, dateStamp } = formatAmzDates(options?.now ?? new Date())
@@ -92,6 +106,9 @@ export function presignS3Url(
     ['X-Amz-Expires', String(expiresIn)],
     ['X-Amz-SignedHeaders', 'host']
   ]
+  if (method === 'GET' && options?.responseContentType) {
+    queryParams.push(['response-content-type', options.responseContentType])
+  }
   queryParams.sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0))
 
   const canonicalQuery = queryParams
@@ -132,7 +149,8 @@ export function getS3ObjectReadUrl(cfg: S3Config, key: string, expiresIn = 3600)
   if (cfg.publicBaseUrl) {
     return `${cfg.publicBaseUrl}/${encodedKey}`
   }
-  return presignS3Url(cfg, 'GET', key, { expiresIn })
+  const responseContentType = inferImageContentTypeFromKey(key)
+  return presignS3Url(cfg, 'GET', key, { expiresIn, responseContentType })
 }
 
 export async function putS3Object(
@@ -361,14 +379,20 @@ export async function listS3Objects(
   return { objects, truncated }
 }
 
+export interface S3ObjectRangeResult {
+  buffer: Buffer
+  totalSize: number
+  lastModified: string | null
+}
+
 /**
- * S3/R2 객체의 앞부분 바이트(기본 128KB)만 부분 다운로드 (EXIF/매직바이트 고속 추출용)
+ * S3/R2 객체의 앞부분 바이트(기본 128KB)와 함께 전체 크기·수정시각 메타데이터 조회
  */
-export async function getS3ObjectRange(
+export async function getS3ObjectRangeWithMeta(
   cfg: S3Config,
   key: string,
   maxBytes = 131072
-): Promise<Buffer> {
+): Promise<S3ObjectRangeResult> {
   const url = presignS3Url(cfg, 'GET', key, { expiresIn: 300 })
   const res = await fetch(url, {
     method: 'GET',
@@ -382,8 +406,33 @@ export async function getS3ObjectRange(
     throw new Error(`S3 헤더 조회 실패 (${res.status}): ${errText.slice(0, 200)}`)
   }
   const ab = await res.arrayBuffer()
-  const buf = Buffer.from(ab)
-  return buf.length > maxBytes ? buf.subarray(0, maxBytes) : buf
+  const rawBuf = Buffer.from(ab)
+  const buffer = rawBuf.length > maxBytes ? rawBuf.subarray(0, maxBytes) : rawBuf
+
+  const contentRange = res.headers.get('content-range') || ''
+  const rangeTotalMatch = contentRange.match(/\/(\d+)$/)
+  const contentLength = Number(res.headers.get('content-length'))
+  const totalSize = rangeTotalMatch?.[1]
+    ? Number(rangeTotalMatch[1])
+    : (Number.isFinite(contentLength) && contentLength > 0 ? contentLength : rawBuf.length)
+
+  const rawLastMod = res.headers.get('last-modified')
+  const parsedLastMod = rawLastMod ? Date.parse(rawLastMod) : NaN
+  const lastModified = Number.isFinite(parsedLastMod) ? new Date(parsedLastMod).toISOString() : null
+
+  return { buffer, totalSize, lastModified }
+}
+
+/**
+ * S3/R2 객체의 앞부분 바이트(기본 128KB)만 부분 다운로드 (EXIF/매직바이트 고속 추출용)
+ */
+export async function getS3ObjectRange(
+  cfg: S3Config,
+  key: string,
+  maxBytes = 131072
+): Promise<Buffer> {
+  const { buffer } = await getS3ObjectRangeWithMeta(cfg, key, maxBytes)
+  return buffer
 }
 
 export async function deleteS3Object(cfg: S3Config, key: string): Promise<void> {

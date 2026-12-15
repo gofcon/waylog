@@ -294,16 +294,18 @@ const currentList = computed<RefinedTimelineEvent[]>(() => {
 
 const messageSummary = computed(() => {
   let totalExpense = 0
+  let telegramCount = 0
   let whatsappCount = 0
   let cardCount = 0
   let manualCount = 0
   for (const item of currentList.value) {
     if (item.amount) totalExpense += Number(item.amount) || 0
-    if (item.source === 'whatsapp') whatsappCount++
+    if (item.source === 'telegram') telegramCount++
+    else if (item.source === 'whatsapp') whatsappCount++
     else if (item.source === 'card') cardCount++
     else manualCount++
   }
-  return { totalExpense, whatsappCount, cardCount, manualCount }
+  return { totalExpense, telegramCount, whatsappCount, cardCount, manualCount }
 })
 
 const extractDomain = (url?: string | null): string => {
@@ -330,13 +332,16 @@ const browseDomains = computed<BrowseDomainSummary[]>(() => {
 
 const displayedList = computed<RefinedTimelineEvent[]>(() => {
   if (props.mode === 'messages' && selectedMessageSource.value !== 'all') {
+    if (selectedMessageSource.value === 'telegram') {
+      return currentList.value.filter(item => item.source === 'telegram')
+    }
     if (selectedMessageSource.value === 'whatsapp') {
       return currentList.value.filter(item => item.source === 'whatsapp')
     }
     if (selectedMessageSource.value === 'card') {
       return currentList.value.filter(item => item.source === 'card')
     }
-    return currentList.value.filter(item => item.source !== 'whatsapp' && item.source !== 'card')
+    return currentList.value.filter(item => item.source !== 'telegram' && item.source !== 'whatsapp' && item.source !== 'card')
   }
   if (props.mode === 'browse' && selectedBrowseDomain.value !== 'all') {
     return currentList.value.filter(item => extractDomain(item.description) === selectedBrowseDomain.value)

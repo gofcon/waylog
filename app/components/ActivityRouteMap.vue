@@ -122,6 +122,7 @@ let polylinesLayerGroup: LType.LayerGroup | null = null
 const markerMap = new Map<string, LType.Marker>()
 const polylineMap = new Map<string, LType.Polyline>()
 let isUpdatingFromDrag = false
+let lastFittedSignature = ''
 
 // 선택된 지도 일자 ('all' 또는 특정 'YYYY-MM-DD')
 const selectedMapDate = ref<string>(props.selectedDate || 'all')
@@ -546,12 +547,20 @@ const initOrUpdateMap = async (shouldFit = true) => {
   }
 }
 
+const getDisplayedRouteSignature = (): string => {
+  if (displayedPoints.value.length === 0) return ''
+  return `${selectedMapDate.value}|${displayedPoints.value
+    .map(p => `${p.lat.toFixed(5)},${p.lng.toFixed(5)}`)
+    .join(';')}`
+}
+
 const fitRouteBounds = () => {
   if (displayedPoints.value.length === 0) return
   const latLngs = displayedPoints.value.map(
     p => [p.lat, p.lng] as LType.LatLngTuple
   )
   fitPoints(latLngs, [45, 45], 16)
+  lastFittedSignature = getDisplayedRouteSignature()
 }
 
 // 상위 컴포넌트(activity.vue)에서 날짜 변경 시 지도 선택 일자 동기화
@@ -608,7 +617,9 @@ watch(
   () => {
     if (isUpdatingFromDrag) return
     nextTick(() => {
-      initOrUpdateMap(false)
+      const nextSignature = getDisplayedRouteSignature()
+      const shouldAutoFit = Boolean(nextSignature) && nextSignature !== lastFittedSignature
+      initOrUpdateMap(shouldAutoFit)
     })
   },
   { deep: true }
@@ -624,7 +635,12 @@ onMounted(() => {
   nextTick(() => {
     initOrUpdateMap(true)
     setTimeout(() => {
-      getMap()?.invalidateSize()
+      const map = getMap()
+      if (!map) return
+      map.invalidateSize({ animate: false })
+      if (displayedPoints.value.length > 0 && !lastFittedSignature) {
+        fitRouteBounds()
+      }
     }, 300)
   })
 })

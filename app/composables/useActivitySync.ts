@@ -20,12 +20,13 @@ export const useActivitySync = () => {
   const isSyncingRelay = useState<boolean>('activity-sync-relay', () => false)
   const isSyncingExpenseRelay = useState<boolean>('activity-sync-expense-relay', () => false)
   const isSyncingChrome = useState<boolean>('activity-sync-chrome', () => false)
+  const isSyncingPhotos = useState<boolean>('activity-sync-photos', () => false)
   const isPhotoUploadModalOpen = useState<boolean>('activity-sync-photo-modal', () => false)
   const photoModalEvents = useState<RefinedTimelineEvent[]>('activity-sync-photo-events', () => [])
   const syncVersion = useState<number>('activity-sync-version', () => 0)
 
   const isAnySyncing = computed(() =>
-    isSyncingRelay.value || isSyncingExpenseRelay.value || isSyncingChrome.value
+    isSyncingRelay.value || isSyncingExpenseRelay.value || isSyncingChrome.value || isSyncingPhotos.value
   )
 
   const notifySyncCompleted = () => {
@@ -126,6 +127,58 @@ export const useActivitySync = () => {
     }
   }
 
+  const triggerS3PhotoScan = async (options?: { date?: string }) => {
+    isSyncingPhotos.value = true
+    try {
+      const res = await $fetch<{
+        success: boolean
+        newlyLinkedCount: number
+        message: string
+      }>('/api/photos/scan-s3', {
+        method: 'POST',
+        body: options?.date ? { date: options.date } : {}
+      })
+      if (res.newlyLinkedCount > 0) {
+        notify.success(t('sync.photoScanSuccess'), res.message)
+        notifySyncCompleted()
+      } else {
+        notify.warning(t('sync.photoScanSuccess'), res.message)
+      }
+    } catch (err) {
+      notify.fromError(err, t('sync.photoScanFailed'))
+    } finally {
+      isSyncingPhotos.value = false
+    }
+  }
+
+  const triggerLocalPhotoFolderScan = async (options?: { date?: string, paths?: string }) => {
+    isSyncingPhotos.value = true
+    try {
+      const res = await $fetch<{
+        success: boolean
+        newlyLinkedCount?: number
+        message: string
+      }>('/api/photos/scan-folder', {
+        method: 'POST',
+        body: {
+          date: options?.date || undefined,
+          paths: options?.paths !== undefined ? options.paths : undefined,
+          savePaths: options?.paths !== undefined
+        }
+      })
+      if ((res.newlyLinkedCount ?? 1) > 0) {
+        notify.success(t('sync.photoLocalFolderSuccess'), res.message)
+        notifySyncCompleted()
+      } else {
+        notify.warning(t('sync.photoLocalFolderSuccess'), res.message)
+      }
+    } catch (err) {
+      notify.fromError(err, t('sync.photoLocalFolderFailed'))
+    } finally {
+      isSyncingPhotos.value = false
+    }
+  }
+
   const openPhotoUploadModal = async () => {
     isPhotoUploadModalOpen.value = true
     try {
@@ -169,10 +222,33 @@ export const useActivitySync = () => {
         label: t('sync.storageRecent7d'),
         icon: 'i-lucide-cloud-download',
         onSelect: () => triggerTimelineStorageSync({ days: 7 })
+      }
+    ],
+    [
+      { label: t('sync.sectionPhotos'), type: 'label' },
+      {
+        label: t('sync.photoR2ScanByDate', { date: selectedDate.value }),
+        icon: 'i-lucide-calendar-search',
+        onSelect: () => triggerS3PhotoScan({ date: selectedDate.value })
+      },
+      {
+        label: t('sync.photoR2ScanAll'),
+        icon: 'i-lucide-scan-search',
+        onSelect: () => triggerS3PhotoScan()
+      },
+      {
+        label: t('sync.photoLocalFolderScanByDate', { date: selectedDate.value }),
+        icon: 'i-lucide-folder-search',
+        onSelect: () => triggerLocalPhotoFolderScan({ date: selectedDate.value })
+      },
+      {
+        label: t('sync.photoLocalFolderScanAll'),
+        icon: 'i-lucide-folder-sync',
+        onSelect: () => triggerLocalPhotoFolderScan()
       },
       {
         label: t('sync.photoAutoAttach'),
-        icon: 'i-lucide-images',
+        icon: 'i-lucide-upload',
         onSelect: () => openPhotoUploadModal()
       }
     ],
@@ -198,6 +274,7 @@ export const useActivitySync = () => {
     isSyncingRelay,
     isSyncingExpenseRelay,
     isSyncingChrome,
+    isSyncingPhotos,
     isAnySyncing,
     isPhotoUploadModalOpen,
     photoModalEvents,
@@ -208,6 +285,8 @@ export const useActivitySync = () => {
     triggerTimelineStorageSync,
     triggerExpenseRelaySync,
     triggerChromeSync,
+    triggerS3PhotoScan,
+    triggerLocalPhotoFolderScan,
     openPhotoUploadModal
   }
 }

@@ -1003,4 +1003,128 @@ test('s3Client signs ListObjectsV2 URL and parses XML response with XML entity d
   assert.equal(parsed.objects[0].key, 'photos/u/user_01/2026-12/IMG_001&2.jpg')
   assert.equal(parsed.objects[0].size, 123456)
   assert.equal(parsed.objects[1].key, 'photos/u/user_01/2026-12/IMG_002.webp')
+
+  // response-content-type override for pre-signed image GET URLs
+  const readUrl = getS3ObjectReadUrl(cfg, 'photos/u/user_01/20261215_200637.jpg', 3600)
+  assert.ok(readUrl.includes('response-content-type=image%2Fjpeg'))
+})
+
+test('photoMatcher infers open-ended stay windows for OwnTracks visits without endTime', () => {
+  const events = [
+    {
+      id: 'ev-office',
+      journal_date: '2026-12-15',
+      timestamp: '2026-12-15T12:28:25',
+      title: '회사',
+      lat: 37.2757,
+      lng: 126.8259,
+      source: 'owntracks'
+    },
+    {
+      id: 'ev-home',
+      journal_date: '2026-12-15',
+      timestamp: '2026-12-15T16:55:33',
+      title: '우리집',
+      lat: 37.2725,
+      lng: 126.8281,
+      source: 'owntracks'
+    }
+  ]
+
+  // Photo taken at 20:06 without GPS matches the active open-ended stay at home
+  const homeMatch = matchPhotoToEvent(events, {
+    lat: null,
+    lng: null,
+    takenAt: '2026-12-15T20:06:37'
+  })
+  assert.equal(homeMatch?.event.id, 'ev-home')
+  assert.equal(homeMatch?.matchReason, 'time_only')
+
+  // Photo taken at 14:30 without GPS matches office stay inferred up to 16:55
+  const officeMatch = matchPhotoToEvent(events, {
+    lat: null,
+    lng: null,
+    takenAt: '2026-12-15T14:30:00'
+  })
+  assert.equal(officeMatch?.event.id, 'ev-office')
+
+  // Photo taken at 20:06 WITH far-away GPS (Busan) must NOT falsely match home
+  const farAway = matchPhotoToEvent(events, {
+    lat: 35.1796,
+    lng: 129.0756,
+    takenAt: '2026-12-15T20:06:37'
+  })
+  assert.equal(farAway, null)
+})
+
+test('telegramParser extracts /start link codes, text, photos, locations, and verifies secret token', async () => {
+  const { extractTelegramMessage, verifyTelegramSecretToken } = await import('../server/utils/telegramParser.ts')
+
+  assert.equal(verifyTelegramSecretToken('my-secret', 'my-secret'), true)
+  assert.equal(verifyTelegramSecretToken('wrong', 'my-secret'), false)
+  assert.equal(verifyTelegramSecretToken('', ''), true)
+
+  // /start <linkCode>
+  const startMsg = extractTelegramMessage({
+    update_id: 101,
+    message: {
+      message_id: 10,
+      date: 1797336000,
+      chat: { id: 987654321, type: 'private' },
+      from: { id: 987654321, is_bot: false, first_name: 'Hong', username: 'hong_dev' },
+      text: '/start tg_abc123def456'
+    }
+  })
+  assert.equal(startMsg?.kind, 'start')
+  assert.equal(startMsg?.linkCode, 'tg_abc123def456')
+  assert.equal(startMsg?.chatId, '987654321')
+  assert.equal(startMsg?.senderUsername, 'hong_dev')
+
+  // Text memo
+  const textMsg = extractTelegramMessage({
+    update_id: 102,
+    message: {
+      message_id: 11,
+      date: 1797336100,
+      chat: { id: 987654321, type: 'private' },
+      from: { id: 987654321, is_bot: false, first_name: 'Hong' },
+      text: '스타벅스 아메리카노 4500원'
+    }
+  })
+  assert.equal(textMsg?.kind, 'text')
+  assert.equal(textMsg?.text, '스타벅스 아메리카노 4500원')
+
+  // Photo selects largest photo size
+  const photoMsg = extractTelegramMessage({
+    update_id: 103,
+    message: {
+      message_id: 12,
+      date: 1797336200,
+      chat: { id: 987654321, type: 'private' },
+      from: { id: 987654321, is_bot: false, first_name: 'Hong' },
+      photo: [
+        { file_id: 'small_id', width: 90, height: 90 },
+        { file_id: 'large_id', width: 1280, height: 960 }
+      ],
+      caption: '저녁 산책'
+    }
+  })
+  assert.equal(photoMsg?.kind, 'photo')
+  assert.equal(photoMsg?.photoFileId, 'large_id')
+  assert.equal(photoMsg?.text, '저녁 산책')
+
+  // Location
+  const locMsg = extractTelegramMessage({
+    update_id: 104,
+    message: {
+      message_id: 13,
+      date: 1797336300,
+      chat: { id: 987654321, type: 'private' },
+      from: { id: 987654321, is_bot: false, first_name: 'Hong' },
+      location: { latitude: 37.5665, longitude: 126.978 }
+    }
+  })
+  assert.equal(locMsg?.kind, 'location')
+  assert.equal(locMsg?.location?.lat, 37.5665)
+  assert.equal(locMsg?.location?.lng, 126.978)
 })

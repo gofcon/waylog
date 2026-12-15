@@ -129,30 +129,74 @@
       </GBlockSettingRow>
 
       <GBlockSettingRow
-        :label="$t('sync.photoAutoAttach')"
+        v-if="runtimeInfo?.s3Configured"
+        :label="$t('settings.locationSync.cloudPhotoScanLabel')"
         :description="$t('settings.locationSync.photoAttachDesc')"
-        icon="i-lucide-images"
+        icon="i-lucide-cloud-download"
       >
         <div class="flex flex-wrap items-center gap-1.5">
           <UButton
-            v-if="runtimeInfo?.s3Configured"
-            size="sm"
+            size="xs"
             color="primary"
             variant="soft"
-            icon="i-lucide-cloud-download"
-            :loading="isScanningS3Photos"
-            @click="triggerS3PhotoScan()"
+            icon="i-lucide-calendar-search"
+            :loading="scanningPhotoMode === 's3-date'"
+            :disabled="scanningPhotoMode !== null"
+            @click="runPhotoScan('s3-date')"
           >
-            {{ $t('settings.integrations.photos.scanS3ShortButton') }}
+            {{ $t('settings.locationSync.scanS3ByDate') }}
           </UButton>
           <UButton
-            size="sm"
+            size="xs"
+            color="neutral"
+            variant="outline"
+            icon="i-lucide-scan-search"
+            :loading="scanningPhotoMode === 's3-full'"
+            :disabled="scanningPhotoMode !== null"
+            @click="runPhotoScan('s3-full')"
+          >
+            {{ $t('settings.locationSync.scanS3Full') }}
+          </UButton>
+          <UButton
+            to="/activity/photos"
+            size="xs"
             color="neutral"
             variant="outline"
             icon="i-lucide-images"
-            @click="openPhotoUploadModal()"
           >
-            {{ $t('settings.locationSync.openButton') }}
+            {{ $t('settings.locationSync.viewPhotosButton') }}
+          </UButton>
+        </div>
+      </GBlockSettingRow>
+
+      <GBlockSettingRow
+        v-if="!runtimeInfo?.isVercel"
+        :label="$t('settings.locationSync.localPhotoScanLabel')"
+        :description="settings.photo_library_paths.trim() ? $t('settings.locationSync.localPhotoScanDesc') : $t('settings.locationSync.localPhotoScanEmptyDesc')"
+        icon="i-lucide-folder-search"
+      >
+        <div class="flex flex-wrap items-center gap-1.5">
+          <UButton
+            size="xs"
+            color="primary"
+            variant="soft"
+            icon="i-lucide-calendar-search"
+            :loading="scanningPhotoMode === 'local-date'"
+            :disabled="scanningPhotoMode !== null || !settings.photo_library_paths.trim()"
+            @click="runPhotoScan('local-date')"
+          >
+            {{ $t('settings.locationSync.scanLocalByDate') }}
+          </UButton>
+          <UButton
+            size="xs"
+            color="neutral"
+            variant="outline"
+            icon="i-lucide-folder-sync"
+            :loading="scanningPhotoMode === 'local-full'"
+            :disabled="scanningPhotoMode !== null || !settings.photo_library_paths.trim()"
+            @click="runPhotoScan('local-full')"
+          >
+            {{ $t('settings.locationSync.scanLocalFull') }}
           </UButton>
         </div>
       </GBlockSettingRow>
@@ -597,22 +641,25 @@ const {
   isSyncingRelay,
   triggerRelaySync,
   triggerTimelineStorageSync,
-  openPhotoUploadModal
+  triggerS3PhotoScan,
+  triggerLocalPhotoFolderScan
 } = useActivitySync()
 
-const isScanningS3Photos = ref(false)
-const triggerS3PhotoScan = async () => {
-  isScanningS3Photos.value = true
+const scanningPhotoMode = ref<'s3-date' | 's3-full' | 'local-date' | 'local-full' | null>(null)
+const runPhotoScan = async (mode: 's3-date' | 's3-full' | 'local-date' | 'local-full') => {
+  scanningPhotoMode.value = mode
   try {
-    const res = await $fetch<{ success: boolean, message: string }>('/api/photos/scan-s3', {
-      method: 'POST',
-      body: { date: selectedDate.value }
-    })
-    notify.success(t('settings.integrations.photos.s3ScanCompleteTitle'), res.message)
-  } catch (err) {
-    notify.fromError(err, t('settings.integrations.photos.s3ScanFailedTitle'))
+    if (mode === 's3-date') {
+      await triggerS3PhotoScan({ date: selectedDate.value })
+    } else if (mode === 's3-full') {
+      await triggerS3PhotoScan()
+    } else if (mode === 'local-date') {
+      await triggerLocalPhotoFolderScan({ date: selectedDate.value, paths: settings.value.photo_library_paths })
+    } else {
+      await triggerLocalPhotoFolderScan({ paths: settings.value.photo_library_paths })
+    }
   } finally {
-    isScanningS3Photos.value = false
+    scanningPhotoMode.value = null
   }
 }
 

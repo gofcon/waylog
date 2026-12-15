@@ -18,7 +18,8 @@ export default defineEventHandler(async (event) => {
     kakao_api_key: Boolean(process.env.KAKAO_REST_API_KEY?.trim()),
     relay_token: Boolean(process.env.RELAY_TOKEN?.trim()),
     whatsapp_app_secret: Boolean(process.env.WHATSAPP_APP_SECRET?.trim()),
-    whatsapp_access_token: Boolean(process.env.WHATSAPP_ACCESS_TOKEN?.trim())
+    whatsapp_access_token: Boolean(process.env.WHATSAPP_ACCESS_TOKEN?.trim()),
+    telegram_bot_token: Boolean(process.env.TELEGRAM_BOT_TOKEN?.trim())
   }
 
   for (const r of rows) {
@@ -45,6 +46,9 @@ export default defineEventHandler(async (event) => {
   if (!settings.whatsapp_business_number && process.env.WHATSAPP_BUSINESS_NUMBER) {
     settings.whatsapp_business_number = process.env.WHATSAPP_BUSINESS_NUMBER
   }
+  if (!settings.telegram_bot_username && process.env.TELEGRAM_BOT_USERNAME) {
+    settings.telegram_bot_username = process.env.TELEGRAM_BOT_USERNAME.replace(/^@/, '')
+  }
 
   const s3Cfg = getS3Config()
 
@@ -61,7 +65,10 @@ export default defineEventHandler(async (event) => {
       whatsapp_access_token: Boolean(process.env.WHATSAPP_ACCESS_TOKEN?.trim()),
       whatsapp_allowed_numbers: Boolean(process.env.WHATSAPP_ALLOWED_NUMBERS?.trim()),
       whatsapp_user_map: Boolean(process.env.WHATSAPP_USER_MAP?.trim()),
-      whatsapp_business_number: Boolean(process.env.WHATSAPP_BUSINESS_NUMBER?.trim())
+      whatsapp_business_number: Boolean(process.env.WHATSAPP_BUSINESS_NUMBER?.trim()),
+      telegram_bot_token: Boolean(process.env.TELEGRAM_BOT_TOKEN?.trim()),
+      telegram_bot_username: Boolean(process.env.TELEGRAM_BOT_USERNAME?.trim()),
+      telegram_webhook_secret: Boolean(process.env.TELEGRAM_WEBHOOK_SECRET?.trim())
     },
     runtimeInfo: {
       isVercel: db.isVercel,

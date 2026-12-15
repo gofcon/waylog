@@ -88,6 +88,42 @@ export function matchPhotoToEvent(
   const pool = visitCandidates.length > 0 ? visitCandidates : candidates
   const defaultMaxDist = photo.maxDistanceMeters ?? 150
 
+  // 날짜별로 정렬된 다음 이벤트 시각을 이용해 endTime이 없는 체류(OwnTracks 등)의 종료 시각을 추론
+  const inferredEndMsById = new Map<string, number>()
+  const byDate = new Map<string, PhotoMatchEventCandidate[]>()
+  for (const ev of pool) {
+    if (!ev.journal_date) continue
+    const list = byDate.get(ev.journal_date) || []
+    list.push(ev)
+    byDate.set(ev.journal_date, list)
+  }
+  for (const [dateStr, dayEvents] of byDate.entries()) {
+    const sorted = [...dayEvents].sort((a, b) => parseMs(a.timestamp) - parseMs(b.timestamp))
+    const endOfDayMs = parseMs(`${dateStr}T23:59:59`)
+    for (let i = 0; i < sorted.length; i++) {
+      const curr = sorted[i]!
+      const meta = parseMeta(curr.metadata_json)
+      const startMs = parseMs(curr.timestamp)
+      if (!Number.isFinite(startMs)) continue
+      if (meta.endTime) {
+        const explicitEnd = parseMs(meta.endTime)
+        if (Number.isFinite(explicitEnd)) {
+          inferredEndMsById.set(curr.id, Math.max(startMs, explicitEnd))
+          continue
+        }
+      }
+      const next = sorted[i + 1]
+      const nextStartMs = next ? parseMs(next.timestamp) : NaN
+      if (Number.isFinite(nextStartMs) && nextStartMs >= startMs) {
+        inferredEndMsById.set(curr.id, nextStartMs)
+      } else if (Number.isFinite(endOfDayMs) && endOfDayMs >= startMs) {
+        inferredEndMsById.set(curr.id, endOfDayMs)
+      } else {
+        inferredEndMsById.set(curr.id, startMs)
+      }
+    }
+  }
+
   // 1) GPS 기반 매칭
   if (hasGps) {
     let bestGpsAndTime: { result: PhotoMatchResult, score: number } | null = null
@@ -102,9 +138,8 @@ export function matchPhotoToEvent(
       const allowedRadius = Math.max(ev.radius || 0, defaultMaxDist)
       if (dist > allowedRadius) continue
 
-      const meta = parseMeta(ev.metadata_json)
       const startMs = parseMs(ev.timestamp)
-      const endMs = meta.endTime ? parseMs(meta.endTime) : startMs
+      const endMs = inferredEndMsById.get(ev.id) ?? startMs
 
       let timeDiffMin: number | null = null
       let withinStayWindow = false
@@ -157,14 +192,20 @@ export function matchPhotoToEvent(
   // 2) 시간 기반 매칭 (GPS가 없거나 실내 GPS 오차로 반경 밖일 때)
   if (hasTime) {
     const MAX_TIME_DIFF_MIN = 45
+    const MAX_GPS_FALLBACK_DIST_M = 2000
     let bestTime: { result: PhotoMatchResult, diffMin: number } | null = null
 
     for (const ev of pool) {
       if (photoDate && ev.journal_date !== photoDate) continue
-      const meta = parseMeta(ev.metadata_json)
       const startMs = parseMs(ev.timestamp)
-      const endMs = meta.endTime ? parseMs(meta.endTime) : startMs
+      const endMs = inferredEndMsById.get(ev.id) ?? startMs
       if (!Number.isFinite(startMs)) continue
+
+      const dist
+        = hasGps && typeof ev.lat === 'number' && typeof ev.lng === 'number' && !(ev.lat === 0 && ev.lng === 0)
+          ? Math.round(haversineMeters(photo.lat!, photo.lng!, ev.lat, ev.lng))
+          : null
+      if (dist !== null && dist > MAX_GPS_FALLBACK_DIST_M) continue
 
       const effEnd = Number.isFinite(endMs) ? Math.max(startMs, endMs) : startMs
       let diffMin: number
@@ -177,10 +218,6 @@ export function matchPhotoToEvent(
       if (diffMin > MAX_TIME_DIFF_MIN) continue
 
       if (!bestTime || diffMin < bestTime.diffMin) {
-        const dist
-          = hasGps && typeof ev.lat === 'number' && typeof ev.lng === 'number'
-            ? Math.round(haversineMeters(photo.lat!, photo.lng!, ev.lat, ev.lng))
-            : null
         bestTime = {
           diffMin,
           result: {

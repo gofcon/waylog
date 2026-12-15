@@ -245,9 +245,9 @@
       <!-- 결과 메시지 -->
       <UAlert
         v-if="actionResultMsg"
-        color="primary"
+        :color="actionResultTone"
         variant="subtle"
-        icon="i-lucide-check-circle"
+        :icon="actionResultTone === 'primary' ? 'i-lucide-check-circle' : 'i-lucide-info'"
         :description="actionResultMsg"
       />
 
@@ -299,107 +299,128 @@
       />
 
       <!-- 사진 그리드 -->
-      <div
-        v-else
-        class="grid grid-cols-2 lg:grid-cols-4 gap-3"
-      >
-        <article
-          v-for="item in filteredItems"
-          :key="item.key"
-          :class="[
-            'group rounded-xl border overflow-hidden bg-default transition-colors flex flex-col',
-            selectedKeys.has(item.key)
-              ? 'border-primary-500 ring-1 ring-primary-500/40'
-              : 'border-default hover:border-accented'
-          ]"
-        >
-          <div class="relative aspect-square bg-muted overflow-hidden">
-            <NuxtImg
-              provider="none"
-              :src="item.previewUrl"
-              :alt="item.fileName"
-              loading="lazy"
-              class="w-full h-full object-cover cursor-pointer transition-transform group-hover:scale-[1.02]"
-              @click="previewItem = item"
-            />
-
-            <div
-              v-if="!item.linked"
-              class="absolute top-2 left-2 bg-default/90 backdrop-blur-xs rounded-md p-0.5 shadow-xs"
-            >
-              <UCheckbox
-                :model-value="selectedKeys.has(item.key)"
-                size="sm"
-                :aria-label="$t('activity.cloudPhotos.selectPhotoAria', { name: item.fileName })"
-                @update:model-value="() => toggleKey(item.key)"
-              />
-            </div>
-
-            <div class="absolute top-2 right-2">
-              <UBadge
-                :color="item.linked ? 'success' : 'warning'"
-                variant="solid"
-                size="xs"
+      <div v-else class="space-y-4">
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+          <article
+            v-for="item in visibleItems"
+            :key="item.key"
+            :class="[
+              'group rounded-xl border overflow-hidden bg-default transition-colors flex flex-col',
+              selectedKeys.has(item.key)
+                ? 'border-primary-500 ring-1 ring-primary-500/40'
+                : 'border-default hover:border-accented'
+            ]"
+          >
+            <div class="relative w-full aspect-square shrink-0 bg-muted overflow-hidden">
+              <div
+                v-if="failedImageKeys.has(item.key)"
+                class="absolute inset-0 flex flex-col items-center justify-center gap-1 p-3 text-center text-muted"
               >
-                {{ item.linked ? $t('activity.photosPage.reflectedBadge') : $t('activity.photosPage.unreflectedBadge') }}
-              </UBadge>
-            </div>
-          </div>
+                <UIcon name="i-lucide-image-off" class="size-6 opacity-60" />
+                <span class="text-[10px]">{{ $t('activity.cloudPhotos.imageLoadFailed') }}</span>
+              </div>
+              <NuxtImg
+                v-else
+                provider="none"
+                :src="item.previewUrl"
+                :alt="item.fileName"
+                loading="lazy"
+                decoding="async"
+                class="absolute inset-0 w-full h-full object-cover cursor-pointer transition-transform group-hover:scale-[1.02]"
+                @click="previewItem = item"
+                @error="markImageFailed(item.key)"
+              />
 
-          <div class="p-2.5 space-y-1.5 flex-1 flex flex-col justify-between min-w-0">
-            <div class="space-y-0.5 min-w-0">
-              <p class="font-medium text-xs text-highlighted truncate" :title="item.relPath">
-                {{ item.fileName }}
-              </p>
-              <div class="flex items-center justify-between gap-1 text-[11px] text-muted">
-                <span v-if="item.lastModified" class="truncate">
-                  <GTime :value="item.lastModified" format="date" />
-                </span>
-                <span v-else>-</span>
-                <span class="font-mono shrink-0">{{ formatBytes(item.size) }}</span>
+              <div
+                v-if="!item.linked"
+                class="absolute top-2 left-2 z-10 bg-default/90 backdrop-blur-xs rounded-md p-0.5 shadow-xs"
+              >
+                <UCheckbox
+                  :model-value="selectedKeys.has(item.key)"
+                  size="sm"
+                  :aria-label="$t('activity.cloudPhotos.selectPhotoAria', { name: item.fileName })"
+                  @update:model-value="() => toggleKey(item.key)"
+                />
+              </div>
+
+              <div class="absolute top-2 right-2 z-10">
+                <UBadge
+                  :color="item.linked ? 'success' : 'warning'"
+                  variant="solid"
+                  size="xs"
+                >
+                  {{ item.linked ? $t('activity.photosPage.reflectedBadge') : $t('activity.photosPage.unreflectedBadge') }}
+                </UBadge>
               </div>
             </div>
 
-            <!-- 하단 상태 / 단건 반영 버튼 -->
-            <div class="pt-1 border-t border-default/60 flex items-center justify-between gap-1.5">
-              <template v-if="item.linked">
-                <span
-                  class="text-[11px] font-medium text-primary-700 dark:text-primary-400 truncate"
-                  :title="`${item.linkedJournalDate || ''} · ${item.linkedEventTitle || ''}`"
-                >
-                  {{ item.linkedEventTitle || item.linkedJournalDate }}
-                </span>
-                <UButton
-                  v-if="item.linkedJournalDate"
-                  size="xs"
-                  color="neutral"
-                  variant="ghost"
-                  icon="i-lucide-book-open"
-                  class="shrink-0"
-                  @click="goToJournal(item.linkedJournalDate)"
-                >
-                  {{ $t('activity.timelineList.journal') }}
-                </UButton>
-              </template>
-              <template v-else>
-                <span class="text-[11px] text-muted truncate">
-                  {{ $t('activity.photosPage.readyToReflect') }}
-                </span>
-                <UButton
-                  size="xs"
-                  color="primary"
-                  variant="soft"
-                  icon="i-lucide-sparkles"
-                  class="shrink-0"
-                  :loading="attachingSingleKey === item.key"
-                  @click="attachSingle(item.key)"
-                >
-                  {{ $t('activity.photosPage.reflectSingleButton') }}
-                </UButton>
-              </template>
+            <div class="p-2.5 space-y-1.5 flex-1 flex flex-col justify-between min-w-0">
+              <div class="space-y-0.5 min-w-0">
+                <p class="font-medium text-xs text-highlighted truncate" :title="item.relPath">
+                  {{ item.fileName }}
+                </p>
+                <div class="flex items-center justify-between gap-1 text-[11px] text-muted">
+                  <span v-if="item.lastModified" class="truncate">
+                    <GTime :value="item.lastModified" format="date" />
+                  </span>
+                  <span v-else>-</span>
+                  <span class="font-mono shrink-0">{{ formatBytes(item.size) }}</span>
+                </div>
+              </div>
+
+              <!-- 하단 상태 / 단건 반영 버튼 -->
+              <div class="pt-1 border-t border-default/60 flex items-center justify-between gap-1.5">
+                <template v-if="item.linked">
+                  <span
+                    class="text-[11px] font-medium text-primary-700 dark:text-primary-400 truncate"
+                    :title="`${item.linkedJournalDate || ''} · ${item.linkedEventTitle || ''}`"
+                  >
+                    {{ item.linkedEventTitle || item.linkedJournalDate }}
+                  </span>
+                  <UButton
+                    v-if="item.linkedJournalDate"
+                    size="xs"
+                    color="neutral"
+                    variant="ghost"
+                    icon="i-lucide-book-open"
+                    class="shrink-0"
+                    @click="goToJournal(item.linkedJournalDate)"
+                  >
+                    {{ $t('activity.timelineList.journal') }}
+                  </UButton>
+                </template>
+                <template v-else>
+                  <span class="text-[11px] text-muted truncate">
+                    {{ $t('activity.photosPage.readyToReflect') }}
+                  </span>
+                  <UButton
+                    size="xs"
+                    color="primary"
+                    variant="soft"
+                    icon="i-lucide-sparkles"
+                    class="shrink-0"
+                    :loading="attachingSingleKey === item.key"
+                    @click="attachSingle(item.key)"
+                  >
+                    {{ $t('activity.photosPage.reflectSingleButton') }}
+                  </UButton>
+                </template>
+              </div>
             </div>
-          </div>
-        </article>
+          </article>
+        </div>
+
+        <div v-if="filteredItems.length > visibleLimit" class="flex justify-center pt-1">
+          <UButton
+            size="sm"
+            color="neutral"
+            variant="outline"
+            icon="i-lucide-chevron-down"
+            @click="visibleLimit += 16"
+          >
+            {{ $t('activity.cloudPhotos.loadMore', { remaining: filteredItems.length - visibleLimit }) }}
+          </UButton>
+        </div>
       </div>
     </UContainer>
 
@@ -483,14 +504,23 @@ const isAttaching = ref(false)
 const attachingSingleKey = ref<string | null>(null)
 const loadError = ref('')
 const actionResultMsg = ref('')
+const actionResultTone = ref<'primary' | 'warning'>('primary')
 const s3Configured = ref(true)
 const prefix = ref('')
 const items = ref<S3CloudPhotoItem[]>([])
 const filterMode = ref<'unlinked' | 'all' | 'linked'>('unlinked')
 const selectedPhotoDate = ref<string>('all')
 const selectedKeys = ref<Set<string>>(new Set())
+const failedImageKeys = ref<Set<string>>(new Set())
+const visibleLimit = ref(16)
 const targetEventId = ref<string | undefined>(undefined)
 const previewItem = ref<S3CloudPhotoItem | null>(null)
+
+const markImageFailed = (key: string) => {
+  const next = new Set(failedImageKeys.value)
+  next.add(key)
+  failedImageKeys.value = next
+}
 
 // 현재 선택 날짜(sharedDate)의 방문 장소 목록 (지정 장소 수동 반영용)
 const activityQuery = computed(() => ({
@@ -580,6 +610,12 @@ const filteredItems = computed(() => {
   })
 })
 
+const visibleItems = computed(() => filteredItems.value.slice(0, visibleLimit.value))
+
+watch([filterMode, selectedPhotoDate], () => {
+  visibleLimit.value = 16
+})
+
 const selectableVisibleKeys = computed(() =>
   filteredItems.value.filter(i => !i.linked).map(i => i.key)
 )
@@ -630,11 +666,12 @@ const loadPhotos = async () => {
   loadError.value = ''
   try {
     const res = await $fetch<S3CloudPhotoListResponse>('/api/photos/s3-list', {
-      query: { limit: 300 }
+      query: { limit: 1000 }
     })
     s3Configured.value = res.s3Configured
     prefix.value = res.prefix || ''
     items.value = res.items || []
+    failedImageKeys.value = new Set()
 
     const unlinkedKeySet = new Set(items.value.filter(i => !i.linked).map(i => i.key))
     const pruned = new Set<string>()
@@ -670,7 +707,13 @@ const attachKeys = async (keys: string[], explicitEventId?: string) => {
       }
     })
     actionResultMsg.value = res.message
-    notify.success(t('activity.cloudPhotos.attachCompleteTitle'), res.message)
+    if (res.newlyLinkedCount > 0) {
+      actionResultTone.value = 'primary'
+      notify.success(t('activity.cloudPhotos.attachCompleteTitle'), res.message)
+    } else {
+      actionResultTone.value = 'warning'
+      notify.warning(t('activity.cloudPhotos.attachCompleteTitle'), res.message)
+    }
     await loadPhotos()
     if (res.newlyLinkedCount > 0) {
       notifySyncCompleted()

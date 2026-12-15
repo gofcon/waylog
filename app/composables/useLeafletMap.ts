@@ -66,6 +66,7 @@ export function useLeafletMap(defaultZoom = 12) {
 
   const fitPoints = (latLngs: LType.LatLngTuple[], padding: [number, number] = [30, 30], maxZoom = 15) => {
     if (!mapInstance || !leafletModule || latLngs.length === 0) return
+    mapInstance.invalidateSize({ animate: false })
     const bounds = leafletModule.latLngBounds(latLngs)
     mapInstance.fitBounds(bounds, { padding, maxZoom })
   }

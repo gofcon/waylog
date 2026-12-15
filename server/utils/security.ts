@@ -143,7 +143,10 @@ export const ALLOWED_SETTING_KEYS = new Set<string>([
   'whatsapp_access_token',
   'whatsapp_allowed_numbers',
   'whatsapp_user_map',
-  'whatsapp_business_number'
+  'whatsapp_business_number',
+  'telegram_bot_token',
+  'telegram_bot_username',
+  'telegram_webhook_secret'
 ])
 
 /**
@@ -159,7 +162,10 @@ export const ADMIN_ONLY_SETTING_KEYS = new Set<string>([
   'whatsapp_access_token',
   'whatsapp_allowed_numbers',
   'whatsapp_user_map',
-  'whatsapp_business_number'
+  'whatsapp_business_number',
+  'telegram_bot_token',
+  'telegram_bot_username',
+  'telegram_webhook_secret'
 ])
 
 /**
@@ -169,7 +175,8 @@ export const ADMIN_ONLY_READ_SETTING_KEYS = new Set<string>([
   'expense_webhook_token',
   'whatsapp_verify_token',
   'whatsapp_allowed_numbers',
-  'whatsapp_user_map'
+  'whatsapp_user_map',
+  'telegram_webhook_secret'
 ])
 
 /**
@@ -186,7 +193,8 @@ export const MASKED_SETTING_KEYS = new Set<string>([
   'kakao_api_key',
   'relay_token',
   'whatsapp_app_secret',
-  'whatsapp_access_token'
+  'whatsapp_access_token',
+  'telegram_bot_token'
 ])
 
 export const SECRET_MASK_PLACEHOLDER = '••••••••'

@@ -271,6 +271,9 @@ export interface SettingsFormState {
   whatsapp_allowed_numbers: string
   whatsapp_user_map: string
   whatsapp_business_number: string
+  telegram_bot_token: string
+  telegram_bot_username: string
+  telegram_webhook_secret: string
 }
 
 export interface RuntimeInfoState {
@@ -287,6 +290,7 @@ export interface SecretStatusState {
   relay_token: boolean
   whatsapp_app_secret?: boolean
   whatsapp_access_token?: boolean
+  telegram_bot_token?: boolean
 }
 
 export interface EnvStatusState {
@@ -299,6 +303,9 @@ export interface EnvStatusState {
   whatsapp_allowed_numbers?: boolean
   whatsapp_user_map?: boolean
   whatsapp_business_number?: boolean
+  telegram_bot_token?: boolean
+  telegram_bot_username?: boolean
+  telegram_webhook_secret?: boolean
 }
 
 export interface UserWhatsAppLinkState {
@@ -307,6 +314,20 @@ export interface UserWhatsAppLinkState {
   businessNumber: string
   linked: boolean
   phoneNumber: string
+  enabled: boolean
+  updatedAt: string | null
+  linkedUserCount?: number
+}
+
+export interface UserTelegramLinkState {
+  isAuthenticated: boolean
+  systemConfigured: boolean
+  botUsername: string
+  linked: boolean
+  chatId: string
+  telegramUsername: string
+  telegramFirstName: string
+  linkCode: string
   enabled: boolean
   updatedAt: string | null
   linkedUserCount?: number

@@ -29,7 +29,7 @@ export default defineEventHandler(async (event) => {
   }
 
   const query = getQuery(event)
-  const maxObjects = Math.max(20, Math.min(500, Number(query.limit) || 200))
+  const maxObjects = Math.max(20, Math.min(2000, Number(query.limit) || 1000))
 
   const db = await getDb()
   const userPrefix = await resolveUserS3PhotoPrefix(db, userId)

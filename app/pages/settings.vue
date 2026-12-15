@@ -413,7 +413,10 @@ const settings = reactive<SettingsFormState>({
   whatsapp_access_token: '',
   whatsapp_allowed_numbers: '',
   whatsapp_user_map: '',
-  whatsapp_business_number: ''
+  whatsapp_business_number: '',
+  telegram_bot_token: '',
+  telegram_bot_username: '',
+  telegram_webhook_secret: ''
 })
 
 const runtimeInfo = reactive<RuntimeInfoState>({
@@ -429,7 +432,8 @@ const secretStatus = reactive<SecretStatusState>({
   kakao_api_key: false,
   relay_token: false,
   whatsapp_app_secret: false,
-  whatsapp_access_token: false
+  whatsapp_access_token: false,
+  telegram_bot_token: false
 })
 
 const envStatus = reactive<EnvStatusState>({
@@ -441,7 +445,10 @@ const envStatus = reactive<EnvStatusState>({
   whatsapp_access_token: false,
   whatsapp_allowed_numbers: false,
   whatsapp_user_map: false,
-  whatsapp_business_number: false
+  whatsapp_business_number: false,
+  telegram_bot_token: false,
+  telegram_bot_username: false,
+  telegram_webhook_secret: false
 })
 
 const { data: initialSettings } = useLazyFetch<{
@@ -495,6 +502,9 @@ watch(
       settings.whatsapp_allowed_numbers = s.whatsapp_allowed_numbers || ''
       settings.whatsapp_user_map = s.whatsapp_user_map || ''
       settings.whatsapp_business_number = s.whatsapp_business_number || ''
+      settings.telegram_bot_token = ''
+      settings.telegram_bot_username = s.telegram_bot_username || ''
+      settings.telegram_webhook_secret = s.telegram_webhook_secret || ''
       if (s.activity_color) {
         activityTheme.setColor(s.activity_color, false)
       }
@@ -510,6 +520,7 @@ watch(
       secretStatus.relay_token = Boolean(val.secretStatus.relay_token)
       secretStatus.whatsapp_app_secret = Boolean(val.secretStatus.whatsapp_app_secret)
       secretStatus.whatsapp_access_token = Boolean(val.secretStatus.whatsapp_access_token)
+      secretStatus.telegram_bot_token = Boolean(val.secretStatus.telegram_bot_token)
     }
     if (val.envStatus) {
       envStatus.kakao_api_key = Boolean(val.envStatus.kakao_api_key)
@@ -521,6 +532,9 @@ watch(
       envStatus.whatsapp_allowed_numbers = Boolean(val.envStatus.whatsapp_allowed_numbers)
       envStatus.whatsapp_user_map = Boolean(val.envStatus.whatsapp_user_map)
       envStatus.whatsapp_business_number = Boolean(val.envStatus.whatsapp_business_number)
+      envStatus.telegram_bot_token = Boolean(val.envStatus.telegram_bot_token)
+      envStatus.telegram_bot_username = Boolean(val.envStatus.telegram_bot_username)
+      envStatus.telegram_webhook_secret = Boolean(val.envStatus.telegram_webhook_secret)
     }
   },
   { immediate: true }
@@ -548,7 +562,10 @@ const saveSettings = async () => {
         whatsapp_access_token: settings.whatsapp_access_token,
         whatsapp_allowed_numbers: settings.whatsapp_allowed_numbers,
         whatsapp_user_map: settings.whatsapp_user_map,
-        whatsapp_business_number: settings.whatsapp_business_number
+        whatsapp_business_number: settings.whatsapp_business_number,
+        telegram_bot_token: settings.telegram_bot_token,
+        telegram_bot_username: settings.telegram_bot_username,
+        telegram_webhook_secret: settings.telegram_webhook_secret
       }
     })
     if (settings.relay_token.trim()) {
@@ -562,6 +579,10 @@ const saveSettings = async () => {
     if (settings.whatsapp_app_secret.trim()) {
       secretStatus.whatsapp_app_secret = true
       settings.whatsapp_app_secret = ''
+    }
+    if (settings.telegram_bot_token.trim()) {
+      secretStatus.telegram_bot_token = true
+      settings.telegram_bot_token = ''
     }
     if (settings.whatsapp_access_token.trim()) {
       secretStatus.whatsapp_access_token = true

@@ -33,7 +33,7 @@ export default defineEventHandler(async (event) => {
   // 1. 파일 내용(JSON / GeoJSON / CSV) 파싱 (Google Takeout 등)
   if (fileContent && typeof fileContent === 'string') {
     try {
-      const trimmed = fileContent.trim()
+      const trimmed = fileContent.replace(/^\uFEFF/, '').trim()
       if (trimmed.startsWith('{') || trimmed.startsWith('[')) {
         const json = JSON.parse(trimmed)
 

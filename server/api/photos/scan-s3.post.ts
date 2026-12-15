@@ -3,7 +3,7 @@ import { getDb } from '../../utils/db'
 import { detectImageMimeFromMagicBytes, extractExifFromJpeg } from '../../utils/exifParser'
 import { matchPhotoToEvent, type PhotoMatchEventCandidate } from '../../utils/photoMatcher'
 import { resolvePhotoClientUrl, resolveUserS3PhotoPrefix } from '../../utils/photoStorage'
-import { getS3Config, getS3ObjectRange, listS3Objects, type S3ListedObject } from '../../utils/s3Client'
+import { getS3Config, getS3ObjectRangeWithMeta, listS3Objects, type S3ListedObject } from '../../utils/s3Client'
 import { requireAuthSession } from '../../utils/security'
 import { isValidDateStr, toKstLocalIso } from '#shared/utils/date'
 
@@ -37,7 +37,7 @@ export default defineEventHandler(async (event) => {
     ? body.keys.filter((k: unknown): k is string => typeof k === 'string' && k.trim().length > 0).map((k: string) => k.trim())
     : []
 
-  const maxFiles = Math.max(10, Math.min(500, Number(body.maxFiles) || 200))
+  const maxFiles = Math.max(10, Math.min(2000, Number(body.maxFiles) || 1000))
   const db = await getDb()
   const userPrefix = await resolveUserS3PhotoPrefix(db, userId)
 
@@ -69,25 +69,37 @@ export default defineEventHandler(async (event) => {
     }
   }
 
-  let listRes: Awaited<ReturnType<typeof listS3Objects>>
-  try {
-    listRes = await listS3Objects(s3, userPrefix, { maxObjects: maxFiles })
-  } catch (err: unknown) {
-    throw createError({
-      statusCode: 502,
-      statusMessage: `R2/S3 버킷 목록 조회 실패: ${getErrorMessage(err)}`
-    })
+  // 선택 키(keys)가 명시된 경우 버킷 전체 목록 상한(maxFiles)에 잘리지 않도록 직접 조회
+  let imageObjects: S3ListedObject[]
+  let truncated = false
+  if (selectedKeysRaw.length > 0) {
+    const deduped = Array.from(
+      new Set(
+        selectedKeysRaw.filter(
+          k => k.startsWith(userPrefix) && !k.includes('..') && !k.endsWith('/') && IMAGE_EXT_RE.test(k)
+        )
+      )
+    )
+    imageObjects = deduped.map(key => ({
+      key,
+      size: 0,
+      lastModified: null
+    }))
+  } else {
+    let listRes: Awaited<ReturnType<typeof listS3Objects>>
+    try {
+      listRes = await listS3Objects(s3, userPrefix, { maxObjects: maxFiles })
+    } catch (err: unknown) {
+      throw createError({
+        statusCode: 502,
+        statusMessage: `R2/S3 버킷 목록 조회 실패: ${getErrorMessage(err)}`
+      })
+    }
+    truncated = listRes.truncated
+    imageObjects = listRes.objects.filter(
+      obj => Boolean(obj.key) && !obj.key.endsWith('/') && IMAGE_EXT_RE.test(obj.key)
+    )
   }
-
-  const selectedKeySet = selectedKeysRaw.length > 0
-    ? new Set(selectedKeysRaw.filter(k => k.startsWith(userPrefix) && !k.includes('..')))
-    : null
-
-  const imageObjects = listRes.objects.filter((obj) => {
-    if (!obj.key || obj.key.endsWith('/') || !IMAGE_EXT_RE.test(obj.key)) return false
-    if (selectedKeySet && !selectedKeySet.has(obj.key)) return false
-    return true
-  })
 
   const existingRows = await db.all<{ file_path: string }>(
     `SELECT file_path
@@ -164,31 +176,47 @@ export default defineEventHandler(async (event) => {
     takenAt: string | null
   }
 
-  // 앞 128KB 헤더를 병렬 배치(동시 6건)로 읽어 EXIF 추출
+  // 앞 128KB 헤더를 병렬 배치(동시 6건)로 읽어 EXIF 및 파일 메타데이터 추출
   const scannedMetaList: ScannedPhotoMeta[] = []
+  let failedReadCount = 0
   for (let i = 0; i < newObjects.length; i += FETCH_CONCURRENCY) {
     const chunk = newObjects.slice(i, i + FETCH_CONCURRENCY)
     const results = await Promise.all(
       chunk.map(async (obj): Promise<ScannedPhotoMeta | null> => {
         try {
-          const headerBuf = await getS3ObjectRange(s3, obj.key, HEADER_RANGE_BYTES)
+          const { buffer: headerBuf, totalSize, lastModified } = await getS3ObjectRangeWithMeta(
+            s3,
+            obj.key,
+            HEADER_RANGE_BYTES
+          )
           const detected = detectImageMimeFromMagicBytes(headerBuf)
-          if (!detected) return null
+          if (!detected) {
+            failedReadCount++
+            return null
+          }
 
           const exif = detected.mime === 'image/jpeg'
             ? extractExifFromJpeg(headerBuf)
             : { lat: null, lng: null, takenAt: null }
 
-          const lastModMs = obj.lastModified ? Date.parse(obj.lastModified) : NaN
+          const effectiveLastMod = obj.lastModified || lastModified
+          const effectiveSize = obj.size > 0 ? obj.size : totalSize
+          const lastModMs = effectiveLastMod ? Date.parse(effectiveLastMod) : NaN
           const fallbackTakenAt = Number.isFinite(lastModMs) ? toKstLocalIso(lastModMs) : null
           return {
-            obj,
+            obj: {
+              key: obj.key,
+              size: effectiveSize,
+              lastModified: effectiveLastMod
+            },
             mime: detected.mime,
             lat: exif.lat,
             lng: exif.lng,
             takenAt: exif.takenAt || fallbackTakenAt
           }
-        } catch {
+        } catch (err: unknown) {
+          failedReadCount++
+          console.warn(`[scan-s3] 헤더 읽기 실패 (${obj.key}):`, getErrorMessage(err))
           return null
         }
       })
@@ -201,6 +229,7 @@ export default defineEventHandler(async (event) => {
   let skippedOtherDateCount = 0
   let newlyLinkedCount = 0
   let unmatchedCount = 0
+  const unmatchedDates = new Set<string>()
   const matchedDates = new Set<string>()
   const linkedSamples: {
     id: string
@@ -268,6 +297,7 @@ export default defineEventHandler(async (event) => {
     const candidates = await getCandidatesForDate(queryDate)
     if (candidates.length === 0) {
       unmatchedCount++
+      unmatchedDates.add(queryDate)
       continue
     }
 
@@ -280,6 +310,7 @@ export default defineEventHandler(async (event) => {
 
     if (!match) {
       unmatchedCount++
+      unmatchedDates.add(queryDate)
       continue
     }
 
@@ -347,6 +378,28 @@ export default defineEventHandler(async (event) => {
     }
   }
 
+  const directPlaceName = directEvent ? (directEvent.custom_title || directEvent.title) : ''
+  const unmatchedDatePreview = Array.from(unmatchedDates).sort().slice(0, 3).join(', ')
+  let resultMessage: string
+  if (newlyLinkedCount > 0) {
+    if (directEvent) {
+      resultMessage = `선택한 장소(${directPlaceName})에 ${newlyLinkedCount}장 첨부 완료`
+        + (alreadyLinkedCount > 0 ? ` (이미 연결됨 ${alreadyLinkedCount}장)` : '')
+    } else {
+      resultMessage = `R2/S3(${userPrefix}) 이미지 ${imageObjects.length}장 확인 · 신규 ${newlyLinkedCount}장 위치 자동 연결 완료`
+        + (unmatchedCount > 0 ? ` (미매칭 ${unmatchedCount}장)` : '')
+        + (alreadyLinkedCount > 0 ? ` (기존 ${alreadyLinkedCount}장 유지)` : '')
+    }
+  } else if (failedReadCount > 0) {
+    resultMessage = `R2/S3 이미지 ${imageObjects.length}장 중 ${failedReadCount}장의 헤더를 읽지 못했습니다.`
+  } else if (unmatchedCount > 0) {
+    resultMessage = `이미지 ${imageObjects.length}장 확인 · `
+      + (unmatchedDatePreview ? `촬영일(${unmatchedDatePreview})에 ` : '')
+      + '자동 매칭되는 타임라인 방문 장소가 없습니다. 상단에서 날짜와 장소를 직접 지정해 첨부해 주세요.'
+  } else {
+    resultMessage = `R2/S3(${userPrefix}) 이미지 ${imageObjects.length}장 확인 · 새로 연결할 사진이 없습니다. (기존 ${alreadyLinkedCount}장)`
+  }
+
   return {
     success: true,
     bucket: s3.bucket,
@@ -356,12 +409,10 @@ export default defineEventHandler(async (event) => {
     skippedOtherDateCount,
     newlyLinkedCount,
     unmatchedCount,
-    truncated: listRes.truncated,
+    failedReadCount,
+    truncated,
     matchedDates: Array.from(matchedDates).sort(),
     linkedSamples,
-    message:
-      newlyLinkedCount > 0
-        ? `R2/S3(${userPrefix}) 이미지 ${imageObjects.length}장 스캔 · 신규 ${newlyLinkedCount}장 위치 자동 연결 완료 (기존 ${alreadyLinkedCount}장 유지)`
-        : `R2/S3(${userPrefix}) 이미지 ${imageObjects.length}장 스캔 · 새로 연결할 사진이 없습니다. (기존 ${alreadyLinkedCount}장, 미매칭 ${unmatchedCount}장)`
+    message: resultMessage
   }
 })

@@ -96,6 +96,9 @@ export const messageSourceBadges = defineBadgeMap({
   'whatsapp-media': { label: 'activity.messageList.sourceWhatsappPhoto', color: 'primary' },
   'whatsapp-location': { label: 'activity.messageList.sourceWhatsappLocation', color: 'primary' },
   'whatsapp': { label: 'activity.messageList.sourceWhatsapp', color: 'primary' },
+  'telegram-media': { label: 'activity.messageList.sourceTelegramPhoto', color: 'info' },
+  'telegram-location': { label: 'activity.messageList.sourceTelegramLocation', color: 'info' },
+  'telegram': { label: 'activity.messageList.sourceTelegram', color: 'info' },
   'card': { label: 'activity.messageList.sourceCard', color: 'warning' },
   'expense': { label: 'activity.messageList.sourceManual', color: 'warning' },
   'manual': { label: 'activity.messageList.sourceManual', color: 'neutral' }
@@ -110,6 +113,11 @@ export function getMessageSourceBadgeKey(item: {
     if (item.category === 'media') return 'whatsapp-media'
     if (item.category === 'location') return 'whatsapp-location'
     return 'whatsapp'
+  }
+  if (item.source === 'telegram') {
+    if (item.category === 'media') return 'telegram-media'
+    if (item.category === 'location') return 'telegram-location'
+    return 'telegram'
   }
   if (item.source === 'card') return 'card'
   if (item.amount) return 'expense'

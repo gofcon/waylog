@@ -39,7 +39,7 @@ export default defineEventHandler(async (event) => {
   if (type === 'timeline') {
     dateQuerySql += ` AND source IN ('timeline', 'owntracks')`
   } else if (type === 'messages') {
-    dateQuerySql += ` AND source IN ('whatsapp', 'card', 'manual')`
+    dateQuerySql += ` AND source IN ('whatsapp', 'telegram', 'card', 'manual')`
   } else if (type === 'browse') {
     dateQuerySql += ` AND (source = 'chrome' OR category = 'browse')`
   }
@@ -84,7 +84,7 @@ export default defineEventHandler(async (event) => {
     if (type === 'timeline') {
       sql += ` AND e.source IN ('timeline', 'owntracks')`
     } else if (type === 'messages') {
-      sql += ` AND e.source IN ('whatsapp', 'card', 'manual')`
+      sql += ` AND e.source IN ('whatsapp', 'telegram', 'card', 'manual')`
     } else if (type === 'browse') {
       sql += ` AND (e.source = 'chrome' OR e.category = 'browse')`
     }

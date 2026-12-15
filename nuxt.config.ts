@@ -72,5 +72,9 @@ export default defineNuxtConfig({
     detectBrowserLanguage: {
       fallbackLocale: 'ko'
     }
+  },
+  image: {
+    // 인증 API · blob: · R2 Pre-signed URL을 그대로 전달하는 <NuxtImg provider="none"> 등록
+    none: {}
   }
 })

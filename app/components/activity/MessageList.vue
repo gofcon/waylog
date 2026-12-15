@@ -269,6 +269,11 @@ const getSourceIcon = (item: RefinedTimelineEvent) => {
     if (item.category === 'location') return 'i-lucide-map-pin'
     return 'i-lucide-message-circle'
   }
+  if (item.source === 'telegram') {
+    if (item.category === 'media') return 'i-lucide-image'
+    if (item.category === 'location') return 'i-lucide-map-pin'
+    return 'i-lucide-send'
+  }
   return 'i-lucide-sticky-note'
 }
 
@@ -278,6 +283,9 @@ const getSourceIconClass = (item: RefinedTimelineEvent) => {
   }
   if (item.source === 'whatsapp') {
     return 'bg-primary-50 dark:bg-primary-950/60 text-primary-700 dark:text-primary-400'
+  }
+  if (item.source === 'telegram') {
+    return 'bg-info-50 dark:bg-info-950/60 text-info-700 dark:text-info-400'
   }
   return 'bg-elevated text-toned'
 }

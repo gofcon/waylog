@@ -265,6 +265,13 @@ const messageSourceFilters = computed<Array<{
     count: currentList.value.length
   },
   {
+    id: 'telegram',
+    label: t('activity.sidebar.sourceTelegram'),
+    icon: 'i-lucide-send',
+    iconClass: 'text-info-600 dark:text-info-400',
+    count: messageSummary.value.telegramCount
+  },
+  {
     id: 'whatsapp',
     label: t('activity.sidebar.sourceWhatsapp'),
     icon: 'i-lucide-message-circle',

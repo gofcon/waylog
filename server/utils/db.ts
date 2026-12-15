@@ -180,7 +180,7 @@ export async function getDb(): Promise<WaylogDb> {
 }
 
 // 테이블/컬럼/인덱스 추가 시 반드시 버전을 올려야 기존 DB(Turso 포함)가 fast-path를 통과하지 않고 DDL을 적용함
-const SCHEMA_FAST_VERSION = '20261215_user_photo_webhooks_v1'
+const SCHEMA_FAST_VERSION = '20261215_user_telegram_links_v1'
 
 async function initializeSchema(db: WaylogDb) {
   // Fast-path: 최신 스키마 버전이 이미 적용된 DB(특히 Turso Cloud 콜드 스타트)는
@@ -394,6 +394,21 @@ async function initializeSchema(db: WaylogDb) {
     );
 
     CREATE INDEX IF NOT EXISTS idx_user_whatsapp_links_phone ON user_whatsapp_links(phone_number);
+
+    CREATE TABLE IF NOT EXISTS user_telegram_links (
+      user_id TEXT PRIMARY KEY NOT NULL,
+      link_code TEXT NOT NULL UNIQUE,
+      chat_id TEXT UNIQUE DEFAULT NULL,
+      telegram_username TEXT DEFAULT NULL,
+      telegram_first_name TEXT DEFAULT NULL,
+      enabled INTEGER NOT NULL DEFAULT 1,
+      created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+      updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+      FOREIGN KEY (user_id) REFERENCES user(id) ON DELETE CASCADE
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_user_telegram_links_chat ON user_telegram_links(chat_id);
+    CREATE INDEX IF NOT EXISTS idx_user_telegram_links_code ON user_telegram_links(link_code);
 
     CREATE TABLE IF NOT EXISTS user_expense_webhooks (
       user_id TEXT PRIMARY KEY NOT NULL,

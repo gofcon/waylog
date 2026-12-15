@@ -86,9 +86,9 @@
     <!-- 결과 안내 -->
     <UAlert
       v-if="actionResultMsg"
-      color="primary"
+      :color="actionResultTone"
       variant="subtle"
-      icon="i-lucide-check-circle"
+      :icon="actionResultTone === 'primary' ? 'i-lucide-check-circle' : 'i-lucide-info'"
       :description="actionResultMsg"
     />
 
@@ -118,73 +118,97 @@
 
     <div
       v-else
-      class="grid grid-cols-2 lg:grid-cols-4 gap-2.5 max-h-[420px] overflow-y-auto pr-1"
+      class="space-y-2.5"
     >
-      <article
-        v-for="item in filteredItems"
-        :key="item.key"
-        :class="[
-          'group rounded-xl border overflow-hidden bg-default transition-colors flex flex-col',
-          selectedKeys.has(item.key)
-            ? 'border-primary-500 ring-1 ring-primary-500/40'
-            : 'border-default hover:border-accented'
-        ]"
-      >
-        <div class="relative aspect-square bg-muted overflow-hidden">
-          <NuxtImg
-            provider="none"
-            :src="item.previewUrl"
-            :alt="item.fileName"
-            loading="lazy"
-            class="w-full h-full object-cover cursor-pointer transition-transform group-hover:scale-[1.02]"
-            @click="previewItem = item"
-          />
-
-          <!-- 좌상단 선택 체크박스 (미연결 사진만) -->
-          <div
-            v-if="!item.linked"
-            class="absolute top-1.5 left-1.5 bg-default/90 backdrop-blur-xs rounded-md p-0.5 shadow-xs"
-          >
-            <UCheckbox
-              :model-value="selectedKeys.has(item.key)"
-              size="sm"
-              :aria-label="$t('activity.cloudPhotos.selectPhotoAria', { name: item.fileName })"
-              @update:model-value="() => toggleKey(item.key)"
-            />
-          </div>
-
-          <!-- 우상단 연결 상태 배지 -->
-          <div class="absolute top-1.5 right-1.5">
-            <UBadge
-              :color="item.linked ? 'success' : 'warning'"
-              variant="solid"
-              size="xs"
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-2.5 max-h-[420px] overflow-y-auto pr-1">
+        <article
+          v-for="item in visibleItems"
+          :key="item.key"
+          :class="[
+            'group rounded-xl border overflow-hidden bg-default transition-colors flex flex-col',
+            selectedKeys.has(item.key)
+              ? 'border-primary-500 ring-1 ring-primary-500/40'
+              : 'border-default hover:border-accented'
+          ]"
+        >
+          <div class="relative w-full aspect-square shrink-0 bg-muted overflow-hidden">
+            <div
+              v-if="failedImageKeys.has(item.key)"
+              class="absolute inset-0 flex flex-col items-center justify-center gap-1 p-2 text-center text-muted"
             >
-              {{ item.linked ? $t('activity.cloudPhotos.linkedBadge') : $t('activity.cloudPhotos.unlinkedBadge') }}
-            </UBadge>
-          </div>
-        </div>
+              <UIcon name="i-lucide-image-off" class="size-5 opacity-60" />
+              <span class="text-[10px]">{{ $t('activity.cloudPhotos.imageLoadFailed') }}</span>
+            </div>
+            <NuxtImg
+              v-else
+              provider="none"
+              :src="item.previewUrl"
+              :alt="item.fileName"
+              loading="lazy"
+              decoding="async"
+              class="absolute inset-0 w-full h-full object-cover cursor-pointer transition-transform group-hover:scale-[1.02]"
+              @click="previewItem = item"
+              @error="markImageFailed(item.key)"
+            />
 
-        <div class="p-2 space-y-0.5 min-w-0">
-          <p class="font-medium text-[11px] text-highlighted truncate" :title="item.relPath">
-            {{ item.fileName }}
-          </p>
-          <p
-            v-if="item.linked && item.linkedEventTitle"
-            class="text-[10px] text-primary-700 dark:text-primary-400 truncate"
-            :title="`${item.linkedJournalDate || ''} · ${item.linkedEventTitle}`"
-          >
-            {{ item.linkedEventTitle }}
-          </p>
-          <div class="flex items-center justify-between gap-1 text-[10px] text-muted">
-            <span v-if="item.lastModified" class="truncate">
-              <GTime :value="item.lastModified" format="date" />
-            </span>
-            <span v-else>-</span>
-            <span class="font-mono shrink-0">{{ formatBytes(item.size) }}</span>
+            <!-- 좌상단 선택 체크박스 (미연결 사진만) -->
+            <div
+              v-if="!item.linked"
+              class="absolute top-1.5 left-1.5 z-10 bg-default/90 backdrop-blur-xs rounded-md p-0.5 shadow-xs"
+            >
+              <UCheckbox
+                :model-value="selectedKeys.has(item.key)"
+                size="sm"
+                :aria-label="$t('activity.cloudPhotos.selectPhotoAria', { name: item.fileName })"
+                @update:model-value="() => toggleKey(item.key)"
+              />
+            </div>
+
+            <!-- 우상단 연결 상태 배지 -->
+            <div class="absolute top-1.5 right-1.5 z-10">
+              <UBadge
+                :color="item.linked ? 'success' : 'warning'"
+                variant="solid"
+                size="xs"
+              >
+                {{ item.linked ? $t('activity.cloudPhotos.linkedBadge') : $t('activity.cloudPhotos.unlinkedBadge') }}
+              </UBadge>
+            </div>
           </div>
-        </div>
-      </article>
+
+          <div class="p-2 space-y-0.5 min-w-0">
+            <p class="font-medium text-[11px] text-highlighted truncate" :title="item.relPath">
+              {{ item.fileName }}
+            </p>
+            <p
+              v-if="item.linked && item.linkedEventTitle"
+              class="text-[10px] text-primary-700 dark:text-primary-400 truncate"
+              :title="`${item.linkedJournalDate || ''} · ${item.linkedEventTitle}`"
+            >
+              {{ item.linkedEventTitle }}
+            </p>
+            <div class="flex items-center justify-between gap-1 text-[10px] text-muted">
+              <span v-if="item.lastModified" class="truncate">
+                <GTime :value="item.lastModified" format="date" />
+              </span>
+              <span v-else>-</span>
+              <span class="font-mono shrink-0">{{ formatBytes(item.size) }}</span>
+            </div>
+          </div>
+        </article>
+      </div>
+
+      <div v-if="filteredItems.length > visibleLimit" class="flex justify-center">
+        <UButton
+          size="xs"
+          color="neutral"
+          variant="outline"
+          icon="i-lucide-chevron-down"
+          @click="visibleLimit += 16"
+        >
+          {{ $t('activity.cloudPhotos.loadMore', { remaining: filteredItems.length - visibleLimit }) }}
+        </UButton>
+      </div>
     </div>
 
     <!-- 이미지 확대 미리보기 모달 -->
@@ -266,12 +290,21 @@ const isLoading = ref(false)
 const isAttaching = ref(false)
 const loadError = ref('')
 const actionResultMsg = ref('')
+const actionResultTone = ref<'primary' | 'warning'>('primary')
 const prefix = ref('')
 const items = ref<S3CloudPhotoItem[]>([])
 const filterMode = ref<'unlinked' | 'all' | 'linked'>('unlinked')
 const selectedKeys = ref<Set<string>>(new Set())
+const failedImageKeys = ref<Set<string>>(new Set())
+const visibleLimit = ref(16)
 const targetEventId = ref<string | undefined>(undefined)
 const previewItem = ref<S3CloudPhotoItem | null>(null)
+
+const markImageFailed = (key: string) => {
+  const next = new Set(failedImageKeys.value)
+  next.add(key)
+  failedImageKeys.value = next
+}
 
 const linkedCount = computed(() => items.value.filter(i => i.linked).length)
 const unlinkedCount = computed(() => items.value.filter(i => !i.linked).length)
@@ -286,6 +319,12 @@ const filteredItems = computed(() => {
   if (filterMode.value === 'unlinked') return items.value.filter(i => !i.linked)
   if (filterMode.value === 'linked') return items.value.filter(i => i.linked)
   return items.value
+})
+
+const visibleItems = computed(() => filteredItems.value.slice(0, visibleLimit.value))
+
+watch(filterMode, () => {
+  visibleLimit.value = 16
 })
 
 const selectableVisibleKeys = computed(() =>
@@ -338,10 +377,11 @@ const loadPhotos = async () => {
   loadError.value = ''
   try {
     const res = await $fetch<S3CloudPhotoListResponse>('/api/photos/s3-list', {
-      query: { limit: 200 }
+      query: { limit: 1000 }
     })
     prefix.value = res.prefix || ''
     items.value = res.items || []
+    failedImageKeys.value = new Set()
     // 이미 연결되었거나 목록에서 없어진 키는 선택 해제
     const unlinkedKeySet = new Set(items.value.filter(i => !i.linked).map(i => i.key))
     const pruned = new Set<string>()
@@ -381,7 +421,13 @@ const attachSelected = async (explicitEventId?: string) => {
       }
     })
     actionResultMsg.value = res.message
-    notify.success(t('activity.cloudPhotos.attachCompleteTitle'), res.message)
+    if (res.newlyLinkedCount > 0) {
+      actionResultTone.value = 'primary'
+      notify.success(t('activity.cloudPhotos.attachCompleteTitle'), res.message)
+    } else {
+      actionResultTone.value = 'warning'
+      notify.warning(t('activity.cloudPhotos.attachCompleteTitle'), res.message)
+    }
     await loadPhotos()
     if (res.newlyLinkedCount > 0) {
       emit('attached')
