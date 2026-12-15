@@ -1,103 +1,120 @@
 <template>
-  <GSection
+  <GBlockSection
     :title="$t('settings.appearance.title')"
     :tooltip="$t('settings.appearance.description')"
     icon="i-lucide-palette"
     variant="plain"
     divided
     :actions="headerActions"
-    :ui="{ header: '[&_h2]:text-xl text-xl' }"
+    :ui="{ title: 'text-xl' }"
   >
-    <GSection variant="plain" divided>
-      <!-- 1) 이동 구간 강조 색상 -->
-      <GSettingRow
+    <!-- 1) 이동 구간 강조 색상 -->
+    <!-- <div class="w-full space-y-3 py-4" /> -->
+    <div class="pb-4">
+      <GBlockSettingRow
         :label="$t('settings.appearance.activityColorLabel')"
         :tooltip="$t('settings.appearance.activityColorDesc')"
         icon="i-lucide-swatch-book"
-        stacked
+        :ui="{ label: 'text-base', root: 'pt-10' }"
       >
-        <div class="w-full space-y-3">
-          <ColorSwatchPicker
-            v-model="selectedActivityColor"
-            :items="activityColorItems"
-            :aria-label="$t('settings.appearance.activityColorLabel')"
-            variant="card"
-          />
+        <ColorSwatchPicker
+          v-model="selectedActivityColor"
+          :items="activityColorItems"
+          :aria-label="$t('settings.appearance.activityColorLabel')"
+          variant="list"
+        />
+      </GBlockSettingRow>
 
-          <!-- 실시간 미리보기 바 -->
-          <div class="rounded-lg border border-default bg-muted/50 p-3 flex flex-wrap items-center justify-between gap-2">
-            <div class="flex items-center gap-2">
-              <span class="text-[11px] text-muted font-medium">{{ $t('settings.appearance.previewLabel') }}</span>
-              <UBadge
-                :style="{ backgroundColor: activityTheme.currentColor.value.color }"
-                class="size-6 justify-center rounded-full text-white font-bold shadow-xs"
-              >
-                3
-              </UBadge>
-              <GIconText
-                icon="i-lucide-car"
-                icon-class="text-xs"
-                :truncate="false"
-                class="text-[10px] font-extrabold px-1.5 py-0.5 rounded border gap-1"
-                :style="{
-                  color: activityTheme.currentColor.value.color,
-                  borderColor: activityTheme.currentColor.value.color + '40',
-                  backgroundColor: activityTheme.currentColor.value.color + '15'
-                }"
-              >
-                {{ $t('settings.appearance.previewSample') }}
-              </GIconText>
-            </div>
-
-            <UBadge color="success" variant="subtle" size="sm">
-              {{ $t('settings.appearance.wcagBadge') }}
-            </UBadge>
-          </div>
+      <!-- 실시간 미리보기 바 -->
+      <div class="rounded-lg border border-default bg-muted/50 p-3 flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-2">
+          <span class="text-[11px] text-muted font-medium">{{ $t('settings.appearance.previewLabel') }}</span>
+          <UBadge
+            :style="{ backgroundColor: activityTheme.currentColor.value.color }"
+            class="size-6 justify-center rounded-full text-white font-bold shadow-xs"
+          >
+            3
+          </UBadge>
+          <GIconText
+            icon="i-lucide-car"
+            icon-class="text-xs"
+            :truncate="false"
+            class="text-[10px] font-extrabold px-1.5 py-0.5 rounded border gap-1"
+            :style="{
+              color: activityTheme.currentColor.value.color,
+              borderColor: activityTheme.currentColor.value.color + '40',
+              backgroundColor: activityTheme.currentColor.value.color + '15'
+            }"
+          >
+            {{ $t('settings.appearance.previewSample') }}
+          </GIconText>
         </div>
-      </GSettingRow>
 
-      <!-- 2) 다크 모드 / 라이트 모드 테마 선택 -->
-      <GSettingRow
-        :label="$t('settings.appearance.colorModeLabel')"
-        icon="i-lucide-sun-moon"
-        stacked
-      >
-        <URadioGroup
-          v-model="colorMode.preference"
-          :items="colorModeItems"
-          variant="card"
-          indicator="hidden"
-          orientation="horizontal"
-          color="primary"
-          size="sm"
-          :ui="optionRadioUi"
-        />
-      </GSettingRow>
+        <UBadge color="success" variant="subtle" size="sm">
+          {{ $t('settings.appearance.wcagBadge') }}
+        </UBadge>
+      </div>
+    </div>
 
-      <!-- 3) 표시 언어 선택 (nuxtbase @nuxtjs/i18n 연동) -->
-      <GSettingRow
-        :label="$t('settings.appearance.languageTitle')"
-        :tooltip="$t('settings.appearance.languageDesc')"
-        icon="i-lucide-languages"
-        stacked
-      >
-        <URadioGroup
-          v-model="selectedLocale"
-          :items="localeItems"
-          variant="card"
-          indicator="hidden"
-          orientation="horizontal"
-          color="primary"
-          size="sm"
-          :ui="optionRadioUi"
-        />
-      </GSettingRow>
-    </GSection>
-  </GSection>
+    <!-- 2) 지도/활동 구분 색상 (기기/경로 구분) -->
+    <GBlockSettingRow
+      :label="$t('settings.appearance.deviceColorLabel')"
+      :tooltip="$t('settings.appearance.deviceColorDesc')"
+      icon="i-lucide-map-pin"
+      :ui="{ label: 'text-base', root: 'py-10' }"
+    >
+      <ColorSwatchPicker
+        v-model="deviceColor"
+        :items="deviceColorItems"
+        :aria-label="$t('settings.appearance.deviceColorLabel')"
+        variant="circle"
+      />
+    </GBlockSettingRow>
+
+    <!-- 3) 다크 모드 / 라이트 모드 테마 선택 -->
+    <GBlockSettingRow
+      :label="$t('settings.appearance.colorModeLabel')"
+      icon="i-lucide-sun-moon"
+      :ui="{ label: 'text-base', root: 'py-10' }"
+    >
+      <URadioGroup
+        v-model="colorMode.preference"
+        :items="colorModeItems"
+        variant="card"
+        indicator="hidden"
+        orientation="horizontal"
+        color="primary"
+        size="sm"
+        :ui="optionRadioUi"
+      />
+    </GBlockSettingRow>
+
+    <!-- 3) 표시 언어 선택 (nuxtbase @nuxtjs/i18n 연동) -->
+    <GBlockSettingRow
+      :label="$t('settings.appearance.languageTitle')"
+      :tooltip="$t('settings.appearance.languageDesc')"
+      icon="i-lucide-languages"
+
+      :ui="{ label: 'text-base', root: 'py-10' }"
+    >
+      <URadioGroup
+        v-model="selectedLocale"
+        :items="localeItems"
+        variant="card"
+        indicator="hidden"
+        orientation="horizontal"
+        color="primary"
+        size="sm"
+        :ui="optionRadioUi"
+      />
+    </GBlockSettingRow>
+  </GBlockSection>
 </template>
 
 <script setup lang="ts">
 import type { RadioGroupItem } from '@nuxt/ui'
+
+const deviceColor = defineModel<string>('deviceColor', { default: '#4f46e5' })
 
 const props = defineProps<{
   isSaving?: boolean
@@ -139,6 +156,23 @@ const activityColorItems = computed(() =>
     value: preset.id,
     color: preset.color,
     label: t(`settings.appearance.colors.${preset.id}`)
+  }))
+)
+
+const deviceColorPresets = [
+  { id: 'indigo', hex: '#4f46e5' },
+  { id: 'emerald', hex: '#10b981' },
+  { id: 'rose', hex: '#f43f5e' },
+  { id: 'amber', hex: '#f59e0b' },
+  { id: 'sky', hex: '#0284c7' },
+  { id: 'purple', hex: '#9333ea' }
+]
+
+const deviceColorItems = computed(() =>
+  deviceColorPresets.map(color => ({
+    value: color.hex,
+    color: color.hex,
+    label: t(`settings.devices.colors.${color.id}`)
   }))
 )
 

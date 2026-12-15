@@ -9,33 +9,27 @@
         variant="ghost"
         size="xs"
         class="h-[30px] gap-1.5 pl-1 pr-2 py-0 rounded-lg bg-white/10 hover:bg-white/20 active:bg-white/20 transition-colors border border-white/20 text-white hover:text-white cursor-pointer"
+        :avatar="{
+          src: 'user.image || undefined',
+          loading: 'lazy'
+        }"
+
         @click="toggleProfileDropdown"
       >
-        <UAvatar
+        <!-- <UAvatar
           :src="user.image || undefined"
           :alt="user.name || user.email || 'U'"
           size="2xs"
           class="rounded-md ring-1 ring-white/30 bg-gradient-to-br from-primary-500 to-primary-700 shadow-sm"
           :ui="{ fallback: 'text-white font-bold text-[11px]' }"
-        />
-        <span class="text-xs font-semibold text-white hidden lg:inline max-w-[90px] truncate">
-          {{ user.name || user.email?.split('@')[0] }}
-        </span>
-        <UIcon name="i-lucide-chevron-down" class="text-xs text-white/70" />
+        /> -->
       </UButton>
 
       <!-- 닫기용 투명 백드롭 -->
-      <div
-        v-if="isDropdownOpen"
-        class="fixed inset-0 z-40"
-        @click="isDropdownOpen = false"
-      />
+      <div v-if="isDropdownOpen" class="fixed inset-0 z-40" @click="isDropdownOpen = false" />
 
       <!-- 사용자 드롭다운 팝오버 -->
-      <div
-        v-if="isDropdownOpen"
-        class="gof-popup absolute top-full right-0 mt-2 w-64 rounded-2xl bg-default border border-default shadow-xl p-3 z-50 space-y-3 text-highlighted"
-      >
+      <div v-if="isDropdownOpen" class="gof-popup absolute top-full right-0 mt-2 w-64 rounded-2xl bg-default border border-default shadow-xl p-3 z-50 space-y-3 text-highlighted">
         <div class="flex items-center gap-3 pb-2.5 border-b border-muted">
           <UAvatar
             :src="user.image || undefined"
@@ -58,21 +52,14 @@
         </div>
 
         <div class="space-y-1 text-xs">
-          <NuxtLink
-            to="/settings?tab=family"
-            class="flex items-center justify-between px-2.5 py-2 rounded-lg text-toned hover:bg-elevated transition-colors"
-            @click="isDropdownOpen = false"
-          >
+          <NuxtLink to="/settings?tab=family" class="flex items-center justify-between px-2.5 py-2 rounded-lg text-toned hover:bg-elevated transition-colors" @click="isDropdownOpen = false">
             <GIconText
               icon="i-lucide-building"
               icon-class="text-primary-500"
               :label="$t('user.orgManage')"
               class="gap-2"
             />
-            <span
-              v-if="receivedInvites.length > 0"
-              class="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-warning-100 dark:bg-warning-950 text-warning-700 dark:text-warning-300"
-            >
+            <span v-if="receivedInvites.length > 0" class="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-warning-100 dark:bg-warning-950 text-warning-700 dark:text-warning-300">
               {{ receivedInvites.length }}
             </span>
           </NuxtLink>

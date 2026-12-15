@@ -1,11 +1,15 @@
 import {
   INTERNAL_ONLY_SETTING_KEYS,
-  MASKED_SETTING_KEYS
+  MASKED_SETTING_KEYS,
+  resolveLocationActor
 } from '../../utils/security'
 import { getS3Config } from '../../utils/s3Client'
 
-export default defineEventHandler(async () => {
-  const db = await getDb()
+export default defineEventHandler(async (event) => {
+  const [db, actor] = await Promise.all([
+    getDb(),
+    resolveLocationActor(event)
+  ])
   const rows = await db.all<{ key: string, value: string }>('SELECT key, value FROM settings')
 
   const settings: Record<string, string> = {}
@@ -38,6 +42,7 @@ export default defineEventHandler(async () => {
 
   return {
     settings,
+    isAdmin: actor.isAdmin,
     secretStatus,
     envStatus: {
       kakao_api_key: Boolean(process.env.KAKAO_REST_API_KEY?.trim()),

@@ -588,8 +588,9 @@
       "items": {
         "family": "조직 & 멤버 관리",
         "appearance": "화면 및 테마",
-        "geocoding": "저장된 위치 & 지오펜스",
-        "relay": "24시 GPS 수신 설정",
+        "geocoding": "장소 관리",
+        "devices": "기기 등록",
+        "relay": "GPS 수신 설정",
         "integrations": "외부 데이터 연동",
         "export": "MD 내보내기",
         "database": "데이터베이스 및 백업"
@@ -610,6 +611,8 @@
       "saveButton": "설정 저장",
       "activityColorLabel": "이동 구간(Activity) 노드 강조 색상",
       "activityColorDesc": "차량, 도보 등 이동 노드에 적용되는 고대비 색상을 선택하세요.",
+      "deviceColorLabel": "지도/활동 구분 색상",
+      "deviceColorDesc": "지도 경로·타임라인·메시지 목록에서 내 기기와 활동을 구분하는 색상입니다.",
       "colors": {
         "orange": "오렌지",
         "emerald": "초록",
@@ -700,7 +703,7 @@
       "removeMemberFailedTitle": "멤버 제외 실패"
     },
     "devices": {
-      "registerTitle": "새 스마트폰 OwnTracks 기기 식별자 등록 (현재 조직 소속)",
+      "registerTitle": "스마트폰 GPS 등록",
       "refreshSignalsTooltip": "OCI 중계 서버의 최신 신호를 다시 조회합니다",
       "refreshSignalsButton": "신호 다시 조회",
       "detectedSignalsTitle": "중계 서버 최근 감지 신호 (스마트폰 발신 신호)",
@@ -732,7 +735,9 @@
       "registerButton": "기기 연동 등록",
       "registeredListTitle": "등록된 가족 기기 목록 (총 {count}대)",
       "refreshButton": "새로고침",
+      "manageInRelayButton": "기기 등록 메뉴로 이동",
       "emptyList": "등록된 기기가 없습니다. 위 양식에서 첫 번째 스마트폰을 등록해주세요.",
+      "emptyListReadonly": "등록된 기기가 없습니다. 기기 등록 메뉴에서 개인 기기를 등록할 수 있습니다.",
       "none": "없음",
       "signalOnlineTooltip": "최근 신호: {timeAgo} ({timestamp}) / 배터리 {battery}%",
       "signalOnline": "신호 정상 ({timeAgo})",
@@ -771,7 +776,32 @@
       "deleteConfirmMessage": "\"{name}\" 기기 연동을 해제하시겠습니까?",
       "deleteConfirmLabel": "연동 해제",
       "deleteSuccessTitle": "기기 삭제 완료",
-      "deleteFailedTitle": "기기 삭제 실패"
+      "deleteFailedTitle": "기기 삭제 실패",
+      "quick": {
+        "title": "간편 기기 등록 (2단계)",
+        "tooltip": "기기 이름만 입력하면 식별자(Username·Device ID·TID)가 자동 생성되고, OwnTracks 설정 파일(.otrc)과 QR 코드가 바로 발급됩니다.",
+        "deviceNamePlaceholder": "스마트폰 이름 (예: 내 갤럭시, 아이폰)",
+        "defaultDeviceName": "{name} 스마트폰",
+        "defaultFallbackName": "내 스마트폰",
+        "registerButton": "간편 등록 & 설정 받기",
+        "step1Title": "1단계: OwnTracks 앱 설치",
+        "step1Desc": "스마트폰에 무료 OwnTracks 앱을 먼저 설치해 주세요.",
+        "step2Title": "2단계: QR 스캔 또는 설정 파일 적용",
+        "step2Desc": "PC에서는 스마트폰으로 QR을 스캔하고, 모바일에서는 아래 버튼을 눌러 OwnTracks로 바로 열거나 .otrc 파일을 가져오세요.",
+        "openInAppButton": "OwnTracks 앱으로 바로 열기",
+        "downloadOtrcButton": "설정 파일 받기 (.otrc)",
+        "closeSetupButton": "닫기",
+        "openSetupButton": "QR / .otrc",
+        "openSetupTooltip": "이 기기의 OwnTracks 설정 파일(.otrc) 및 QR 코드 보기",
+        "setupPanelTitle": "{name} — OwnTracks 연결",
+        "qrAlt": "OwnTracks 설정 QR 코드",
+        "qrPrivacyNote": "QR 코드는 브라우저에서 로컬 생성되며 외부로 전송되지 않습니다.",
+        "waitingConnection": "스마트폰 첫 신호 수신 대기 중… (5초마다 자동 확인)",
+        "connectedSuccess": "신호 연결 완료! ({timeAgo}) 이제 자동으로 이동 경로가 기록됩니다.",
+        "otrcDownloadedTitle": "설정 파일 다운로드 완료",
+        "otrcDownloadedDesc": "스마트폰에서 {filename} 파일을 탭해 OwnTracks로 열거나 설정에서 가져오세요.",
+        "advancedAccordionTitle": "고급: 실시간 신호 선택 · 수동 등록"
+      }
     },
     "database": {
       "title": "데이터베이스 · 스토리지 & 백업",

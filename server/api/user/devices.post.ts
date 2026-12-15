@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { getDb } from '../../utils/db'
+import { ensureUserDefaultOrganization } from '../../utils/organization'
 import { isOrgAdminOrOwner, requireAuthSession } from '../../utils/security'
 
 export default defineEventHandler(async (event) => {
@@ -7,7 +8,10 @@ export default defineEventHandler(async (event) => {
   const body = await readBody(event).catch(() => ({}))
   const db = await getDb()
 
-  const targetOrgId = body.organization_id !== undefined ? body.organization_id : (session?.session?.activeOrganizationId || null)
+  let targetOrgId = body.organization_id !== undefined ? body.organization_id : (session?.session?.activeOrganizationId || null)
+  if (!targetOrgId && body.organization_id === undefined) {
+    targetOrgId = await ensureUserDefaultOrganization(session.user, session.session?.id).catch(() => null)
+  }
 
   // 조직 관리자가 타 구성원 기기를 등록하는 경우가 아니면 항상 로그인 사용자 본인 ID로 강제
   let targetUserId = session.user.id
@@ -25,7 +29,21 @@ export default defineEventHandler(async (event) => {
   const owntracksUsername = (body.owntracks_username || '').trim()
   const trackerId = (body.tracker_id || '').trim().toUpperCase()
   const deviceName = (body.device_name || '').trim() || `${owntracksUsername || '스마트폰'} (${deviceId || '기기'})`
-  const color = body.color || '#4f46e5'
+  let color = (body.color || '').trim()
+  if (!color) {
+    const existingColorRow = await db.get<{ color?: string }>(
+      'SELECT color FROM user_devices WHERE user_id = ? AND color IS NOT NULL AND TRIM(color) != \'\' ORDER BY created_at DESC LIMIT 1',
+      [targetUserId]
+    )
+    if (existingColorRow?.color) {
+      color = existingColorRow.color
+    } else {
+      const settingColorRow = await db.get<{ value?: string }>(
+        'SELECT value FROM settings WHERE key = \'device_color\' LIMIT 1'
+      )
+      color = settingColorRow?.value?.trim() || '#4f46e5'
+    }
+  }
 
   if (!owntracksUsername && !deviceId && !trackerId) {
     throw createError({

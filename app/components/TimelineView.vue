@@ -1,7 +1,7 @@
 <template>
   <div class="flex flex-col h-full">
     <!-- 헤더 -->
-    <GSectionHeader
+    <GBlockSectionHeader
       :title="formattedDateString"
       icon="i-lucide-calendar"
       icon-class="text-primary-600 dark:text-primary-400"

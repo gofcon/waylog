@@ -14,11 +14,10 @@ description: GLog UI 레이아웃·반응형·컴포넌트·i18n 원칙 및 프�
   - 반복되는 동일 형식 UI(색상 스와치, 테마/언어 옵션 등)는 하드코딩 나열 대신 데이터 배열(`items`) 또는 공용 컴포넌트로 분리한다.
 - 가능하면 `flex`와 `grid` 중심의 플랫한 구조를 사용하고, 고정 화면 레이아웃(`data-app-fixed`) 내부에서 이중 스크롤바나 요소 잘림이 생기지 않도록 `h-full flex flex-col`, `flex-1 min-h-0`, `auto-rows-fr` 패턴을 사용하며 가변 텍스트/배지 셀에는 `min-w-0 min-h-0 overflow-hidden`을 적용한다.
 - **페이지 일관성 (`AppPanelTeleport` 배치)**: `definePageMeta({ panels })`와 `<AppPanelTeleport to="left|right">`는 항상 `app/pages/` 페이지 컴포넌트에 직접 배치하고, 하위 컴포넌트 내부에 숨기지 않는다.
-- **`nuxtbase` `G*` 공통 컴포넌트 · 컴포저블 우선**:
-  - 아이콘 + 라벨: `<GIconText>` (예: `<GIconText as="h2" icon="i-lucide-palette">{{ $t('settings.appearance.title') }}</GIconText>`). 클릭 요소는 `<UButton>`, 클릭 없는 상태 표시는 `<UBadge>` / `<GBadge>`, 아이콘 단독은 `<UIcon>`을 사용한다.
-  - 섹션·설정 행·도움말: `<GSection>`(`variant="card" | "plain"`, `divided`), `<GSectionHeader>`, `<GSettingRow>`, 보조 설명은 `tooltip` prop 또는 `<GHint>` 사용 (핵심 경고·필수 안내는 `description`이나 `<UAlert>` 유지).
-  - 상태·로딩·시각·배지: 값 기반 배지는 `app/utils/badges.ts`의 `defineBadgeMap()` + `<GBadge>`, 로딩 표시는 `<GLoading>`(`block` | `inline` | `overlay`), i18n 기준 날짜·숫자·바이트 표시는 `<GTime>` 및 `useFormat()` 사용.
-  - 확인 모달·토스트 알림: `useConfirm()`(`GConfirm`)과 `useNotify()`(`success`/`info`/`warning`/`error`/`fromError`), `toErrorMessage()`를 사용한다.
+- **`nuxtbase` `G*` · `GBlock*` 공통 컴포넌트 · 컴포저블 우선** (`v1.5.1+` 계층):
+  - 단독(`g/G*.vue`): 아이콘 + 라벨 `<GIconText>`, 도움말 아이콘 `<GHint>`, 값 기반 배지 `<GBadge>`(`app/utils/badges.ts` + `defineBadgeMap()`), 로딩 `<GLoading>`(`block` | `inline` | `overlay`), i18n 날짜·시각 `<GTime>` 및 `useFormat()`.
+  - 조합(`g/block/*.vue`, `GBlock*`): 아이콘+글자+도움말 `<GBlockHintText>`, 섹션 `<GBlockSection>`(`variant="card" | "plain"`, `divided`, `:ui="{ title, icon, description, actions, ... }"`), 섹션 헤더 `<GBlockSectionHeader>`, 설정 행 `<GBlockSettingRow>`, 확인 모달 `<GBlockConfirm>`(`useConfirm()`). 보조 설명은 `tooltip` prop / `hint` prop 사용 (핵심 경고·필수 안내는 `description`이나 `<UAlert>` 유지).
+  - 알림·오류: `useConfirm()`, `useNotify()`(`success`/`info`/`warning`/`error`/`fromError`), `toErrorMessage()`를 사용한다.
 
 ## 2. 다국어(i18n) 원칙
 - 화면에 표시되는 모든 UI 라벨·제목·설명·버튼·상태·안내 문구는 하드코딩하지 않고 `@nuxtjs/i18n` 키(`$t(...)` / `t(...)`)를 사용한다.

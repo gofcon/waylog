@@ -1,6 +1,6 @@
 <template>
   <section class="flex flex-col gap-2 pb-4 border-b border-default">
-    <GSectionHeader
+    <GBlockSectionHeader
       as="h3"
       :title="$t('diary.map.title')"
       icon="i-lucide-map"
@@ -24,7 +24,7 @@
           {{ $t('diary.map.fitBounds') }}
         </UButton>
       </template>
-    </GSectionHeader>
+    </GBlockSectionHeader>
 
     <!-- 지도 컨테이너 (남은 세로 공간 자동 확장, 최소 300px/340px 보장) -->
     <div class="relative flex-1 min-h-[300px] lg:min-h-[340px] w-full rounded-lg overflow-hidden border border-default z-0">

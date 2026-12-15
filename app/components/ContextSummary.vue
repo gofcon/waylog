@@ -2,7 +2,7 @@
   <div class="divide-y divide-default">
     <!-- 지출 요약 -->
     <section class="pb-4 space-y-2">
-      <GSectionHeader
+      <GBlockSectionHeader
         as="h3"
         :title="$t('diary.summary.expenseTitle')"
         icon="i-lucide-receipt"
@@ -14,7 +14,7 @@
             {{ $t('diary.summary.amountUnit', { amount: f.number(totalExpense) }) }}
           </span>
         </template>
-      </GSectionHeader>
+      </GBlockSectionHeader>
 
       <div v-if="expenses.length === 0" class="text-xs text-muted py-2 text-center">
         {{ $t('diary.summary.expenseEmpty') }}
@@ -43,7 +43,7 @@
 
     <!-- 웹 브라우징 / 활동 요약 -->
     <section class="pt-4 space-y-2">
-      <GSectionHeader
+      <GBlockSectionHeader
         as="h3"
         :title="$t('diary.summary.browseTitle')"
         icon="i-lucide-globe"
@@ -55,7 +55,7 @@
             {{ $t('diary.summary.pageCount', { count: browseEvents.length }) }}
           </span>
         </template>
-      </GSectionHeader>
+      </GBlockSectionHeader>
 
       <div v-if="browseEvents.length === 0" class="text-xs text-muted py-2 text-center">
         {{ $t('diary.summary.browseEmpty') }}

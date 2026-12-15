@@ -2,8 +2,15 @@ import {
   ALLOWED_SETTING_KEYS,
   MASKED_SETTING_KEYS,
   SECRET_MASK_PLACEHOLDER,
-  normalizeRelayUrl
+  normalizeRelayUrl,
+  resolveLocationActor
 } from '../../utils/security'
+
+const ADMIN_ONLY_GPS_SETTING_KEYS = new Set([
+  'owntracks_ingest_token',
+  'relay_url',
+  'relay_token'
+])
 
 export default defineEventHandler(async (event) => {
   const body = (await readBody(event).catch(() => ({}))) || {}
@@ -14,11 +21,17 @@ export default defineEventHandler(async (event) => {
     })
   }
 
-  const db = await getDb()
+  const [db, actor] = await Promise.all([
+    getDb(),
+    resolveLocationActor(event)
+  ])
   const entriesToSave: [string, string][] = []
 
   for (const [key, rawVal] of Object.entries(body)) {
     if (!ALLOWED_SETTING_KEYS.has(key)) {
+      continue
+    }
+    if (!actor.isAdmin && ADMIN_ONLY_GPS_SETTING_KEYS.has(key)) {
       continue
     }
 
@@ -46,12 +59,22 @@ export default defineEventHandler(async (event) => {
     entriesToSave.push([key, val])
   }
 
-  await db.batch(
-    entriesToSave.map(([k, v]) => ({
-      sql: `INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value`,
-      args: [k, v]
-    }))
-  )
+  const batchQueries: { sql: string, args: (string | number | null)[] }[] = entriesToSave.map(([k, v]) => ({
+    sql: `INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value`,
+    args: [k, v]
+  }))
+
+  const savedDeviceColor = entriesToSave.find(([k]) => k === 'device_color')?.[1]
+  if (savedDeviceColor && actor.isAuthenticated && actor.userId) {
+    batchQueries.push({
+      sql: 'UPDATE user_devices SET color = ? WHERE user_id = ?',
+      args: [savedDeviceColor, actor.userId]
+    })
+  }
+
+  if (batchQueries.length > 0) {
+    await db.batch(batchQueries)
+  }
 
   return { success: true, updatedKeys: entriesToSave.map(([k]) => k) }
 })

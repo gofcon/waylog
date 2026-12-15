@@ -1,6 +1,6 @@
 <template>
   <UContainer as="section" class="space-y-6">
-    <GSectionHeader
+    <GBlockSectionHeader
       :title="$t('settings.integrations.title')"
       :tooltip="$t('settings.integrations.description')"
       icon="i-lucide-plug"
@@ -17,12 +17,12 @@
           {{ $t('settings.integrations.save') }}
         </UButton>
       </template>
-    </GSectionHeader>
+    </GBlockSectionHeader>
 
     <USeparator />
 
     <!-- 0-A. 외부 지도 장소 가져오기 (네이버 MY플레이스 / 구글 지도 / 파일) -->
-    <GSection
+    <GBlockSection
       variant="card"
       as="h3"
       :title="$t('settings.integrations.places.title')"
@@ -107,10 +107,10 @@
           </i18n-t>
         </template>
       </UAlert>
-    </GSection>
+    </GBlockSection>
 
     <!-- 0. 로컬 / Google Drive 사진 폴더 자동 연동 -->
-    <GSection
+    <GBlockSection
       variant="card"
       as="h3"
       :title="$t('settings.integrations.photos.title')"
@@ -163,10 +163,10 @@
           </span>
         </template>
       </UAlert>
-    </GSection>
+    </GBlockSection>
 
     <!-- 1. Google Chrome 방문 기록 설정 -->
-    <GSection
+    <GBlockSection
       variant="card"
       as="h3"
       :title="$t('settings.integrations.chrome.title')"
@@ -179,7 +179,7 @@
         <USwitch v-model="settings.chrome_enabled" color="primary" />
       </template>
 
-      <GSettingRow
+      <GBlockSettingRow
         v-if="settings.chrome_enabled"
         stacked
         :label="$t('settings.integrations.chrome.pathLabel')"
@@ -210,11 +210,11 @@
             {{ $t('settings.integrations.syncFromActivity') }}
           </UButton>
         </div>
-      </GSettingRow>
-    </GSection>
+      </GBlockSettingRow>
+    </GBlockSection>
 
     <!-- 3. 카드 결제 / Pay 푸시 연동 (Android · iOS · OCI 중계기) -->
-    <GSection
+    <GBlockSection
       variant="card"
       as="h3"
       :title="$t('settings.integrations.expense.title')"
@@ -272,7 +272,7 @@
 
       <!-- Pay 푸시 원문 파싱 테스트 & 즉시 등록 -->
       <section class="space-y-2.5">
-        <GSectionHeader
+        <GBlockSectionHeader
           as="h4"
           :title="$t('settings.integrations.expense.testTitle')"
           icon="i-lucide-sparkles"
@@ -291,7 +291,7 @@
               {{ $t('settings.integrations.expense.sampleButton', { label: sample.label }) }}
             </UButton>
           </template>
-        </GSectionHeader>
+        </GBlockSectionHeader>
 
         <UTextarea
           v-model="testPushRawText"
@@ -368,7 +368,7 @@
 
       <!-- 기기별 연동 가이드 탭 (Android / iOS / OCI 중계기) -->
       <section class="space-y-3">
-        <GSectionHeader
+        <GBlockSectionHeader
           as="h4"
           :title="$t('settings.integrations.expense.guide.title')"
           :ui="{ title: 'text-xs font-semibold text-default' }"
@@ -381,7 +381,7 @@
               size="xs"
             />
           </template>
-        </GSectionHeader>
+        </GBlockSectionHeader>
 
         <article v-if="activeGuideTab === 'android'" class="space-y-2 text-[11px] text-toned">
           <i18n-t keypath="settings.integrations.expense.guide.androidDesc" tag="p">
@@ -446,10 +446,10 @@
           <pre class="bg-elevated border border-default text-default p-2.5 rounded-xl text-[10px] overflow-x-auto font-mono max-h-56"><code>{{ ociExpenseRelaySnippet }}</code></pre>
         </article>
       </section>
-    </GSection>
+    </GBlockSection>
 
     <!-- 4. Meta WhatsApp Cloud API 연동 -->
-    <GSection
+    <GBlockSection
       variant="card"
       as="h3"
       :title="$t('settings.integrations.whatsapp.title')"
@@ -603,7 +603,7 @@
           </i18n-t>
         </template>
       </UAlert>
-    </GSection>
+    </GBlockSection>
   </UContainer>
 </template>
 

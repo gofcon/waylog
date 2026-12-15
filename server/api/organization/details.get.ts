@@ -1,6 +1,7 @@
 import type { FamilyMember, OrganizationInvitation, OrganizationSummary } from '#shared/types/domain'
 import { getDb } from '../../utils/db'
 import { auth } from '../../utils/auth'
+import { ensureUserDefaultOrganization } from '../../utils/organization'
 
 export default defineEventHandler(async (event) => {
   const [db, session] = await Promise.all([
@@ -28,8 +29,8 @@ export default defineEventHandler(async (event) => {
   const userId = currentUser.id
   const userEmail = (currentUser.email || '').toLowerCase().trim()
 
-  // 1. 내가 소속된 조직 목록 조회
-  const organizations = await db.all<OrganizationSummary & { createdAt?: string, member_count?: number }>(
+  // 1. 내가 소속된 조직 목록 조회 (기존 무소속 계정은 기본 개인 조직 1회 자동 생성)
+  const loadOrganizations = () => db.all<OrganizationSummary & { createdAt?: string, member_count?: number }>(
     `
     SELECT 
       o.id,
@@ -47,16 +48,26 @@ export default defineEventHandler(async (event) => {
     [userId]
   )
 
+  let organizations = await loadOrganizations()
+  let activeOrgId = session?.session?.activeOrganizationId || null
+
+  if (organizations.length === 0) {
+    const defaultOrgId = await ensureUserDefaultOrganization(currentUser, session?.session?.id)
+    organizations = await loadOrganizations()
+    if (!activeOrgId) {
+      activeOrgId = defaultOrgId
+    }
+  }
+
   // 2. 내가 생성한(소유한) 조직 개수 (organizations 결과에서 메모리 계산 — 별도 COUNT 쿼리 제거)
   const createdCount = organizations.filter(o => o.role === 'owner').length
 
   // 3. 현재 세션의 활성 조직 식별자
-  let activeOrgId = session?.session?.activeOrganizationId || null
   let shouldPersistActiveOrg = false
 
-  // 세션에 activeOrganizationId가 없는데 소속된 조직이 있다면 첫 번째 조직을 기본 활성 조직으로 설정
-  if (!activeOrgId && organizations.length > 0) {
-    activeOrgId = organizations[0].id
+  // 세션에 activeOrganizationId가 없거나 유효하지 않은데 소속된 조직이 있다면 첫 번째 조직을 기본 활성 조직으로 설정
+  if ((!activeOrgId || !organizations.some(o => o.id === activeOrgId)) && organizations.length > 0) {
+    activeOrgId = organizations[0]!.id
     shouldPersistActiveOrg = true
   }
 

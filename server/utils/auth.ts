@@ -2,7 +2,8 @@ import { createHash } from 'node:crypto'
 import { betterAuth } from 'better-auth'
 import { organization } from 'better-auth/plugins'
 import { LibsqlDialect } from '@libsql/kysely-libsql'
-import { getRawLibsqlClient, isVercelEnvironment } from './db'
+import { getDb, getRawLibsqlClient, isVercelEnvironment } from './db'
+import { ensureUserDefaultOrganization } from './organization'
 
 function resolveAuthSecret(): string {
   const envSecret = process.env.BETTER_AUTH_SECRET?.trim()
@@ -90,6 +91,52 @@ function createAuthInstance() {
           required: false,
           defaultValue: 'N',
           input: false
+        }
+      }
+    },
+    databaseHooks: {
+      user: {
+        create: {
+          after: async (user) => {
+            try {
+              await ensureUserDefaultOrganization({
+                id: user.id,
+                name: user.name,
+                email: user.email
+              })
+            } catch (err) {
+              console.warn('[Auth] 기본 개인 조직 자동 생성 실패:', err)
+            }
+          }
+        }
+      },
+      session: {
+        create: {
+          before: async (session) => {
+            const currentActiveOrgId = (session as { activeOrganizationId?: string | null }).activeOrganizationId
+            if (currentActiveOrgId) {
+              return { data: session }
+            }
+            try {
+              const db = await getDb()
+              const userRow = await db.get<{ id: string, name?: string | null, email?: string | null }>(
+                'SELECT id, name, email FROM user WHERE id = ?',
+                [session.userId]
+              )
+              if (userRow) {
+                const activeOrganizationId = await ensureUserDefaultOrganization(userRow)
+                return {
+                  data: {
+                    ...session,
+                    activeOrganizationId
+                  }
+                }
+              }
+            } catch (err) {
+              console.warn('[Auth] 세션 기본 활성 조직 설정 실패:', err)
+            }
+            return { data: session }
+          }
         }
       }
     },

@@ -1,34 +1,32 @@
 <template>
-  <UContainer as="section" class="space-y-6">
-    <GSectionHeader
-      :title="$t('settings.relay.title')"
-      :tooltip="$t('settings.relay.description')"
-      icon="i-lucide-satellite"
-      icon-class="text-warning-500"
-    >
-      <template #actions>
-        <UButton
-          to="/activity/location"
-          size="sm"
-          color="neutral"
-          variant="outline"
-          icon="i-lucide-arrow-right"
-        >
-          {{ $t('settings.relay.goToGpsSync') }}
-        </UButton>
-        <UButton
-          color="primary"
-          size="sm"
-          icon="i-lucide-check"
-          :loading="isSaving"
-          @click="emit('save')"
-        >
-          {{ $t('settings.relay.save') }}
-        </UButton>
-      </template>
-    </GSectionHeader>
-
-    <USeparator />
+  <GBlockSection
+    :title="$t('settings.relay.title')"
+    :tooltip="$t('settings.relay.description')"
+    icon="i-lucide-satellite"
+    icon-class="text-warning-500"
+    variant="plain"
+    :ui="{ title: 'text-xl', header: 'pb-3 border-b border-default', body: 'gap-6' }"
+  >
+    <template #actions>
+      <UButton
+        to="/activity/location"
+        size="sm"
+        color="neutral"
+        variant="outline"
+        icon="i-lucide-arrow-right"
+      >
+        {{ $t('settings.relay.goToGpsSync') }}
+      </UButton>
+      <UButton
+        color="primary"
+        size="sm"
+        icon="i-lucide-check"
+        :loading="isSaving"
+        @click="emit('save')"
+      >
+        {{ $t('settings.relay.save') }}
+      </UButton>
+    </template>
 
     <!-- 결과 메시지 알림 배너 (연결 테스트용) -->
     <UAlert
@@ -41,8 +39,9 @@
       @update:open="relayMsg = ''"
     />
 
-    <!-- GPS 수신(Relay) 설정 영역 (Vercel 직접 수신 + OCI 중계기 통합 설정) -->
-    <GSection
+    <!-- GPS 수신(Relay) 설정 영역 (관리자 전용: Vercel 직접 수신) -->
+    <GBlockSection
+      v-if="isAdmin"
       variant="plain"
       as="h3"
       :title="$t('settings.relay.sectionTitle')"
@@ -52,7 +51,7 @@
       class="text-xs"
     >
       <!-- 3-A. Vercel / 클라우드 직접 OwnTracks HTTP 수신 -->
-      <GSection
+      <GBlockSection
         variant="card"
         as="h4"
         :title="$t('settings.relay.direct.title')"
@@ -106,10 +105,11 @@
             <code>owntracks_points</code>
           </template>
         </i18n-t>
-      </GSection>
+      </GBlockSection>
 
-      <!-- 3-B. OCI 24시 중계기 (선택) -->
-      <GSection
+      <!-- 3-B. OCI 24시 중계기 (선택 — 현재 숨김 처리) -->
+      <GBlockSection
+        v-if="false"
         variant="card"
         as="h4"
         :title="$t('settings.relay.oci.title')"
@@ -155,13 +155,13 @@
             />
           </UFormField>
         </div>
-      </GSection>
-    </GSection>
+      </GBlockSection>
+    </GBlockSection>
 
-    <USeparator />
+    <USeparator v-if="isAdmin" />
 
     <!-- Google Maps Timeline JSON 가져오기 (저장소 자동 동기화 + 파일 직접 업로드) -->
-    <GSection
+    <GBlockSection
       variant="plain"
       as="h3"
       :title="$t('settings.relay.timeline.title')"
@@ -171,7 +171,7 @@
       class="text-xs"
     >
       <!-- ① 저장소(S3/R2 · 로컬 경로)에서 동기화 -->
-      <GSection
+      <GBlockSection
         variant="card"
         as="h4"
         :title="$t('settings.relay.timeline.storage.title')"
@@ -398,10 +398,10 @@
             </div>
           </template>
         </UAccordion>
-      </GSection>
+      </GBlockSection>
 
       <!-- ② 파일 직접 업로드 (수동) -->
-      <GSection
+      <GBlockSection
         variant="card"
         as="h4"
         :title="$t('settings.relay.timeline.manual.title')"
@@ -563,9 +563,9 @@
           :close="{ 'aria-label': $t('settings.relay.closeMessage') }"
           @update:open="timelineUploadMsg = ''"
         />
-      </GSection>
-    </GSection>
-  </UContainer>
+      </GBlockSection>
+    </GBlockSection>
+  </GBlockSection>
 </template>
 
 <script setup lang="ts">
@@ -584,6 +584,7 @@ const props = defineProps<{
   envStatus: EnvStatusState
   runtimeInfo?: RuntimeInfoState
   currentUser?: { id?: string, email?: string, name?: string } | null
+  isAdmin?: boolean
   isSaving?: boolean
 }>()
 

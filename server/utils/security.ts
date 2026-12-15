@@ -126,6 +126,7 @@ export const ALLOWED_SETTING_KEYS = new Set<string>([
   'expense_webhook_token',
   'owntracks_ingest_token',
   'activity_color',
+  'device_color',
   'relay_url',
   'relay_token',
   'photo_library_paths',

@@ -32,6 +32,11 @@ import {
   parseWhatsAppUserMap,
   verifyWhatsAppSignature
 } from '../server/utils/whatsappParser.ts'
+import {
+  buildOwnTracksConfigPayload,
+  buildOwnTracksDeepLink,
+  generateAutoDeviceCredentials
+} from '../shared/utils/owntracksConfig.ts'
 import { createHmac } from 'node:crypto'
 import { extractExifFromJpegBytes } from '../shared/utils/exifParser.ts'
 import {
@@ -803,4 +808,41 @@ test('whatsappParser verifies HMAC signatures, extracts messages, and classifies
 
   const forcedMemo = classifyWhatsAppText('#메모 오늘 15,000원짜리 책 읽음')
   assert.equal(forcedMemo.kind, 'memo')
+})
+
+test('owntracksConfig generates unique device credentials and valid .otrc deep link', () => {
+  const first = generateAutoDeviceCredentials(
+    { id: 'u1', name: '홍길동', email: 'hong.gildong@example.com' },
+    []
+  )
+  assert.equal(first.owntracks_username, 'honggildong')
+  assert.equal(first.device_id, 'phone')
+  assert.equal(first.tracker_id, 'HO')
+
+  const second = generateAutoDeviceCredentials(
+    { id: 'u1', name: '홍길동', email: 'hong.gildong@example.com' },
+    [first]
+  )
+  assert.equal(second.owntracks_username, 'honggildong')
+  assert.equal(second.device_id, 'phone2')
+  assert.notEqual(second.tracker_id, first.tracker_id)
+  assert.equal(second.tracker_id.length, 2)
+
+  const payload = buildOwnTracksConfigPayload({
+    url: 'https://diary.gactuary.com/api/owntracks/push?token=testtoken12345678',
+    username: first.owntracks_username,
+    deviceId: first.device_id,
+    trackerId: first.tracker_id
+  })
+  assert.equal(payload._type, 'configuration')
+  assert.equal(payload.mode, 3)
+  assert.equal(payload.monitoring, 1)
+  assert.equal(payload.tid, 'HO')
+
+  const link = buildOwnTracksDeepLink(payload)
+  assert.ok(link.startsWith('owntracks:///config?inline='))
+  const decoded = JSON.parse(Buffer.from(decodeURIComponent(link.split('inline=')[1]), 'base64').toString('utf8'))
+  assert.equal(decoded.url, payload.url)
+  assert.equal(decoded.username, 'honggildong')
+  assert.equal(decoded.tid, 'HO')
 })

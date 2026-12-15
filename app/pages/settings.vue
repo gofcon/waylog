@@ -95,16 +95,31 @@
         <SettingsDevicesSection
           :active-org-id="orgDetails.activeOrgId"
           :relay-url="settings.relay_url"
+          :owntracks-ingest-token="settings.owntracks_ingest_token"
           :all-family-devices="allFamilyDevices"
+          readonly
           @refresh-devices="refreshDevices"
-          @refresh-org="refreshOrgData"
+          @manage-devices="setSection('devices')"
         />
       </div>
 
       <SettingsAppearanceSection
         v-else-if="activeSection === 'appearance'"
+        v-model:device-color="deviceColor"
         :is-saving="isSavingSettings"
         @save="saveSettings"
+      />
+
+      <SettingsDevicesSection
+        v-else-if="activeSection === 'devices'"
+        :active-org-id="orgDetails.activeOrgId"
+        :relay-url="settings.relay_url"
+        :owntracks-ingest-token="settings.owntracks_ingest_token"
+        :default-device-color="deviceColor"
+        :current-user="currentUser"
+        :all-family-devices="allFamilyDevices"
+        @refresh-devices="refreshDevices"
+        @refresh-org="refreshOrgData"
       />
 
       <SettingsRelaySection
@@ -114,6 +129,7 @@
         :env-status="envStatus"
         :runtime-info="runtimeInfo"
         :current-user="currentUser"
+        :is-admin="isAdmin"
         :is-saving="isSavingSettings"
         @save="saveSettings"
       />
@@ -128,8 +144,6 @@
         :is-saving="isSavingSettings"
         @save="saveSettings"
       />
-
-      <SettingsExportSection v-else-if="activeSection === 'export'" />
 
       <SettingsDatabaseSection
         v-else-if="activeSection === 'database'"
@@ -191,20 +205,36 @@ const { data: devicesData, refresh: refreshDevices } = useLazyFetch<DevicesApiRe
   key: 'waylog-user-devices'
 })
 const allFamilyDevices = computed<UserDevice[]>(() => devicesData.value?.allDevices || [])
+const deviceColor = ref('#4f46e5')
 
-// 설정 섹션 상태 및 URL 쿼리 연동 (?tab= 호환 유지)
-const validSections = ['family', 'appearance', 'geocoding', 'relay', 'integrations', 'export', 'database'] as const
+watch(
+  () => devicesData.value?.myDevices,
+  (myDevices) => {
+    const firstColor = myDevices?.find(d => d.color)?.color
+    if (firstColor) {
+      deviceColor.value = firstColor
+    }
+  },
+  { immediate: true }
+)
+
+// 설정 섹션 상태 및 URL 쿼리 연동 (?tab= 호환 유지, legacy ?tab=export는 database로 안내)
+const validSections = ['family', 'appearance', 'geocoding', 'devices', 'relay', 'integrations', 'database'] as const
 type SectionId = typeof validSections[number]
 
-const activeSection = ref<SectionId>(
-  validSections.includes(route.query.tab as SectionId) ? (route.query.tab as SectionId) : 'family'
-)
+const resolveSectionId = (raw: unknown): SectionId | null => {
+  if (raw === 'export') return 'database'
+  return validSections.includes(raw as SectionId) ? (raw as SectionId) : null
+}
+
+const activeSection = ref<SectionId>(resolveSectionId(route.query.tab) || 'family')
 
 watch(
   () => route.query.tab,
   (newSection) => {
-    if (newSection && validSections.includes(newSection as SectionId)) {
-      activeSection.value = newSection as SectionId
+    const resolved = resolveSectionId(newSection)
+    if (resolved) {
+      activeSection.value = resolved
     }
   }
 )
@@ -247,18 +277,13 @@ const navGroups = computed<{ title: string, items: NavItem[] }[]>(() => [
     ]
   },
   {
-    title: t('settings.nav.groups.location'),
-    items: [
-      {
-        id: 'geocoding',
-        label: t('settings.nav.items.geocoding'),
-        icon: 'i-lucide-navigation'
-      }
-    ]
-  },
-  {
     title: t('settings.nav.groups.sync'),
     items: [
+      {
+        id: 'devices',
+        label: t('settings.nav.items.devices'),
+        icon: 'i-lucide-smartphone'
+      },
       {
         id: 'relay',
         label: t('settings.nav.items.relay'),
@@ -276,9 +301,9 @@ const navGroups = computed<{ title: string, items: NavItem[] }[]>(() => [
     title: t('settings.nav.groups.system'),
     items: [
       {
-        id: 'export',
-        label: t('settings.nav.items.export'),
-        icon: 'i-lucide-download'
+        id: 'geocoding',
+        label: t('settings.nav.items.geocoding'),
+        icon: 'i-lucide-navigation'
       },
       {
         id: 'database',
@@ -351,11 +376,20 @@ const envStatus = reactive<EnvStatusState>({
 
 const { data: initialSettings } = useLazyFetch<{
   settings: Record<string, string>
+  isAdmin?: boolean
   secretStatus?: Partial<SecretStatusState>
   envStatus?: Partial<EnvStatusState>
   runtimeInfo?: Partial<RuntimeInfoState>
 }>('/api/settings', {
   key: 'waylog-settings'
+})
+
+const isAdmin = computed(() => {
+  if (typeof initialSettings.value?.isAdmin === 'boolean') {
+    return initialSettings.value.isAdmin
+  }
+  const userAdminYn = (currentUser.value as { admin_yn?: string | null } | null)?.admin_yn
+  return userAdminYn?.toUpperCase() === 'Y'
 })
 
 watch(
@@ -382,6 +416,9 @@ watch(
       settings.whatsapp_user_map = s.whatsapp_user_map || ''
       if (s.activity_color) {
         activityTheme.setColor(s.activity_color, false)
+      }
+      if (s.device_color && !devicesData.value?.myDevices?.some(d => d.color)) {
+        deviceColor.value = s.device_color
       }
     }
     if (val.runtimeInfo) {
@@ -419,6 +456,7 @@ const saveSettings = async () => {
         expense_webhook_token: settings.expense_webhook_token,
         owntracks_ingest_token: settings.owntracks_ingest_token,
         activity_color: activityTheme.selectedColorId.value,
+        device_color: deviceColor.value,
         relay_url: settings.relay_url,
         relay_token: settings.relay_token,
         timeline_storage_key: settings.timeline_storage_key,
@@ -446,6 +484,7 @@ const saveSettings = async () => {
       secretStatus.whatsapp_access_token = true
       settings.whatsapp_access_token = ''
     }
+    await refreshDevices()
     notify.success(t('settings.page.saveSuccessTitle'), t('settings.page.saveSuccessDesc'))
   } catch (err: unknown) {
     notify.fromError(err, t('settings.page.saveFailedTitle'))

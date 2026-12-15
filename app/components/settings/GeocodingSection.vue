@@ -1,6 +1,6 @@
 <template>
   <UContainer as="section" class="space-y-6">
-    <GSectionHeader
+    <GBlockSectionHeader
       :title="$t('settings.geocoding.title')"
       :tooltip="$t('settings.geocoding.description', { myCustom: $t('settings.geocoding.scope.personal') })"
       icon="i-lucide-navigation"
@@ -40,7 +40,7 @@
           <span class="lg:hidden">{{ $t('settings.geocoding.actions.addShort') }}</span>
         </UButton>
       </template>
-    </GSectionHeader>
+    </GBlockSectionHeader>
 
     <USeparator />
 
@@ -238,7 +238,7 @@
     />
 
     <!-- 저장된 위치 직접 추가 폼 (순번 ID 자동 채번) -->
-    <GSection
+    <GBlockSection
       v-if="showManualAddForm"
       variant="card"
       as="h3"
@@ -320,7 +320,7 @@
           </UButton>
         </div>
       </div>
-    </GSection>
+    </GBlockSection>
 
     <!-- 지도 편집 뷰 -->
     <section v-if="viewMode === 'map'" :aria-label="$t('settings.geocoding.view.map')">

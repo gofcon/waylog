@@ -1,16 +1,14 @@
 <template>
-  <UContainer as="section" class="space-y-6">
-    <GSectionHeader
-      :title="$t('settings.organization.title')"
-      :tooltip="$t('settings.organization.description')"
-      icon="i-lucide-building-2"
-    >
-      <template #actions>
-        <AppUserMenu />
-      </template>
-    </GSectionHeader>
-
-    <USeparator />
+  <GBlockSection
+    :title="$t('settings.organization.title')"
+    :tooltip="$t('settings.organization.description')"
+    icon="i-lucide-building-2"
+    variant="plain"
+    :ui="{ title: 'text-xl', header: 'pb-3 border-b border-default', body: 'gap-6' }"
+  >
+    <template #actions>
+      <AppUserMenu />
+    </template>
 
     <!-- 0. 나에게 도착한 조직 초대장 알림 -->
     <UAlert
@@ -87,7 +85,7 @@
     </UAlert>
 
     <!-- 1. 활성 조직 개요 및 전환 -->
-    <GSection variant="card">
+    <GBlockSection variant="plain">
       <div class="flex flex-wrap items-center justify-between gap-3">
         <div v-if="orgDetails.activeOrg" class="flex items-center gap-3 min-w-0">
           <div class="w-11 h-11 rounded-2xl bg-gradient-to-br from-gof-500 to-gof-700 text-white flex items-center justify-center font-bold text-base shadow-sm shrink-0">
@@ -166,10 +164,10 @@
           </UButton>
         </div>
       </div>
-    </GSection>
+    </GBlockSection>
 
     <!-- 새 조직 만들기 입력 폼 -->
-    <GSection
+    <GBlockSection
       v-if="showCreateOrgForm && orgDetails.createdCount < 3"
       variant="card"
       as="h3"
@@ -216,11 +214,11 @@
           {{ $t('settings.organization.submitCreateButton') }}
         </UButton>
       </template>
-    </GSection>
+    </GBlockSection>
 
     <!-- 2. 활성 조직의 멤버 목록 -->
     <template v-if="orgDetails.activeOrg">
-      <GSection
+      <GBlockSection
         variant="card"
         as="h3"
         :title="$t('settings.organization.membersTitle', { count: orgDetails.members.length })"
@@ -267,10 +265,10 @@
             @click="handleRemoveMember(member.id, member.name)"
           />
         </article>
-      </GSection>
+      </GBlockSection>
 
       <!-- 3. 멤버 초대하기 -->
-      <GSection
+      <GBlockSection
         v-if="orgDetails.myRole === 'owner' || orgDetails.myRole === 'admin'"
         variant="card"
         as="h3"
@@ -345,9 +343,9 @@
             </div>
           </div>
         </div>
-      </GSection>
+      </GBlockSection>
     </template>
-  </UContainer>
+  </GBlockSection>
 </template>
 
 <script setup lang="ts">
