@@ -64,11 +64,11 @@ const emit = defineEmits<{
 }>()
 
 let markersLayer: LType.LayerGroup | null = null
-let polylineLayer: LType.Polyline | null = null
+let polylineLayers: LType.Polyline[] = []
 
 const locationPoints = computed(() => {
   return props.events
-    .filter(e => typeof e.lat === 'number' && typeof e.lng === 'number' && !isNaN(e.lat) && !isNaN(e.lng))
+    .filter(e => !e.is_activity && !e.is_path && typeof e.lat === 'number' && typeof e.lng === 'number' && !isNaN(e.lat) && !isNaN(e.lng) && (e.lat !== 0 || e.lng !== 0))
     .sort((a, b) => new Date(a.timestamp).getTime() - new Date(b.timestamp).getTime())
 })
 
@@ -96,10 +96,10 @@ const initOrUpdateMap = async () => {
 
   // 기존 마커 및 경로선 제거
   markersLayer.clearLayers()
-  if (polylineLayer) {
-    map.removeLayer(polylineLayer)
-    polylineLayer = null
+  for (const line of polylineLayers) {
+    map.removeLayer(line)
   }
+  polylineLayers = []
 
   // 새 위치 포인트 렌더링
   const points = locationPoints.value
@@ -182,15 +182,22 @@ const initOrUpdateMap = async () => {
     markersLayer?.addLayer(marker)
   })
 
-  // 경로선(Polyline) 그리기 — 개인 색상 반영
-  if (latLngs.length > 1) {
-    const routeLineColor = points.find(p => p.device_color)?.device_color || currentColor.value.color || '#4f46e5'
-    polylineLayer = L.polyline(latLngs, {
+  // 구성원별 경로선(Polyline) 그리기 — 각자 자기 장소끼리만 개인 색상으로 연결
+  const byOwner = new Map<string, typeof points>()
+  for (const p of points) {
+    const key = p.user_id || 'unassigned'
+    if (!byOwner.has(key)) byOwner.set(key, [])
+    byOwner.get(key)!.push(p)
+  }
+  for (const [, ownerPts] of byOwner) {
+    if (ownerPts.length < 2) continue
+    const routeLineColor = ownerPts.find(p => p.device_color)?.device_color || currentColor.value.color || '#4f46e5'
+    polylineLayers.push(L.polyline(ownerPts.map(p => [p.lat as number, p.lng as number] as LType.LatLngTuple), {
       color: routeLineColor,
       weight: 4,
       opacity: 0.8,
       dashArray: '6, 8'
-    }).addTo(map)
+    }).addTo(map))
   }
 
   // 모든 마커가 화면에 다 들어오도록 확대/축소

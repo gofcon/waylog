@@ -66,14 +66,14 @@
             <span>{{ $t('settings.appearance.previewPlace') }}</span>
           </span>
 
-          <!-- 이동: 마름모 -->
+          <!-- 이동: 목록 수단 아이콘 (지도에는 경로선으로만 표시) -->
           <span class="inline-flex items-center gap-1.5 text-[11px] text-default font-medium">
             <span class="size-6 inline-flex items-center justify-center">
               <span
-                class="size-5 rounded-sm rotate-45 inline-flex items-center justify-center text-white text-[10px] font-bold shadow-xs"
+                class="size-5 rounded-sm rotate-45 inline-flex items-center justify-center text-white shadow-xs"
                 :style="{ backgroundColor: activityTheme.currentColor.value.color }"
               >
-                <span class="-rotate-45 leading-none">5</span>
+                <UIcon name="i-lucide-car" class="-rotate-45 size-3" />
               </span>
             </span>
             <span>{{ $t('settings.appearance.previewMove') }}</span>

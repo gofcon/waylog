@@ -72,9 +72,16 @@ export default defineEventHandler(async (event) => {
   )
 
   const refinedDayLocations = refineTimelineEvents(allDayLocationRows)
-  const totalLoc = refinedDayLocations.length
+  // 지도 마커 순번(#1, #2, ...)은 실제 방문 장소(비-이동 노드)에만 부여하고, 이동 노드는 수단·시간·거리 메타만 전달
+  const placeNodes = refinedDayLocations.filter(item => !item.is_activity && !item.is_path)
+  const totalPlaces = placeNodes.length
+  const placeIndexById = new Map<string, number>()
+  placeNodes.forEach((item, idx) => {
+    placeIndexById.set(item.id, idx)
+  })
+
   const activityIndexMap = new Map<string, {
-    index: number
+    index: number | null
     isStart: boolean
     isEnd: boolean
     durationMinutes: number | null
@@ -83,11 +90,13 @@ export default defineEventHandler(async (event) => {
     distanceMeters: number | null
   }>()
 
-  refinedDayLocations.forEach((item, idx) => {
+  refinedDayLocations.forEach((item) => {
+    const placeIdx = placeIndexById.get(item.id)
+    const isPlace = placeIdx !== undefined
     activityIndexMap.set(item.id, {
-      index: idx + 1,
-      isStart: idx === 0,
-      isEnd: idx === totalLoc - 1 && totalLoc > 1,
+      index: isPlace ? placeIdx + 1 : null,
+      isStart: isPlace && placeIdx === 0,
+      isEnd: isPlace && placeIdx === totalPlaces - 1 && totalPlaces > 1,
       durationMinutes: item.duration_minutes,
       isActivity: item.is_activity,
       activityType: item.activity_type,

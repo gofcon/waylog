@@ -627,6 +627,9 @@
       "popupUnreflected": "미반영",
       "popupDragTooltip": "지도의 마커를 잡고 끌어 원하는 위치로 옮길 수 있습니다.",
       "popupDragLabel": "✋ 드래그로 위치 이동",
+      "togetherTitle": "함께 머문 장소 · {count}명",
+      "togetherMarkerTitle": "함께 머문 장소: {names}",
+      "unknownMember": "구성원",
       "markerTitle": "#{index} {label} (드래그하여 위치 이동 가능)",
       "dragUpdatingTitle": "📍 새 위치 주소 갱신 중...",
       "dragUpdatingDesc": "좌표({lat}, {lng})의 도로명 및 장소명을 검색하고 있습니다.",
@@ -675,7 +678,7 @@
       "description": "지도·타임라인·배지에 공통 적용되는 개인 색상과 다크/라이트 테마를 변경합니다.",
       "saveButton": "설정 저장",
       "activityColorLabel": "개인 색상",
-      "activityColorDesc": "지도 마커·경로선·타임라인·작성자 배지에 통일 적용되는 내 대표 색상입니다. (출발/도착은 사각형, 장소는 원형, 이동은 마름모 모양으로 구분됩니다)",
+      "activityColorDesc": "지도 마커·경로선·타임라인·작성자 배지에 통일 적용되는 내 대표 색상입니다. (지도에는 출발/도착 사각형과 장소 원형만 표시되며, 이동은 경로선과 목록 수단 아이콘으로 구분됩니다)",
       "deviceColorLabel": "지도/활동 구분 색상",
       "deviceColorDesc": "지도 경로·타임라인·메시지 목록에서 내 기기와 활동을 구분하는 색상입니다.",
       "colors": {

@@ -37,3 +37,7 @@ description: GLog UI 레이아웃·반응형·컴포넌트·i18n 원칙 및 프�
 - **Turso(libSQL)**: `LEFT JOIN ... ON (SELECT ...)` 형태의 상관 서브쿼리를 사용하지 않고, 별도 조회 후 메모리 매칭(예: `attachDeviceMetaToEvents`)을 사용한다.
 - **Vercel Serverless**: 4.5MB 요청 본문 제한 및 함수 타임아웃을 고려해, 대용량 파일(사진·Google Timeline JSON 등)은 S3/R2 Pre-signed 직접 업로드 또는 클라이언트 사전 파싱 + 청크 분할 전송 + `db.batch()` 방식을 사용한다.
 - **Nuxt `useFetch`**: 페이지 초기 진입·전환을 막는 직렬 `await useFetch` 대신 `useLazyFetch`를 기본으로 사용하고, `query`에는 일반 함수가 아닌 `Ref`/`ComputedRef`를 전달한다.
+
+## 6. Git 커밋·푸시 작업 규칙
+- 사용자가 커밋 또는 푸시(예: "커밋", "푸시", "커밋 푸시")를 지시하면 추가 확인이나 허락을 구하지 않고 즉시 스테이징·커밋·푸시를 자동 실행한다.
+- 단, 사용자가 명시적으로 커밋·푸시를 요청하지 않은 상태에서 임의로 커밋·푸시하지 않는다.

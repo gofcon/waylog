@@ -267,9 +267,9 @@ test('timelineRefiner deduplicates identical nodes and absorbs path breadcrumbs'
   assert.equal(refined[0].isIncludedInJournal, true)
 })
 
-test('timelineRefiner suppresses overlapping activities near visits and merges consecutive drift visits', () => {
+test('timelineRefiner filters GPS-bounce/wrapping activities while keeping genuine transit and merging drift visits', () => {
   const rows = [
-    // Dec 12-style home visit + 0m overlapping activity + GPS-drift duplicate home visit + overlapping activity
+    // Dec 12-style home visit + overnight round-trip GPS bounce + GPS-drift duplicate home visit
     {
       id: 'home-1',
       journal_date: '2026-12-12',
@@ -285,7 +285,7 @@ test('timelineRefiner suppresses overlapping activities near visits and merges c
       metadata_json: JSON.stringify({ semanticType: 'VISIT', durationMinutes: 1 })
     },
     {
-      id: 'act-overlap-1',
+      id: 'act-bounce',
       journal_date: '2026-12-12',
       timestamp: '2026-12-12T01:08:45',
       source: 'owntracks',
@@ -296,7 +296,13 @@ test('timelineRefiner suppresses overlapping activities near visits and merges c
       user_id: 'user-a',
       is_hidden: 0,
       is_applied: 0,
-      metadata_json: JSON.stringify({ activityType: 'IN_PASSENGER_VEHICLE', durationMinutes: 423 })
+      metadata_json: JSON.stringify({
+        activityType: 'IN_PASSENGER_VEHICLE',
+        durationMinutes: 423,
+        distanceMeters: 2450,
+        startLocation: { lat: 37.2725767, lng: 126.8282051 },
+        endLocation: { lat: 37.27258, lng: 126.82820 }
+      })
     },
     {
       id: 'home-2',
@@ -312,8 +318,9 @@ test('timelineRefiner suppresses overlapping activities near visits and merges c
       is_applied: 0,
       metadata_json: JSON.stringify({ semanticType: 'VISIT', durationMinutes: 1 })
     },
+    // Coarse OwnTracks activity wrapping detailed Timeline leg + destination visit -> should be dropped
     {
-      id: 'act-overlap-2',
+      id: 'act-coarse-wrap',
       journal_date: '2026-12-12',
       timestamp: '2026-12-12T09:02:26',
       source: 'owntracks',
@@ -324,58 +331,83 @@ test('timelineRefiner suppresses overlapping activities near visits and merges c
       user_id: 'user-a',
       is_hidden: 0,
       is_applied: 0,
-      metadata_json: JSON.stringify({ activityType: 'IN_PASSENGER_VEHICLE', durationMinutes: 273 })
+      metadata_json: JSON.stringify({
+        activityType: 'IN_PASSENGER_VEHICLE',
+        endTime: '2026-12-12T13:35:00',
+        durationMinutes: 273,
+        distanceMeters: 20188
+      })
     },
-    // Standalone mid-route activity far from any visit (> 100m) -> must be kept
+    // Short GPS jitter (< 100m) -> should be dropped
     {
-      id: 'act-midroute',
+      id: 'act-jitter',
       journal_date: '2026-12-12',
-      timestamp: '2026-12-12T10:30:00',
+      timestamp: '2026-12-12T09:15:00',
       source: 'owntracks',
       category: 'location',
-      title: '차량 이동',
-      lat: 37.2810,
-      lng: 126.8510,
+      title: '도보 이동',
+      lat: 37.2726,
+      lng: 126.8283,
       user_id: 'user-a',
       is_hidden: 0,
       is_applied: 0,
-      metadata_json: JSON.stringify({ activityType: 'IN_PASSENGER_VEHICLE', durationMinutes: 20 })
+      metadata_json: JSON.stringify({ activityType: 'WALKING', durationMinutes: 2, distanceMeters: 45 })
     },
-    // Already reflected activity even near visit -> must be preserved
+    // Genuine one-way transit leg -> must be kept for list display
+    {
+      id: 'act-real-trip',
+      journal_date: '2026-12-12',
+      timestamp: '2026-12-12T12:13:55',
+      source: 'timeline',
+      category: 'location',
+      title: '차량 이동',
+      lat: 37.2727105,
+      lng: 126.8283053,
+      user_id: 'user-a',
+      is_hidden: 0,
+      is_applied: 0,
+      metadata_json: JSON.stringify({
+        activityType: 'IN_PASSENGER_VEHICLE',
+        endTime: '2026-12-12T12:35:00',
+        distanceMeters: 10482,
+        startLocation: { lat: 37.2727105, lng: 126.8283053 },
+        endLocation: { lat: 37.2891962, lng: 126.8733891 }
+      })
+    },
+    {
+      id: 'dest-visit',
+      journal_date: '2026-12-12',
+      timestamp: '2026-12-12T12:35:54',
+      source: 'timeline',
+      category: 'location',
+      title: '본오동 해안로',
+      lat: 37.2891962,
+      lng: 126.8733891,
+      user_id: 'user-a',
+      is_hidden: 0,
+      is_applied: 0,
+      metadata_json: JSON.stringify({ semanticType: 'VISIT', endTime: '2026-12-12T13:17:00' })
+    },
+    // Already reflected jitter activity -> must be preserved
     {
       id: 'act-applied',
       journal_date: '2026-12-12',
-      timestamp: '2026-12-12T11:00:00',
+      timestamp: '2026-12-12T13:20:00',
       source: 'timeline',
       category: 'location',
       title: '도보 이동',
-      lat: 37.27258,
-      lng: 126.82820,
+      lat: 37.2892,
+      lng: 126.8734,
       user_id: 'user-a',
       is_hidden: 0,
       is_applied: 1,
-      metadata_json: JSON.stringify({ activityType: 'WALKING', durationMinutes: 10 })
-    },
-    // Different user's activity at same coordinates -> must NOT be suppressed by user-a's visit
-    {
-      id: 'act-user-b',
-      journal_date: '2026-12-12',
-      timestamp: '2026-12-12T09:10:00',
-      source: 'owntracks',
-      category: 'location',
-      title: '차량 이동',
-      lat: 37.27258,
-      lng: 126.82820,
-      user_id: 'user-b',
-      is_hidden: 0,
-      is_applied: 0,
-      metadata_json: JSON.stringify({ activityType: 'IN_PASSENGER_VEHICLE', durationMinutes: 15 })
+      metadata_json: JSON.stringify({ activityType: 'WALKING', durationMinutes: 5, distanceMeters: 60 })
     }
   ]
 
   const refined = refineTimelineEvents(rows)
   const ids = refined.map(r => r.id)
-  assert.deepEqual(ids, ['home-1', 'act-user-b', 'act-midroute', 'act-applied'])
+  assert.deepEqual(ids, ['home-1', 'act-real-trip', 'dest-visit', 'act-applied'])
   assert.equal(refined[0].duration_minutes, 474)
 })
 

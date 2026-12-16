@@ -627,6 +627,9 @@
       "popupUnreflected": "Unreflected",
       "popupDragTooltip": "Drag this marker on the map to adjust its location.",
       "popupDragLabel": "✋ Drag to move",
+      "togetherTitle": "Shared place · {count} people",
+      "togetherMarkerTitle": "Shared place: {names}",
+      "unknownMember": "Member",
       "markerTitle": "#{index} {label} (Drag to reposition)",
       "dragUpdatingTitle": "📍 Updating address...",
       "dragUpdatingDesc": "Looking up street address and place name for ({lat}, {lng}).",
@@ -675,7 +678,7 @@
       "description": "Customize your personal color for maps, timelines, and badges along with the app light/dark theme.",
       "saveButton": "Save Settings",
       "activityColorLabel": "Personal Color",
-      "activityColorDesc": "Your unified color across map markers, route lines, timelines, and user badges. (Shapes distinguish types: square for start/end, circle for places, diamond for travel.)",
+      "activityColorDesc": "Your unified color across map markers, route lines, timelines, and user badges. (The map shows square start/end and circle place markers, while travel appears as route lines and list transport icons.)",
       "deviceColorLabel": "Map & Activity Color",
       "deviceColorDesc": "Color used to identify your devices and activities on the map, timeline, and message list.",
       "colors": {

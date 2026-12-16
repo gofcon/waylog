@@ -30,23 +30,29 @@
 
       <div v-else class="relative pl-6 space-y-4 before:absolute before:left-[11px] before:top-2 before:bottom-2 before:w-0.5 before:bg-accented">
         <div v-for="ev in events" :key="ev.id" class="relative group">
-          <!-- 타임라인 노드 점 & 노드 번호 (출발/도착: 사각형 · 이동: 마름모 · 장소: 원형, 색상: 개인 색상) -->
+          <!-- 타임라인 노드 점 & 노드 번호 (출발/도착: 사각형 번호 · 장소: 원형 번호 · 이동: 마름모 수단 아이콘, 색상: 개인 색상) -->
           <div
             v-if="ev.activity_node_number"
             :class="[
               'absolute -left-6 top-1 flex items-center justify-center text-[9px] font-mono font-bold text-white shadow-sm ring-4 ring-white dark:ring-neutral-950',
-              getNodeColor(ev).shape === 'diamond'
-                ? 'w-5 h-5 left-[-22px] top-1.5 rounded-sm rotate-45'
-                : getNodeColor(ev).shape === 'square'
-                  ? 'w-6 h-6 rounded-md'
-                  : 'w-6 h-6 rounded-full'
+              getNodeColor(ev).shape === 'square'
+                ? 'w-6 h-6 rounded-md'
+                : 'w-6 h-6 rounded-full'
             ]"
             :style="{ backgroundColor: getNodeColor(ev).color }"
             :title="$t('diary.timeline.nodeTitle', { number: ev.activity_node_number, desc: getNodeColor(ev).desc })"
           >
-            <span :class="getNodeColor(ev).shape === 'diamond' ? '-rotate-45 leading-none' : 'leading-none'">
+            <span class="leading-none">
               {{ ev.activity_node_number }}
             </span>
+          </div>
+          <div
+            v-else-if="ev.is_activity"
+            class="absolute left-[-22px] top-1.5 w-5 h-5 rounded-sm rotate-45 flex items-center justify-center text-white shadow-sm ring-4 ring-white dark:ring-neutral-950"
+            :style="{ backgroundColor: getNodeColor(ev).color }"
+            :title="getNodeColor(ev).desc"
+          >
+            <UIcon :name="getNodeColor(ev).icon" class="-rotate-45 size-3" />
           </div>
           <div
             v-else
@@ -66,9 +72,9 @@
             <div class="flex items-start justify-between gap-2">
               <div class="flex-1 min-w-0">
                 <div class="flex items-center gap-1.5 flex-wrap">
-                  <!-- activity에서 부여된 노드 번호 및 시간/상태 배지 (#1 · 22분 등) -->
+                  <!-- activity에서 부여된 노드 번호 및 시간/상태 배지 (#1 · 22분 또는 이동 수단·시간) -->
                   <GIconText
-                    v-if="ev.activity_node_number"
+                    v-if="ev.activity_node_number || ev.is_activity"
                     :icon="getNodeColor(ev).icon"
                     icon-class="size-[11px]"
                     :truncate="false"
@@ -78,9 +84,11 @@
                       borderColor: getNodeColor(ev).color + '40',
                       backgroundColor: getNodeColor(ev).color + '15'
                     }"
-                    :title="$t('diary.timeline.nodeBadgeTitle', { number: ev.activity_node_number, desc: getNodeColor(ev).desc })"
+                    :title="ev.activity_node_number
+                      ? $t('diary.timeline.nodeBadgeTitle', { number: ev.activity_node_number, desc: getNodeColor(ev).desc })
+                      : getNodeColor(ev).desc"
                   >
-                    #{{ ev.activity_node_number }} · {{ getNodeColor(ev).badgeText }}
+                    {{ ev.activity_node_number ? `#${ev.activity_node_number} · ${getNodeColor(ev).badgeText}` : getNodeColor(ev).badgeText }}
                   </GIconText>
 
                   <span class="text-xs font-mono font-semibold text-muted">

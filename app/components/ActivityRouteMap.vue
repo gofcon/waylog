@@ -127,12 +127,13 @@ let lastFittedSignature = ''
 // 선택된 지도 일자 ('all' 또는 특정 'YYYY-MM-DD')
 const selectedMapDate = ref<string>(props.selectedDate || 'all')
 
-// 1. 유효한 좌표를 가진 항목 필터링
+// 1. 유효한 좌표를 가진 항목 필터링 (지도 마커는 실제 방문 장소만 표시, 이동 구간은 경로선/목록으로 표현)
 const validPoints = computed<RoutePoint[]>(() => {
   if (!props.items || !Array.isArray(props.items)) return []
 
   return props.items
     .filter((item) => {
+      if (item.is_activity || item.is_path) return false
       const lat = typeof item.lat === 'number' ? item.lat : Number(item.lat)
       const lng = typeof item.lng === 'number' ? item.lng : Number(item.lng)
       return !isNaN(lat) && !isNaN(lng) && lat !== 0 && lng !== 0
@@ -143,6 +144,90 @@ const validPoints = computed<RoutePoint[]>(() => {
       lng: typeof item.lng === 'number' ? item.lng : Number(item.lng)
     }))
 })
+
+// 이동(Activity) 항목의 시작/종료 좌표 추출 헬퍼 (목록에서 이동 항목 클릭 시 구간 포커스용)
+const getActivitySegmentCoords = (item: RefinedTimelineEvent): LType.LatLngTuple[] => {
+  const coords: LType.LatLngTuple[] = []
+  if (item.metadata_json) {
+    try {
+      const meta = typeof item.metadata_json === 'string' ? JSON.parse(item.metadata_json) : item.metadata_json
+      const sLat = Number(meta?.startLocation?.lat)
+      const sLng = Number(meta?.startLocation?.lng)
+      const eLat = Number(meta?.endLocation?.lat)
+      const eLng = Number(meta?.endLocation?.lng)
+      if (!isNaN(sLat) && !isNaN(sLng) && (sLat !== 0 || sLng !== 0)) coords.push([sLat, sLng])
+      if (!isNaN(eLat) && !isNaN(eLng) && (eLat !== 0 || eLng !== 0)) coords.push([eLat, eLng])
+    } catch { /* ignore */ }
+  }
+  if (coords.length === 0) {
+    const lat = typeof item.lat === 'number' ? item.lat : Number(item.lat)
+    const lng = typeof item.lng === 'number' ? item.lng : Number(item.lng)
+    if (!isNaN(lat) && !isNaN(lng) && (lat !== 0 || lng !== 0)) {
+      coords.push([lat, lng])
+    }
+  }
+  return coords
+}
+
+// 장소가 0개이고 이동만 있는 날짜를 위한 폴백 경로 좌표 (구성원별 분리, 개인 색상)
+const fallbackActivityPathsByDate = computed(() => {
+  const map = new Map<string, Map<string, { color: string | null, coords: LType.LatLngTuple[] }>>()
+  if (!props.items || !Array.isArray(props.items)) return map
+  for (const item of props.items) {
+    if (!item.is_activity) continue
+    const dateKey = item.journal_date || (item.timestamp ? item.timestamp.split('T')[0] : 'unknown')
+    const seg = getActivitySegmentCoords(item)
+    if (seg.length === 0) continue
+    if (!map.has(dateKey)) map.set(dateKey, new Map())
+    const ownerMap = map.get(dateKey)!
+    const ownerKey = item.user_id || 'unassigned'
+    if (!ownerMap.has(ownerKey)) ownerMap.set(ownerKey, { color: item.device_color || null, coords: [] })
+    ownerMap.get(ownerKey)!.coords.push(...seg)
+  }
+  return map
+})
+
+// 구성원(사용자)별 분리 및 같은 장소 격침 클러스터 헬퍼
+const SAME_SPOT_METERS = 40
+const ownerKeyOf = (p: RefinedTimelineEvent) => p.user_id || 'unassigned'
+
+const groupPointsByOwner = (pts: RoutePoint[]): Map<string, RoutePoint[]> => {
+  const groups = new Map<string, RoutePoint[]>()
+  for (const p of pts) {
+    const key = ownerKeyOf(p)
+    if (!groups.has(key)) groups.set(key, [])
+    groups.get(key)!.push(p)
+  }
+  return groups
+}
+
+interface SameSpotCluster {
+  lat: number
+  lng: number
+  members: { point: RoutePoint, index: number }[]
+}
+
+// 같은 날 40m 이내에 서로 다른 구성원의 장소가 겹치면 하나의 클러스터로 묶음 (동일 인물은 묶지 않음)
+const buildSameSpotClusters = (pts: RoutePoint[]): Map<string, SameSpotCluster> => {
+  const clusters: SameSpotCluster[] = []
+  const byId = new Map<string, SameSpotCluster>()
+  pts.forEach((p, index) => {
+    const owner = ownerKeyOf(p)
+    const target = clusters.find(c =>
+      calcDistanceKm(c.lat, c.lng, p.lat, p.lng) * 1000 <= SAME_SPOT_METERS
+      && !c.members.some(m => ownerKeyOf(m.point) === owner)
+    )
+    if (target) {
+      target.members.push({ point: p, index })
+      byId.set(p.id, target)
+    } else {
+      const cluster: SameSpotCluster = { lat: p.lat, lng: p.lng, members: [{ point: p, index }] }
+      clusters.push(cluster)
+      byId.set(p.id, cluster)
+    }
+  })
+  return byId
+}
 
 // 2. 일 단위(YYYY-MM-DD)로 장소 그룹화 및 일자 내 시간순(오름차순) 정렬
 const pointsByDate = computed(() => {
@@ -248,14 +333,16 @@ const displayedDistanceKm = computed(() => {
   let total = 0
   for (const d of targetDates) {
     const pts = pointsByDate.value.get(d) || []
-    if (pts.length < 2) continue
-    for (let i = 0; i < pts.length - 1; i++) {
-      total += calcDistanceKm(
-        pts[i].lat,
-        pts[i].lng,
-        pts[i + 1].lat,
-        pts[i + 1].lng
-      )
+    for (const [, ownerPts] of groupPointsByOwner(pts)) {
+      if (ownerPts.length < 2) continue
+      for (let i = 0; i < ownerPts.length - 1; i++) {
+        total += calcDistanceKm(
+          ownerPts[i].lat,
+          ownerPts[i].lng,
+          ownerPts[i + 1].lat,
+          ownerPts[i + 1].lng
+        )
+      }
     }
   }
   return total
@@ -316,13 +403,96 @@ const getPopupHtml = (
   `
 }
 
-// 특정 일자의 경로선(Polyline) 실시간 갱신
+// 특정 일자의 구성원별 경로선(Polyline) 실시간 갱신
 const updatePolylineForDate = (dateKey: string) => {
   const pts = pointsByDate.value.get(dateKey) || []
-  if (pts.length > 1 && polylineMap.has(dateKey)) {
-    const latLngs = pts.map(pt => [pt.lat, pt.lng] as LType.LatLngTuple)
-    polylineMap.get(dateKey)?.setLatLngs(latLngs)
+  for (const [ownerKey, ownerPts] of groupPointsByOwner(pts)) {
+    const line = polylineMap.get(`${dateKey}|${ownerKey}`)
+    if (line && ownerPts.length > 1) {
+      line.setLatLngs(ownerPts.map(pt => [pt.lat, pt.lng] as LType.LatLngTuple))
+    }
   }
+}
+
+// 여러 구성원이 같은 장소에 머문 경우: 아바타처럼 겹친 번호 마커 + 구성원 목록 팝업
+const addClusterMarker = (
+  L: typeof LType,
+  cluster: SameSpotCluster,
+  dateKey: string,
+  totalInDay: number
+) => {
+  const size = 26
+  const overlap = 9
+  const visible = cluster.members.slice(0, 3)
+  const extraCount = cluster.members.length - visible.length
+  const isSelected = cluster.members.some(m => m.point.id === props.selectedId)
+
+  const memberInfos = cluster.members.map((m) => {
+    const colorInfo = getNodeColorInfo(
+      m.index === 0,
+      m.index === totalInDay - 1 && totalInDay > 1,
+      m.point.duration_minutes ?? 0,
+      false,
+      m.point.activity_type,
+      m.point.distance_meters,
+      currentColor.value,
+      m.point.device_color
+    )
+    const name = m.point.user_name || m.point.device_name || t('activity.routeMap.unknownMember')
+    return { ...m, colorInfo, name }
+  })
+
+  const chipCount = visible.length + (extraCount > 0 ? 1 : 0)
+  const width = size + (chipCount - 1) * (size - overlap)
+  const border = isSelected ? '3px solid #f59e0b' : '2px solid white'
+  const chipHtml = memberInfos.slice(0, visible.length).map((m, i) => {
+    const radius = m.colorInfo.shape === 'square' ? '6px' : '50%'
+    return `<span title="${escapeMapHtml(m.name)}" style="position:absolute; left:${i * (size - overlap)}px; top:0; z-index:${10 - i}; width:${size}px; height:${size}px; border-radius:${radius}; background:${m.colorInfo.color}; border:${border}; box-shadow:0 3px 6px rgba(0,0,0,0.35); color:white; font-size:12px; font-weight:800; display:flex; align-items:center; justify-content:center;">${m.index + 1}</span>`
+  }).join('')
+  const extraHtml = extraCount > 0
+    ? `<span style="position:absolute; left:${visible.length * (size - overlap)}px; top:0; z-index:1; width:${size}px; height:${size}px; border-radius:50%; background:#475569; border:${border}; color:white; font-size:11px; font-weight:800; display:flex; align-items:center; justify-content:center;">+${extraCount}</span>`
+    : ''
+  const names = memberInfos.map(m => m.name).join(', ')
+
+  const icon = L.divIcon({
+    className: 'activity-route-cluster',
+    html: `<div title="${escapeMapHtml(t('activity.routeMap.togetherMarkerTitle', { names }))}" style="position:relative; width:${width}px; height:${size}px; cursor:pointer; ${isSelected ? 'transform: scale(1.15);' : ''}">${chipHtml}${extraHtml}</div>`,
+    iconSize: [width, size],
+    iconAnchor: [width / 2, size / 2]
+  })
+
+  const rows = memberInfos.map((m) => {
+    const time = m.point.timestamp.includes('T')
+      ? m.point.timestamp.split('T')[1].substring(0, 5)
+      : dayjs(m.point.timestamp).format('HH:mm')
+    return `
+      <div style="display:flex; align-items:center; gap:8px; padding:5px 0; border-top:1px solid #f1f5f9;">
+        <span style="flex-shrink:0; width:20px; height:20px; border-radius:${m.colorInfo.shape === 'square' ? '5px' : '50%'}; background:${m.colorInfo.color}; color:white; font-size:10px; font-weight:800; display:flex; align-items:center; justify-content:center;">${m.index + 1}</span>
+        <div style="min-width:0; flex:1;">
+          <div style="font-weight:700; font-size:12px; color:#0f172a;">${escapeMapHtml(m.name)} <span style="font-weight:500; color:#64748b; font-family:monospace;">${escapeMapHtml(time)}</span></div>
+          <div style="font-size:11px; color:#475569; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${escapeMapHtml(m.point.custom_title || m.point.title)} · ${escapeMapHtml(m.colorInfo.badgeText)}</div>
+        </div>
+      </div>`
+  }).join('')
+
+  const popupHtml = `
+    <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; min-width: 220px; line-height: 1.4;">
+      <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:4px;">
+        <span style="font-weight:800; font-size:12px; color:#0f172a;">${escapeMapHtml(t('activity.routeMap.togetherTitle', { count: memberInfos.length }))}</span>
+        <span style="font-size:10px; color:#64748b;">${escapeMapHtml(dateKey)}</span>
+      </div>
+      ${rows}
+    </div>`
+
+  const marker = L.marker([cluster.lat, cluster.lng], { icon }).bindPopup(popupHtml)
+  marker.on('click', () => {
+    const first = cluster.members[0]
+    if (first) emit('select', first.point.id)
+  })
+  for (const m of cluster.members) {
+    markerMap.set(m.point.id, marker)
+  }
+  markersLayer?.addLayer(marker)
 }
 
 const initOrUpdateMap = async (shouldFit = true) => {
@@ -351,15 +521,44 @@ const initOrUpdateMap = async (shouldFit = true) => {
 
   targetDates.forEach((dateKey) => {
     const pts = pointsByDate.value.get(dateKey) || []
-    if (pts.length === 0) return
+    if (pts.length === 0) {
+      // 장소가 없고 이동만 있는 날짜: 구성원별 이동 경로선만 개인 색상 점선으로 표시
+      const ownerPaths = fallbackActivityPathsByDate.value.get(dateKey)
+      if (ownerPaths && polylinesLayerGroup) {
+        for (const [ownerKey, path] of ownerPaths) {
+          if (path.coords.length < 2) continue
+          const polyline = L.polyline(path.coords, {
+            color: path.color || currentColor.value.color || '#4f46e5',
+            weight: 3.5,
+            opacity: 0.75,
+            dashArray: '6, 6',
+            lineCap: 'round',
+            lineJoin: 'round'
+          })
+          polylinesLayerGroup.addLayer(polyline)
+          polylineMap.set(`${dateKey}|${ownerKey}`, polyline)
+        }
+      }
+      return
+    }
 
-    const dayLatLngs: LType.LatLngTuple[] = []
+    const clusterById = buildSameSpotClusters(pts)
+    const renderedClusters = new Set<SameSpotCluster>()
 
     pts.forEach((p, idx) => {
       const lat = p.lat as number
       const lng = p.lng as number
       const pos: LType.LatLngTuple = [lat, lng]
-      dayLatLngs.push(pos)
+
+      // 여러 구성원이 같은 장소에 있으면 격친 아바타형 마커 1개로 표시
+      const cluster = clusterById.get(p.id)
+      if (cluster && cluster.members.length > 1) {
+        if (!renderedClusters.has(cluster)) {
+          renderedClusters.add(cluster)
+          addClusterMarker(L, cluster, dateKey, pts.length)
+        }
+        return
+      }
 
       const isStart = idx === 0
       const isEnd = idx === pts.length - 1 && pts.length > 1
@@ -509,10 +708,11 @@ const initOrUpdateMap = async (shouldFit = true) => {
       }
     })
 
-    // 해당 일자의 이동 경로선(Polyline) — 개인 색상 반영
-    if (dayLatLngs.length > 1 && polylinesLayerGroup) {
-      const routeLineColor = pts.find(p => p.device_color)?.device_color || currentColor.value.color || '#4f46e5'
-      const polyline = L.polyline(dayLatLngs, {
+    // 해당 일자의 구성원별 이동 경로선(Polyline) — 각자 자기 장소끼리만 개인 색상으로 연결
+    for (const [ownerKey, ownerPts] of groupPointsByOwner(pts)) {
+      if (ownerPts.length < 2 || !polylinesLayerGroup) continue
+      const routeLineColor = ownerPts.find(p => p.device_color)?.device_color || currentColor.value.color || '#4f46e5'
+      const polyline = L.polyline(ownerPts.map(p => [p.lat, p.lng] as LType.LatLngTuple), {
         color: routeLineColor,
         weight: 3.5,
         opacity: 0.8,
@@ -521,7 +721,7 @@ const initOrUpdateMap = async (shouldFit = true) => {
         lineJoin: 'round'
       })
       polylinesLayerGroup.addLayer(polyline)
-      polylineMap.set(dateKey, polyline)
+      polylineMap.set(`${dateKey}|${ownerKey}`, polyline)
     }
   })
 
@@ -561,20 +761,22 @@ watch(
   }
 )
 
-// 선택된 항목 변경 감지 시 마커 포커스
+// 선택된 항목 변경 감지 시 마커(장소) 또는 이동 구간(이전 장소→다음 장소) 포커스
 watch(
   () => props.selectedId,
   (newId) => {
     const map = getMap()
     if (!newId || !map) return
 
-    const targetItem = validPoints.value.find(p => p.id === newId)
-    if (targetItem) {
+    const targetPlace = validPoints.value.find(p => p.id === newId)
+    const targetAny = targetPlace || props.items.find(p => p.id === newId)
+    if (targetAny) {
       const itemDate
-        = targetItem.journal_date
-          || (targetItem.timestamp ? targetItem.timestamp.split('T')[0] : '')
+        = targetAny.journal_date
+          || (targetAny.timestamp ? targetAny.timestamp.split('T')[0] : '')
       if (
-        selectedMapDate.value !== 'all'
+        itemDate
+        && selectedMapDate.value !== 'all'
         && selectedMapDate.value !== itemDate
       ) {
         selectedMapDate.value = itemDate
@@ -586,11 +788,41 @@ watch(
     nextTick(() => {
       const marker = markerMap.get(newId)
       const activeMap = getMap()
-      if (marker && activeMap) {
+      if (!activeMap) return
+
+      if (marker) {
         activeMap.flyTo(marker.getLatLng(), Math.max(activeMap.getZoom(), 15), {
           duration: 0.5
         })
         marker.openPopup()
+        return
+      }
+
+      // 이동(Activity) 항목 선택 시: 전후 방문 장소 구간 또는 이동 시작~도착 구간으로 지도 포커스
+      if (targetAny?.is_activity) {
+        const itemDate = targetAny.journal_date || (targetAny.timestamp ? targetAny.timestamp.split('T')[0] : '')
+        const dayPlaces = pointsByDate.value.get(itemDate) || []
+        const targetMs = new Date(targetAny.timestamp).getTime()
+        let prevPlace: RoutePoint | null = null
+        let nextPlace: RoutePoint | null = null
+        for (const p of dayPlaces) {
+          const pMs = new Date(p.timestamp).getTime()
+          if (pMs <= targetMs) prevPlace = p
+          else if (!nextPlace) nextPlace = p
+        }
+
+        const focusLatLngs: LType.LatLngTuple[] = []
+        if (prevPlace) focusLatLngs.push([prevPlace.lat, prevPlace.lng])
+        if (nextPlace) focusLatLngs.push([nextPlace.lat, nextPlace.lng])
+        if (focusLatLngs.length < 2) {
+          const seg = getActivitySegmentCoords(targetAny)
+          if (seg.length > focusLatLngs.length) {
+            focusLatLngs.splice(0, focusLatLngs.length, ...seg)
+          }
+        }
+        if (focusLatLngs.length > 0) {
+          fitPoints(focusLatLngs, [55, 55], 15)
+        }
       }
     })
   }

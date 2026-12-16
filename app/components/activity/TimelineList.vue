@@ -34,11 +34,11 @@
         />
       </div>
 
-      <!-- 번호 배지 (출발/도착: 사각형 · 이동: 마름모 · 장소: 원형, 색상: 개인 색상) -->
+      <!-- 번호/이동 배지 (출발/도착: 사각형 번호 · 장소: 원형 번호 · 이동: 마름모 수단 아이콘, 색상: 개인 색상) -->
       <div
         v-if="routeIndexMap.has(item.id)"
         class="w-7 h-7 flex items-center justify-center shrink-0 mt-0.5"
-        :title="`#${routeIndexMap.get(item.id)?.index} ${routeIndexMap.get(item.id)?.desc}`"
+        :title="routeIndexMap.get(item.id)?.index != null ? `#${routeIndexMap.get(item.id)?.index} ${routeIndexMap.get(item.id)?.desc}` : routeIndexMap.get(item.id)?.desc"
       >
         <span
           :class="[
@@ -51,7 +51,12 @@
           ]"
           :style="{ backgroundColor: routeIndexMap.get(item.id)?.color }"
         >
-          <span :class="routeIndexMap.get(item.id)?.shape === 'diamond' ? '-rotate-45 leading-none' : 'leading-none'">
+          <UIcon
+            v-if="routeIndexMap.get(item.id)?.index == null"
+            :name="routeIndexMap.get(item.id)?.icon || 'i-lucide-navigation'"
+            :class="routeIndexMap.get(item.id)?.shape === 'diamond' ? '-rotate-45 size-3' : 'size-3.5'"
+          />
+          <span v-else :class="routeIndexMap.get(item.id)?.shape === 'diamond' ? '-rotate-45 leading-none' : 'leading-none'">
             {{ routeIndexMap.get(item.id)?.index }}
           </span>
         </span>
@@ -79,7 +84,9 @@
             }"
             :title="routeIndexMap.get(item.id)?.desc"
           >
-            {{ $t('activity.timelineList.nodeBadge', { index: routeIndexMap.get(item.id)?.index, badge: routeIndexMap.get(item.id)?.badgeText }) }}
+            {{ routeIndexMap.get(item.id)?.index != null
+              ? $t('activity.timelineList.nodeBadge', { index: routeIndexMap.get(item.id)?.index, badge: routeIndexMap.get(item.id)?.badgeText })
+              : routeIndexMap.get(item.id)?.badgeText }}
           </GIconText>
 
           <span class="text-xs font-mono font-bold text-muted">

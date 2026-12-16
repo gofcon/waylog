@@ -4,17 +4,16 @@ import type { RefinedTimelineEvent } from '#shared/types/domain'
  * 타임라인 노드 정제 로직:
  * 1. 메타데이터 파싱 (이동 Activity vs 체류 Visit vs 경로점 Path 구분)
  * 2. 동일 시각 및 동일 장소 중복 제거
- * 3. 흡수·겹침 필터링:
+ * 3. 흡수·노이즈 필터링:
  *    - 이동/체류 구간 [startTime, endTime] 내에 찍힌 단순 경로 브레드크럼(is_path) 자동 흡수
- *    - 같은 날 동일 사용자의 방문 장소(is_visit)와 근접(100m 이내)하게 겹치는 이동(is_activity)은 장소만 표시
- *    - GPS 드리프트로 50m 이내에서 연속 분할된 동일 장소 방문(is_visit)은 하나로 병합
+ *    - 실내 GPS 튐(출발~도착 제자리 왕복) 또는 더 상세한 이동/방문 구간을 통째로 덮는 거친 중복 이동(is_activity) 제외
+ *    - GPS 드리프트로 50m 이내(동일 장소명은 100m 이내)에서 연속 분할된 동일 장소 방문(is_visit)은 하나로 병합
  * 4. 실제 체류/이동 시간만 계산 (인접 노드 간의 임의 차이로 인한 허위 체류시간 계산 방지)
  */
-const ACTIVITY_VISIT_OVERLAP_METERS = 100
 const CONSECUTIVE_VISIT_MERGE_METERS = 50
 const SAME_TITLE_VISIT_MERGE_METERS = 100
-const GPS_BOUNCE_ROUNDTRIP_METERS = 150
-const GPS_BOUNCE_VISIT_NEAR_METERS = 200
+const GPS_BOUNCE_ROUNDTRIP_METERS = 200
+const SHORT_JITTER_ACTIVITY_METERS = 100
 
 function haversineMeters(lat1: number, lng1: number, lat2: number, lng2: number): number {
   const R = 6371000
@@ -226,16 +225,15 @@ export function refineTimelineEvents(rawRows: RawTimelineRow[]): RefinedTimeline
         if (isAbsorbed) continue
       }
 
-      // 3-B. 같은 날 동일 사용자의 방문 장소(is_visit)와 근접하게 겹치는 미반영 이동(is_activity)은 장소만 표시
-      if (curr.is_activity && !curr.isIncludedInJournal && isValidCoordPair(curr.lat, curr.lng)) {
-        const overlapsNearbyVisit = deduped.some((other) => {
-          if (other.id === curr.id || !other.is_visit || !sameOwner(curr, other)) return false
-          if (!isValidCoordPair(other.lat, other.lng)) return false
-          return haversineMeters(curr.lat!, curr.lng!, other.lat!, other.lng!) <= ACTIVITY_VISIT_OVERLAP_METERS
-        })
-        if (overlapsNearbyVisit) continue
+      // 3-B. 실내 GPS 튐(왕복 노이즈)·초단거리 지터·상세 기록을 통째로 덮는 중복 이동(is_activity) 필터링
+      // (정상적인 장소 간 이동은 지도 마커 대신 목록에 수단·시간·거리 정보로 표시)
+      if (curr.is_activity && !curr.isIncludedInJournal) {
+        // (1) 초단거리 GPS 지터 이동 (< 100m) 제외
+        if (curr.distance_meters != null && curr.distance_meters < SHORT_JITTER_ACTIVITY_METERS) {
+          continue
+        }
 
-        // 실내 GPS 튐으로 출발지==도착지(150m 이내)가 된 왕복성 유령 이동도 인근 방문 장소가 있으면 제외
+        // (2) 출발지~도착지가 200m 이내인 제자리 왕복(실내 GPS 튐 등) 제외
         if (curr._startLocation && curr._endLocation) {
           const roundTripDist = haversineMeters(
             curr._startLocation.lat,
@@ -244,13 +242,29 @@ export function refineTimelineEvents(rawRows: RawTimelineRow[]): RefinedTimeline
             curr._endLocation.lng
           )
           if (roundTripDist <= GPS_BOUNCE_ROUNDTRIP_METERS) {
-            const nearAnyVisit = deduped.some((other) => {
-              if (other.id === curr.id || !other.is_visit || !sameOwner(curr, other)) return false
-              if (!isValidCoordPair(other.lat, other.lng)) return false
-              return haversineMeters(curr.lat!, curr.lng!, other.lat!, other.lng!) <= GPS_BOUNCE_VISIT_NEAR_METERS
-            })
-            if (nearAnyVisit) continue
+            continue
           }
+        }
+
+        // (3) 동일 사용자의 다른 방문/이동 구간을 통째로 감싸는 거친 중복 이동(예: OwnTracks 장시간 구간 안에 Timeline 상세 기록 존재) 제외
+        if (curr._endTime && curr._endTime > curr._startTime) {
+          const wrapsMoreDetailedEvents = deduped.some((other) => {
+            if (other.id === curr.id || !sameOwner(curr, other)) return false
+            if (!other.is_visit && !other.is_activity) return false
+            return other._startTime > curr._startTime && other._startTime < curr._endTime!
+          })
+          if (wrapsMoreDetailedEvents) continue
+        }
+
+        // (4) 직전 방문 장소와 완전히 동일한 시각·동일 좌표(10m 이내)인데 거리 정보도 없는 중복 이동 제외
+        if (curr.distance_meters == null && isValidCoordPair(curr.lat, curr.lng)) {
+          const sameSpotAndTimeVisit = deduped.some((other) => {
+            if (other.id === curr.id || !other.is_visit || !sameOwner(curr, other)) return false
+            if (!isValidCoordPair(other.lat, other.lng)) return false
+            return Math.abs(other._startTime - curr._startTime) <= 60000
+              && haversineMeters(curr.lat!, curr.lng!, other.lat!, other.lng!) <= 20
+          })
+          if (sameSpotAndTimeVisit) continue
         }
       }
 

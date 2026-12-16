@@ -394,18 +394,25 @@ watch(
 const routeIndexMap = computed(() => {
   const map = new Map<string, RouteNodeBadgeInfo>()
 
-  const groups = new Map<string, RefinedTimelineEvent[]>()
+  const placeGroups = new Map<string, RefinedTimelineEvent[]>()
+  const activities: RefinedTimelineEvent[] = []
+
   for (const item of currentList.value) {
+    if (item.is_activity) {
+      activities.push(item)
+      continue
+    }
+    if (item.is_path) continue
     const lat = typeof item.lat === 'number' ? item.lat : Number(item.lat)
     const lng = typeof item.lng === 'number' ? item.lng : Number(item.lng)
     if (!isNaN(lat) && !isNaN(lng) && lat !== 0 && lng !== 0) {
       const dateKey = item.journal_date || item.timestamp?.split('T')[0] || ''
-      if (!groups.has(dateKey)) groups.set(dateKey, [])
-      groups.get(dateKey)!.push(item)
+      if (!placeGroups.has(dateKey)) placeGroups.set(dateKey, [])
+      placeGroups.get(dateKey)!.push(item)
     }
   }
 
-  for (const [, list] of groups.entries()) {
+  for (const [, list] of placeGroups.entries()) {
     list.sort((a, b) => new Date(a.timestamp).getTime() - new Date(b.timestamp).getTime())
     list.forEach((item, idx) => {
       const isStart = idx === 0
@@ -416,7 +423,7 @@ const routeIndexMap = computed(() => {
         isStart,
         isEnd,
         durationMins,
-        item.is_activity,
+        false,
         item.activity_type,
         item.distance_meters,
         currentColor.value,
@@ -434,10 +441,40 @@ const routeIndexMap = computed(() => {
         label: colorInfo.label,
         desc: colorInfo.desc,
         durationMinutes: durationMins,
-        isActivity: colorInfo.isActivity,
+        isActivity: false,
         shape: colorInfo.shape,
         icon: colorInfo.icon
       })
+    })
+  }
+
+  // 이동(Activity) 항목은 지도 마커 번호 없이 이동 수단 아이콘·소요시간·거리 배지로만 표시
+  for (const item of activities) {
+    const durationMins = item.duration_minutes ?? 0
+    const colorInfo = getNodeColorInfo(
+      false,
+      false,
+      durationMins,
+      true,
+      item.activity_type,
+      item.distance_meters,
+      currentColor.value,
+      item.device_color
+    )
+    map.set(item.id, {
+      index: null,
+      isStart: false,
+      isEnd: false,
+      totalInDay: 0,
+      color: colorInfo.color,
+      badgeBg: colorInfo.badgeBg,
+      badgeText: colorInfo.badgeText,
+      label: colorInfo.label,
+      desc: colorInfo.desc,
+      durationMinutes: durationMins,
+      isActivity: true,
+      shape: 'diamond',
+      icon: colorInfo.icon
     })
   }
   return map

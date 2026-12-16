@@ -34,11 +34,11 @@ export async function attachDeviceMetaToEvents<
   }
 
   for (const row of rows) {
+    // 개인 색상은 사용자 단위로 통일: 동기화 당시 metadata에 저장된 예전 기기 색상보다 현재 개인 색상을 우선 적용
+    const personalColor = row.user_id ? primaryColorByUserId.get(row.user_id) || null : null
     const rawDev = typeof row.device_id === 'string' ? row.device_id.trim().toLowerCase() : ''
     if (!rawDev) {
-      if (row.user_id && !row.device_color) {
-        row.device_color = primaryColorByUserId.get(row.user_id) || null
-      }
+      if (personalColor) row.device_color = personalColor
       continue
     }
 
@@ -67,9 +67,9 @@ export async function attachDeviceMetaToEvents<
 
     if (best) {
       row.device_name = best.device_name
-      row.device_color = best.color || (row.user_id ? primaryColorByUserId.get(row.user_id) || null : null)
-    } else if (row.user_id && !row.device_color) {
-      row.device_color = primaryColorByUserId.get(row.user_id) || null
+      row.device_color = personalColor || best.color || null
+    } else if (personalColor) {
+      row.device_color = personalColor
     }
   }
 

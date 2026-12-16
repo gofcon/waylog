@@ -398,7 +398,7 @@ export interface RelaySyncResponse {
 }
 
 export interface RouteNodeBadgeInfo {
-  index: number
+  index: number | null
   isStart: boolean
   isEnd: boolean
   totalInDay: number
