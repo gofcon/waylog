@@ -25,26 +25,66 @@
         />
       </GBlockSettingRow>
 
-      <!-- 실시간 미리보기 바 -->
+      <!-- 실시간 미리보기 바 (개인 색상 × 모양 구분: 출발/도착 사각형 · 장소 원형 · 이동 마름모) -->
       <div class="rounded-lg border border-default bg-muted/50 p-3 flex flex-wrap items-center justify-between gap-2">
-        <div class="flex items-center gap-2">
+        <div class="flex flex-wrap items-center gap-3">
           <span class="text-[11px] text-muted font-medium">{{ $t('settings.appearance.previewLabel') }}</span>
-          <UBadge
-            :style="{ backgroundColor: activityTheme.currentColor.value.color }"
-            class="size-6 justify-center rounded-full text-white font-bold shadow-xs"
-          >
-            3
-          </UBadge>
+
+          <!-- 출발/도착: 둥근 사각형 -->
+          <span class="inline-flex items-center gap-1.5 text-[11px] text-default font-medium">
+            <span
+              class="size-6 rounded-md inline-flex items-center justify-center text-white text-[11px] font-bold shadow-xs"
+              :style="{ backgroundColor: activityTheme.currentColor.value.color }"
+            >
+              1
+            </span>
+            <span>{{ $t('settings.appearance.previewStartEnd') }}</span>
+          </span>
+
+          <!-- 장소: 원형 (체류 시간별 연함 → 진함 미리보기) -->
+          <span class="inline-flex items-center gap-1.5 text-[11px] text-default font-medium">
+            <span class="inline-flex items-center -space-x-1">
+              <span
+                class="size-6 rounded-full inline-flex items-center justify-center text-white text-[10px] font-bold shadow-xs ring-2 ring-default"
+                :style="{ backgroundColor: shadeHexColor(activityTheme.currentColor.value.color, 0.42) }"
+              >
+                2
+              </span>
+              <span
+                class="size-6 rounded-full inline-flex items-center justify-center text-white text-[10px] font-bold shadow-xs ring-2 ring-default"
+                :style="{ backgroundColor: activityTheme.currentColor.value.color }"
+              >
+                3
+              </span>
+              <span
+                class="size-6 rounded-full inline-flex items-center justify-center text-white text-[10px] font-bold shadow-xs ring-2 ring-default"
+                :style="{ backgroundColor: shadeHexColor(activityTheme.currentColor.value.color, -0.26) }"
+              >
+                4
+              </span>
+            </span>
+            <span>{{ $t('settings.appearance.previewPlace') }}</span>
+          </span>
+
+          <!-- 이동: 마름모 -->
+          <span class="inline-flex items-center gap-1.5 text-[11px] text-default font-medium">
+            <span class="size-6 inline-flex items-center justify-center">
+              <span
+                class="size-5 rounded-sm rotate-45 inline-flex items-center justify-center text-white text-[10px] font-bold shadow-xs"
+                :style="{ backgroundColor: activityTheme.currentColor.value.color }"
+              >
+                <span class="-rotate-45 leading-none">5</span>
+              </span>
+            </span>
+            <span>{{ $t('settings.appearance.previewMove') }}</span>
+          </span>
+
           <GIconText
-            icon="i-lucide-car"
-            icon-class="text-xs"
+            icon="i-lucide-user"
+            icon-class="text-[10px]"
             :truncate="false"
-            class="text-[10px] font-extrabold px-1.5 py-0.5 rounded border gap-1"
-            :style="{
-              color: activityTheme.currentColor.value.color,
-              borderColor: activityTheme.currentColor.value.color + '40',
-              backgroundColor: activityTheme.currentColor.value.color + '15'
-            }"
+            class="text-[10px] font-bold px-2 py-0.5 rounded text-white gap-1 shadow-xs"
+            :style="{ backgroundColor: activityTheme.currentColor.value.color }"
           >
             {{ $t('settings.appearance.previewSample') }}
           </GIconText>
@@ -56,22 +96,7 @@
       </div>
     </div>
 
-    <!-- 2) 지도/활동 구분 색상 (기기/경로 구분) -->
-    <GBlockSettingRow
-      :label="$t('settings.appearance.deviceColorLabel')"
-      :tooltip="$t('settings.appearance.deviceColorDesc')"
-      icon="i-lucide-map-pin"
-      :ui="{ label: 'text-base', root: 'py-10' }"
-    >
-      <ColorSwatchPicker
-        v-model="deviceColor"
-        :items="deviceColorItems"
-        :aria-label="$t('settings.appearance.deviceColorLabel')"
-        variant="circle"
-      />
-    </GBlockSettingRow>
-
-    <!-- 3) 다크 모드 / 라이트 모드 테마 선택 -->
+    <!-- 2) 다크 모드 / 라이트 모드 테마 선택 -->
     <GBlockSettingRow
       :label="$t('settings.appearance.colorModeLabel')"
       icon="i-lucide-sun-moon"
@@ -113,6 +138,7 @@
 
 <script setup lang="ts">
 import type { RadioGroupItem } from '@nuxt/ui'
+import { shadeHexColor } from '~/utils/nodeColor'
 
 const deviceColor = defineModel<string>('deviceColor', { default: '#4f46e5' })
 
@@ -148,7 +174,13 @@ const optionRadioUi = {
 
 const selectedActivityColor = computed({
   get: () => activityTheme.selectedColorId.value,
-  set: (id: string) => activityTheme.setColor(id)
+  set: (id: string) => {
+    activityTheme.setColor(id)
+    const preset = activityTheme.presets.find(p => p.id === id)
+    if (preset) {
+      deviceColor.value = preset.color
+    }
+  }
 })
 
 const activityColorItems = computed(() =>
@@ -156,23 +188,6 @@ const activityColorItems = computed(() =>
     value: preset.id,
     color: preset.color,
     label: t(`settings.appearance.colors.${preset.id}`)
-  }))
-)
-
-const deviceColorPresets = [
-  { id: 'indigo', hex: '#4f46e5' },
-  { id: 'emerald', hex: '#10b981' },
-  { id: 'rose', hex: '#f43f5e' },
-  { id: 'amber', hex: '#f59e0b' },
-  { id: 'sky', hex: '#0284c7' },
-  { id: 'purple', hex: '#9333ea' }
-]
-
-const deviceColorItems = computed(() =>
-  deviceColorPresets.map(color => ({
-    value: color.hex,
-    color: color.hex,
-    label: t(`settings.devices.colors.${color.id}`)
   }))
 )
 

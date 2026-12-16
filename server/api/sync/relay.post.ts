@@ -229,8 +229,20 @@ export default defineEventHandler(async (event) => {
     }
   }
 
-  // 3. 유효성 검증 및 시간순 정렬
-  const validPoints = rawLocations.filter(p => typeof p.lat === 'number' && typeof p.lng === 'number' && !isNaN(p.lat) && !isNaN(p.lng) && p.lat !== 0 && p.lng !== 0)
+  // 3. 유효성 검증, 저정확도 GPS 노이즈(>200m) 제거 및 시간순 정렬
+  const MAX_GPS_ACCURACY_METERS = 200
+  const coordValidPoints = rawLocations.filter(p => typeof p.lat === 'number' && typeof p.lng === 'number' && !isNaN(p.lat) && !isNaN(p.lng) && p.lat !== 0 && p.lng !== 0)
+  const accuratePoints = coordValidPoints.filter((p) => {
+    let acc = typeof p.accuracy === 'number' ? p.accuracy : null
+    if (acc == null && p.raw_json) {
+      try {
+        const parsed = typeof p.raw_json === 'string' ? JSON.parse(p.raw_json) : p.raw_json
+        if (typeof parsed?.acc === 'number') acc = parsed.acc
+      } catch { /* ignore */ }
+    }
+    return acc == null || acc <= 0 || acc <= MAX_GPS_ACCURACY_METERS
+  })
+  const validPoints = accuratePoints.length > 0 ? accuratePoints : coordValidPoints
   validPoints.sort((a, b) => new Date(a.timestamp).getTime() - new Date(b.timestamp).getTime())
 
   if (validPoints.length === 0) {
@@ -389,8 +401,25 @@ export default defineEventHandler(async (event) => {
   const userStats = new Map<string, { name: string, count: number }>()
 
   for (const [, group] of groupedPoints.entries()) {
-    const pts = group.points
-    if (pts.length === 0) continue
+    const rawPts = group.points
+    if (rawPts.length === 0) continue
+
+    // 단일 포인트 GPS 튐(A -> 먼 곳 B -> 다시 A 복귀) 노이즈 제거
+    const pts: RawLocationPoint[] = [rawPts[0]]
+    for (let i = 1; i < rawPts.length; i++) {
+      const curr = rawPts[i]
+      if (i < rawPts.length - 1) {
+        const prev = pts[pts.length - 1]
+        const next = rawPts[i + 1]
+        const prevToNext = getDistanceMeters(prev.lat, prev.lng, next.lat, next.lng)
+        const prevToCurr = getDistanceMeters(prev.lat, prev.lng, curr.lat, curr.lng)
+        const currToNext = getDistanceMeters(curr.lat, curr.lng, next.lat, next.lng)
+        if (prevToNext <= 80 && prevToCurr > 150 && currToNext > 150) {
+          continue
+        }
+      }
+      pts.push(curr)
+    }
 
     const matchedDevice = group.matchedDevice
     const assignedUserId = matchedDevice?.user_id || currentUserId || null
@@ -521,7 +550,18 @@ export default defineEventHandler(async (event) => {
 
         const startPt = segPts[0]
         const endPt = segPts[segPts.length - 1]
-        const eventId = generateEventId('owntracks', startTime, actTitle, startPt.lat, startPt.lng, deviceDiscriminator)
+        const displacementMeters = getDistanceMeters(startPt.lat, startPt.lng, endPt.lat, endPt.lng)
+
+        // 실내 GPS 드리프트로 제자리 왕복(출발~도착 100m 미만 & 소수 포인트)한 유령 이동 세그먼트는 제외
+        if (displacementMeters < 100 && segPts.length <= 5) {
+          continue
+        }
+
+        // 이동 마커가 출발 장소(visit)와 겹치지 않도록 경로 중간 지점 좌표를 대표 좌표로 사용
+        const midPt = segPts.length >= 3
+          ? segPts[Math.floor(segPts.length / 2)]
+          : { lat: (startPt.lat + endPt.lat) / 2, lng: (startPt.lng + endPt.lng) / 2 }
+        const eventId = generateEventId('owntracks', startTime, actTitle, midPt.lat, midPt.lng, deviceDiscriminator)
 
         const metaJson = JSON.stringify({
           activityType: actType,
@@ -548,8 +588,8 @@ export default defineEventHandler(async (event) => {
           startTime,
           title: actTitle,
           description: desc,
-          lat: startPt.lat,
-          lng: startPt.lng,
+          lat: midPt.lat,
+          lng: midPt.lng,
           metaJson,
           assignedUserId,
           assignedDeviceId,

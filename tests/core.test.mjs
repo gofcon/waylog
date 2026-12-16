@@ -267,6 +267,118 @@ test('timelineRefiner deduplicates identical nodes and absorbs path breadcrumbs'
   assert.equal(refined[0].isIncludedInJournal, true)
 })
 
+test('timelineRefiner suppresses overlapping activities near visits and merges consecutive drift visits', () => {
+  const rows = [
+    // Dec 12-style home visit + 0m overlapping activity + GPS-drift duplicate home visit + overlapping activity
+    {
+      id: 'home-1',
+      journal_date: '2026-12-12',
+      timestamp: '2026-12-12T01:08:45',
+      source: 'owntracks',
+      category: 'location',
+      title: '새솔동 일대',
+      lat: 37.2725767,
+      lng: 126.8282051,
+      user_id: 'user-a',
+      is_hidden: 0,
+      is_applied: 0,
+      metadata_json: JSON.stringify({ semanticType: 'VISIT', durationMinutes: 1 })
+    },
+    {
+      id: 'act-overlap-1',
+      journal_date: '2026-12-12',
+      timestamp: '2026-12-12T01:08:45',
+      source: 'owntracks',
+      category: 'location',
+      title: '차량 이동',
+      lat: 37.2725767,
+      lng: 126.8282051,
+      user_id: 'user-a',
+      is_hidden: 0,
+      is_applied: 0,
+      metadata_json: JSON.stringify({ activityType: 'IN_PASSENGER_VEHICLE', durationMinutes: 423 })
+    },
+    {
+      id: 'home-2',
+      journal_date: '2026-12-12',
+      timestamp: '2026-12-12T09:02:26',
+      source: 'owntracks',
+      category: 'location',
+      title: '새솔동 일대',
+      lat: 37.2725834,
+      lng: 126.8282005,
+      user_id: 'user-a',
+      is_hidden: 0,
+      is_applied: 0,
+      metadata_json: JSON.stringify({ semanticType: 'VISIT', durationMinutes: 1 })
+    },
+    {
+      id: 'act-overlap-2',
+      journal_date: '2026-12-12',
+      timestamp: '2026-12-12T09:02:26',
+      source: 'owntracks',
+      category: 'location',
+      title: '차량 이동',
+      lat: 37.2725834,
+      lng: 126.8282005,
+      user_id: 'user-a',
+      is_hidden: 0,
+      is_applied: 0,
+      metadata_json: JSON.stringify({ activityType: 'IN_PASSENGER_VEHICLE', durationMinutes: 273 })
+    },
+    // Standalone mid-route activity far from any visit (> 100m) -> must be kept
+    {
+      id: 'act-midroute',
+      journal_date: '2026-12-12',
+      timestamp: '2026-12-12T10:30:00',
+      source: 'owntracks',
+      category: 'location',
+      title: '차량 이동',
+      lat: 37.2810,
+      lng: 126.8510,
+      user_id: 'user-a',
+      is_hidden: 0,
+      is_applied: 0,
+      metadata_json: JSON.stringify({ activityType: 'IN_PASSENGER_VEHICLE', durationMinutes: 20 })
+    },
+    // Already reflected activity even near visit -> must be preserved
+    {
+      id: 'act-applied',
+      journal_date: '2026-12-12',
+      timestamp: '2026-12-12T11:00:00',
+      source: 'timeline',
+      category: 'location',
+      title: '도보 이동',
+      lat: 37.27258,
+      lng: 126.82820,
+      user_id: 'user-a',
+      is_hidden: 0,
+      is_applied: 1,
+      metadata_json: JSON.stringify({ activityType: 'WALKING', durationMinutes: 10 })
+    },
+    // Different user's activity at same coordinates -> must NOT be suppressed by user-a's visit
+    {
+      id: 'act-user-b',
+      journal_date: '2026-12-12',
+      timestamp: '2026-12-12T09:10:00',
+      source: 'owntracks',
+      category: 'location',
+      title: '차량 이동',
+      lat: 37.27258,
+      lng: 126.82820,
+      user_id: 'user-b',
+      is_hidden: 0,
+      is_applied: 0,
+      metadata_json: JSON.stringify({ activityType: 'IN_PASSENGER_VEHICLE', durationMinutes: 15 })
+    }
+  ]
+
+  const refined = refineTimelineEvents(rows)
+  const ids = refined.map(r => r.id)
+  assert.deepEqual(ids, ['home-1', 'act-user-b', 'act-midroute', 'act-applied'])
+  assert.equal(refined[0].duration_minutes, 474)
+})
+
 test('zipBuilder creates valid PKZIP archive with UTF-8 markdown contents', () => {
   const sampleMd = '---\ndate: "2026-12-07"\ntitle: "Waylog 테스트"\n---\n\n오늘의 기록\n'
   const zip = buildZipBuffer([

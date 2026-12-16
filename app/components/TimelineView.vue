@@ -30,14 +30,23 @@
 
       <div v-else class="relative pl-6 space-y-4 before:absolute before:left-[11px] before:top-2 before:bottom-2 before:w-0.5 before:bg-accented">
         <div v-for="ev in events" :key="ev.id" class="relative group">
-          <!-- 타임라인 노드 점 & 노드 번호 (아이콘 대신 노드 번호 표시) -->
+          <!-- 타임라인 노드 점 & 노드 번호 (출발/도착: 사각형 · 이동: 마름모 · 장소: 원형, 색상: 개인 색상) -->
           <div
             v-if="ev.activity_node_number"
-            class="absolute -left-6 top-1 w-6 h-6 rounded-full flex items-center justify-center text-[9px] font-mono font-bold text-white shadow-sm ring-4 ring-white dark:ring-neutral-950"
+            :class="[
+              'absolute -left-6 top-1 flex items-center justify-center text-[9px] font-mono font-bold text-white shadow-sm ring-4 ring-white dark:ring-neutral-950',
+              getNodeColor(ev).shape === 'diamond'
+                ? 'w-5 h-5 left-[-22px] top-1.5 rounded-sm rotate-45'
+                : getNodeColor(ev).shape === 'square'
+                  ? 'w-6 h-6 rounded-md'
+                  : 'w-6 h-6 rounded-full'
+            ]"
             :style="{ backgroundColor: getNodeColor(ev).color }"
             :title="$t('diary.timeline.nodeTitle', { number: ev.activity_node_number, desc: getNodeColor(ev).desc })"
           >
-            {{ ev.activity_node_number }}
+            <span :class="getNodeColor(ev).shape === 'diamond' ? '-rotate-45 leading-none' : 'leading-none'">
+              {{ ev.activity_node_number }}
+            </span>
           </div>
           <div
             v-else
@@ -248,7 +257,8 @@ const getNodeColor = (ev: TimelineEvent) => {
     ev.is_activity,
     ev.activity_type,
     ev.distance_meters,
-    currentColor.value
+    currentColor.value,
+    ev.device_color
   )
 }
 

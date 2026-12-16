@@ -419,7 +419,8 @@ const routeIndexMap = computed(() => {
         item.is_activity,
         item.activity_type,
         item.distance_meters,
-        currentColor.value
+        currentColor.value,
+        item.device_color
       )
 
       map.set(item.id, {
@@ -434,6 +435,7 @@ const routeIndexMap = computed(() => {
         desc: colorInfo.desc,
         durationMinutes: durationMins,
         isActivity: colorInfo.isActivity,
+        shape: colorInfo.shape,
         icon: colorInfo.icon
       })
     })

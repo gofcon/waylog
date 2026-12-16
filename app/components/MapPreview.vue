@@ -48,7 +48,7 @@
 <script setup lang="ts">
 import type * as LType from 'leaflet'
 import type { TimelineEvent } from '#shared/types/domain'
-import { getNodeColorInfo } from '~/utils/nodeColor'
+import { buildLeafletNodeMarkerHtml, getNodeColorInfo } from '~/utils/nodeColor'
 import { DEFAULT_MAP_CENTER, escapeMapHtml, useLeafletMap } from '~/composables/useLeafletMap'
 
 const { t, locale } = useI18n()
@@ -126,7 +126,8 @@ const initOrUpdateMap = async () => {
       p.is_activity,
       p.activity_type,
       p.distance_meters,
-      currentColor.value
+      currentColor.value,
+      p.device_color
     )
     const color = colorInfo.color
 
@@ -134,9 +135,16 @@ const initOrUpdateMap = async () => {
     const safeDescAttr = escapeMapHtml(colorInfo.desc)
     const customIcon = L.divIcon({
       className: 'custom-map-pin',
-      html: `<div style="background-color: ${color}; width: 20px; height: 20px; border-radius: 50%; border: 2.5px solid white; box-shadow: 0 2px 5px rgba(0,0,0,0.3); display: flex; align-items: center; justify-content: center; color: white; font-size: 10px; font-weight: bold;" title="#${nodeNum} ${safeDescAttr}">${nodeNum}</div>`,
-      iconSize: [20, 20],
-      iconAnchor: [10, 10]
+      html: buildLeafletNodeMarkerHtml({
+        label: nodeNum,
+        color,
+        shape: colorInfo.shape,
+        size: 22,
+        draggable: true,
+        title: `#${nodeNum} ${safeDescAttr}`
+      }),
+      iconSize: [22, 22],
+      iconAnchor: [11, 11]
     })
 
     const time = escapeMapHtml(p.timestamp.includes('T') ? (p.timestamp.split('T')[1]?.substring(0, 5) || p.timestamp) : p.timestamp)
@@ -174,10 +182,11 @@ const initOrUpdateMap = async () => {
     markersLayer?.addLayer(marker)
   })
 
-  // 경로선(Polyline) 그리기
+  // 경로선(Polyline) 그리기 — 개인 색상 반영
   if (latLngs.length > 1) {
+    const routeLineColor = points.find(p => p.device_color)?.device_color || currentColor.value.color || '#4f46e5'
     polylineLayer = L.polyline(latLngs, {
-      color: '#4f46e5',
+      color: routeLineColor,
       weight: 4,
       opacity: 0.8,
       dashArray: '6, 8'
@@ -194,7 +203,7 @@ onMounted(() => {
   })
 })
 
-watch([() => props.events, locale], () => {
+watch([() => props.events, currentColor, locale], () => {
   nextTick(() => {
     initOrUpdateMap()
   })

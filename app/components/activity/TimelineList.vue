@@ -34,14 +34,27 @@
         />
       </div>
 
-      <!-- 번호 배지 또는 위치 아이콘 -->
+      <!-- 번호 배지 (출발/도착: 사각형 · 이동: 마름모 · 장소: 원형, 색상: 개인 색상) -->
       <div
         v-if="routeIndexMap.has(item.id)"
-        class="w-7 h-7 rounded-full flex items-center justify-center shrink-0 text-xs font-bold text-white shadow-xs mt-0.5"
-        :style="{ backgroundColor: routeIndexMap.get(item.id)?.color }"
+        class="w-7 h-7 flex items-center justify-center shrink-0 mt-0.5"
         :title="`#${routeIndexMap.get(item.id)?.index} ${routeIndexMap.get(item.id)?.desc}`"
       >
-        {{ routeIndexMap.get(item.id)?.index }}
+        <span
+          :class="[
+            'flex items-center justify-center text-xs font-bold text-white shadow-xs',
+            routeIndexMap.get(item.id)?.shape === 'diamond'
+              ? 'w-5.5 h-5.5 rounded-sm rotate-45 text-[11px]'
+              : routeIndexMap.get(item.id)?.shape === 'square'
+                ? 'w-7 h-7 rounded-md'
+                : 'w-7 h-7 rounded-full'
+          ]"
+          :style="{ backgroundColor: routeIndexMap.get(item.id)?.color }"
+        >
+          <span :class="routeIndexMap.get(item.id)?.shape === 'diamond' ? '-rotate-45 leading-none' : 'leading-none'">
+            {{ routeIndexMap.get(item.id)?.index }}
+          </span>
+        </span>
       </div>
       <div
         v-else

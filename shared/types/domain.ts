@@ -409,5 +409,6 @@ export interface RouteNodeBadgeInfo {
   desc: string
   durationMinutes: number
   isActivity?: boolean
+  shape?: 'square' | 'diamond' | 'circle'
   icon?: string
 }

@@ -247,6 +247,7 @@ watch(
     const firstColor = myDevices?.find(d => d.color)?.color
     if (firstColor) {
       deviceColor.value = firstColor
+      activityTheme.setColor(firstColor, false)
     }
   },
   { immediate: true }
@@ -507,9 +508,10 @@ watch(
       settings.telegram_webhook_secret = s.telegram_webhook_secret || ''
       if (s.activity_color) {
         activityTheme.setColor(s.activity_color, false)
-      }
-      if (s.device_color && !devicesData.value?.myDevices?.some(d => d.color)) {
+        deviceColor.value = activityTheme.currentColor.value.color
+      } else if (s.device_color) {
         deviceColor.value = s.device_color
+        activityTheme.setColor(s.device_color, false)
       }
     }
     if (val.runtimeInfo) {
@@ -552,7 +554,7 @@ const saveSettings = async () => {
         expense_webhook_token: settings.expense_webhook_token,
         owntracks_ingest_token: settings.owntracks_ingest_token,
         activity_color: activityTheme.selectedColorId.value,
-        device_color: deviceColor.value,
+        device_color: activityTheme.currentColor.value.color,
         relay_url: settings.relay_url,
         relay_token: settings.relay_token,
         timeline_storage_key: settings.timeline_storage_key,

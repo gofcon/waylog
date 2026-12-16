@@ -20,17 +20,27 @@ export async function attachDeviceMetaToEvents<
 >(db: WaylogDb, rows: T[]): Promise<T[]> {
   if (!rows || rows.length === 0) return rows
 
-  const hasAnyDeviceId = rows.some(r => typeof r.device_id === 'string' && r.device_id.trim() !== '')
-  if (!hasAnyDeviceId) return rows
-
   const devices = await db.all<DeviceRow>(
     'SELECT id, user_id, device_id, tracker_id, device_name, color, created_at FROM user_devices ORDER BY created_at DESC'
   )
   if (devices.length === 0) return rows
 
+  // 사용자별 대표 기기 색상 맵 (device_id가 없는 Google Timeline·수동·메신저 이벤트에도 동일 개인 색상 적용)
+  const primaryColorByUserId = new Map<string, string>()
+  for (const d of devices) {
+    if (d.user_id && d.color && !primaryColorByUserId.has(d.user_id)) {
+      primaryColorByUserId.set(d.user_id, d.color)
+    }
+  }
+
   for (const row of rows) {
     const rawDev = typeof row.device_id === 'string' ? row.device_id.trim().toLowerCase() : ''
-    if (!rawDev) continue
+    if (!rawDev) {
+      if (row.user_id && !row.device_color) {
+        row.device_color = primaryColorByUserId.get(row.user_id) || null
+      }
+      continue
+    }
 
     let best: DeviceRow | null = null
     let bestScore = Infinity
@@ -57,7 +67,9 @@ export async function attachDeviceMetaToEvents<
 
     if (best) {
       row.device_name = best.device_name
-      row.device_color = best.color || null
+      row.device_color = best.color || (row.user_id ? primaryColorByUserId.get(row.user_id) || null : null)
+    } else if (row.user_id && !row.device_color) {
+      row.device_color = primaryColorByUserId.get(row.user_id) || null
     }
   }
 

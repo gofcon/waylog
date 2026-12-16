@@ -86,7 +86,7 @@
 import type * as LType from 'leaflet'
 import dayjs from 'dayjs'
 import type { RefinedTimelineEvent } from '#shared/types/domain'
-import { getNodeColorInfo, type NodeColorInfo } from '~/utils/nodeColor'
+import { buildLeafletNodeMarkerHtml, getNodeColorInfo, type NodeColorInfo } from '~/utils/nodeColor'
 import {
   calcDistanceKm,
   escapeMapHtml,
@@ -368,7 +368,7 @@ const initOrUpdateMap = async (shouldFit = true) => {
       // 머문 시간(체류 시간) 또는 이동 시간
       const durationMins = p.duration_minutes ?? 0
 
-      // 색상 결정: 시작/끝 노드는 빨간색, 이동 구간은 사용자 설정 색상, 경유지는 머문 시간에 비례하는 남색 그라데이션
+      // 개인 색상(Color) + 모양(Shape: 출발/도착 사각형 · 이동 마름모 · 장소 원형)
       const colorInfo = getNodeColorInfo(
         isStart,
         isEnd,
@@ -376,43 +376,26 @@ const initOrUpdateMap = async (shouldFit = true) => {
         p.is_activity,
         p.activity_type,
         p.distance_meters,
-        currentColor.value
+        currentColor.value,
+        p.device_color
       )
       const markerBgColor = colorInfo.color
 
-      const borderStyle = isSelected ? '4px solid #f59e0b' : '2px solid white'
-      const scaleStyle = isSelected
-        ? 'transform: scale(1.3); z-index: 1000;'
-        : ''
-
-      const iconHtml = `
-        <div style="
-          background-color: ${markerBgColor};
-          width: 24px;
-          height: 24px;
-          border-radius: 50%;
-          border: ${borderStyle};
-          box-shadow: 0 3px 6px rgba(0,0,0,0.35);
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          color: white;
-          font-size: 11px;
-          font-weight: 800;
-          cursor: grab;
-          user-select: none;
-          transition: transform 0.2s ease, box-shadow 0.2s ease;
-          ${scaleStyle}
-        " title="${escapeMapHtml(t('activity.routeMap.markerTitle', { index: idx + 1, label: colorInfo.label }))}">
-          ${idx + 1}
-        </div>
-      `
+      const iconHtml = buildLeafletNodeMarkerHtml({
+        label: idx + 1,
+        color: markerBgColor,
+        shape: colorInfo.shape,
+        size: 26,
+        isSelected,
+        draggable: true,
+        title: escapeMapHtml(t('activity.routeMap.markerTitle', { index: idx + 1, label: colorInfo.label }))
+      })
 
       const customIcon = L.divIcon({
         className: 'activity-route-pin',
         html: iconHtml,
-        iconSize: [24, 24],
-        iconAnchor: [12, 12]
+        iconSize: [26, 26],
+        iconAnchor: [13, 13]
       })
 
       const popupContent = getPopupHtml(
@@ -526,10 +509,11 @@ const initOrUpdateMap = async (shouldFit = true) => {
       }
     })
 
-    // 해당 일자의 이동 경로선(Polyline)
+    // 해당 일자의 이동 경로선(Polyline) — 개인 색상 반영
     if (dayLatLngs.length > 1 && polylinesLayerGroup) {
+      const routeLineColor = pts.find(p => p.device_color)?.device_color || currentColor.value.color || '#4f46e5'
       const polyline = L.polyline(dayLatLngs, {
-        color: '#4f46e5',
+        color: routeLineColor,
         weight: 3.5,
         opacity: 0.8,
         dashArray: '6, 6',

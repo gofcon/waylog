@@ -1,3 +1,5 @@
+export type NodeMarkerShape = 'square' | 'diamond' | 'circle'
+
 export interface NodeColorInfo {
   color: string
   badgeBg: string
@@ -7,6 +9,7 @@ export interface NodeColorInfo {
   isRed: boolean
   durationMinutes: number
   isActivity?: boolean
+  shape: NodeMarkerShape
   activityType?: string | null
   activityLabel?: string
   icon?: string
@@ -24,15 +27,38 @@ const activityLabelMap: Record<string, { label: string, icon: string }> = {
 }
 
 /**
- * 노드 번호의 색상 및 배지 부여 기준:
- * 1. 일별 시작 노드(출발) 및 끝 노드(도착): 빨간색 (#ef4444)
- * 2. 중간 이동(Activity) 노드: 테마 설정 색상(오렌지/초록 등) 및 이동 수단(차량, 도보 등) 배지
- * 3. 중간 체류(Visit) 노드: 머문 시간(체류 시간)에 비례하는 5단계 남색(Navy) 그라데이션
- *    - 1단계 (15분 미만): 연한 남색 (#818cf8, Indigo 400) - 잠시 정차/단기 경유
- *    - 2단계 (15분~30분): 기본 남색 (#6366f1, Indigo 500) - 카페/간단한 볼일
- *    - 3단계 (30분~1시간): 선명한 딥남색 (#4f46e5, Indigo 600) - 식사/일반 방문
- *    - 4단계 (1시간~3시간): 진한 남색 (#3730a3, Indigo 800) - 쇼핑/문화생활/주요 활동
- *    - 5단계 (3시간 이상): 가장 깊은 미드나잇 남색 (#1e1b4b, Indigo 950) - 직장/집/장기 거점
+ * 개인 색상(Hex)을 체류 시간에 따라 연하게(양수: 흰색 혼합) 또는 진하게(음수: 검정 혼합) 보정
+ */
+export function shadeHexColor(hex: string, amount: number): string {
+  const clean = String(hex || '').trim().replace(/^#/, '')
+  const normalized = clean.length === 3
+    ? clean.split('').map(c => c + c).join('')
+    : clean
+  if (!/^[0-9a-f]{6}$/i.test(normalized)) return hex
+
+  const r = parseInt(normalized.slice(0, 2), 16)
+  const g = parseInt(normalized.slice(2, 4), 16)
+  const b = parseInt(normalized.slice(4, 6), 16)
+  const clamped = Math.max(-0.6, Math.min(0.7, amount))
+
+  const adjust = (ch: number) => {
+    const next = clamped >= 0
+      ? Math.round(ch + (255 - ch) * clamped)
+      : Math.round(ch * (1 + clamped))
+    return Math.max(0, Math.min(255, next)).toString(16).padStart(2, '0')
+  }
+
+  return `#${adjust(r)}${adjust(g)}${adjust(b)}`
+}
+
+/**
+ * 노드 시각 표현 기준:
+ * - 색상(Color): 개인 색상(사용자/기기별 대표 색상)으로 통일하여 누가 이동했는지 즉시 인식
+ *   (방문 장소는 체류 시간이 짧을수록 연하고 길수록 진해지는 5단계 명도 그라데이션 적용)
+ * - 모양(Shape): 활동 유형 구분
+ *   1) 출발/도착 (시작·끝 노드): 둥근 사각형 ('square')
+ *   2) 이동 구간 (차량·도보 등): 마름모 ('diamond')
+ *   3) 방문 장소 (체류): 원형 ('circle')
  */
 export function getNodeColorInfo(
   isStart: boolean,
@@ -41,7 +67,8 @@ export function getNodeColorInfo(
   isActivity?: boolean,
   activityType?: string | null,
   distanceMeters?: number | null,
-  customActivityColor?: { color: string, badgeBg: string } | null
+  customPersonalColor?: { color: string, badgeBg?: string } | null,
+  deviceColor?: string | null
 ): NodeColorInfo {
   const mins = durationMinutes ?? 0
   const actInfo = activityType ? activityLabelMap[activityType] : null
@@ -51,140 +78,171 @@ export function getNodeColorInfo(
     ? ` (${(distanceMeters / 1000).toFixed(1)}km)`
     : ''
 
-  // 1. 일별 시작 노드 또는 끝 노드는 빨간색 (#ef4444)
+  const personalColor = (deviceColor && deviceColor.trim()) || customPersonalColor?.color || '#4f46e5'
+  const personalBadgeBg = customPersonalColor?.badgeBg || 'bg-indigo-600'
+
+  // 1. 출발 / 도착 노드 → 둥근 사각형 (square) + 개인 색상
   if (isStart || isEnd) {
     const isBoth = isStart && isEnd
-    let label = isBoth ? '시작/도착' : isStart ? '출발' : '도착'
+    let label = isBoth ? '출발/도착' : isStart ? '출발' : '도착'
     let badgeText = label
     let desc = isBoth
-      ? '당일 유일 장소 (빨간색)'
+      ? '당일 유일 장소'
       : isStart
-        ? '당일 시작 장소 (빨간색)'
-        : '당일 마지막 장소 (빨간색)'
+        ? '당일 출발 장소'
+        : '당일 도착 장소'
 
     if (isActivity) {
-      label = isBoth ? `시작/도착 (${actLabel})` : isStart ? `출발 (${actLabel})` : `도착 (${actLabel})`
-      badgeText = isBoth ? `시작/도착 · ${actLabel}` : isStart ? `출발 · ${actLabel}` : `도착 · ${actLabel}`
+      label = isBoth ? `출발/도착 (${actLabel})` : isStart ? `출발 (${actLabel})` : `도착 (${actLabel})`
+      badgeText = isBoth ? `출발/도착 · ${actLabel}` : isStart ? `출발 · ${actLabel}` : `도착 · ${actLabel}`
       desc = `${isStart ? '당일 출발' : '당일 도착'} ${actLabel} 이동${distText}${mins > 0 ? ` · ${mins}분 소요` : ''}`
     } else if (mins > 0) {
       desc += ` · ${mins}분 체류`
     }
 
     return {
-      color: '#ef4444',
-      badgeBg: 'bg-rose-500',
+      color: personalColor,
+      badgeBg: personalBadgeBg,
       badgeText,
       label,
       desc,
-      isRed: true,
+      isRed: false,
       durationMinutes: mins,
       isActivity: Boolean(isActivity),
+      shape: 'square',
       activityType: activityType || null,
       activityLabel: actLabel,
-      icon: actIcon
+      icon: isActivity ? actIcon : (isStart ? 'i-lucide-flag' : 'i-lucide-map-pin-check')
     }
   }
 
-  // 2. 중간 이동(Activity) 노드: 테마 설정 색상 (기본값: 고대비 오렌지 #c2410c, Orange 700)
+  // 2. 중간 이동(Activity) 노드 → 마름모 (diamond) + 개인 색상
   if (isActivity) {
-    const actColor = customActivityColor?.color || '#c2410c'
-    const actBadgeBg = customActivityColor?.badgeBg || 'bg-orange-700'
     const badgeText = mins > 0 ? `${actLabel} ${mins}분` : `${actLabel} 이동`
     return {
-      color: actColor,
-      badgeBg: actBadgeBg,
+      color: personalColor,
+      badgeBg: personalBadgeBg,
       badgeText,
       label: `이동 (${actLabel})`,
       desc: `${actLabel} 이동${distText}${mins > 0 ? ` · ${mins}분 소요` : ''}`,
       isRed: false,
       durationMinutes: mins,
       isActivity: true,
+      shape: 'diamond',
       activityType: activityType || null,
       activityLabel: actLabel,
       icon: actIcon
     }
   }
 
-  // 3. 중간 체류(Visit) 노드: 머문 시간에 비례하는 남색(Navy) 단계
-  if (mins === 0) {
-    return {
-      color: '#64748b', // Slate 500
-      badgeBg: 'bg-slate-500',
-      badgeText: '방문',
-      label: '방문 장소',
-      desc: '방문 장소 (머문 시간 미기록)',
-      isRed: false,
-      durationMinutes: 0,
-      isActivity: false,
-      icon: 'i-lucide-map-pin'
-    }
+  // 3. 중간 방문 장소(Visit) 노드 → 원형 (circle) + 개인 색상의 체류 시간별 5단계 명도 그라데이션
+  let badgeText = '방문'
+  let label = '방문 장소'
+  let desc = '방문 장소 (머문 시간 미기록)'
+  let visitColor = shadeHexColor(personalColor, 0.34)
+
+  if (mins > 0 && mins < 15) {
+    badgeText = `${mins}분`
+    label = '잠시 방문 (<15분)'
+    desc = `${mins}분 체류`
+    visitColor = shadeHexColor(personalColor, 0.42)
+  } else if (mins >= 15 && mins < 30) {
+    badgeText = `${mins}분`
+    label = '단기 체류 (15~30분)'
+    desc = `${mins}분 체류`
+    visitColor = shadeHexColor(personalColor, 0.28)
+  } else if (mins >= 30 && mins < 60) {
+    badgeText = `${mins}분`
+    label = '보통 체류 (30분~1시간)'
+    desc = `${mins}분 체류`
+    visitColor = shadeHexColor(personalColor, 0.14)
+  } else if (mins >= 60 && mins < 180) {
+    const h = Math.floor(mins / 60)
+    const m = mins % 60
+    const text = h > 0 && m > 0 ? `${h}시간 ${m}분` : `${h}시간`
+    badgeText = text
+    label = '장기 체류 (1~3시간)'
+    desc = `${text} 체류`
+    visitColor = personalColor
+  } else if (mins >= 180) {
+    const h = Math.floor(mins / 60)
+    const m = mins % 60
+    const text = h > 0 && m > 0 ? `${h}시간 ${m}분` : `${h}시간`
+    badgeText = text
+    label = '최장 체류 (3시간+)'
+    desc = `${text} 체류`
+    visitColor = shadeHexColor(personalColor, -0.26)
   }
 
-  if (mins < 15) {
-    return {
-      color: '#818cf8', // Indigo 400
-      badgeBg: 'bg-indigo-400',
-      badgeText: `${mins}분`,
-      label: '잠시 방문 (<15분)',
-      desc: `${mins}분 체류 (연한 남색)`,
-      isRed: false,
-      durationMinutes: mins,
-      isActivity: false,
-      icon: 'i-lucide-map-pin'
-    }
-  } else if (mins < 30) {
-    return {
-      color: '#6366f1', // Indigo 500
-      badgeBg: 'bg-indigo-500',
-      badgeText: `${mins}분`,
-      label: '단기 체류 (15~30분)',
-      desc: `${mins}분 체류 (기본 남색)`,
-      isRed: false,
-      durationMinutes: mins,
-      isActivity: false,
-      icon: 'i-lucide-map-pin'
-    }
-  } else if (mins < 60) {
-    return {
-      color: '#4f46e5', // Indigo 600
-      badgeBg: 'bg-indigo-600',
-      badgeText: `${mins}분`,
-      label: '보통 체류 (30분~1시간)',
-      desc: `${mins}분 체류 (선명한 딥남색)`,
-      isRed: false,
-      durationMinutes: mins,
-      isActivity: false,
-      icon: 'i-lucide-map-pin'
-    }
-  } else if (mins < 180) {
-    const h = Math.floor(mins / 60)
-    const m = mins % 60
-    const text = h > 0 && m > 0 ? `${h}시간 ${m}분` : `${h}시간`
-    return {
-      color: '#3730a3', // Indigo 800
-      badgeBg: 'bg-indigo-800',
-      badgeText: text,
-      label: '장기 체류 (1~3시간)',
-      desc: `${text} 체류 (진한 남색)`,
-      isRed: false,
-      durationMinutes: mins,
-      isActivity: false,
-      icon: 'i-lucide-map-pin'
-    }
-  } else {
-    const h = Math.floor(mins / 60)
-    const m = mins % 60
-    const text = h > 0 && m > 0 ? `${h}시간 ${m}분` : `${h}시간`
-    return {
-      color: '#1e1b4b', // Indigo 950
-      badgeBg: 'bg-indigo-950',
-      badgeText: text,
-      label: '최장 체류 (3시간+)',
-      desc: `${text} 체류 (가장 깊은 남색)`,
-      isRed: false,
-      durationMinutes: mins,
-      isActivity: false,
-      icon: 'i-lucide-map-pin'
-    }
+  return {
+    color: visitColor,
+    badgeBg: personalBadgeBg,
+    badgeText,
+    label,
+    desc,
+    isRed: false,
+    durationMinutes: mins,
+    isActivity: false,
+    shape: 'circle',
+    icon: 'i-lucide-map-pin'
   }
+}
+
+/**
+ * Leaflet divIcon용 모양별(사각형·마름모·원형) 마커 HTML 생성
+ */
+export function buildLeafletNodeMarkerHtml(options: {
+  label: string | number
+  color: string
+  shape: NodeMarkerShape
+  size?: number
+  isSelected?: boolean
+  title?: string
+  draggable?: boolean
+}): string {
+  const size = options.size ?? 24
+  const isDiamond = options.shape === 'diamond'
+  const isSquare = options.shape === 'square'
+  const boxSize = isDiamond ? Math.round(size * 0.84) : size
+  const borderRadius = isSquare ? '6px' : isDiamond ? '4px' : '50%'
+  const borderStyle = options.isSelected ? '3px solid #f59e0b' : '2px solid white'
+  const fontSize = Math.max(9, Math.round(size * 0.46))
+  const cursor = options.draggable ? 'grab' : 'pointer'
+  const scaleTransform = options.isSelected ? 'scale(1.25)' : ''
+  const rotateTransform = isDiamond ? 'rotate(45deg)' : ''
+  const combinedTransform = [rotateTransform, scaleTransform].filter(Boolean).join(' ')
+  const innerTransform = isDiamond ? 'transform: rotate(-45deg);' : ''
+  const zIndexStyle = options.isSelected ? 'z-index: 1000;' : ''
+
+  return `
+    <div style="
+      width: ${size}px;
+      height: ${size}px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      ${zIndexStyle}
+    " title="${options.title || ''}">
+      <div style="
+        background-color: ${options.color};
+        width: ${boxSize}px;
+        height: ${boxSize}px;
+        border-radius: ${borderRadius};
+        border: ${borderStyle};
+        box-shadow: 0 3px 6px rgba(0,0,0,0.35);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        color: white;
+        font-size: ${fontSize}px;
+        font-weight: 800;
+        cursor: ${cursor};
+        user-select: none;
+        transition: transform 0.2s ease, box-shadow 0.2s ease;
+        ${combinedTransform ? `transform: ${combinedTransform};` : ''}
+      ">
+        <span style="display: inline-flex; align-items: center; justify-content: center; line-height: 1; ${innerTransform}">${options.label}</span>
+      </div>
+    </div>
+  `
 }

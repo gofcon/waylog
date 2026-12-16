@@ -4,9 +4,43 @@ import type { RefinedTimelineEvent } from '#shared/types/domain'
  * 타임라인 노드 정제 로직:
  * 1. 메타데이터 파싱 (이동 Activity vs 체류 Visit vs 경로점 Path 구분)
  * 2. 동일 시각 및 동일 장소 중복 제거
- * 3. 흡수 필터링 (이동 또는 체류 구간 [startTime, endTime] 내에 찍힌 단순 경로 브레드크럼 자동 흡수)
+ * 3. 흡수·겹침 필터링:
+ *    - 이동/체류 구간 [startTime, endTime] 내에 찍힌 단순 경로 브레드크럼(is_path) 자동 흡수
+ *    - 같은 날 동일 사용자의 방문 장소(is_visit)와 근접(100m 이내)하게 겹치는 이동(is_activity)은 장소만 표시
+ *    - GPS 드리프트로 50m 이내에서 연속 분할된 동일 장소 방문(is_visit)은 하나로 병합
  * 4. 실제 체류/이동 시간만 계산 (인접 노드 간의 임의 차이로 인한 허위 체류시간 계산 방지)
  */
+const ACTIVITY_VISIT_OVERLAP_METERS = 100
+const CONSECUTIVE_VISIT_MERGE_METERS = 50
+const SAME_TITLE_VISIT_MERGE_METERS = 100
+const GPS_BOUNCE_ROUNDTRIP_METERS = 150
+const GPS_BOUNCE_VISIT_NEAR_METERS = 200
+
+function haversineMeters(lat1: number, lng1: number, lat2: number, lng2: number): number {
+  const R = 6371000
+  const dLat = ((lat2 - lat1) * Math.PI) / 180
+  const dLng = ((lng2 - lng1) * Math.PI) / 180
+  const a
+    = Math.sin(dLat / 2) * Math.sin(dLat / 2)
+      + Math.cos((lat1 * Math.PI) / 180)
+      * Math.cos((lat2 * Math.PI) / 180)
+      * Math.sin(dLng / 2)
+      * Math.sin(dLng / 2)
+  return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a))
+}
+
+function isValidCoordPair(lat: number | null | undefined, lng: number | null | undefined): boolean {
+  return typeof lat === 'number'
+    && typeof lng === 'number'
+    && !Number.isNaN(lat)
+    && !Number.isNaN(lng)
+    && (lat !== 0 || lng !== 0)
+}
+
+function sameOwner(a: { user_id?: string | null }, b: { user_id?: string | null }): boolean {
+  if (!a.user_id && !b.user_id) return true
+  return Boolean(a.user_id && b.user_id && a.user_id === b.user_id)
+}
 export interface RawTimelineRow {
   id: string
   journal_date: string
@@ -40,6 +74,8 @@ interface ParsedTimelineMeta {
   semanticType?: string
   durationMinutes?: number
   distanceMeters?: number
+  startLocation?: { lat?: number, lng?: number }
+  endLocation?: { lat?: number, lng?: number }
   user?: {
     id?: string
     deviceId?: string
@@ -137,7 +173,13 @@ export function refineTimelineEvents(rawRows: RawTimelineRow[]): RefinedTimeline
       device_name: r.device_name || meta.user?.deviceName || null,
       device_color: r.device_color || meta.user?.color || null,
       _startTime: startTime,
-      _endTime: endTime
+      _endTime: endTime,
+      _startLocation: meta.startLocation && isValidCoordPair(meta.startLocation.lat, meta.startLocation.lng)
+        ? { lat: Number(meta.startLocation.lat), lng: Number(meta.startLocation.lng) }
+        : null,
+      _endLocation: meta.endLocation && isValidCoordPair(meta.endLocation.lat, meta.endLocation.lng)
+        ? { lat: Number(meta.endLocation.lat), lng: Number(meta.endLocation.lng) }
+        : null
     }
   })
 
@@ -168,15 +210,15 @@ export function refineTimelineEvents(rawRows: RawTimelineRow[]): RefinedTimeline
       }
     }
 
-    // 3. 흡수 필터링:
-    // 다른 활동(Activity)이나 체류(Visit)의 구간 [startTime, endTime] 내에 발생하는
-    // 단순 경로 브레드크럼(is_path)은 독립 노드로 분리하지 않고 흡수(제외)
-    const dayRefined: RefinedTimelineEvent[] = []
+    // 3. 흡수·겹침 필터링 및 인접 동일 장소 병합:
+    const keptInternal: typeof deduped = []
     for (let i = 0; i < deduped.length; i++) {
       const curr = deduped[i]
+
+      // 3-A. 이동/체류 구간 [startTime, endTime] 내에 찍힌 단순 경로 브레드크럼(is_path) 자동 흡수
       if (curr.is_path) {
         const isAbsorbed = deduped.some((other) => {
-          if (other.id === curr.id || !other._endTime) return false
+          if (other.id === curr.id || !other._endTime || !sameOwner(curr, other)) return false
           return (other.is_activity || other.is_visit)
             && curr._startTime >= other._startTime
             && curr._startTime < other._endTime
@@ -184,10 +226,79 @@ export function refineTimelineEvents(rawRows: RawTimelineRow[]): RefinedTimeline
         if (isAbsorbed) continue
       }
 
-      // 내부 연산용 임시 필드 제외하고 결과 추가
-      const { _startTime, _endTime, ...rest } = curr
-      dayRefined.push(rest)
+      // 3-B. 같은 날 동일 사용자의 방문 장소(is_visit)와 근접하게 겹치는 미반영 이동(is_activity)은 장소만 표시
+      if (curr.is_activity && !curr.isIncludedInJournal && isValidCoordPair(curr.lat, curr.lng)) {
+        const overlapsNearbyVisit = deduped.some((other) => {
+          if (other.id === curr.id || !other.is_visit || !sameOwner(curr, other)) return false
+          if (!isValidCoordPair(other.lat, other.lng)) return false
+          return haversineMeters(curr.lat!, curr.lng!, other.lat!, other.lng!) <= ACTIVITY_VISIT_OVERLAP_METERS
+        })
+        if (overlapsNearbyVisit) continue
+
+        // 실내 GPS 튐으로 출발지==도착지(150m 이내)가 된 왕복성 유령 이동도 인근 방문 장소가 있으면 제외
+        if (curr._startLocation && curr._endLocation) {
+          const roundTripDist = haversineMeters(
+            curr._startLocation.lat,
+            curr._startLocation.lng,
+            curr._endLocation.lat,
+            curr._endLocation.lng
+          )
+          if (roundTripDist <= GPS_BOUNCE_ROUNDTRIP_METERS) {
+            const nearAnyVisit = deduped.some((other) => {
+              if (other.id === curr.id || !other.is_visit || !sameOwner(curr, other)) return false
+              if (!isValidCoordPair(other.lat, other.lng)) return false
+              return haversineMeters(curr.lat!, curr.lng!, other.lat!, other.lng!) <= GPS_BOUNCE_VISIT_NEAR_METERS
+            })
+            if (nearAnyVisit) continue
+          }
+        }
+      }
+
+      // 3-C. GPS 드리프트로 50m 이내에서 연속 분할된 동일 사용자 방문(is_visit)은 직전 방문에 병합
+      if (curr.is_visit && !curr.isIncludedInJournal && isValidCoordPair(curr.lat, curr.lng)) {
+        let prevSameOwner: (typeof keptInternal)[number] | null = null
+        for (let j = keptInternal.length - 1; j >= 0; j--) {
+          if (sameOwner(keptInternal[j], curr)) {
+            prevSameOwner = keptInternal[j]
+            break
+          }
+        }
+        if (
+          prevSameOwner
+          && prevSameOwner.is_visit
+          && isValidCoordPair(prevSameOwner.lat, prevSameOwner.lng)
+          && (!curr.custom_title || !prevSameOwner.custom_title || curr.custom_title === prevSameOwner.custom_title)
+        ) {
+          const visitDist = haversineMeters(prevSameOwner.lat!, prevSameOwner.lng!, curr.lat!, curr.lng!)
+          const sameDisplayTitle = Boolean(prevSameOwner.display_title && prevSameOwner.display_title === curr.display_title)
+          const mergeLimit = sameDisplayTitle ? SAME_TITLE_VISIT_MERGE_METERS : CONSECUTIVE_VISIT_MERGE_METERS
+          if (visitDist <= mergeLimit) {
+            const prevEnd = prevSameOwner._endTime ?? prevSameOwner._startTime
+            const currEnd = curr._endTime ?? curr._startTime
+            const mergedEnd = Math.max(prevEnd, currEnd)
+            if (mergedEnd > prevSameOwner._startTime) {
+              prevSameOwner._endTime = mergedEnd
+              prevSameOwner.duration_minutes = Math.max(
+                prevSameOwner.duration_minutes || 0,
+                Math.round((mergedEnd - prevSameOwner._startTime) / 60000)
+              )
+            } else if (curr.duration_minutes) {
+              prevSameOwner.duration_minutes = (prevSameOwner.duration_minutes || 0) + curr.duration_minutes
+            }
+            if (!prevSameOwner.custom_title && curr.custom_title) {
+              prevSameOwner.custom_title = curr.custom_title
+              prevSameOwner.display_title = curr.display_title
+            }
+            continue
+          }
+        }
+      }
+
+      keptInternal.push(curr)
     }
+
+    // 내부 연산용 임시 필드 제외하고 결과 추가
+    const dayRefined: RefinedTimelineEvent[] = keptInternal.map(({ _startTime, _endTime, _startLocation, _endLocation, ...rest }) => rest)
 
     result.push(...dayRefined)
   }
