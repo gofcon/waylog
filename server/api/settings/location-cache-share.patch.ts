@@ -1,33 +1,19 @@
 import { getDb } from '../../utils/db'
 import { clearMemoryCache } from '../../utils/geocoding'
 import { isSystemLocationCandidate } from '../../utils/locationMatcher'
-import { isOrgAdminOrOwner, resolveLocationActor } from '../../utils/security'
+import { resolveLocationActor } from '../../utils/security'
+import { readBodyWith } from '../../utils/validation'
+import { placeShareToggleSchema } from '#shared/schemas/settings'
+import { apiError } from '../../utils/apiError'
 
 export default defineEventHandler(async (event) => {
-  const body = (await readBody(event).catch(() => ({}))) || {}
-  const rawId = Number(body.id)
-  const shared = Boolean(body.shared)
-
-  if (!Number.isInteger(rawId) || rawId <= 0) {
-    throw createError({
-      statusCode: 400,
-      statusMessage: '유효한 장소 ID가 필요합니다.'
-    })
-  }
+  const { id: rawId, shared } = await readBodyWith(event, placeShareToggleSchema)
 
   const actor = await resolveLocationActor(event)
-  if (!actor.isAuthenticated || !actor.activeOrgId) {
+  if (!actor.activeOrgId) {
     throw createError({
       statusCode: 400,
       statusMessage: '활성 조직이 필요합니다.'
-    })
-  }
-
-  const canShare = await isOrgAdminOrOwner(actor.userId, actor.activeOrgId)
-  if (!canShare) {
-    throw createError({
-      statusCode: 403,
-      statusMessage: '조직 관리자(Owner/Admin)만 장소를 조직에 공유할 수 있습니다.'
     })
   }
 
@@ -55,15 +41,11 @@ export default defineEventHandler(async (event) => {
     })
   }
 
-  const isAlreadyInMyOrg = targetRow.organization_id === actor.activeOrgId
+  // 개인 장소는 등록한 본인만 조직 공유/해제 가능 (시스템 공용 장소는 관리자만)
   const isMyOwn = targetRow.user_id === actor.userId
   const isSystem = isSystemLocationCandidate(targetRow)
-
-  if (!isMyOwn && !isAlreadyInMyOrg && !(actor.isAdmin && isSystem)) {
-    throw createError({
-      statusCode: 403,
-      statusMessage: '본인이 등록했거나 현재 조직에 공유된 커스텀 장소만 변경할 수 있습니다.'
-    })
+  if (!(isSystem ? actor.isAdmin : isMyOwn)) {
+    throw apiError(403, 'PLACE_SHARE_NOT_OWNER', '본인이 등록한 장소만 조직에 공유할 수 있습니다.')
   }
 
   await db.run(

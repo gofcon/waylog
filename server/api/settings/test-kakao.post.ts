@@ -1,6 +1,8 @@
+import { readBodyWith } from '../../utils/validation'
+import { kakaoKeyTestSchema } from '#shared/schemas/settings'
+
 export default defineEventHandler(async (event) => {
-  const body = await readBody(event)
-  const apiKey = (body.apiKey as string || '').trim()
+  const { apiKey } = await readBodyWith(event, kakaoKeyTestSchema)
 
   if (!apiKey) {
     throw createError({ statusCode: 400, statusMessage: '카카오 REST API 키를 입력해 주세요.' })

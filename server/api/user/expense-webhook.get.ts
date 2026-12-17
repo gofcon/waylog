@@ -10,17 +10,6 @@ export default defineEventHandler(async (event) => {
     resolveLocationActor(event)
   ])
 
-  if (!actor.isAuthenticated || !actor.userId) {
-    return {
-      isAuthenticated: false,
-      configured: false,
-      token: '',
-      enabled: false,
-      lastReceivedAt: null,
-      receivedCount: 0
-    }
-  }
-
   const row = await db.get<{
     token: string
     enabled: number

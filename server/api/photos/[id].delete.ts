@@ -1,3 +1,4 @@
+import { requirePhotoAccess, resolveDataScope } from '../../utils/dataScope'
 import { getDb } from '../../utils/db'
 import { deleteStoredPhotoBacking } from '../../utils/photoStorage'
 
@@ -7,15 +8,16 @@ export default defineEventHandler(async (event) => {
     throw createError({ statusCode: 400, statusMessage: '사진 ID가 필요합니다.' })
   }
 
-  const db = await getDb()
-  const row = await db.get<{ id: string, file_path: string, storage_type: string }>(
-    'SELECT id, file_path, COALESCE(storage_type, \'local_upload\') as storage_type FROM event_photos WHERE id = ?',
-    [id]
+  const [db, scope] = await Promise.all([getDb(), resolveDataScope(event)])
+  const row = await requirePhotoAccess(
+    db,
+    scope,
+    await db.get<{ id: string, event_id: string, file_path: string, storage_type: string, user_id: string | null }>(
+      'SELECT id, event_id, file_path, COALESCE(storage_type, \'local_upload\') as storage_type, user_id FROM event_photos WHERE id = ?',
+      [id]
+    ),
+    'modify'
   )
-
-  if (!row) {
-    throw createError({ statusCode: 404, statusMessage: '삭제할 사진을 찾을 수 없습니다.' })
-  }
 
   await db.run('DELETE FROM event_photos WHERE id = ?', [id])
   await deleteStoredPhotoBacking(row.storage_type, row.file_path)

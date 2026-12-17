@@ -12,14 +12,6 @@
     </AppPanelTeleport>
 
     <!-- Main 영역: 일자 요약 + 마크다운 일기 에디터 -->
-    <!-- <CalendarNav
-      class="shrink-0"
-      :model-value="currentDate"
-      :has-journal="!!journalData?.content"
-      :event-count="eventsList.length"
-      :total-expense="totalDailyExpense"
-    /> -->
-
     <GLoading
       v-if="pending"
       variant="block"
@@ -50,6 +42,7 @@
 import type { Journal, TimelineEvent } from '#shared/types/domain'
 
 definePageMeta({
+  auth: true,
   panels: {
     left: { open: true, teleport: true, size: 360 },
     right: { open: true, teleport: true, size: 380, maxSize: 560 }

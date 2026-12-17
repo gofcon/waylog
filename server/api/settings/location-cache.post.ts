@@ -7,45 +7,27 @@ import {
   normalizeLocationRadius,
   type SavedLocationCandidate
 } from '../../utils/locationMatcher'
-import { resolveLocationActor, SYSTEM_LOCATION_SQL_EXPR } from '../../utils/security'
+import { getPrimaryAdminUserId, resolveLocationActor, SYSTEM_LOCATION_SQL_EXPR } from '../../utils/security'
+import { readBodyWith } from '../../utils/validation'
+import { createPlaceSchema } from '#shared/schemas/settings'
 
 export default defineEventHandler(async (event) => {
-  const body = (await readBody(event).catch(() => ({}))) || {}
-  const title = typeof body.title === 'string' ? body.title.trim().slice(0, 200) : ''
-  const address = typeof body.address === 'string' ? body.address.trim().slice(0, 500) : ''
-  const lat = Number(body.lat)
-  const lng = Number(body.lng)
-  const radius = normalizeLocationRadius(body.radius, DEFAULT_LOCATION_RADIUS_METERS)
+  const { title, address, lat, lng, radius: rawRadius } = await readBodyWith(event, createPlaceSchema)
+  const radius = normalizeLocationRadius(rawRadius, DEFAULT_LOCATION_RADIUS_METERS)
 
-  const actor = await resolveLocationActor(event)
-  // user.admin_yn = 'Y'이면 시스템 공용(관리자 ID 소유), 'N'이면 해당 사용자 개인 커스텀(일반 사용자 ID 소유)
-  // location_cache.user_id는 항상 실제 사용자 ID(NULL 금지)로 저장
-  const targetUserId = actor.userId
-  const effectiveScope = actor.isAdmin ? 'system' : 'personal'
-
-  if (!title) {
-    throw createError({
-      statusCode: 400,
-      statusMessage: '장소 표시명(title)을 입력해주세요.'
-    })
-  }
-
-  if (!Number.isFinite(lat) || !Number.isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180) {
-    throw createError({
-      statusCode: 400,
-      statusMessage: '유효한 위도(lat: -90~90)와 경도(lng: -180~180)를 입력해주세요.'
-    })
-  }
-
+  await resolveLocationActor(event)
+  // 장소 등록은 누구나 가능하며 항상 시스템 공용 장소(대표 관리자 소유)로 저장
+  // (개인 표시명 변경은 location-cache.put 에서 개인 커스텀 행으로 별도 관리)
   const db = await getDb()
+  const targetUserId = await getPrimaryAdminUserId(db)
+  const effectiveScope = 'system' as const
 
-  // 동일 범위(관리자 시스템 공용 또는 본인 개인 커스텀) 내 완전 중복만 차단
-  // (시스템 공용과 같은 좌표·명칭이라도 일반 사용자의 개인 오버라이드는 등록 허용)
+  // 시스템 공용 장소 내 완전 중복만 차단
   const latDelta = 0.012
   const cosLat = Math.max(0.2, Math.cos((lat * Math.PI) / 180))
   const lngDelta = latDelta / cosLat
 
-  const scopeSql = actor.isAdmin ? `AND ${SYSTEM_LOCATION_SQL_EXPR}` : 'AND lc.user_id = ?'
+  const scopeSql = `AND ${SYSTEM_LOCATION_SQL_EXPR}`
   const queryArgs: SqlArg[] = [
     DEFAULT_LOCATION_RADIUS_METERS,
     lat - latDelta,
@@ -53,9 +35,6 @@ export default defineEventHandler(async (event) => {
     lng - lngDelta,
     lng + lngDelta
   ]
-  if (!actor.isAdmin) {
-    queryArgs.push(targetUserId)
-  }
 
   const nearby = await db.all<SavedLocationCandidate>(
     `
@@ -104,12 +83,12 @@ export default defineEventHandler(async (event) => {
       )
     : null
 
-  const scopeLabel = effectiveScope === 'personal' ? '내 커스텀' : '시스템 공용'
+  const scopeLabel = '시스템 공용'
   return {
     success: true,
     message: `[${scopeLabel}] 저장된 위치 #${newId} "${title}" (반경 ${radius}m)가 등록되었습니다.`,
     item: created
-      ? { ...created, owner_admin_yn: actor.adminYn, scope: effectiveScope }
+      ? { ...created, owner_admin_yn: 'Y', scope: effectiveScope }
       : {
           id: newId,
           coord_key: coordKey,
@@ -120,7 +99,7 @@ export default defineEventHandler(async (event) => {
           source: 'custom',
           radius,
           user_id: targetUserId,
-          owner_admin_yn: actor.adminYn,
+          owner_admin_yn: 'Y',
           scope: effectiveScope
         }
   }

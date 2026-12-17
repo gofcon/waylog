@@ -5,7 +5,7 @@ import {
   groupLocationsByRadius,
   isSystemLocationCandidate
 } from '../../utils/locationMatcher'
-import { isOrgAdminOrOwner, resolveLocationActor, SYSTEM_LOCATION_SQL_EXPR } from '../../utils/security'
+import { resolveLocationActor, SYSTEM_LOCATION_SQL_EXPR } from '../../utils/security'
 
 export default defineEventHandler(async (event) => {
   const query = getQuery(event)
@@ -22,9 +22,8 @@ export default defineEventHandler(async (event) => {
   const db = await getDb()
 
   try {
-    const canShareWithOrg = actor.isAuthenticated && actor.activeOrgId
-      ? await isOrgAdminOrOwner(actor.userId, actor.activeOrgId)
-      : false
+    // 활성 조직이 있으면 본인 장소를 조직에 공유 가능
+    const canShareWithOrg = Boolean(actor.activeOrgId)
 
     let whereClause = '1=1'
     const params: SqlArg[] = []

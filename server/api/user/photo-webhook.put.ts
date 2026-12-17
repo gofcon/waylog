@@ -1,6 +1,8 @@
 import { randomBytes } from 'node:crypto'
 import { getDb } from '../../utils/db'
 import { requireAuthSession } from '../../utils/security'
+import { readBodyWith } from '../../utils/validation'
+import { webhookToggleSchema } from '#shared/schemas/settings'
 
 function generatePersonalPhotoToken(): string {
   return `glog_ph_${randomBytes(18).toString('hex')}`
@@ -13,10 +15,7 @@ export default defineEventHandler(async (event) => {
   const session = await requireAuthSession(event)
   const userId = session.user.id
 
-  const body = (await readBody(event).catch(() => ({}))) as {
-    enabled?: boolean
-    regenerate?: boolean
-  }
+  const body = await readBodyWith(event, webhookToggleSchema)
 
   const db = await getDb()
   const existing = await db.get<{

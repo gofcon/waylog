@@ -1,6 +1,8 @@
 import { getDb } from '../../utils/db'
 import { requireAuthSession } from '../../utils/security'
 import { normalizeWhatsAppPhone } from '../../utils/whatsappParser'
+import { readBodyWith } from '../../utils/validation'
+import { whatsappLinkSchema } from '#shared/schemas/settings'
 
 /**
  * 현재 로그인 사용자의 개인 WhatsApp 전화번호 연결 및 수신 사용 여부(ON/OFF) 저장
@@ -9,10 +11,7 @@ export default defineEventHandler(async (event) => {
   const session = await requireAuthSession(event)
   const userId = session.user.id
 
-  const body = (await readBody(event).catch(() => ({}))) as {
-    phoneNumber?: string
-    enabled?: boolean
-  }
+  const body = await readBodyWith(event, whatsappLinkSchema)
 
   const db = await getDb()
   const existing = await db.get<{ phone_number: string, enabled: number }>(

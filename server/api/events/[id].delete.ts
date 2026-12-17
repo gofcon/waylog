@@ -1,6 +1,8 @@
 import type { TimelineEvent } from '#shared/types/domain'
 import { removeEventsFromJournalContent } from '../../utils/journalSync'
 import { deletePhotosForEventIds } from '../../utils/photoStorage'
+import { assertCanModifyEvents, resolveDataScope } from '../../utils/dataScope'
+import { resolveJournalOwner, unmarkEventsApplied, updateJournalContent } from '../../utils/journalStore'
 
 export default defineEventHandler(async (event) => {
   const id = getRouterParam(event, 'id')
@@ -8,13 +10,14 @@ export default defineEventHandler(async (event) => {
     throw createError({ statusCode: 400, statusMessage: 'Event ID required' })
   }
 
-  const db = await getDb()
+  const [db, scope] = await Promise.all([getDb(), resolveDataScope(event)])
 
-  // 1. 이벤트 정보 가져오기
+  // 1. 이벤트 정보 가져오기 + 수정 권한 검사
   const ev = await db.get<TimelineEvent>('SELECT * FROM timeline_events WHERE id = ?', [id])
   if (!ev) {
     return { success: true }
   }
+  await assertCanModifyEvents(db, scope, [ev])
 
   const query = getQuery(event)
   const isPermanent = query.permanent === 'true' || ev.source === 'manual'
@@ -23,25 +26,22 @@ export default defineEventHandler(async (event) => {
     await deletePhotosForEventIds(db, [id])
   }
 
+  const owner = await resolveJournalOwner(db, scope.userId)
+
   await db.transaction(async (tx) => {
     // 2. 완전 삭제(permanent) 또는 수동 입력은 DB에서 실제 삭제, 기본 타임라인 제외는 is_hidden = 1 처리
     if (isPermanent) {
       await tx.run('DELETE FROM timeline_events WHERE id = ?', [id])
+      await tx.run('DELETE FROM journal_applied_events WHERE event_id = ?', [id])
     } else {
-      await tx.run('UPDATE timeline_events SET is_hidden = 1, is_applied = 0 WHERE id = ?', [id])
+      await tx.run('UPDATE timeline_events SET is_hidden = 1 WHERE id = ?', [id])
+      await unmarkEventsApplied(tx, owner, [id])
     }
 
-    // 3. 해당 날짜 일기 본문에서 자동 반영된 라인만 안전하게 제거 (사용자 작성 문장 보호)
-    const journal = await tx.get<{ content?: string }>('SELECT content FROM journals WHERE date = ?', [ev.journal_date])
-    if (journal?.content) {
-      const newContent = removeEventsFromJournalContent(journal.content, [ev])
-      if (newContent !== journal.content) {
-        await tx.run('UPDATE journals SET content = ?, updated_at = CURRENT_TIMESTAMP WHERE date = ?', [
-          newContent,
-          ev.journal_date
-        ])
-      }
-    }
+    // 3. 본인 일기 본문에서 자동 반영된 라인만 안전하게 제거 (사용자 작성 문장 보호)
+    await updateJournalContent(tx, owner, ev.journal_date, content =>
+      content ? removeEventsFromJournalContent(content, [ev]) : null
+    )
   })
 
   return {

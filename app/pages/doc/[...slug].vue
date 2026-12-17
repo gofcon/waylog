@@ -86,14 +86,14 @@
                 :class="[
                   'flex items-center px-2.5 py-1.5 rounded-lg text-xs transition-all',
                   isCurrentDoc(item.path)
-                    ? 'bg-default text-primary-700 dark:text-primary-400 font-bold border-l-2 border-primary-500 -ml-[2px] shadow-2xs'
+                    ? 'bg-default text-primary-strong font-bold border-l-2 border-primary -ml-[2px] shadow-2xs'
                     : 'text-toned hover:text-highlighted hover:bg-default/60'
                 ]"
                 @click="isMobileMenuOpen = false"
               >
                 <GIconText
                   :icon="isCurrentDoc(item.path) ? 'i-lucide-file-check' : 'i-lucide-file-text'"
-                  :icon-class="isCurrentDoc(item.path) ? 'text-primary-500' : 'text-muted'"
+                  :icon-class="isCurrentDoc(item.path) ? 'text-primary' : 'text-muted'"
                   :label="item.title"
                   class="gap-2 w-full"
                 />
@@ -116,7 +116,7 @@
           {{ currentCategoryTitle }}
         </span>
         <UIcon name="i-lucide-chevron-right" class="text-[10px]" />
-        <span class="font-semibold text-primary-700 dark:text-primary-400">
+        <span class="font-semibold text-primary-strong">
           {{ page?.title }}
         </span>
       </div>
@@ -220,7 +220,7 @@
           <GIconText
             as="h3"
             icon="i-lucide-align-left"
-            icon-class="text-primary-500"
+            icon-class="text-primary"
             class="text-xs font-bold uppercase tracking-wider text-default"
           >
             {{ $t('doc.toc.title') }}
@@ -241,7 +241,7 @@
               :class="[
                 'block py-1.5 px-2 rounded-lg text-xs transition-all truncate',
                 activeHeadingId === link.id
-                  ? 'font-bold text-primary-700 dark:text-primary-400 bg-default border-l-2 border-primary-500 shadow-2xs'
+                  ? 'font-bold text-primary-strong bg-default border-l-2 border-primary shadow-2xs'
                   : 'text-toned hover:text-highlighted hover:bg-default/60'
               ]"
               :title="link.text"
@@ -262,7 +262,7 @@
                 :class="[
                   'block py-1 px-2 rounded-md text-[11px] transition-all truncate',
                   activeHeadingId === sub.id
-                    ? 'font-bold text-primary-700 dark:text-primary-400 bg-default'
+                    ? 'font-bold text-primary-strong bg-default'
                     : 'text-muted hover:text-default hover:bg-default/50'
                 ]"
                 :title="sub.text"

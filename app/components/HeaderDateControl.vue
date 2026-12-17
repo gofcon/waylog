@@ -55,7 +55,7 @@ const openNativePicker = () => {
       >
         <UIcon
           name="i-lucide-calendar"
-          class="size-3.5 text-white/80 hidden sm:inline"
+          class="size-3.5 text-white/80 hidden lg:inline"
         />
         <span>{{ selectedDate }}</span>
       </UButton>

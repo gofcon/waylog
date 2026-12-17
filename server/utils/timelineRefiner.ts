@@ -1,4 +1,5 @@
 import type { RefinedTimelineEvent } from '#shared/types/domain'
+import { distanceMeters } from '../../shared/utils/geo.ts'
 
 /**
  * 타임라인 노드 정제 로직:
@@ -15,18 +16,7 @@ const SAME_TITLE_VISIT_MERGE_METERS = 100
 const GPS_BOUNCE_ROUNDTRIP_METERS = 200
 const SHORT_JITTER_ACTIVITY_METERS = 100
 
-function haversineMeters(lat1: number, lng1: number, lat2: number, lng2: number): number {
-  const R = 6371000
-  const dLat = ((lat2 - lat1) * Math.PI) / 180
-  const dLng = ((lng2 - lng1) * Math.PI) / 180
-  const a
-    = Math.sin(dLat / 2) * Math.sin(dLat / 2)
-      + Math.cos((lat1 * Math.PI) / 180)
-      * Math.cos((lat2 * Math.PI) / 180)
-      * Math.sin(dLng / 2)
-      * Math.sin(dLng / 2)
-  return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a))
-}
+const haversineMeters = distanceMeters
 
 function isValidCoordPair(lat: number | null | undefined, lng: number | null | undefined): boolean {
   return typeof lat === 'number'
@@ -55,6 +45,7 @@ export interface RawTimelineRow {
   metadata_json?: string | null
   is_hidden?: number | null
   is_applied?: number | null
+  is_shared?: number | null
   journal_content?: string | null
   journal_title?: string | null
   user_id?: string | null
@@ -154,6 +145,7 @@ export function refineTimelineEvents(rawRows: RawTimelineRow[]): RefinedTimeline
       metadata_json: r.metadata_json,
       is_hidden: r.is_hidden || 0,
       is_applied: r.is_applied || 0,
+      is_shared: r.is_shared ?? null,
       duration_minutes: durationMinutes,
       is_activity: isActivity,
       activity_type: meta.activityType || null,

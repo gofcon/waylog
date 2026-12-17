@@ -1,3 +1,6 @@
+import { markModifiableEvents, resolveDataScope } from '../../utils/dataScope'
+import { eventScopeCondition } from '../../utils/dataScopeRules'
+import { applyViewerAppliedState, journalJoinSql, resolveJournalOwner } from '../../utils/journalStore'
 import { getTodayKst } from '#shared/utils/date'
 import type { FamilyMember } from '#shared/types/domain'
 import { attachDeviceMetaToEvents } from '../../utils/deviceMatcher'
@@ -12,29 +15,26 @@ export default defineEventHandler(async (event) => {
   const sortParam = (query.sort as string) || 'asc'
   const sortDirection = sortParam.toLowerCase() === 'desc' ? 'DESC' : 'ASC'
 
-  const [db, session] = await Promise.all([
+  // 조회 범위: 요청 orgId(소속 검증) → 세션 활성 조직 → 최초 소속 조직, 조직이 없으면 본인 데이터만
+  const [db, scope] = await Promise.all([
     getDb(),
-    auth.api.getSession({ headers: event.headers }).catch(() => null)
+    resolveDataScope(event, (query.orgId as string) || null)
   ])
 
-  const activeOrgId = (query.orgId as string) || session?.session?.activeOrganizationId || null
+  const activeOrgId = scope.orgId
+  const owner = await resolveJournalOwner(db, scope.userId)
+  const journalJoin = journalJoinSql('e', owner)
+  const dateScope = eventScopeCondition('timeline_events', scope)
+  const rowScope = eventScopeCondition('e', scope)
 
   // 1. 전체 존재하는 날짜 목록 쿼리 준비
   let dateQuerySql = `
     SELECT DISTINCT journal_date 
     FROM timeline_events 
     WHERE journal_date IS NOT NULL
+      AND ${dateScope.sql}
   `
-  const dateParams: SqlArg[] = []
-
-  if (activeOrgId) {
-    dateQuerySql += ` AND (
-      user_id IN (SELECT userId FROM member WHERE organizationId = ?)
-      OR user_id IS NULL
-      OR device_id IN (SELECT device_id FROM user_devices WHERE organization_id = ?)
-    )`
-    dateParams.push(activeOrgId, activeOrgId)
-  }
+  const dateParams: SqlArg[] = [...dateScope.args]
 
   if (type === 'timeline') {
     dateQuerySql += ` AND source IN ('timeline', 'owntracks')`
@@ -58,28 +58,17 @@ export default defineEventHandler(async (event) => {
     let sql = `
       SELECT 
         e.*, 
-        j.content as journal_content, 
-        j.title as journal_title,
+        ${journalJoin.contentExpr} as journal_content,
+        ${journalJoin.titleExpr} as journal_title,
         u.name as user_name,
         u.email as user_email,
         u.image as user_image
       FROM timeline_events e
-      LEFT JOIN journals j ON e.journal_date = j.date
+      ${journalJoin.join}
       LEFT JOIN user u ON e.user_id = u.id
-      WHERE 1=1
+      WHERE ${rowScope.sql}
     `
-    const params: SqlArg[] = []
-
-    // 활성 조직이 지정되어 있는 경우: 조직 멤버의 이벤트, 미지정 이벤트, 또는 조직 기기 이벤트 필터링
-    if (activeOrgId) {
-      sql += ` AND (
-        e.user_id IN (SELECT userId FROM member WHERE organizationId = ?)
-        OR e.user_id IS NULL
-        OR (e.device_id IS NOT NULL AND e.device_id != '' AND e.device_id IN (SELECT device_id FROM user_devices WHERE organization_id = ?))
-        OR (e.device_id IS NOT NULL AND e.device_id != '' AND LOWER(e.device_id) IN (SELECT LOWER(tracker_id) FROM user_devices WHERE organization_id = ? AND tracker_id IS NOT NULL AND tracker_id != ''))
-      )`
-      params.push(activeOrgId, activeOrgId, activeOrgId)
-    }
+    const params: SqlArg[] = [...journalJoin.args, ...rowScope.args]
 
     if (type === 'timeline') {
       sql += ` AND e.source IN ('timeline', 'owntracks')`
@@ -104,10 +93,11 @@ export default defineEventHandler(async (event) => {
     }
 
     sql += ` ORDER BY e.timestamp ASC LIMIT 1000`
-    return db.all<RawTimelineRow>(sql, params)
+    // 일기 반영 상태는 요청 사용자 기준으로 다시 계산
+    return db.all<RawTimelineRow>(sql, params).then(rows => applyViewerAppliedState(db, owner, rows))
   }
 
-  // 3. 구성원 목록 조회 헬퍼 (활성 조직이 있으면 조직 멤버, 없으면 전체 사용자)
+  // 3. 구성원 목록 조회 헬퍼 (활성 조직이 있으면 조직 멤버, 없으면 본인만)
   const fetchFamilyMembers = (): Promise<FamilyMember[]> => {
     if (activeOrgId) {
       return db.all<FamilyMember>(`
@@ -144,9 +134,9 @@ export default defineEventHandler(async (event) => {
         d.device_name
       FROM user u
       LEFT JOIN user_devices d ON u.id = d.user_id
+      WHERE u.id = ?
       GROUP BY u.id
-      ORDER BY u.createdAt ASC
-    `)
+    `, [scope.userId])
   }
 
   // 날짜가 명시된 경우 3개 쿼리를 모두 1회 왕복으로 병렬 실행
@@ -199,7 +189,8 @@ export default defineEventHandler(async (event) => {
   // 기기 메타데이터와 사진 메타데이터를 병렬 결합
   await Promise.all([
     attachDeviceMetaToEvents(db, filtered),
-    attachPhotosToEvents(db, filtered)
+    attachPhotosToEvents(db, filtered, scope.userId),
+    markModifiableEvents(db, scope, filtered)
   ])
 
   return {

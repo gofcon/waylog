@@ -63,7 +63,7 @@
               ? 'bg-default hover:bg-muted/90'
               : 'bg-muted/40 text-dimmed opacity-60 hover:opacity-100',
             cell.isToday
-              ? 'ring-2 ring-inset ring-primary-500 bg-primary-50/20 dark:bg-primary-950/20'
+              ? 'ring-2 ring-inset ring-primary bg-primary/10'
               : ''
           ]"
           @click="openDay(cell.date, Boolean(cell.summary?.has_content))"
@@ -74,7 +74,7 @@
               :class="[
                 'text-xs font-bold rounded-md px-1.5 py-0.5 inline-block leading-none',
                 cell.isToday
-                  ? 'bg-primary-500 text-white'
+                  ? 'bg-primary text-white'
                   : cell.dayOfWeek === 0 || cell.dayOfWeek === 6
                     ? 'text-error-500'
                     : 'text-default'
@@ -96,7 +96,7 @@
                 label-class="sr-only lg:not-sr-only"
                 :label="cell.summary.title || $t('calendar.cell.journalWritten')"
                 :title="cell.summary.title || $t('calendar.cell.journalWritten')"
-                class="flex justify-center lg:justify-start gap-1 h-4 lg:h-auto px-1.5 lg:py-0.5 rounded text-[11px] font-medium bg-primary-100 lg:bg-primary-50 dark:bg-primary-950/80 lg:dark:bg-primary-950/60 text-primary-700 dark:text-primary-400 lg:border lg:border-primary-200/80 lg:dark:border-primary-800"
+                class="flex justify-center lg:justify-start gap-1 h-4 lg:h-auto px-1.5 lg:py-0.5 rounded text-[11px] font-medium bg-primary-100 lg:bg-primary-50 dark:bg-primary-950/80 lg:dark:bg-primary-950/60 text-primary-strong lg:border lg:border-primary-200/80 lg:dark:border-primary-800"
               />
 
               <!-- 2. 결제 금액 합계 -->
@@ -140,6 +140,7 @@ import 'dayjs/locale/ko'
 import 'dayjs/locale/en'
 
 definePageMeta({
+  auth: true,
   panels: {
     // left: { open: true },
     left: false,

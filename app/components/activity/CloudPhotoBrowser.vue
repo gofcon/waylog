@@ -42,7 +42,7 @@
     <!-- 선택 일괄 첨부 액션 바 -->
     <div
       v-if="selectedKeys.size > 0"
-      class="flex flex-col lg:flex-row lg:items-center justify-between gap-2 p-2.5 rounded-xl bg-primary-50/70 dark:bg-primary-950/30 border border-primary-200/70 dark:border-primary-900"
+      class="flex flex-col lg:flex-row lg:items-center justify-between gap-2 p-2.5 rounded-xl bg-primary/10 border border-primary/30"
     >
       <div class="flex items-center gap-2 flex-wrap">
         <UBadge color="primary" variant="solid" size="xs">
@@ -127,7 +127,7 @@
           :class="[
             'group rounded-xl border overflow-hidden bg-default transition-colors flex flex-col',
             selectedKeys.has(item.key)
-              ? 'border-primary-500 ring-1 ring-primary-500/40'
+              ? 'border-primary ring-1 ring-primary/40'
               : 'border-default hover:border-accented'
           ]"
         >
@@ -182,7 +182,7 @@
             </p>
             <p
               v-if="item.linked && item.linkedEventTitle"
-              class="text-[10px] text-primary-700 dark:text-primary-400 truncate"
+              class="text-[10px] text-primary-strong truncate"
               :title="`${item.linkedJournalDate || ''} · ${item.linkedEventTitle}`"
             >
               {{ item.linkedEventTitle }}

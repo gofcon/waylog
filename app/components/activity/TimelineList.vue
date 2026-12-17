@@ -19,7 +19,7 @@
       :class="[
         'py-2.5 px-2 cursor-pointer transition-colors flex items-start gap-2.5 rounded-lg',
         focusedItemId === item.id
-          ? 'bg-primary-50/70 dark:bg-primary-950/40 ring-1 ring-inset ring-primary-500/40'
+          ? 'bg-primary/10 ring-1 ring-inset ring-primary/40'
           : selectedIds.includes(item.id)
             ? 'bg-gof-50/60 dark:bg-gof-900/30'
             : 'hover:bg-default/70'
@@ -115,7 +115,7 @@
             icon="i-lucide-check-circle-2"
             icon-class="size-[11px]"
             :truncate="false"
-            class="gap-0.5 text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-primary-50 dark:bg-primary-950/70 text-primary-700 dark:text-primary-400 border border-primary-200 dark:border-primary-800 ml-auto"
+            class="gap-0.5 text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-primary/10 text-primary-strong border border-primary/30 ml-auto"
           >
             {{ $t('activity.timelineList.reflected') }}
           </GIconText>
@@ -207,6 +207,7 @@
             />
 
             <UButton
+              v-if="item.can_modify !== false"
               size="xs"
               color="neutral"
               variant="ghost"
@@ -218,6 +219,7 @@
             </UButton>
 
             <UButton
+              v-if="item.can_modify !== false"
               size="xs"
               color="error"
               variant="ghost"
@@ -225,6 +227,15 @@
               :loading="deletingItemId === item.id"
               :title="$t('activity.timelineList.deleteTooltip')"
               @click.stop="emit('delete', item)"
+            />
+            <UBadge
+              v-else
+              color="neutral"
+              variant="subtle"
+              size="sm"
+              icon="i-lucide-lock"
+              :label="$t('activity.readonly.badge')"
+              :title="$t('activity.readonly.tooltip')"
             />
           </div>
 

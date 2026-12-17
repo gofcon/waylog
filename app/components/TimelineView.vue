@@ -4,7 +4,7 @@
     <GBlockSectionHeader
       :title="formattedDateString"
       icon="i-lucide-calendar"
-      icon-class="text-primary-600 dark:text-primary-400"
+      icon-class="text-primary-strong"
       class="shrink-0 pb-3 mb-3 border-b border-default"
       :ui="{ root: 'flex-nowrap gap-2', title: 'text-base leading-tight', actions: 'shrink-0' }"
       :actions="[{
@@ -171,6 +171,7 @@
                 />
 
                 <UButton
+                  v-if="ev.can_modify !== false"
                   size="xs"
                   color="neutral"
                   variant="ghost"
@@ -183,6 +184,7 @@
                 />
 
                 <UButton
+                  v-if="isDeletable(ev)"
                   size="xs"
                   color="error"
                   variant="ghost"
@@ -192,6 +194,18 @@
                   :title="$t('diary.timeline.deleteTooltip')"
                   :aria-label="$t('diary.timeline.deleteTooltip')"
                   @click="deleteEvent(ev.id)"
+                />
+                <UButton
+                  v-else
+                  size="xs"
+                  color="neutral"
+                  variant="ghost"
+                  square
+                  icon="i-lucide-undo-2"
+                  class="text-muted p-1 cursor-pointer"
+                  :title="$t('diary.timeline.removeTooltip')"
+                  :aria-label="$t('diary.timeline.removeTooltip')"
+                  @click="removeFromJournal(ev)"
                 />
               </div>
             </div>
@@ -259,6 +273,7 @@ const f = useFormat()
 
 const getNodeColor = (ev: TimelineEvent) => {
   return getNodeColorInfo(
+    t,
     Boolean(ev.is_start),
     Boolean(ev.is_end),
     ev.duration_minutes,
@@ -321,7 +336,7 @@ const getCategoryIcon = (category: string) => {
 const getCategoryBadgeStyle = (category: string) => {
   switch (category) {
     case 'location':
-      return 'bg-primary-500 text-white'
+      return 'bg-primary text-white'
     case 'expense':
       return 'bg-warning-500 text-white'
     case 'meal':
@@ -342,7 +357,7 @@ const getCategoryBadgeStyle = (category: string) => {
 const getCategoryTagStyle = (category: string) => {
   switch (category) {
     case 'location':
-      return 'bg-primary-50 dark:bg-primary-950/40 text-primary-700 dark:text-primary-400 border-primary-200 dark:border-primary-800'
+      return 'bg-primary/10 text-primary-strong border-primary/30'
     case 'expense':
       return 'bg-warning-50 dark:bg-warning-950/40 text-warning-700 dark:text-warning-300 border-warning-200 dark:border-warning-800'
     case 'meal':
@@ -453,6 +468,25 @@ const onPhotoCaptionUpdated = ({
   const target = lightboxState.photos.find(p => p.id === id)
   if (target) target.caption = caption
   emit('refresh')
+}
+
+// 실제 삭제는 본인이 직접 입력한 항목만, 나머지(방문·이동·가족 기록·자동 수집)는 '내 일기에서 빼기'
+const isDeletable = (ev: TimelineEvent) => ev.can_modify !== false && ev.source === 'manual'
+
+const removeFromJournal = async (ev: TimelineEvent) => {
+  const ok = await confirm({
+    title: t('diary.timeline.removeConfirmTitle'),
+    description: t('diary.timeline.removeConfirmMessage', { name: ev.custom_title || ev.title }),
+    confirmLabel: t('diary.timeline.removeConfirmLabel')
+  })
+  if (!ok) return
+  try {
+    await $fetch('/api/activities/unapply', { method: 'POST', body: { eventIds: [ev.id] } })
+    notify.success(t('diary.timeline.toast.removeSuccessTitle'), t('diary.timeline.toast.removeSuccessDesc'))
+    emit('refresh')
+  } catch (err: unknown) {
+    notify.fromError(err, t('diary.timeline.toast.removeFailTitle'))
+  }
 }
 
 const deleteEvent = async (id: string) => {

@@ -2,6 +2,7 @@ import { timingSafeEqual } from 'node:crypto'
 import type { H3Event } from 'h3'
 import { auth } from './auth'
 import { getDb } from './db'
+import { apiError } from './apiError'
 
 /**
  * 상수 시간 문자열 비교 (타이밍 공격 방지)
@@ -16,10 +17,18 @@ export function timingSafeTokenEqual(a?: string | null, b?: string | null): bool
 
 export type AuthSession = Awaited<ReturnType<typeof auth.api.getSession>>
 
+declare module 'h3' {
+  interface H3EventContext {
+    /** server/middleware/auth.ts 가 검증한 세션 (요청당 1회 조회 캐시) */
+    authSession?: NonNullable<AuthSession>
+  }
+}
+
 /**
  * 현재 요청의 세션 조회 (미로그인 시 null)
  */
 export async function getOptionalSession(event: H3Event): Promise<AuthSession> {
+  if (event.context.authSession) return event.context.authSession
   try {
     return await auth.api.getSession({ headers: event.headers })
   } catch {
@@ -28,16 +37,14 @@ export async function getOptionalSession(event: H3Event): Promise<AuthSession> {
 }
 
 /**
- * 인증 필수 엔드포인트용 세션 검증
+ * 인증 필수 엔드포인트용 세션 검증 (미들웨어에서 검증된 세션이 있으면 재사용)
  */
 export async function requireAuthSession(event: H3Event): Promise<NonNullable<AuthSession>> {
   const session = await getOptionalSession(event)
   if (!session?.user) {
-    throw createError({
-      statusCode: 401,
-      statusMessage: '로그인이 필요합니다.'
-    })
+    throw apiError(401, 'UNAUTHORIZED', '로그인이 필요합니다.')
   }
+  event.context.authSession = session
   return session
 }
 
@@ -76,31 +83,20 @@ export async function getPrimaryAdminUserId(dbArg?: Awaited<ReturnType<typeof ge
 
 /**
  * 저장된 위치(시스템 공용 vs 개인 커스텀) 권한 판별 (user.admin_yn 기준)
- * - 로그인 사용자: user.admin_yn === 'Y' → 관리자(시스템 공용 관리), 'N' → 일반 사용자(개인 커스텀 우선 적용)
- * - 비로그인(단일 로컬 모드): 대표 관리자 ID로 동작 (isAdmin = true, isAuthenticated = false)
+ * - user.admin_yn === 'Y' → 관리자(시스템 공용 관리), 'N' → 일반 사용자(개인 커스텀 우선 적용)
+ * - 비로그인 요청은 401 (비로그인 시 대표 관리자로 동작하던 폴백은 제거됨)
  */
 export async function resolveLocationActor(event: H3Event): Promise<{
   userId: string
   activeOrgId: string | null
   isAdmin: boolean
   adminYn: 'Y' | 'N'
-  isAuthenticated: boolean
+  isAuthenticated: true
 }> {
-  const session = await getOptionalSession(event)
-  const sessionUserId: string | null = session?.user?.id || null
-  let activeOrgId: string | null = session?.session?.activeOrganizationId || null
+  const session = await requireAuthSession(event)
+  const sessionUserId = session.user.id
+  let activeOrgId: string | null = session.session.activeOrganizationId || null
   const db = await getDb()
-
-  if (!sessionUserId) {
-    const primaryAdminId = await getPrimaryAdminUserId(db)
-    return {
-      userId: primaryAdminId,
-      activeOrgId: null,
-      isAdmin: true,
-      adminYn: 'Y',
-      isAuthenticated: false
-    }
-  }
 
   if (!activeOrgId) {
     const memberOrg = await db.get<{ organizationId?: string | null }>(
@@ -173,6 +169,8 @@ export const ADMIN_ONLY_SETTING_KEYS = new Set<string>([
  */
 export const ADMIN_ONLY_READ_SETTING_KEYS = new Set<string>([
   'expense_webhook_token',
+  // 공용 OwnTracks 수신 토큰: 아는 사람은 누구로든 좌표를 보낼 수 있어 관리자만 조회 (일반 사용자는 기기별 토큰 사용)
+  'owntracks_ingest_token',
   'whatsapp_verify_token',
   'whatsapp_allowed_numbers',
   'whatsapp_user_map',

@@ -1,16 +1,11 @@
+import { requireAuthSession } from '../../utils/security'
 import type { FamilyMember, OrganizationSummary, UserDevice } from '#shared/types/domain'
 import { getDb } from '../../utils/db'
-import { auth } from '../../utils/auth'
 import { ensureUserDefaultOrganization } from '../../utils/organization'
 
 export default defineEventHandler(async (event) => {
   const db = await getDb()
-  let session: Awaited<ReturnType<typeof auth.api.getSession>>
-  try {
-    session = await auth.api.getSession({ headers: event.headers })
-  } catch {
-    session = null
-  }
+  const session = await requireAuthSession(event)
 
   let activeOrgId = session?.session?.activeOrganizationId || null
   if (!activeOrgId && session?.user) {
@@ -28,6 +23,7 @@ export default defineEventHandler(async (event) => {
       d.tracker_id,
       d.device_name,
       d.color,
+      d.ingest_token,
       d.created_at,
       u.name as user_name,
       u.email as user_email,
@@ -89,6 +85,10 @@ export default defineEventHandler(async (event) => {
   }
 
   const myUserId = session?.user?.id
+  // 수신 토큰은 본인 기기에만 노출 (다른 구성원 기기는 토큰 제거)
+  for (const d of allDevices) {
+    if (d.user_id !== myUserId) d.ingest_token = null
+  }
   const myDevices = myUserId ? allDevices.filter(d => d.user_id === myUserId) : []
 
   let activeOrg: OrganizationSummary | null = null

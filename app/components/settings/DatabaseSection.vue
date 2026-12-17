@@ -113,7 +113,7 @@ const exportFeatures = computed(() => [
   {
     key: 'obsidian',
     icon: 'i-lucide-file-text',
-    iconClass: 'text-primary-500',
+    iconClass: 'text-primary',
     title: t('settings.export.featureObsidianTitle'),
     description: t('settings.export.featureObsidianDesc'),
     hasDateCode: false
@@ -121,7 +121,7 @@ const exportFeatures = computed(() => [
   {
     key: 'daily',
     icon: 'i-lucide-calendar-check',
-    iconClass: 'text-primary-500',
+    iconClass: 'text-primary',
     title: t('settings.export.featureDailyTitle'),
     description: '',
     hasDateCode: true

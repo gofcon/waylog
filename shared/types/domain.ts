@@ -26,6 +26,10 @@ export interface EventPhoto {
   storage_type?: 'local_upload' | 'external_ref' | string
   external_path?: string | null
   created_at?: string
+  /** 사진 소유자 (NULL = 레거시) */
+  user_id?: string | null
+  /** 조직 공유 여부 (1 = 공유, 기본값) */
+  is_shared?: number
 }
 
 export interface TimelineEvent {
@@ -44,6 +48,10 @@ export interface TimelineEvent {
   metadata?: Record<string, unknown>
   is_hidden?: number
   is_applied?: number
+  /** 메모·지출 등의 조직 공유 여부 (1 = 공유) */
+  is_shared?: number | null
+  /** 현재 사용자가 수정·삭제·위치 이동할 수 있는지 (목록 API 가 채움) */
+  can_modify?: boolean
   user_id?: string | null
   device_id?: string | null
   user_name?: string | null
@@ -77,6 +85,9 @@ export interface RefinedTimelineEvent {
   metadata_json?: string | null
   is_hidden: number
   is_applied?: number
+  is_shared?: number | null
+  /** 현재 사용자가 수정·삭제·위치 이동·공유 설정할 수 있는지 (본인·본인 기기 기록) */
+  can_modify?: boolean
   duration_minutes: number | null
   is_activity: boolean
   activity_type: string | null
@@ -128,6 +139,8 @@ export interface UserDevice {
   tracker_id?: string
   device_name: string
   color?: string
+  /** OwnTracks 수신 토큰 (본인 기기만, 미발급이면 null) */
+  ingest_token?: string | null
   user_name?: string | null
   user_image?: string | null
   created_at?: string

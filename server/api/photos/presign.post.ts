@@ -42,7 +42,7 @@ export default defineEventHandler(async (event) => {
     ? safeBody.date
     : getTodayKst()
   let userPrefix: string | null = null
-  if (actor.isAuthenticated && actor.userId) {
+  if (actor.userId) {
     const db = await getDb()
     userPrefix = await resolveUserS3PhotoPrefix(db, actor.userId)
   }

@@ -2,6 +2,8 @@ import { getDb, isVercelEnvironment } from '../utils/db'
 import { isS3Configured } from '../utils/s3Client'
 
 export default defineEventHandler(async (event) => {
+  // Tauri 기동 확인용 공개 엔드포인트: 비로그인 요청에는 상태만, 환경·DB 세부 정보는 로그인 사용자에게만 반환
+  const session = await getOptionalSession(event)
   const rawTursoUrl = (process.env.TURSO_DATABASE_URL || process.env.LIBSQL_URL || '').trim()
   const rawTursoToken = (process.env.TURSO_AUTH_TOKEN || process.env.LIBSQL_AUTH_TOKEN || '').trim()
   const tursoScheme = rawTursoUrl.includes('://') ? rawTursoUrl.split('://')[0] : ''
@@ -23,6 +25,10 @@ export default defineEventHandler(async (event) => {
       'SELECT name FROM sqlite_master WHERE type = \'table\' AND name NOT LIKE \'sqlite_%\' ORDER BY name'
     )
 
+    if (!session?.user) {
+      return { status: 'ok', app: 'glog', timestamp: new Date().toISOString() }
+    }
+
     return {
       status: 'ok',
       app: 'glog',
@@ -38,6 +44,9 @@ export default defineEventHandler(async (event) => {
   } catch (err: unknown) {
     const errObj = err as { code?: string, message?: string }
     setResponseStatus(event, 503)
+    if (!session?.user) {
+      return { status: 'error', app: 'glog', timestamp: new Date().toISOString() }
+    }
     return {
       status: 'error',
       app: 'glog',

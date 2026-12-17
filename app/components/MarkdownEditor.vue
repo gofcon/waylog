@@ -154,7 +154,7 @@
           :class="[
             'px-2 py-0.5 rounded-md text-[11px] font-medium transition-colors cursor-pointer',
             viewMode === 'split'
-              ? 'bg-default hover:bg-default shadow-xs text-primary-700 dark:text-primary-400'
+              ? 'bg-default hover:bg-default shadow-xs text-primary-strong'
               : 'text-muted hover:text-highlighted hover:bg-transparent'
           ]"
           @click="viewMode = 'split'"
@@ -169,7 +169,7 @@
           :class="[
             'px-2 py-0.5 rounded-md text-[11px] font-medium transition-colors cursor-pointer',
             viewMode === 'editor'
-              ? 'bg-default hover:bg-default shadow-xs text-primary-700 dark:text-primary-400'
+              ? 'bg-default hover:bg-default shadow-xs text-primary-strong'
               : 'text-muted hover:text-highlighted hover:bg-transparent'
           ]"
           @click="viewMode = 'editor'"
@@ -184,7 +184,7 @@
           :class="[
             'px-2 py-0.5 rounded-md text-[11px] font-medium transition-colors cursor-pointer',
             viewMode === 'preview'
-              ? 'bg-default hover:bg-default shadow-xs text-primary-700 dark:text-primary-400'
+              ? 'bg-default hover:bg-default shadow-xs text-primary-strong'
               : 'text-muted hover:text-highlighted hover:bg-transparent'
           ]"
           @click="viewMode = 'preview'"
@@ -211,6 +211,7 @@
 
       <!-- 마크다운 실시간 미리보기 -->
       <div v-show="viewMode === 'split' || viewMode === 'preview'" class="flex-1 min-h-0 p-4 bg-muted/50 border border-default/80 rounded-xl overflow-y-auto custom-scrollbar">
+        <!-- eslint-disable-next-line vue/no-v-html -- markdown-it(html: false)로 원시 HTML이 이스케이프됨 -->
         <div v-if="renderedMarkdown" class="doc-markdown text-sm max-w-none" v-html="renderedMarkdown" />
         <div v-else class="text-xs text-muted italic py-8 text-center">
           {{ $t('diary.editor.previewEmpty') }}

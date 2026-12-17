@@ -1,5 +1,11 @@
 import type { TimelineEvent } from '#shared/types/domain'
 import { getDb } from '../../utils/db'
+import { requireModifiableEvent, resolveDataScope } from '../../utils/dataScope'
+import { ORG_SHARED_EVENT_SOURCES, PRIVATE_EVENT_SOURCES } from '../../utils/dataScopeRules'
+import { resolveJournalOwner, updateJournalContent } from '../../utils/journalStore'
+import { updateEventSchema } from '#shared/schemas/events'
+import { readBodyWith } from '../../utils/validation'
+import { apiError } from '../../utils/apiError'
 
 export default defineEventHandler(async (event) => {
   const id = getRouterParam(event, 'id')
@@ -7,24 +13,30 @@ export default defineEventHandler(async (event) => {
     throw createError({ statusCode: 400, statusMessage: '이벤트 ID가 필요합니다.' })
   }
 
-  const body = await readBody(event)
-  const db = await getDb()
-
-  const existing = await db.get<TimelineEvent>('SELECT * FROM timeline_events WHERE id = ?', [id])
-  if (!existing) {
-    throw createError({ statusCode: 404, statusMessage: '해당 이벤트를 찾을 수 없습니다.' })
-  }
+  const body = await readBodyWith(event, updateEventSchema)
+  const [db, scope] = await Promise.all([getDb(), resolveDataScope(event)])
+  const existing = await requireModifiableEvent<TimelineEvent>(db, scope, id)
 
   const customTitle = body.custom_title !== undefined
-    ? (body.custom_title && String(body.custom_title).trim() ? String(body.custom_title).trim() : null)
+    ? (body.custom_title?.trim() || null)
     : (existing.custom_title || null)
-  const title = body.title !== undefined ? String(body.title).trim() : existing.title
-  const description = body.description !== undefined ? String(body.description).trim() : existing.description
+  const title = body.title ?? existing.title
+  const description = body.description !== undefined ? body.description.trim() : existing.description
   const category = body.category || existing.category
   const timestamp = body.timestamp || existing.timestamp
-  const amount = body.amount !== undefined && body.amount !== null && body.amount !== ''
-    ? Number(body.amount)
-    : (body.amount === null ? null : existing.amount)
+  const amount = body.amount !== undefined ? body.amount : (existing.amount ?? null)
+
+  // 조직 공유 여부: 메모·지출 등만 변경 가능 (방문 기록은 항상 공유, 웹기록은 공유 불가)
+  let isShared = existing.is_shared ?? null
+  if (typeof body.is_shared === 'boolean') {
+    const source = String(existing.source || '')
+    if ((PRIVATE_EVENT_SOURCES as readonly string[]).includes(source)) {
+      throw apiError(400, 'WEB_HISTORY_NOT_SHAREABLE', '웹기록은 공유할 수 없습니다.')
+    }
+    if (!(ORG_SHARED_EVENT_SOURCES as readonly string[]).includes(source)) {
+      isShared = body.is_shared ? 1 : 0
+    }
+  }
 
   if (!title && !customTitle) {
     throw createError({ statusCode: 400, statusMessage: '제목 또는 표시명을 입력해야 합니다.' })
@@ -37,23 +49,20 @@ export default defineEventHandler(async (event) => {
   await db.run(
     `
     UPDATE timeline_events
-    SET custom_title = ?, title = ?, description = ?, category = ?, timestamp = ?, amount = ?
+    SET custom_title = ?, title = ?, description = ?, category = ?, timestamp = ?, amount = ?, is_shared = ?
     WHERE id = ?
   `,
-    [customTitle, title, description, category, timestamp, amount, id]
+    [customTitle, title, description, category, timestamp, amount, isShared, id]
   )
 
   // 2. 해당 날짜의 일기 본문에 기존 표시명이 있었다면 새 표시명으로 업데이트 (동기화)
   if (oldDisplayName !== newDisplayName) {
     try {
-      const journal = await db.get<{ content?: string }>('SELECT content FROM journals WHERE date = ?', [existing.journal_date])
-      if (journal && journal.content && journal.content.includes(oldDisplayName)) {
-        const newContent = journal.content.split(oldDisplayName).join(newDisplayName)
-        await db.run('UPDATE journals SET content = ?, updated_at = CURRENT_TIMESTAMP WHERE date = ?', [
-          newContent,
-          existing.journal_date
-        ])
-      }
+      // 본인 일기만 동기화 (다른 구성원 일기는 수정하지 않음)
+      const owner = await resolveJournalOwner(db, scope.userId)
+      await updateJournalContent(db, owner, existing.journal_date, content =>
+        content.includes(oldDisplayName) ? content.split(oldDisplayName).join(newDisplayName) : null
+      )
     } catch (jErr: unknown) {
       console.warn('[events.put] 일기 본문 제목 동기화 오류:', getErrorMessage(jErr))
     }
@@ -67,6 +76,7 @@ export default defineEventHandler(async (event) => {
       title,
       display_title: newDisplayName,
       description,
+      is_shared: isShared,
       category,
       timestamp,
       amount

@@ -38,19 +38,6 @@ export default defineEventHandler(async (event) => {
     linkedUserCount = countRow?.cnt || 0
   }
 
-  if (!actor.isAuthenticated || !actor.userId) {
-    return {
-      isAuthenticated: false,
-      systemConfigured,
-      businessNumber,
-      linked: false,
-      phoneNumber: '',
-      enabled: false,
-      updatedAt: null,
-      ...(linkedUserCount !== undefined ? { linkedUserCount } : {})
-    }
-  }
-
   const row = await db.get<{ phone_number: string, enabled: number, updated_at?: string | null }>(
     'SELECT phone_number, enabled, updated_at FROM user_whatsapp_links WHERE user_id = ?',
     [actor.userId]

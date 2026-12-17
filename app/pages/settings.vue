@@ -2,64 +2,23 @@
   <div class="max-w-5xl mx-auto p-3 lg:p-6 space-y-6">
     <!-- Left 패널: 환경 설정 메뉴 네비게이션 (nuxtbase v1.2.3 AppPanelTeleport 사용) -->
     <AppPanelTeleport to="left">
-      <nav class="p-3 space-y-4">
+      <nav class="p-3 space-y-3">
         <div class="px-2 pb-2 border-b border-default/80">
           <GIconText
             as="h2"
             icon="i-lucide-settings-2"
-            icon-class="text-primary-500"
+            icon-class="text-primary"
             class="text-xs font-bold text-highlighted"
           >
             {{ $t('settings.nav.menuTitle') }}
           </GIconText>
         </div>
 
-        <div v-for="group in navGroups" :key="group.title" class="space-y-1">
-          <h3 class="px-2 text-[11px] font-bold text-dimmed uppercase tracking-wider">
-            {{ group.title }}
-          </h3>
-          <div class="space-y-0.5">
-            <UButton
-              v-for="item in group.items"
-              :key="item.id"
-              variant="ghost"
-              color="neutral"
-              block
-              :class="[
-                'justify-between px-2.5 py-2 rounded-xl text-xs font-medium transition-all text-left',
-                activeSection === item.id
-                  ? 'bg-default hover:bg-default text-primary-700 dark:text-primary-400 font-bold shadow-xs border border-default/80'
-                  : 'text-toned hover:bg-default/60 hover:text-highlighted'
-              ]"
-              @click="setSection(item.id)"
-            >
-              <GIconText
-                :icon="item.icon"
-                :label="item.label"
-                :icon-class="activeSection === item.id ? 'text-primary-500 size-4' : 'text-muted size-4'"
-                class="gap-2.5"
-              />
-              <UBadge
-                v-if="item.badge"
-                color="primary"
-                variant="subtle"
-                size="xs"
-                class="rounded-full shrink-0"
-              >
-                {{ item.badge }}
-              </UBadge>
-              <UBadge
-                v-else-if="item.tag"
-                color="primary"
-                variant="subtle"
-                size="xs"
-                class="shrink-0"
-              >
-                {{ item.tag }}
-              </UBadge>
-            </UButton>
-          </div>
-        </div>
+        <UNavigationMenu
+          orientation="vertical"
+          :items="navMenuItems"
+          :ui="{ label: 'text-[11px] font-bold text-dimmed uppercase tracking-wider', link: 'text-xs' }"
+        />
       </nav>
     </AppPanelTeleport>
 
@@ -67,7 +26,7 @@
     <div class="lg:hidden flex items-center gap-2 pb-3 border-b border-default">
       <GIconText
         icon="i-lucide-settings-2"
-        icon-class="text-primary-500"
+        icon-class="text-primary"
         class="text-xs font-bold text-default shrink-0"
       >
         {{ $t('settings.nav.mobileMenuLabel') }}
@@ -95,7 +54,7 @@
         <SettingsDevicesSection
           :active-org-id="orgDetails.activeOrgId"
           :relay-url="settings.relay_url"
-          :owntracks-ingest-token="settings.owntracks_ingest_token"
+          :owntracks-ingest-token="isAdmin ? settings.owntracks_ingest_token : ''"
           :all-family-devices="allFamilyDevices"
           readonly
           @refresh-devices="refreshDevices"
@@ -114,12 +73,13 @@
         v-else-if="activeSection === 'devices'"
         :active-org-id="orgDetails.activeOrgId"
         :relay-url="settings.relay_url"
-        :owntracks-ingest-token="settings.owntracks_ingest_token"
+        :owntracks-ingest-token="isAdmin ? settings.owntracks_ingest_token : ''"
         :default-device-color="deviceColor"
         :current-user="currentUser"
         :my-devices="myFamilyDevices"
         :all-family-devices="allFamilyDevices"
         :auto-open-qr-trigger="qrApplyTrigger"
+        :can-manage-org-devices="['owner', 'admin'].includes(orgDetails.myRole || '')"
         @refresh-devices="refreshDevices"
         @refresh-org="refreshOrgData"
         @manage-places="setSection('places')"
@@ -136,6 +96,7 @@
         :settings="settings"
         :runtime-info="runtimeInfo"
         :current-user="currentUser"
+        :personal-sync-token="personalSyncToken"
         :is-saving="isSavingSettings"
         @save="saveSettings"
       />
@@ -163,8 +124,6 @@
       <SettingsIntegrationsSection
         v-else-if="activeSection === 'integrations'"
         :settings="settings"
-        :secret-status="secretStatus"
-        :env-status="envStatus"
         :runtime-info="runtimeInfo"
         :is-saving="isSavingSettings"
         :is-admin="isAdmin"
@@ -181,7 +140,7 @@
 </template>
 
 <script setup lang="ts">
-import type { SelectItem } from '@nuxt/ui'
+import type { NavigationMenuItem, SelectItem } from '@nuxt/ui'
 import type {
   DevicesApiResponse,
   EnvStatusState,
@@ -194,6 +153,7 @@ import type {
 import { authClient } from '~/utils/auth-client'
 
 definePageMeta({
+  auth: true,
   panels: {
     left: { open: true, teleport: true, size: 260 },
     right: false
@@ -233,6 +193,12 @@ const { data: devicesData, refresh: refreshDevices } = useLazyFetch<DevicesApiRe
 })
 const myFamilyDevices = computed<UserDevice[]>(() => devicesData.value?.myDevices || [])
 const allFamilyDevices = computed<UserDevice[]>(() => devicesData.value?.allDevices || [])
+// 타임라인 자동 동기화 URL 용 토큰: 관리자는 공용 토큰, 일반 사용자는 본인 기기 토큰(소유자가 확정됨)
+const personalSyncToken = computed(() =>
+  (isAdmin.value ? settings.owntracks_ingest_token : '')
+  || myFamilyDevices.value.find(d => d.ingest_token)?.ingest_token
+  || ''
+)
 const deviceColor = ref('#4f46e5')
 const qrApplyTrigger = ref(0)
 
@@ -381,6 +347,20 @@ const navGroups = computed(() =>
       items: group.items.filter(item => !item.adminOnly || isAdmin.value)
     }))
     .filter(group => group.items.length > 0)
+)
+
+// 좌측 패널 메뉴 (그룹마다 라벨 + 항목, 그룹 사이는 구분선)
+const navMenuItems = computed<NavigationMenuItem[][]>(() =>
+  navGroups.value.map(group => [
+    { type: 'label' as const, label: group.title },
+    ...group.items.map(item => ({
+      label: item.label,
+      icon: item.icon,
+      badge: item.badge || item.tag || undefined,
+      active: activeSection.value === item.id,
+      onSelect: () => setSection(item.id)
+    }))
+  ])
 )
 
 const sectionSelectItems = computed<SelectItem[][]>(() =>

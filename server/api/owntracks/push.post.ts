@@ -1,9 +1,12 @@
 import { getDb } from '../../utils/db'
+import { findDeviceByIngestToken } from '../../utils/deviceToken'
 import { timingSafeTokenEqual } from '../../utils/security'
 
 /**
  * Vercel/클라우드 직접 수신용 OwnTracks HTTP 모드 엔드포인트
- * - OwnTracks 앱 설정(HTTP Mode URL): https://<your-domain>/api/owntracks/push?token=<OWNTRACKS_INGEST_TOKEN>
+ * - OwnTracks 앱 설정(HTTP Mode URL): https://<your-domain>/api/owntracks/push?token=<기기 토큰>
+ * - 기기 토큰(설정 > 기기 등록의 QR·.otrc): 토큰으로 기기·소유자를 확정해 저장 (휴대폰이 보낸 이름은 참고용)
+ * - 공용 토큰(OWNTRACKS_INGEST_TOKEN / 관리자 설정): 예전 기기 호환용. 동기화 때 username·device 로 매칭
  * - 또는 헤더: Authorization: Bearer <TOKEN> / X-OwnTracks-Token: <TOKEN> / Basic Auth 비밀번호
  * - OwnTracks 표준 HTTP 응답 포맷에 맞춰 성공 시 JSON 빈 배열([]) 반환
  */
@@ -25,13 +28,6 @@ export default defineEventHandler(async (event) => {
     new Set([envIngestToken, dbIngestToken, envRelayToken].filter(Boolean))
   )
 
-  if (validTokens.length === 0) {
-    throw createError({
-      statusCode: 503,
-      statusMessage: 'OwnTracks 수신 보안 토큰이 설정되지 않았습니다.'
-    })
-  }
-
   // 토큰 추출: Bearer, X-OwnTracks-Token, Basic Auth 비밀번호, ?token= 모두 후보로 검사
   // (OwnTracks '식별'에 예전 비밀번호가 남아 있어도 URL의 ?token= 이 유효하면 정상 통과)
   const authHeader = getHeader(event, 'authorization') || ''
@@ -52,7 +48,14 @@ export default defineEventHandler(async (event) => {
   const queryToken = typeof query.token === 'string' ? query.token.trim() : ''
   const providedCandidates = [queryToken, customHeaderToken, headerAuthToken].filter(Boolean)
 
-  const isAuthorized = providedCandidates.some(provided =>
+  // 1순위: 기기 토큰 → 기기·소유자 확정
+  let ingestDevice: Awaited<ReturnType<typeof findDeviceByIngestToken>> = null
+  for (const provided of providedCandidates) {
+    ingestDevice = await findDeviceByIngestToken(db, provided)
+    if (ingestDevice) break
+  }
+  // 2순위: 공용 토큰 (예전 기기 호환)
+  const isAuthorized = Boolean(ingestDevice) || providedCandidates.some(provided =>
     validTokens.some(valid => timingSafeTokenEqual(provided, valid))
   )
 
@@ -110,8 +113,8 @@ export default defineEventHandler(async (event) => {
       sql: `
         INSERT INTO owntracks_points (
           source, timestamp, lat, lng, accuracy, altitude, speed, battery,
-          device_id, tracker_id, username, raw_json
-        ) VALUES ('owntracks', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+          device_id, tracker_id, username, raw_json, user_id, user_device_id
+        ) VALUES ('owntracks', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       `,
       args: [
         tsIso,
@@ -121,10 +124,12 @@ export default defineEventHandler(async (event) => {
         Number.isFinite(Number(pkt.alt)) ? Number(pkt.alt) : null,
         Number.isFinite(Number(pkt.vel)) ? Number(pkt.vel) : null,
         Number.isFinite(Number(pkt.batt)) ? Math.round(Number(pkt.batt)) : null,
-        deviceId || tid || 'owntracks',
+        ingestDevice?.device_id || deviceId || tid || 'owntracks',
         tid,
         username,
-        JSON.stringify(enrichedRaw)
+        JSON.stringify(enrichedRaw),
+        ingestDevice?.user_id ?? null,
+        ingestDevice?.id ?? null
       ]
     })
   }

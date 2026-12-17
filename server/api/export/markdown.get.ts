@@ -1,6 +1,9 @@
 import type { Journal, TimelineEvent } from '#shared/types/domain'
 import { buildZipBuffer } from '../../utils/zipBuilder'
 import { getTodayKst } from '#shared/utils/date'
+import { resolveDataScope } from '../../utils/dataScope'
+import { eventScopeCondition } from '../../utils/dataScopeRules'
+import { listJournals, resolveJournalOwner } from '../../utils/journalStore'
 
 function escapeYamlString(val: unknown): string {
   return String(val ?? '')
@@ -12,14 +15,21 @@ function escapeYamlString(val: unknown): string {
 export default defineEventHandler(async (event) => {
   const query = getQuery(event)
   const format = String(query.format || 'json').toLowerCase()
-  const db = await getDb()
+  const [db, scope] = await Promise.all([getDb(), resolveDataScope(event)])
 
-  const journals = await db.all<Journal>('SELECT * FROM journals ORDER BY date DESC')
-  const allEvents = await db.all<TimelineEvent>(`
-    SELECT * FROM timeline_events
-    WHERE is_hidden IS NULL OR is_hidden = 0
-    ORDER BY timestamp ASC
-  `)
+  // 내보내기는 본인 일기 + 본인 기록만 (조직 공유 기록·다른 사용자 일기 제외)
+  const owner = await resolveJournalOwner(db, scope.userId)
+  const ownScope = eventScopeCondition('e', { ...scope, orgId: null, isAdmin: owner.ownsLegacy })
+  const journals: Journal[] = await listJournals(db, owner)
+  const allEvents = await db.all<TimelineEvent>(
+    `
+    SELECT e.* FROM timeline_events e
+    WHERE (e.is_hidden IS NULL OR e.is_hidden = 0)
+      AND ${ownScope.sql}
+    ORDER BY e.timestamp ASC
+  `,
+    ownScope.args
+  )
 
   // 날짜별 이벤트 그룹핑
   const eventsByDate = new Map<string, TimelineEvent[]>()

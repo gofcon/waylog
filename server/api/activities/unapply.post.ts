@@ -1,23 +1,17 @@
+import { assertCanViewEvents, resolveDataScope } from '../../utils/dataScope'
 import type { TimelineEvent } from '#shared/types/domain'
 import { getDb } from '../../utils/db'
 import { removeEventsFromJournalContent } from '../../utils/journalSync'
+import { resolveJournalOwner, unmarkEventsApplied, updateJournalContent } from '../../utils/journalStore'
+import { applyEventsBodySchema } from '#shared/schemas/events'
+import { readBodyWith } from '../../utils/validation'
 
 const SQLITE_CHUNK_SIZE = 500
 
 export default defineEventHandler(async (event) => {
-  const body = await readBody(event)
-  const eventIds = body.eventIds as string[]
+  const { eventIds: uniqueIds } = await readBodyWith(event, applyEventsBodySchema)
 
-  if (!eventIds || !Array.isArray(eventIds) || eventIds.length === 0) {
-    throw createError({ statusCode: 400, statusMessage: '취소할 eventIds 배열이 필요합니다.' })
-  }
-
-  const uniqueIds = Array.from(new Set(eventIds.filter((id): id is string => typeof id === 'string' && id.length > 0)))
-  if (uniqueIds.length === 0) {
-    throw createError({ statusCode: 400, statusMessage: '유효한 eventIds가 필요합니다.' })
-  }
-
-  const db = await getDb()
+  const [db, scope] = await Promise.all([getDb(), resolveDataScope(event)])
 
   // 대상 이벤트들 조회 (500건 단위 청크 처리)
   const events: TimelineEvent[] = []
@@ -33,6 +27,9 @@ export default defineEventHandler(async (event) => {
     )
     events.push(...rows)
   }
+
+  // 일기 반영은 본인 일기에 대한 작업이므로 조회 가능한 기록이면 허용 (조직 공유 방문 기록 포함)
+  await assertCanViewEvents(db, scope, events.map(e => e.id))
 
   if (events.length === 0) {
     return { success: true, unappliedCount: 0, message: '대상 이벤트를 찾지 못했습니다.' }
@@ -50,27 +47,32 @@ export default defineEventHandler(async (event) => {
   let unappliedCount = 0
   const updatedDates: string[] = []
 
-  await db.transaction(async (tx) => {
-    // 1. 타임라인 이벤트 숨김 처리 (is_hidden = 1) 및 반영 상태 해제 (is_applied = 0)
-    for (let i = 0; i < uniqueIds.length; i += SQLITE_CHUNK_SIZE) {
-      const chunk = uniqueIds.slice(i, i + SQLITE_CHUNK_SIZE)
-      const placeholders = chunk.map(() => '?').join(',')
-      await tx.run(`UPDATE timeline_events SET is_hidden = 1, is_applied = 0 WHERE id IN (${placeholders})`, chunk)
-    }
+  const owner = await resolveJournalOwner(db, scope.userId)
 
-    // 2. 각 날짜의 일기 본문에서 자동 반영된 라인만 안전하게 제거 (사용자 작성 문장 보호)
+  await db.transaction(async (tx) => {
+    // 1. 본인 기준 반영 상태 해제 (일기는 사람마다 따로 → 다른 구성원 일기에는 영향 없음)
+    // - 방문·이동(timeline/owntracks/whatsapp/chrome)은 반영 상태만으로 일기 노출이 결정되므로 숨기지 않음
+    // - 메모·지출 등 '항상 표시' 항목은 본인 것만 숨김 처리해야 내 일기에서 빠짐
+    const ALWAYS_SHOWN_EXCLUDED = new Set(['timeline', 'owntracks', 'chrome', 'whatsapp'])
+    const hideIds = events
+      .filter(ev => !ALWAYS_SHOWN_EXCLUDED.has(ev.source))
+      .filter(ev => ev.user_id === scope.userId || (!ev.user_id && owner.ownsLegacy))
+      .map(ev => ev.id)
+    for (let i = 0; i < hideIds.length; i += SQLITE_CHUNK_SIZE) {
+      const chunk = hideIds.slice(i, i + SQLITE_CHUNK_SIZE)
+      await tx.run(
+        `UPDATE timeline_events SET is_hidden = 1 WHERE id IN (${chunk.map(() => '?').join(',')})`,
+        chunk
+      )
+    }
+    await unmarkEventsApplied(tx, owner, uniqueIds)
+
+    // 2. 본인 일기 본문에서 자동 반영된 라인만 안전하게 제거 (사용자 작성 문장 보호)
     for (const [date, evList] of eventsByDate.entries()) {
-      const journal = await tx.get<{ content?: string }>('SELECT * FROM journals WHERE date = ?', [date])
-      if (journal?.content) {
-        const newContent = removeEventsFromJournalContent(journal.content, evList)
-        if (newContent !== journal.content) {
-          await tx.run(
-            `UPDATE journals SET content = ?, updated_at = CURRENT_TIMESTAMP WHERE date = ?`,
-            [newContent, date]
-          )
-        }
-        updatedDates.push(date)
-      }
+      const changed = await updateJournalContent(tx, owner, date, content =>
+        content ? removeEventsFromJournalContent(content, evList) : null
+      )
+      if (changed) updatedDates.push(date)
       unappliedCount += evList.length
     }
   })

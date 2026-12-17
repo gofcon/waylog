@@ -40,6 +40,35 @@ import {
   MAX_OWNTRACKS_WAYPOINTS
 } from '../shared/utils/owntracksConfig.ts'
 import { createHmac } from 'node:crypto'
+import { readdirSync, readFileSync } from 'node:fs'
+import { join, relative } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { isPublicApiRoute } from '../server/utils/apiAccess.ts'
+import { canModifyEvent, canModifyPhoto, eventScopeCondition } from '../server/utils/dataScopeRules.ts'
+import { DatabaseSync } from 'node:sqlite'
+import { isEventVisibleInJournal } from '../server/utils/journalVisibility.ts'
+import { cleanGpsPoints, clusterGpsSegments, removeGpsSpikes } from '../server/utils/gpsSegments.ts'
+import { extractPointIdentity, findMatchingDevice, resolvePointOwner } from '../server/utils/gpsDeviceMatch.ts'
+import { generateDeviceIngestToken, looksLikeDeviceToken } from '../server/utils/deviceToken.ts'
+import { resolveRelayTarget } from '../server/utils/relayTarget.ts'
+import { parseGoogleMapsUrl, parsePlacesFile } from '../server/utils/placeImportParser.ts'
+import { API_ERROR_CODES, getApiErrorData } from '../shared/utils/apiErrors.ts'
+import {
+  createEventSchema,
+  eventIdsBodySchema,
+  updateEventLocationSchema,
+  updateEventSchema
+} from '../shared/schemas/events.ts'
+import {
+  applyViewerAppliedState,
+  getJournal,
+  listJournals,
+  markEventsApplied,
+  resolveJournalOwner,
+  saveJournal,
+  unmarkEventsApplied,
+  updateJournalContent
+} from '../server/utils/journalStore.ts'
 import { extractExifFromJpegBytes } from '../shared/utils/exifParser.ts'
 import {
   extractTimeHHmm,
@@ -1271,4 +1300,305 @@ test('telegramParser extracts /start link codes, text, photos, locations, and ve
   assert.equal(locMsg?.kind, 'location')
   assert.equal(locMsg?.location?.lat, 37.5665)
   assert.equal(locMsg?.location?.lng, 126.978)
+})
+
+test('apiAccess: only auth/health/internal and self-verifying webhooks skip the session check', () => {
+  assert.equal(isPublicApiRoute('/api/auth/get-session', 'GET'), true)
+  assert.equal(isPublicApiRoute('/api/auth/sign-in/email', 'POST'), true)
+  assert.equal(isPublicApiRoute('/api/_nuxt_icon/lucide.json', 'GET'), true)
+  assert.equal(isPublicApiRoute('/api/health', 'GET'), true)
+  assert.equal(isPublicApiRoute('/api/health/', 'GET'), true)
+  assert.equal(isPublicApiRoute('/api/sync/photo', 'POST'), true)
+  assert.equal(isPublicApiRoute('/api/sync/whatsapp', 'GET'), true)
+
+  // 웹훅도 허용된 메서드만 공개
+  assert.equal(isPublicApiRoute('/api/sync/photo', 'GET'), false)
+  assert.equal(isPublicApiRoute('/api/health', 'POST'), false)
+  // 일반 API·경로 조작은 차단
+  assert.equal(isPublicApiRoute('/api/events', 'POST'), false)
+  assert.equal(isPublicApiRoute('/api/events/abc', 'DELETE'), false)
+  assert.equal(isPublicApiRoute('/api/sync/photo/../../events', 'POST'), false)
+  assert.equal(isPublicApiRoute('/api/authx', 'GET'), false)
+})
+
+test('apiAccess: every server/api handler outside the public list requires a session', () => {
+  const apiRoot = fileURLToPath(new URL('../server/api/', import.meta.url))
+  const routes = []
+  const walk = (dir) => {
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      const full = join(dir, entry.name)
+      if (entry.isDirectory()) {
+        walk(full)
+        continue
+      }
+      const rel = relative(apiRoot, full).replace(/\\/g, '/').replace(/\.ts$/, '')
+      const match = rel.match(/^(.*?)(?:\.(get|post|put|patch|delete))?$/)
+      const path = `/api/${match[1].replace(/(^|\/)index$/, '').replace(/\[\.\.\.\w+\]/, 'x/y').replace(/\[\w+\]/g, 'id')}`.replace(/\/$/, '')
+      for (const method of match[2] ? [match[2].toUpperCase()] : ['GET', 'POST']) {
+        routes.push(`${method} ${path}`)
+      }
+    }
+  }
+  walk(apiRoot)
+
+  const publicRoutes = routes.filter(r => isPublicApiRoute(r.split(' ')[1], r.split(' ')[0])).sort()
+  assert.deepEqual(publicRoutes, [
+    'GET /api/auth/status',
+    'GET /api/auth/x/y',
+    'GET /api/health',
+    'GET /api/sync/timeline-storage-presign',
+    'GET /api/sync/whatsapp',
+    'POST /api/auth/x/y',
+    'POST /api/owntracks/push',
+    'POST /api/sync/expense',
+    'POST /api/sync/photo',
+    'POST /api/sync/telegram',
+    'POST /api/sync/timeline-storage',
+    'POST /api/sync/whatsapp'
+  ])
+  assert.ok(routes.length > 60, `expected to scan all API routes, got ${routes.length}`)
+})
+
+test('dataScope: event visibility follows sharing rules', () => {
+  const db = new DatabaseSync(':memory:')
+  db.exec(`
+    CREATE TABLE timeline_events (id TEXT PRIMARY KEY, user_id TEXT, device_id TEXT, source TEXT, is_shared INTEGER);
+    CREATE TABLE member (organizationId TEXT, userId TEXT, role TEXT);
+    CREATE TABLE user_devices (user_id TEXT, organization_id TEXT, device_id TEXT, tracker_id TEXT);
+    INSERT INTO member VALUES ('org1', 'A', 'owner'), ('org1', 'B', 'member'), ('org2', 'C', 'owner');
+    INSERT INTO user_devices VALUES ('A', NULL, 'phoneA', ''), ('B', 'org1', 'phoneB', 'TB'), ('C', 'org2', 'phoneC', 'TC');
+    INSERT INTO timeline_events VALUES
+      ('aVisit', 'A', NULL, 'owntracks', NULL), ('aChrome', 'A', NULL, 'chrome', NULL), ('aMemo', 'A', NULL, 'telegram', NULL),
+      ('bVisit', 'B', NULL, 'timeline', NULL), ('bMemo', 'B', NULL, 'whatsapp', NULL), ('bCardShared', 'B', NULL, 'card', 1),
+      ('bChromeShared', 'B', NULL, 'chrome', 1), ('bTrackVisit', NULL, 'tb', 'owntracks', NULL),
+      ('cVisit', 'C', NULL, 'owntracks', NULL), ('cDevVisit', NULL, 'phoneC', 'owntracks', NULL),
+      ('legacyVisit', NULL, NULL, 'timeline', NULL), ('legacyChrome', NULL, NULL, 'chrome', NULL);
+  `)
+  const visible = (scope) => {
+    const cond = eventScopeCondition('e', scope)
+    return db.prepare(`SELECT id FROM timeline_events e WHERE ${cond.sql} ORDER BY id`).all(...cond.args).map(r => r.id)
+  }
+  const base = { isAdmin: false, isOrgManager: false, canManageLegacy: false }
+
+  // 본인 기록은 전부, 구성원 기록은 방문 기록 + 공유된 메모·지출만 (웹기록은 공유해도 제외)
+  assert.deepEqual(
+    visible({ ...base, userId: 'A', orgId: 'org1' }),
+    ['aChrome', 'aMemo', 'aVisit', 'bCardShared', 'bTrackVisit', 'bVisit', 'legacyVisit']
+  )
+  // 다른 조직 기록은 보이지 않음
+  assert.deepEqual(visible({ ...base, userId: 'C', orgId: 'org2' }), ['cDevVisit', 'cVisit', 'legacyVisit'])
+  // 조직이 없으면 본인 기록만
+  assert.deepEqual(visible({ ...base, userId: 'A', orgId: null }), ['aChrome', 'aMemo', 'aVisit'])
+  // 시스템 관리자는 사용자·기기 미지정 레거시 기록 전부
+  assert.deepEqual(
+    visible({ ...base, userId: 'A', orgId: null, isAdmin: true }),
+    ['aChrome', 'aMemo', 'aVisit', 'legacyChrome', 'legacyVisit']
+  )
+})
+
+test('dataScope: only owners can modify events and photos', () => {
+  const memberB = { userId: 'B', orgId: 'org1', isAdmin: false, isOrgManager: false, canManageLegacy: false }
+  const ownerA = { userId: 'A', orgId: 'org1', isAdmin: false, isOrgManager: true, canManageLegacy: false }
+  const devicesB = new Set(['phoneb', 'tb'])
+  const none = new Set()
+
+  assert.equal(canModifyEvent({ user_id: 'B' }, memberB, devicesB), true)
+  assert.equal(canModifyEvent({ user_id: null, device_id: 'TB' }, memberB, devicesB), true)
+  assert.equal(canModifyEvent({ user_id: 'A' }, memberB, devicesB), false)
+  assert.equal(canModifyEvent({ user_id: null }, memberB, devicesB), false)
+  // 조직 owner 도 구성원 기록은 수정 불가
+  assert.equal(canModifyEvent({ user_id: 'B' }, ownerA, none), false)
+  // 레거시(NULL) 기록은 canManageLegacy 일 때만
+  assert.equal(canModifyEvent({ user_id: null }, ownerA, none), false)
+  assert.equal(canModifyEvent({ user_id: null }, { ...ownerA, canManageLegacy: true }, none), true)
+
+  // 사진: 소유자 본인만, 레거시 사진은 이벤트 수정 권한을 따름
+  assert.equal(canModifyPhoto({ user_id: 'B' }, memberB, false), true)
+  assert.equal(canModifyPhoto({ user_id: 'A' }, memberB, true), false)
+  assert.equal(canModifyPhoto({ user_id: null }, memberB, true), true)
+  assert.equal(canModifyPhoto({ user_id: null }, memberB, false), false)
+})
+
+test('journalStore: journals are private per user with legacy fallback for the legacy owner', async () => {
+  const sqlite = new DatabaseSync(':memory:')
+  sqlite.exec(`
+    CREATE TABLE user (id TEXT PRIMARY KEY, admin_yn TEXT DEFAULT 'N', createdAt TEXT);
+    CREATE TABLE journals (date TEXT PRIMARY KEY, title TEXT DEFAULT '', content TEXT DEFAULT '', weather TEXT DEFAULT 'sunny',
+      mood TEXT DEFAULT 'good', tags TEXT DEFAULT '', user_id TEXT, created_at TEXT, updated_at TEXT);
+    CREATE TABLE user_journals (user_id TEXT NOT NULL, date TEXT NOT NULL, title TEXT DEFAULT '', content TEXT DEFAULT '',
+      weather TEXT DEFAULT 'sunny', mood TEXT DEFAULT 'good', tags TEXT DEFAULT '', created_at TEXT, updated_at TEXT,
+      PRIMARY KEY (user_id, date));
+    CREATE TABLE journal_applied_events (user_id TEXT NOT NULL, event_id TEXT NOT NULL, journal_date TEXT NOT NULL,
+      created_at TEXT, PRIMARY KEY (user_id, event_id));
+    CREATE TABLE timeline_events (id TEXT PRIMARY KEY, user_id TEXT, is_applied INTEGER DEFAULT 0);
+    INSERT INTO user VALUES ('member', 'N', '2026-01-01'), ('admin', 'Y', '2026-02-01');
+    INSERT INTO journals (date, title, content) VALUES ('2026-12-01', '옛 일기', '레거시 본문'), ('2026-12-02', '', '');
+  `)
+  const db = {
+    get: async (sql, args = []) => sqlite.prepare(sql).get(...args),
+    all: async (sql, args = []) => sqlite.prepare(sql).all(...args),
+    run: async (sql, args = []) => {
+      const r = sqlite.prepare(sql).run(...args)
+      return { changes: Number(r.changes) }
+    }
+  }
+
+  const admin = await resolveJournalOwner(db, 'admin')
+  const member = await resolveJournalOwner(db, 'member')
+  // 레거시 소유자는 관리자 우선 (가입 순서보다 admin_yn 우선)
+  assert.equal(admin.ownsLegacy, true)
+  assert.equal(member.ownsLegacy, false)
+
+  // 레거시 본문은 레거시 소유자에게만 보임
+  assert.equal((await getJournal(db, admin, '2026-12-01'))?.content, '레거시 본문')
+  assert.equal(await getJournal(db, member, '2026-12-01'), undefined)
+  // 목록에는 내용 있는 레거시 일기만 포함 (빈 날짜 행 제외)
+  assert.deepEqual((await listJournals(db, admin)).map(j => j.date), ['2026-12-01'])
+  assert.deepEqual(await listJournals(db, member), [])
+
+  // 같은 날짜에 각자 일기 작성 가능 (서로 덮어쓰지 않음)
+  await saveJournal(db, member, '2026-12-01', { content: '구성원 일기' })
+  await updateJournalContent(db, admin, '2026-12-01', c => `${c}\n추가`)
+  assert.equal((await getJournal(db, member, '2026-12-01'))?.content, '구성원 일기')
+  const adminJournal = await getJournal(db, admin, '2026-12-01')
+  assert.equal(adminJournal?.content, '레거시 본문\n추가')
+  assert.equal(adminJournal?.title, '옛 일기')
+
+  // 반영 상태는 사용자별, 레거시 is_applied 는 기록 소유자에게만 유효
+  sqlite.exec(`INSERT INTO timeline_events VALUES ('ev1', 'admin', 1), ('ev2', 'member', 0), ('ev3', NULL, 1)`)
+  await markEventsApplied(db, 'member', [{ id: 'ev2', journal_date: '2026-12-01' }])
+  const rows = () => sqlite.prepare('SELECT * FROM timeline_events ORDER BY id').all().map(r => ({ ...r }))
+  const appliedFor = async owner => (await applyViewerAppliedState(db, owner, rows())).map(r => r.is_applied)
+  assert.deepEqual(await appliedFor(admin), [1, 0, 1])
+  assert.deepEqual(await appliedFor(member), [0, 1, 0])
+
+  await unmarkEventsApplied(db, admin, ['ev1', 'ev2'])
+  assert.deepEqual(await appliedFor(admin), [0, 0, 1])
+  // 다른 사용자의 반영 기록과 기록 자체는 건드리지 않음
+  assert.deepEqual(await appliedFor(member), [0, 1, 0])
+  assert.equal(sqlite.prepare('SELECT is_applied FROM timeline_events WHERE id = \'ev2\'').get().is_applied, 0)
+})
+
+test('schemas: event inputs are coerced and validated', () => {
+  const created = createEventSchema.parse({ journal_date: '2026-12-18', title: '  점심  ', amount: '12000', lat: '', lng: null })
+  assert.equal(created.title, '점심')
+  assert.equal(created.source, 'manual')
+  assert.equal(created.amount, 12000)
+  assert.equal(created.lat, null)
+  assert.equal(created.lng, null)
+  assert.equal(createEventSchema.safeParse({ journal_date: '2026/12/18', title: 'x' }).success, false)
+  assert.equal(createEventSchema.safeParse({ journal_date: '2026-12-18', title: 'x', source: 'owntracks' }).success, false)
+  assert.equal(createEventSchema.safeParse({ journal_date: '2026-12-18', title: 'x', lat: 91 }).success, false)
+
+  // 부분 수정: 보내지 않은 필드는 undefined, amount 는 null 로 비우기 가능
+  assert.deepEqual(updateEventSchema.parse({ amount: '' }), { amount: null })
+  assert.equal(updateEventSchema.parse({}).amount, undefined)
+  assert.equal(updateEventSchema.safeParse({ is_shared: 'yes' }).success, false)
+
+  assert.deepEqual(eventIdsBodySchema.parse({ ids: ['a', 'a', '', 3, 'b'] }).ids, ['a', 'b'])
+  assert.equal(eventIdsBodySchema.safeParse({ ids: ['', 1] }).success, false)
+  assert.equal(updateEventLocationSchema.safeParse({ id: 'e1', lat: '37.5', lng: 'abc' }).success, false)
+})
+
+test('apiErrors: every code is translated in ko and en, and fetch errors expose the code', () => {
+  for (const lang of ['ko', 'en']) {
+    const messages = JSON.parse(readFileSync(new URL(`../i18n/locales/${lang}.json`, import.meta.url), 'utf8'))
+    for (const code of API_ERROR_CODES) {
+      assert.equal(typeof messages.apiErrors?.[code], 'string', `${lang}: apiErrors.${code} missing`)
+    }
+  }
+  // $fetch FetchError: err.data 는 응답 본문, 그 안의 data 가 createError 의 data
+  const fetchError = { data: { statusCode: 403, statusMessage: '...', data: { code: 'RECORD_NOT_OWNER' } } }
+  assert.deepEqual(getApiErrorData(fetchError), { code: 'RECORD_NOT_OWNER', params: undefined })
+  assert.equal(getApiErrorData({ data: { data: { code: 'NOT_A_CODE' } } }), null)
+  assert.equal(getApiErrorData(new Error('x')), null)
+})
+
+test('placeImportParser: parses GeoJSON, JSON arrays, CSV and Google Maps URLs', () => {
+  const geo = JSON.stringify({ features: [{ geometry: { coordinates: [127.01, 37.5] }, properties: { Title: '카페', Location: { Address: '서울' } } }] })
+  assert.deepEqual(parsePlacesFile(geo), [{ title: '카페', address: '서울', lat: 37.5, lng: 127.01, source: 'google' }])
+  assert.deepEqual(parsePlacesFile('[{"name":"집","py":"37.1","px":"127.2"}]'), [{ title: '집', address: '', lat: 37.1, lng: 127.2, source: 'import' }])
+  assert.deepEqual(
+    parsePlacesFile('﻿"회사",37.3,127.4,"판교"\n잘못된 줄\n'),
+    [{ title: '회사', lat: 37.3, lng: 127.4, address: '판교', source: 'csv' }]
+  )
+  assert.throws(() => parsePlacesFile('{not json'))
+
+  assert.deepEqual(
+    parseGoogleMapsUrl('https://www.google.com/maps/place/Seoul+Station/@37.5547,126.9707,17z'),
+    { title: 'Seoul Station', address: '', lat: 37.5547, lng: 126.9707, source: 'google' }
+  )
+  assert.equal(parseGoogleMapsUrl('https://maps.google.com/?q=37.1,127.2')?.lat, 37.1)
+  assert.equal(parseGoogleMapsUrl('https://maps.google.com/'), null)
+})
+
+test('gps: cleaning, spike removal, visit/activity clustering and device matching', () => {
+  const at = (min, lat, lng, extra = {}) => ({ id: min, source: 'owntracks', timestamp: new Date(Date.UTC(2026, 0, 1, 0, min)).toISOString(), lat, lng, ...extra })
+  const cleaned = cleanGpsPoints([at(2, 37.5, 127), at(1, 37.5, 127), at(3, 0, 0), at(4, 37.5, 127, { accuracy: 900 })])
+  assert.deepEqual(cleaned.map(p => p.id), [1, 2])
+
+  // 1→2(약 1.1km 튐)→3(원위치): 2 제거
+  assert.deepEqual(removeGpsSpikes([at(1, 37.5, 127), at(2, 37.51, 127), at(3, 37.5, 127)]).map(p => p.id), [1, 3])
+
+  // 머무름(1,2) → 이동(3,4) → 멈춤(5,6)
+  const segs = clusterGpsSegments([
+    at(1, 37.5, 127), at(2, 37.5002, 127),
+    at(3, 37.505, 127), at(4, 37.51, 127),
+    at(5, 37.5101, 127), at(6, 37.5102, 127)
+  ])
+  assert.deepEqual(segs.map(s => [s.type, s.points.map(p => p.id)]), [
+    ['visit', [1, 2]], ['activity', [2, 3, 4]], ['visit', [5, 6]]
+  ])
+
+  const identity = extractPointIdentity({ device_id: null, raw_json: JSON.stringify({ topic: 'owntracks/Mom/phone', tid: 'mo' }) })
+  assert.deepEqual(identity, { username: 'Mom', deviceId: 'phone', trackerId: 'mo' })
+  const devices = [
+    { id: 'tid', tracker_id: 'MO' },
+    { id: 'dev', device_id: 'PHONE' },
+    { id: 'both', owntracks_username: 'mom', device_id: 'phone' }
+  ]
+  assert.equal(findMatchingDevice(identity, devices)?.id, 'both')
+  assert.equal(findMatchingDevice({ username: '', deviceId: '', trackerId: 'mo' }, devices)?.id, 'tid')
+  assert.equal(findMatchingDevice({ username: 'x', deviceId: '', trackerId: '' }, devices), null)
+
+  // 저장된 중계기 토큰은 저장된 주소로만
+  const stored = { storedUrl: 'https://relay.example', storedToken: 'secret' }
+  assert.deepEqual(resolveRelayTarget({ ...stored, requestUrl: '', requestToken: '' }), { url: 'https://relay.example', token: 'secret' })
+  assert.deepEqual(resolveRelayTarget({ ...stored, requestUrl: 'https://evil.example', requestToken: '' }), { url: 'https://evil.example', token: '' })
+  assert.deepEqual(resolveRelayTarget({ ...stored, requestUrl: 'https://evil.example', requestToken: 'mine' }), { url: 'https://evil.example', token: 'mine' })
+})
+
+test('device ingest token: owner comes from the token, unmatched points stay unassigned', () => {
+  const token = generateDeviceIngestToken()
+  assert.ok(looksLikeDeviceToken(token))
+  assert.equal(looksLikeDeviceToken('dv_short'), false)
+  assert.equal(looksLikeDeviceToken('a'.repeat(51)), false)
+
+  const devices = [
+    { id: 'd-mom', user_id: 'mom', owntracks_username: 'mom', device_id: 'phone', tracker_id: 'MO' },
+    { id: 'd-dad', user_id: 'dad', owntracks_username: 'dad', device_id: 'phone', tracker_id: 'DA' }
+  ]
+  // 기기 토큰 수신: 휴대폰이 'mom' 이라고 보내도 토큰의 기기(dad)로 확정
+  const spoofed = { username: 'mom', deviceId: 'phone', trackerId: 'MO' }
+  assert.deepEqual(resolvePointOwner({ user_id: 'dad', user_device_id: 'd-dad' }, spoofed, devices), { device: devices[1], userId: 'dad' })
+  // 기기가 삭제됐어도 소유자는 유지
+  assert.deepEqual(resolvePointOwner({ user_id: 'dad', user_device_id: 'gone' }, spoofed, devices), { device: null, userId: 'dad' })
+  // 공용 토큰 수신: 이름으로 매칭, 실패하면 null (동기화한 사람에게 붙이지 않음)
+  assert.equal(resolvePointOwner({}, spoofed, devices)?.userId, 'mom')
+  assert.equal(resolvePointOwner({}, { username: 'kid', deviceId: 'tab', trackerId: 'KI' }, devices), null)
+})
+
+test('journal visibility: per-user diary rules for own and family records', () => {
+  const base = { id: 'e1', title: '카페', timestamp: '2026-12-18T10:00:00', is_hidden: 0, is_applied: 0 }
+  // 내 메모·지출: 항상 표시 / 가족이 공유한 메모: 내가 반영했을 때만
+  assert.equal(isEventVisibleInJournal({ ...base, source: 'manual', can_modify: true }, ''), true)
+  assert.equal(isEventVisibleInJournal({ ...base, source: 'card', can_modify: false }, ''), false)
+  assert.equal(isEventVisibleInJournal({ ...base, source: 'card', can_modify: false, is_applied: 1 }, ''), true)
+  // 방문: 반영했거나 본문에 ID가 있을 때
+  assert.equal(isEventVisibleInJournal({ ...base, source: 'owntracks', can_modify: false }, ''), false)
+  assert.equal(isEventVisibleInJournal({ ...base, source: 'owntracks', can_modify: false, is_applied: 1 }, ''), true)
+  assert.equal(isEventVisibleInJournal({ ...base, source: 'owntracks' }, 'x <!-- id:e1 -->'), true)
+  // 소유자가 숨겨도 내가 반영한 항목은 내 일기에 유지
+  assert.equal(isEventVisibleInJournal({ ...base, source: 'owntracks', is_hidden: 1, is_applied: 1 }, ''), true)
+  assert.equal(isEventVisibleInJournal({ ...base, source: 'manual', can_modify: true, is_hidden: 1 }, ''), false)
 })

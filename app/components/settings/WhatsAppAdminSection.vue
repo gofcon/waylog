@@ -4,7 +4,7 @@
       :title="$t('settings.whatsappAdmin.title')"
       :tooltip="$t('settings.whatsappAdmin.description')"
       icon="i-lucide-message-circle"
-      icon-class="text-primary-600 dark:text-primary-400"
+      icon-class="text-primary-strong"
     >
       <template #actions>
         <UBadge
@@ -164,7 +164,7 @@
       :title="$t('settings.integrations.whatsapp.title')"
       :tooltip="$t('settings.integrations.whatsapp.description')"
       icon="i-lucide-shield-check"
-      icon-class="text-primary-600 dark:text-primary-400"
+      icon-class="text-primary-strong"
       :ui="{ body: 'space-y-4 text-xs' }"
     >
       <template #actions>

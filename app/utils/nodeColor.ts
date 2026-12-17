@@ -15,15 +15,18 @@ export interface NodeColorInfo {
   icon?: string
 }
 
-const activityLabelMap: Record<string, { label: string, icon: string }> = {
-  IN_BUS: { label: '차량', icon: 'i-lucide-car' },
-  IN_PASSENGER_VEHICLE: { label: '차량', icon: 'i-lucide-car' },
-  WALKING: { label: '도보', icon: 'i-lucide-footprints' },
-  CYCLING: { label: '자전거', icon: 'i-lucide-bike' },
-  IN_SUBWAY: { label: '지하철', icon: 'i-lucide-train' },
-  IN_TRAIN: { label: '기차', icon: 'i-lucide-train' },
-  MOTORCYCLING: { label: '오토바이', icon: 'i-lucide-bike' },
-  FLYING: { label: '비행기', icon: 'i-lucide-plane' }
+/** vue-i18n `t` 와 호환되는 번역 함수 */
+export type NodeLabelTranslate = (key: string, params?: Record<string, unknown>) => string
+
+const activityLabelMap: Record<string, { labelKey: string, icon: string }> = {
+  IN_BUS: { labelKey: 'vehicle', icon: 'i-lucide-car' },
+  IN_PASSENGER_VEHICLE: { labelKey: 'vehicle', icon: 'i-lucide-car' },
+  WALKING: { labelKey: 'walking', icon: 'i-lucide-footprints' },
+  CYCLING: { labelKey: 'cycling', icon: 'i-lucide-bike' },
+  IN_SUBWAY: { labelKey: 'subway', icon: 'i-lucide-train' },
+  IN_TRAIN: { labelKey: 'train', icon: 'i-lucide-train' },
+  MOTORCYCLING: { labelKey: 'motorcycle', icon: 'i-lucide-bike' },
+  FLYING: { labelKey: 'flight', icon: 'i-lucide-plane' }
 }
 
 /**
@@ -61,6 +64,7 @@ export function shadeHexColor(hex: string, amount: number): string {
  *   3) 방문 장소 (체류): 원형 ('circle')
  */
 export function getNodeColorInfo(
+  t: NodeLabelTranslate,
   isStart: boolean,
   isEnd: boolean,
   durationMinutes?: number | null,
@@ -70,13 +74,15 @@ export function getNodeColorInfo(
   customPersonalColor?: { color: string, badgeBg?: string } | null,
   deviceColor?: string | null
 ): NodeColorInfo {
+  const k = (key: string, params?: Record<string, unknown>) => t(`activity.node.${key}`, params)
   const mins = durationMinutes ?? 0
   const actInfo = activityType ? activityLabelMap[activityType] : null
-  const actLabel = actInfo?.label || (isActivity ? '이동' : '')
+  const actLabel = actInfo ? k(`transport.${actInfo.labelKey}`) : (isActivity ? k('transport.move') : '')
   const actIcon = actInfo?.icon || (isActivity ? 'i-lucide-navigation' : 'i-lucide-map-pin')
   const distText = distanceMeters && distanceMeters > 0
-    ? ` (${(distanceMeters / 1000).toFixed(1)}km)`
+    ? ` ${k('distance', { km: (distanceMeters / 1000).toFixed(1) })}`
     : ''
+  const takenText = mins > 0 ? ` · ${k('minutesTaken', { minutes: mins })}` : ''
 
   const personalColor = (deviceColor && deviceColor.trim()) || customPersonalColor?.color || '#4f46e5'
   const personalBadgeBg = customPersonalColor?.badgeBg || 'bg-indigo-600'
@@ -84,20 +90,17 @@ export function getNodeColorInfo(
   // 1. 출발 / 도착 노드 → 둥근 사각형 (square) + 개인 색상
   if (isStart || isEnd) {
     const isBoth = isStart && isEnd
-    let label = isBoth ? '출발/도착' : isStart ? '출발' : '도착'
-    let badgeText = label
-    let desc = isBoth
-      ? '당일 유일 장소'
-      : isStart
-        ? '당일 출발 장소'
-        : '당일 도착 장소'
+    const baseLabel = k(isBoth ? 'startEnd' : isStart ? 'start' : 'end')
+    let label = baseLabel
+    let badgeText = baseLabel
+    let desc = k(isBoth ? 'onlyPlace' : isStart ? 'startPlace' : 'endPlace')
 
     if (isActivity) {
-      label = isBoth ? `출발/도착 (${actLabel})` : isStart ? `출발 (${actLabel})` : `도착 (${actLabel})`
-      badgeText = isBoth ? `출발/도착 · ${actLabel}` : isStart ? `출발 · ${actLabel}` : `도착 · ${actLabel}`
-      desc = `${isStart ? '당일 출발' : '당일 도착'} ${actLabel} 이동${distText}${mins > 0 ? ` · ${mins}분 소요` : ''}`
+      label = k('withMode', { label: baseLabel, mode: actLabel })
+      badgeText = k('badgeWithMode', { label: baseLabel, mode: actLabel })
+      desc = `${k(isStart ? 'startMove' : 'endMove', { mode: actLabel })}${distText}${takenText}`
     } else if (mins > 0) {
-      desc += ` · ${mins}분 체류`
+      desc += ` · ${k('stayed', { duration: k('minutes', { minutes: mins }) })}`
     }
 
     return {
@@ -118,13 +121,12 @@ export function getNodeColorInfo(
 
   // 2. 중간 이동(Activity) 노드 → 마름모 (diamond) + 개인 색상
   if (isActivity) {
-    const badgeText = mins > 0 ? `${actLabel} ${mins}분` : `${actLabel} 이동`
     return {
       color: personalColor,
       badgeBg: personalBadgeBg,
-      badgeText,
-      label: `이동 (${actLabel})`,
-      desc: `${actLabel} 이동${distText}${mins > 0 ? ` · ${mins}분 소요` : ''}`,
+      badgeText: mins > 0 ? k('moveMinutes', { mode: actLabel, minutes: mins }) : k('move', { mode: actLabel }),
+      label: k('moveLabel', { mode: actLabel }),
+      desc: `${k('move', { mode: actLabel })}${distText}${takenText}`,
       isRed: false,
       durationMinutes: mins,
       isActivity: true,
@@ -136,42 +138,35 @@ export function getNodeColorInfo(
   }
 
   // 3. 중간 방문 장소(Visit) 노드 → 원형 (circle) + 개인 색상의 체류 시간별 5단계 명도 그라데이션
-  let badgeText = '방문'
-  let label = '방문 장소'
-  let desc = '방문 장소 (머문 시간 미기록)'
+  const durationText = (() => {
+    if (mins < 60) return k('minutes', { minutes: mins })
+    const h = Math.floor(mins / 60)
+    const m = mins % 60
+    return m > 0 ? k('hoursMinutes', { hours: h, minutes: m }) : k('hours', { hours: h })
+  })()
+
+  let badgeText = k('visit.badge')
+  let label = k('visit.label')
+  let desc = k('visit.noDuration')
   let visitColor = shadeHexColor(personalColor, 0.34)
 
-  if (mins > 0 && mins < 15) {
-    badgeText = `${mins}분`
-    label = '잠시 방문 (<15분)'
-    desc = `${mins}분 체류`
-    visitColor = shadeHexColor(personalColor, 0.42)
-  } else if (mins >= 15 && mins < 30) {
-    badgeText = `${mins}분`
-    label = '단기 체류 (15~30분)'
-    desc = `${mins}분 체류`
-    visitColor = shadeHexColor(personalColor, 0.28)
-  } else if (mins >= 30 && mins < 60) {
-    badgeText = `${mins}분`
-    label = '보통 체류 (30분~1시간)'
-    desc = `${mins}분 체류`
-    visitColor = shadeHexColor(personalColor, 0.14)
-  } else if (mins >= 60 && mins < 180) {
-    const h = Math.floor(mins / 60)
-    const m = mins % 60
-    const text = h > 0 && m > 0 ? `${h}시간 ${m}분` : `${h}시간`
-    badgeText = text
-    label = '장기 체류 (1~3시간)'
-    desc = `${text} 체류`
-    visitColor = personalColor
-  } else if (mins >= 180) {
-    const h = Math.floor(mins / 60)
-    const m = mins % 60
-    const text = h > 0 && m > 0 ? `${h}시간 ${m}분` : `${h}시간`
-    badgeText = text
-    label = '최장 체류 (3시간+)'
-    desc = `${text} 체류`
-    visitColor = shadeHexColor(personalColor, -0.26)
+  const visitTier = mins <= 0
+    ? null
+    : mins < 15
+      ? { key: 'brief', shade: 0.42 }
+      : mins < 30
+        ? { key: 'short', shade: 0.28 }
+        : mins < 60
+          ? { key: 'medium', shade: 0.14 }
+          : mins < 180
+            ? { key: 'long', shade: 0 }
+            : { key: 'longest', shade: -0.26 }
+
+  if (visitTier) {
+    badgeText = durationText
+    label = k(`visit.${visitTier.key}`)
+    desc = k('stayed', { duration: durationText })
+    visitColor = visitTier.shade === 0 ? personalColor : shadeHexColor(personalColor, visitTier.shade)
   }
 
   return {

@@ -19,9 +19,9 @@
         'flex flex-col justify-between transition-colors cursor-pointer rounded-lg',
         compact ? 'py-2.5 px-2 gap-2' : 'py-3.5 px-2.5 lg:flex-row lg:items-start gap-3',
         focusedItemId === item.id
-          ? 'bg-primary-50/60 dark:bg-primary-950/40 ring-1 ring-inset ring-primary-500/40'
+          ? 'bg-primary/10 ring-1 ring-inset ring-primary/40'
           : selectedIds.includes(item.id)
-            ? 'bg-primary-50/30 dark:bg-primary-950/20'
+            ? 'bg-primary/10'
             : 'hover:bg-muted'
       ]"
       @click="emit('focus', item)"
@@ -81,7 +81,7 @@
               icon="i-lucide-check-circle-2"
               icon-class="size-3"
               :truncate="false"
-              class="gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-primary-50 dark:bg-primary-950/70 text-primary-700 dark:text-primary-400 border border-primary-200 dark:border-primary-800"
+              class="gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-primary/10 text-primary-strong border border-primary/30"
             >
               {{ $t('activity.messageList.reflected') }}
             </GIconText>
@@ -185,6 +185,7 @@
         />
 
         <UButton
+          v-if="item.can_modify !== false"
           size="xs"
           color="neutral"
           variant="ghost"
@@ -196,6 +197,7 @@
         </UButton>
 
         <UButton
+          v-if="item.can_modify !== false"
           size="xs"
           color="error"
           variant="ghost"
@@ -203,6 +205,15 @@
           :loading="deletingItemId === item.id"
           :title="$t('activity.messageList.deleteTooltip')"
           @click.stop="emit('delete', item)"
+        />
+        <UBadge
+          v-else
+          color="neutral"
+          variant="subtle"
+          size="sm"
+          icon="i-lucide-lock"
+          :label="$t('activity.readonly.badge')"
+          :title="$t('activity.readonly.tooltip')"
         />
 
         <UButton
@@ -282,7 +293,7 @@ const getSourceIconClass = (item: RefinedTimelineEvent) => {
     return 'bg-warning-50 dark:bg-warning-950/60 text-warning-700 dark:text-warning-300'
   }
   if (item.source === 'whatsapp') {
-    return 'bg-primary-50 dark:bg-primary-950/60 text-primary-700 dark:text-primary-400'
+    return 'bg-primary/10 text-primary-strong'
   }
   if (item.source === 'telegram') {
     return 'bg-info-50 dark:bg-info-950/60 text-info-700 dark:text-info-400'

@@ -1,43 +1,18 @@
+import { requireAuthSession, normalizeRelayUrl, SECRET_MASK_PLACEHOLDER } from '../../utils/security'
 import { createHash } from 'node:crypto'
 import { getDb } from '../../utils/db'
+import { resolveRelayTarget } from '../../utils/relayTarget'
+import { cleanGpsPoints, clusterGpsSegments, removeGpsSpikes, type RawLocationPoint } from '../../utils/gpsSegments'
+import { extractPointIdentity, resolvePointOwner, type PointIdentity } from '../../utils/gpsDeviceMatch'
+import { markEventsApplied, resolveJournalOwner, updateJournalContent } from '../../utils/journalStore'
 import { reverseGeocode } from '../../utils/geocoding'
-import { auth } from '../../utils/auth'
-import { normalizeRelayUrl, SECRET_MASK_PLACEHOLDER } from '../../utils/security'
 import {
   appendEventLinesToJournalContent,
   formatJournalEventLine,
   getEventIdMarker
 } from '../../utils/journalSync'
 import { isValidDateStr, toKstTime } from '#shared/utils/date'
-
-interface RawLocationPoint {
-  id: number
-  source: string
-  timestamp: string
-  lat: number
-  lng: number
-  accuracy?: number | null
-  altitude?: number | null
-  speed?: number | null
-  battery?: number | null
-  device_id?: string | null
-  raw_json?: string | null
-}
-
-// 두 좌표 간의 거리 (Haversine 공식, 단위: 미터)
-function getDistanceMeters(lat1: number, lng1: number, lat2: number, lng2: number): number {
-  const R = 6371000
-  const dLat = ((lat2 - lat1) * Math.PI) / 180
-  const dLng = ((lng2 - lng1) * Math.PI) / 180
-  const a
-    = Math.sin(dLat / 2) * Math.sin(dLat / 2)
-      + Math.cos((lat1 * Math.PI) / 180)
-      * Math.cos((lat2 * Math.PI) / 180)
-      * Math.sin(dLng / 2)
-      * Math.sin(dLng / 2)
-  const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a))
-  return R * c
-}
+import { distanceMeters } from '#shared/utils/geo'
 
 // 이벤트 고유 ID 생성 (중복 적재 방지용 MD5 해시, 사용자/기기별 고유성 보장)
 function generateEventId(source: string, timestamp: string, title: string, lat?: number | null, lng?: number | null, userOrDevice?: string): string {
@@ -49,14 +24,8 @@ export default defineEventHandler(async (event) => {
   const body = (await readBody(event).catch(() => ({}))) || {}
   const db = await getDb()
 
-  let session: Awaited<ReturnType<typeof auth.api.getSession>>
-  try {
-    session = await auth.api.getSession({ headers: event.headers })
-  } catch {
-    session = null
-  }
+  const session = await requireAuthSession(event)
   const activeOrgId = session?.session?.activeOrganizationId || null
-  const currentUserId = session?.user?.id || null
 
   // 1. 설정값 조회 (중계기 URL, 토큰, 마지막 동기화 시각, 카카오 키)
   const rows = await db.all<{ key: string, value: string }>(
@@ -65,10 +34,12 @@ export default defineEventHandler(async (event) => {
   const settingsMap: Record<string, string> = {}
   for (const r of rows) settingsMap[r.key] = r.value
 
-  const rawRelayUrl = body.url || settingsMap.relay_url || process.env.RELAY_URL || ''
-  const relayUrl = rawRelayUrl ? normalizeRelayUrl(rawRelayUrl) : ''
-  const rawBodyToken = body.token && body.token !== SECRET_MASK_PLACEHOLDER ? String(body.token).trim() : ''
-  const relayToken = rawBodyToken || settingsMap.relay_token || process.env.RELAY_TOKEN || ''
+  const { url: relayUrl, token: relayToken } = resolveRelayTarget({
+    requestUrl: typeof body.url === 'string' && body.url.trim() ? normalizeRelayUrl(body.url) : '',
+    requestToken: body.token && body.token !== SECRET_MASK_PLACEHOLDER ? String(body.token).trim() : '',
+    storedUrl: normalizeRelayUrl(settingsMap.relay_url || process.env.RELAY_URL || ''),
+    storedToken: settingsMap.relay_token || process.env.RELAY_TOKEN || ''
+  })
 
   const isFullSync = Boolean(body.fullSync)
   const targetDate = typeof body.date === 'string' && body.date.trim() ? body.date.trim() : ''
@@ -94,7 +65,7 @@ export default defineEventHandler(async (event) => {
   // 2-A. Vercel 직접 수신(POST /api/owntracks/push)으로 저장된 자체 owntracks_points 조회
   try {
     let directSql = `
-      SELECT id, source, timestamp, lat, lng, accuracy, altitude, speed, battery, device_id, raw_json
+      SELECT id, source, timestamp, lat, lng, accuracy, altitude, speed, battery, device_id, raw_json, user_id, user_device_id
       FROM owntracks_points
       WHERE 1=1
     `
@@ -230,20 +201,7 @@ export default defineEventHandler(async (event) => {
   }
 
   // 3. 유효성 검증, 저정확도 GPS 노이즈(>200m) 제거 및 시간순 정렬
-  const MAX_GPS_ACCURACY_METERS = 200
-  const coordValidPoints = rawLocations.filter(p => typeof p.lat === 'number' && typeof p.lng === 'number' && !isNaN(p.lat) && !isNaN(p.lng) && p.lat !== 0 && p.lng !== 0)
-  const accuratePoints = coordValidPoints.filter((p) => {
-    let acc = typeof p.accuracy === 'number' ? p.accuracy : null
-    if (acc == null && p.raw_json) {
-      try {
-        const parsed = typeof p.raw_json === 'string' ? JSON.parse(p.raw_json) : p.raw_json
-        if (typeof parsed?.acc === 'number') acc = parsed.acc
-      } catch { /* ignore */ }
-    }
-    return acc == null || acc <= 0 || acc <= MAX_GPS_ACCURACY_METERS
-  })
-  const validPoints = accuratePoints.length > 0 ? accuratePoints : coordValidPoints
-  validPoints.sort((a, b) => new Date(a.timestamp).getTime() - new Date(b.timestamp).getTime())
+  const validPoints = cleanGpsPoints(rawLocations)
 
   if (validPoints.length === 0) {
     return {
@@ -289,84 +247,30 @@ export default defineEventHandler(async (event) => {
     [activeOrgId, activeOrgId]
   )
 
-  function extractPointIdentity(pt: RawLocationPoint): {
-    username: string
-    deviceId: string
-    trackerId: string
-  } {
-    let username = ''
-    let deviceId = pt.device_id || ''
-    let trackerId = ''
-
-    if (pt.raw_json) {
-      try {
-        const parsed = typeof pt.raw_json === 'string' ? JSON.parse(pt.raw_json) : pt.raw_json
-        if (parsed.tid) trackerId = String(parsed.tid).trim()
-        if (parsed.topic) {
-          const parts = String(parsed.topic).split('/')
-          if (parts.length >= 2) username = parts[1]
-          if (parts.length >= 3) deviceId = parts[2]
-        }
-        if (parsed.username && !username) username = String(parsed.username)
-        if (parsed.device && !deviceId) deviceId = String(parsed.device)
-      } catch {
-        // ignore
-      }
-    }
-
-    return { username, deviceId, trackerId }
-  }
-
-  function findMatchingDevice(identity: { username: string, deviceId: string, trackerId: string }, devices: RegisteredDeviceRow[]): RegisteredDeviceRow | null {
-    const uName = identity.username.toLowerCase()
-    const dId = identity.deviceId.toLowerCase()
-    const tid = identity.trackerId.toLowerCase()
-
-    // 1. Username + Device ID 일치 (최우선)
-    if (uName && dId) {
-      const match = devices.find(d =>
-        (d.owntracks_username && d.owntracks_username.toLowerCase() === uName)
-        && (d.device_id && d.device_id.toLowerCase() === dId)
-      )
-      if (match) return match
-    }
-
-    // 2. Username 단독 일치
-    if (uName) {
-      const match = devices.find(d => d.owntracks_username && d.owntracks_username.toLowerCase() === uName)
-      if (match) return match
-    }
-
-    // 3. Device ID 단독 일치
-    if (dId) {
-      const match = devices.find(d => d.device_id && d.device_id.toLowerCase() === dId)
-      if (match) return match
-    }
-
-    // 4. Tracker ID (TID) 일치
-    if (tid) {
-      const match = devices.find(d => d.tracker_id && d.tracker_id.toLowerCase() === tid)
-      if (match) return match
-    }
-
-    return null
-  }
-
   // 5. 기기/사용자별 포인트 그룹화 (서로 다른 가족 구성원의 경로가 엉키지 않도록 분리 클러스터링)
   const groupedPoints = new Map<string, {
     matchedDevice: RegisteredDeviceRow | null
-    identity: { username: string, deviceId: string, trackerId: string }
+    userId: string
+    identity: PointIdentity
     points: RawLocationPoint[]
   }>()
+  // 등록 기기와 매칭되지 않은 좌표: 동기화한 사람에게 붙이지 않고 원본(owntracks_points)에 남김
+  // (기기를 등록한 뒤 전체 재동기화하면 반영)
+  let unassignedPoints = 0
 
   for (const pt of validPoints) {
     const identity = extractPointIdentity(pt)
-    const matchedDevice = findMatchingDevice(identity, registeredDevices)
-    const groupKey = matchedDevice ? `device:${matchedDevice.id}` : `raw:${identity.username || identity.deviceId || identity.trackerId || 'default'}`
+    const owner = resolvePointOwner(pt, identity, registeredDevices)
+    if (!owner) {
+      unassignedPoints++
+      continue
+    }
+    const groupKey = owner.device ? `device:${owner.device.id}` : `user:${owner.userId}:${identity.deviceId || identity.trackerId || 'default'}`
 
     if (!groupedPoints.has(groupKey)) {
       groupedPoints.set(groupKey, {
-        matchedDevice,
+        matchedDevice: owner.device,
+        userId: owner.userId,
         identity,
         points: []
       })
@@ -375,10 +279,6 @@ export default defineEventHandler(async (event) => {
   }
 
   // 6. 세그먼트 생성 및 역지오코딩 사전 준비 (트랜잭션 외부에서 비동기 API 호출 완료)
-  interface Segment {
-    type: 'visit' | 'activity'
-    points: RawLocationPoint[]
-  }
 
   interface PreparedEvent {
     type: 'visit' | 'activity'
@@ -405,59 +305,16 @@ export default defineEventHandler(async (event) => {
     if (rawPts.length === 0) continue
 
     // 단일 포인트 GPS 튐(A -> 먼 곳 B -> 다시 A 복귀) 노이즈 제거
-    const pts: RawLocationPoint[] = [rawPts[0]]
-    for (let i = 1; i < rawPts.length; i++) {
-      const curr = rawPts[i]
-      if (i < rawPts.length - 1) {
-        const prev = pts[pts.length - 1]
-        const next = rawPts[i + 1]
-        const prevToNext = getDistanceMeters(prev.lat, prev.lng, next.lat, next.lng)
-        const prevToCurr = getDistanceMeters(prev.lat, prev.lng, curr.lat, curr.lng)
-        const currToNext = getDistanceMeters(curr.lat, curr.lng, next.lat, next.lng)
-        if (prevToNext <= 80 && prevToCurr > 150 && currToNext > 150) {
-          continue
-        }
-      }
-      pts.push(curr)
-    }
+    const pts = removeGpsSpikes(rawPts)
 
     const matchedDevice = group.matchedDevice
-    const assignedUserId = matchedDevice?.user_id || currentUserId || null
+    const assignedUserId: string | null = group.userId
     const assignedDeviceId = matchedDevice?.device_id || group.identity.deviceId || null
     const userDisplayName = matchedDevice?.user_name || matchedDevice?.device_name || group.identity.username || '가족'
     const userColor = matchedDevice?.color || '#4f46e5'
 
-    // 클러스터링
-    const segments: Segment[] = []
-    let currentSegment: Segment = { type: 'visit', points: [pts[0]] }
-
-    for (let i = 1; i < pts.length; i++) {
-      const pt = pts[i]
-      const prevPt = currentSegment.points[currentSegment.points.length - 1]
-      const anchorPt = currentSegment.points[0]
-
-      const distFromAnchor = getDistanceMeters(anchorPt.lat, anchorPt.lng, pt.lat, pt.lng)
-      const distFromPrev = getDistanceMeters(prevPt.lat, prevPt.lng, pt.lat, pt.lng)
-
-      if (currentSegment.type === 'visit') {
-        if (distFromAnchor <= 100) {
-          currentSegment.points.push(pt)
-        } else {
-          segments.push(currentSegment)
-          currentSegment = { type: 'activity', points: [prevPt, pt] }
-        }
-      } else {
-        if (distFromPrev <= 50) {
-          segments.push(currentSegment)
-          currentSegment = { type: 'visit', points: [pt] }
-        } else {
-          currentSegment.points.push(pt)
-        }
-      }
-    }
-    if (currentSegment.points.length > 0) {
-      segments.push(currentSegment)
-    }
+    // 방문/이동 세그먼트 분할
+    const segments = clusterGpsSegments(pts)
 
     // 각 세그먼트 페이로드 준비 및 역지오코딩
     for (const seg of segments) {
@@ -535,7 +392,7 @@ export default defineEventHandler(async (event) => {
         for (let i = 0; i < segPts.length; i++) {
           rawPath.push([segPts[i].lat, segPts[i].lng])
           if (i > 0) {
-            totalDistMeters += getDistanceMeters(segPts[i - 1].lat, segPts[i - 1].lng, segPts[i].lat, segPts[i].lng)
+            totalDistMeters += distanceMeters(segPts[i - 1].lat, segPts[i - 1].lng, segPts[i].lat, segPts[i].lng)
           }
         }
 
@@ -550,7 +407,7 @@ export default defineEventHandler(async (event) => {
 
         const startPt = segPts[0]
         const endPt = segPts[segPts.length - 1]
-        const displacementMeters = getDistanceMeters(startPt.lat, startPt.lng, endPt.lat, endPt.lng)
+        const displacementMeters = distanceMeters(startPt.lat, startPt.lng, endPt.lat, endPt.lng)
 
         // 실내 GPS 드리프트로 제자리 왕복(출발~도착 100m 미만 & 소수 포인트)한 유령 이동 세그먼트는 제외
         if (displacementMeters < 100 && segPts.length <= 5) {
@@ -645,34 +502,27 @@ export default defineEventHandler(async (event) => {
 
         // 머무르는 시간이 15분 이상인 방문지는 일기 본문에 자동으로 '선택 반영'
         if (item.type === 'visit' && item.durationMin >= 15) {
-          const currentJournal = await tx.get<{ content?: string, title?: string }>(
-            'SELECT content, title FROM journals WHERE date = ?',
-            [item.journalDate]
+          // 기록 소유자(없으면 동기화 요청자) 본인 일기에 반영
+          const journalOwner = await resolveJournalOwner(tx, item.assignedUserId || session.user.id)
+          const line = formatJournalEventLine({
+            id: item.eventId,
+            timestamp: item.startTime,
+            source: 'owntracks',
+            category: 'location',
+            title: item.title,
+            description: item.description
+          })
+          const added = await updateJournalContent(
+            tx,
+            journalOwner,
+            item.journalDate,
+            content => content.includes(getEventIdMarker(item.eventId)) || content.includes(item.eventId)
+              ? null
+              : appendEventLinesToJournalContent(content, line),
+            { createIfMissing: true, defaultTitle: `${item.journalDate} 하루 기록` }
           )
-          const jContent = currentJournal?.content || ''
-          const jTitle = currentJournal?.title || `${item.journalDate} 하루 기록`
-
-          if (!jContent.includes(getEventIdMarker(item.eventId)) && !jContent.includes(item.eventId)) {
-            const line = formatJournalEventLine({
-              id: item.eventId,
-              timestamp: item.startTime,
-              source: 'owntracks',
-              category: 'location',
-              title: item.title,
-              description: item.description
-            })
-            const updatedContent = appendEventLinesToJournalContent(jContent, line)
-            await tx.run(
-              `
-              INSERT INTO journals (date, title, content, updated_at)
-              VALUES (?, ?, ?, CURRENT_TIMESTAMP)
-              ON CONFLICT(date) DO UPDATE SET
-                content = excluded.content,
-                updated_at = CURRENT_TIMESTAMP
-            `,
-              [item.journalDate, jTitle, updatedContent]
-            )
-            await tx.run('UPDATE timeline_events SET is_applied = 1 WHERE id = ?', [item.eventId])
+          if (added) {
+            await markEventsApplied(tx, journalOwner.userId, [{ id: item.eventId, journal_date: item.journalDate }])
           }
         }
       }
@@ -709,6 +559,7 @@ export default defineEventHandler(async (event) => {
     latestTimestamp: shouldAdvanceCursor ? nextSyncedAt : prevSyncedAt || latestTimestamp,
     latestTimestampKst: shouldAdvanceCursor ? nextSyncedKst.displayStr : latestKst.displayStr,
     userStats: Array.from(userStats.values()),
-    message: `${scopePrefix}위치 데이터 ${validPoints.length}건 동기화 완료${pageNote} (${statsSummary || '가족'}). 체류 ${visitsCount}곳, 이동 ${activitiesCount}구간 처리 (신규 ${eventsCreated}건).`
+    unassignedPoints,
+    message: `${scopePrefix}위치 데이터 ${validPoints.length}건 동기화 완료${pageNote} (${statsSummary || '가족'}). 체류 ${visitsCount}곳, 이동 ${activitiesCount}구간 처리 (신규 ${eventsCreated}건).${unassignedPoints > 0 ? ` 등록된 기기와 연결되지 않은 좌표 ${unassignedPoints}건은 제외했습니다.` : ''}`
   }
 })

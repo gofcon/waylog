@@ -8,14 +8,14 @@
         <GIconText
           as="h3"
           icon="i-lucide-map"
-          icon-class="text-primary-600 dark:text-primary-400"
+          icon-class="text-primary-strong"
           class="font-bold text-sm text-highlighted"
         >
           {{ $t('activity.routeMap.title') }}
         </GIconText>
         <span
           v-if="displayedPoints.length > 0"
-          class="text-xs font-semibold px-2 py-0.5 rounded-full bg-primary-100 dark:bg-primary-950 text-primary-700 dark:text-primary-300 shrink-0 tabular-nums"
+          class="text-xs font-semibold px-2 py-0.5 rounded-full bg-primary-100 dark:bg-primary-950 text-primary-strong shrink-0 tabular-nums"
         >
           {{ $t('activity.routeMap.placeCount', { count: displayedPoints.length }) }}
         </span>
@@ -429,6 +429,7 @@ const addClusterMarker = (
 
   const memberInfos = cluster.members.map((m) => {
     const colorInfo = getNodeColorInfo(
+      t,
       m.index === 0,
       m.index === totalInDay - 1 && totalInDay > 1,
       m.point.duration_minutes ?? 0,
@@ -569,6 +570,7 @@ const initOrUpdateMap = async (shouldFit = true) => {
 
       // 개인 색상(Color) + 모양(Shape: 출발/도착 사각형 · 이동 마름모 · 장소 원형)
       const colorInfo = getNodeColorInfo(
+        t,
         isStart,
         isEnd,
         durationMins,
@@ -586,7 +588,7 @@ const initOrUpdateMap = async (shouldFit = true) => {
         shape: colorInfo.shape,
         size: 26,
         isSelected,
-        draggable: true,
+        draggable: p.can_modify !== false,
         title: escapeMapHtml(t('activity.routeMap.markerTitle', { index: idx + 1, label: colorInfo.label }))
       })
 
@@ -605,10 +607,10 @@ const initOrUpdateMap = async (shouldFit = true) => {
         markerBgColor
       )
 
-      // 드래그 가능한 마커 생성 (draggable: true)
+      // 본인 기록만 드래그로 위치 이동 (가족 기록은 고정)
       const marker = L.marker(pos, {
         icon: customIcon,
-        draggable: true
+        draggable: p.can_modify !== false
       }).bindPopup(popupContent)
 
       marker.on('click', () => {

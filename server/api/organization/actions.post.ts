@@ -1,23 +1,13 @@
 import { getDb } from '../../utils/db'
 import { auth } from '../../utils/auth'
+import { readBodyWith } from '../../utils/validation'
+import { organizationActionSchema } from '#shared/schemas/organization'
 
 export default defineEventHandler(async (event) => {
-  const body = await readBody(event).catch(() => ({}))
-  const action = body.action as string // 'create' | 'set_active' | 'invite' | 'accept' | 'reject' | 'cancel' | 'remove_member'
+  const body = await readBodyWith(event, organizationActionSchema)
+  const action = body.action
 
-  let session: Awaited<ReturnType<typeof auth.api.getSession>>
-  try {
-    session = await auth.api.getSession({ headers: event.headers })
-  } catch {
-    session = null
-  }
-
-  if (!session?.user) {
-    throw createError({
-      statusCode: 401,
-      statusMessage: '로그인이 필요합니다.'
-    })
-  }
+  const session = await requireAuthSession(event)
 
   const db = await getDb()
   const userId = session.user.id

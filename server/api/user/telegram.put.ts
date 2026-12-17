@@ -1,6 +1,8 @@
 import { randomBytes } from 'node:crypto'
 import { getDb } from '../../utils/db'
 import { requireAuthSession } from '../../utils/security'
+import { readBodyWith } from '../../utils/validation'
+import { telegramLinkSchema } from '#shared/schemas/settings'
 
 function generateTelegramLinkCode(): string {
   return `tg_${randomBytes(6).toString('hex')}`
@@ -14,10 +16,7 @@ export default defineEventHandler(async (event) => {
   const session = await requireAuthSession(event)
   const userId = session.user.id
 
-  const body = (await readBody(event).catch(() => ({}))) as {
-    enabled?: boolean
-    chatId?: string
-  }
+  const body = await readBodyWith(event, telegramLinkSchema)
 
   const db = await getDb()
   const existing = await db.get<{

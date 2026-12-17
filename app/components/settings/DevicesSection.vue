@@ -48,7 +48,7 @@
                 size="xs"
                 :title="$t('settings.devices.signalOnlineTooltip', { timeAgo: formatSignalTimeAgo(getDeviceSignal(dev)), timestamp: formatSignalTimestamp(getDeviceSignal(dev)), battery: getDeviceSignal(dev)?.battery ?? '?' })"
               >
-                <span class="w-1.5 h-1.5 rounded-full bg-primary-500 animate-pulse" />
+                <span class="w-1.5 h-1.5 rounded-full bg-primary animate-pulse" />
                 <span>{{ $t('settings.devices.signalOnline', { timeAgo: formatSignalTimeAgo(getDeviceSignal(dev)) }) }}</span>
               </UBadge>
               <UBadge
@@ -126,13 +126,28 @@
       <div class="space-y-4 text-xs">
         <!-- 자동 배정된 식별자 요약 -->
         <div class="flex flex-wrap items-center gap-2">
-          <UBadge color="primary" variant="subtle" size="sm" class="font-mono">
+          <UBadge
+            color="primary"
+            variant="subtle"
+            size="sm"
+            class="font-mono"
+          >
             TID: {{ activeSetupDevice.tracker_id || 'GL' }}
           </UBadge>
-          <UBadge color="neutral" variant="outline" size="sm" class="font-mono">
+          <UBadge
+            color="neutral"
+            variant="outline"
+            size="sm"
+            class="font-mono"
+          >
             user: {{ activeSetupDevice.owntracks_username || 'user' }}
           </UBadge>
-          <UBadge color="neutral" variant="outline" size="sm" class="font-mono">
+          <UBadge
+            color="neutral"
+            variant="outline"
+            size="sm"
+            class="font-mono"
+          >
             device: {{ activeSetupDevice.device_id || 'phone' }}
           </UBadge>
         </div>
@@ -149,7 +164,12 @@
                 :alt="$t('settings.devices.quick.qrAlt')"
                 class="size-40"
               />
-              <GLoading v-else variant="inline" size="sm" label="" />
+              <GLoading
+                v-else
+                variant="inline"
+                size="sm"
+                label=""
+              />
             </div>
             <p class="text-[10px] text-muted text-center max-w-[192px]">
               {{ $t('settings.devices.quick.qrPrivacyNote') }}
@@ -344,7 +364,7 @@
                   size="xs"
                   :title="$t('settings.devices.signalOnlineTooltip', { timeAgo: formatSignalTimeAgo(getDeviceSignal(dev)), timestamp: formatSignalTimestamp(getDeviceSignal(dev)), battery: getDeviceSignal(dev)?.battery ?? '?' })"
                 >
-                  <span class="w-1.5 h-1.5 rounded-full bg-primary-500 animate-pulse" />
+                  <span class="w-1.5 h-1.5 rounded-full bg-primary animate-pulse" />
                   <span>{{ $t('settings.devices.signalOnline', { timeAgo: formatSignalTimeAgo(getDeviceSignal(dev)) }) }}</span>
                 </UBadge>
                 <UBadge
@@ -368,6 +388,7 @@
 
           <div class="flex items-center gap-1.5 shrink-0">
             <UButton
+              v-if="canOpenSetup(dev)"
               size="xs"
               color="primary"
               variant="subtle"
@@ -405,7 +426,7 @@
             <GBlockSettingRow
               icon="i-lucide-radio"
               :tooltip="$t('settings.devices.detectedSignalsHint')"
-              :ui="{ icon: 'text-primary-500 animate-pulse' }"
+              :ui="{ icon: 'text-primary animate-pulse' }"
               stacked
             >
               <template #label>
@@ -447,7 +468,7 @@
                   :title="$t('settings.devices.signalChipTooltip')"
                   @click="applyDetectedSignal(sig)"
                 >
-                  <span class="w-2 h-2 rounded-full bg-primary-500 shrink-0" />
+                  <span class="w-2 h-2 rounded-full bg-primary shrink-0" />
                   <span class="font-mono font-bold">TID: {{ sig.tidUpper }}</span>
                   <span class="text-[11px] opacity-75 font-mono">({{ sig.username }}/{{ sig.deviceId }})</span>
                   <UBadge
@@ -563,7 +584,7 @@
                 <li>
                   <strong>{{ $t('settings.devices.guideHostUrlLabel') }}</strong>:
                   <span class="inline-flex flex-wrap items-center gap-1.5 align-middle">
-                    <code class="px-1.5 py-0.5 rounded bg-default font-mono text-primary-700 dark:text-primary-400 font-bold select-all break-all">{{ owntracksDirectUrl }}</code>
+                    <code class="px-1.5 py-0.5 rounded bg-default font-mono text-primary-strong font-bold select-all break-all">{{ owntracksDirectUrl }}</code>
                     <UButton
                       size="xs"
                       color="neutral"
@@ -574,13 +595,16 @@
                       {{ $t('settings.relay.copy') }}
                     </UButton>
                   </span>
+                  <p v-if="!hasIngestTokenInGuide" class="mt-1 text-warning">
+                    {{ $t('settings.devices.token.guideNoTokenHint') }}
+                  </p>
                 </li>
                 <li>
                   <strong>{{ $t('settings.devices.guideAuthLabel') }}</strong>:
                   <ul class="list-[circle] pl-4 mt-0.5 space-y-0.5">
-                    <li><strong>{{ $t('settings.devices.guideUsernameLabel') }}</strong>: {{ $t('settings.devices.guideUsernameDesc') }} (<code class="font-mono font-bold text-primary-500">dad</code>, <code class="font-mono font-bold text-primary-500">mom</code>)</li>
-                    <li><strong>{{ $t('settings.devices.guideDeviceIdLabel') }}</strong>: {{ $t('settings.devices.guideDeviceIdDesc') }} (<code class="font-mono font-bold text-primary-500">galaxy</code>, <code class="font-mono font-bold text-primary-500">iphone</code>)</li>
-                    <li><strong>{{ $t('settings.devices.guideTidLabel') }}</strong>: {{ $t('settings.devices.guideTidDesc') }} (<code class="font-mono font-bold text-primary-500">FA</code>, <code class="font-mono font-bold text-primary-500">MO</code>)</li>
+                    <li><strong>{{ $t('settings.devices.guideUsernameLabel') }}</strong>: {{ $t('settings.devices.guideUsernameDesc') }} (<code class="font-mono font-bold text-primary">dad</code>, <code class="font-mono font-bold text-primary">mom</code>)</li>
+                    <li><strong>{{ $t('settings.devices.guideDeviceIdLabel') }}</strong>: {{ $t('settings.devices.guideDeviceIdDesc') }} (<code class="font-mono font-bold text-primary">galaxy</code>, <code class="font-mono font-bold text-primary">iphone</code>)</li>
+                    <li><strong>{{ $t('settings.devices.guideTidLabel') }}</strong>: {{ $t('settings.devices.guideTidDesc') }} (<code class="font-mono font-bold text-primary">FA</code>, <code class="font-mono font-bold text-primary">MO</code>)</li>
                   </ul>
                 </li>
               </ul>
@@ -593,22 +617,15 @@
 </template>
 
 <script setup lang="ts">
-import QRCode from 'qrcode'
 import type { AccordionItem } from '@nuxt/ui'
 import type {
   DeviceSignal,
   DeviceSignalsApiResponse,
-  LocationCacheItem,
-  LocationCachePageResponse,
   UserDevice
 } from '#shared/types/domain'
 import {
-  buildOwnTracksConfigPayload,
-  buildOwnTracksDeepLink,
-  buildOwnTracksWaypoints,
   generateAutoDeviceCredentials,
-  MAX_OWNTRACKS_WAYPOINTS,
-  MAX_QR_WAYPOINTS
+  MAX_OWNTRACKS_WAYPOINTS
 } from '#shared/utils/owntracksConfig'
 
 const props = withDefaults(defineProps<{
@@ -620,6 +637,8 @@ const props = withDefaults(defineProps<{
   myDevices?: UserDevice[]
   allFamilyDevices: UserDevice[]
   autoOpenQrTrigger?: number
+  /** 활성 조직 owner/admin — 구성원 기기의 QR(수신 토큰)도 열 수 있음 */
+  canManageOrgDevices?: boolean
   readonly?: boolean
 }>(), {
   owntracksIngestToken: '',
@@ -627,8 +646,14 @@ const props = withDefaults(defineProps<{
   currentUser: null,
   myDevices: () => [],
   autoOpenQrTrigger: 0,
+  canManageOrgDevices: false,
   readonly: false
 })
+
+// 기기 QR(수신 토큰): 본인 기기 또는 같은 조직 관리자만 (서버 /devices/:id/token 과 같은 규칙)
+const canOpenSetup = (dev: UserDevice) =>
+  dev.user_id === props.currentUser?.id
+  || (props.canManageOrgDevices && Boolean(dev.organization_id) && dev.organization_id === props.activeOrgId)
 
 const emit = defineEmits<{
   refreshDevices: []
@@ -638,9 +663,42 @@ const emit = defineEmits<{
 }>()
 
 const { t } = useI18n()
-const f = useFormat()
 const notify = useNotify()
 const confirm = useConfirm()
+
+const {
+  refreshSignals,
+  refreshExportPlaces,
+  exportPlaces,
+  includedPlaceSummary,
+  includeWaypoints,
+  isRefreshingQrPlaces,
+  qrIncludedWaypointCount,
+  qrWaypointsFallback,
+  detectedSignals,
+  isLoadingSignals,
+  activeSetupDevice,
+  isIssuingToken,
+  qrDataUrl,
+  formatSignalTimeAgo,
+  formatSignalTimestamp,
+  owntracksDirectUrl,
+  hasIngestTokenInGuide,
+  copyOwntracksUrl,
+  activeSetupDeepLink,
+  getDeviceSignal,
+  activeSetupSignal,
+  reapplyPlacesToActiveQr,
+  openSetupPanel,
+  regenerateActiveDeviceToken,
+  closeSetupPanel,
+  downloadOtrcFile
+} = useDeviceSetup({
+  sharedToken: () => props.owntracksIngestToken || '',
+  myDevices: () => props.myDevices || [],
+  autoOpenQrTrigger: () => props.autoOpenQrTrigger || 0,
+  onDevicesChanged: () => emit('refreshDevices')
+})
 
 const extraAccordionItems = computed<AccordionItem[]>(() => [
   {
@@ -654,28 +712,6 @@ const extraAccordionItems = computed<AccordionItem[]>(() => [
     slot: 'guide'
   }
 ])
-
-const { data: signalsData, refresh: refreshSignals, status: signalsStatus } = useLazyFetch<DeviceSignalsApiResponse>('/api/user/devices/signals')
-
-const { data: exportPlacesData, refresh: refreshExportPlaces } = useLazyFetch<LocationCachePageResponse>('/api/settings/location-cache', {
-  key: 'waylog-devices-export-places',
-  query: {
-    source: 'custom',
-    owntracks_export: '1',
-    grouped: 'false',
-    limit: '100'
-  }
-})
-
-const exportPlaces = computed<LocationCacheItem[]>(() => exportPlacesData.value?.list || [])
-const includedPlaceSummary = computed(() => exportPlaces.value.slice(0, MAX_OWNTRACKS_WAYPOINTS))
-const includeWaypoints = ref(true)
-const isRefreshingQrPlaces = ref(false)
-const qrIncludedWaypointCount = ref(0)
-const qrWaypointsFallback = ref(false)
-
-const detectedSignals = computed<DeviceSignal[]>(() => signalsData.value?.signals || [])
-const isLoadingSignals = computed(() => signalsStatus.value === 'pending')
 
 const headerActions = computed(() => [
   {
@@ -735,6 +771,16 @@ const setupPanelActions = computed(() => [
     onClick: () => reapplyPlacesToActiveQr(true)
   },
   {
+    label: t('settings.devices.token.regenerateButton'),
+    size: 'xs' as const,
+    color: 'warning' as const,
+    variant: 'ghost' as const,
+    icon: 'i-lucide-key-round',
+    loading: isIssuingToken.value,
+    tooltip: t('settings.devices.token.regenerateTooltip'),
+    onClick: () => regenerateActiveDeviceToken()
+  },
+  {
     label: t('settings.devices.quick.closeSetupButton'),
     size: 'xs' as const,
     color: 'neutral' as const,
@@ -747,8 +793,6 @@ const setupPanelActions = computed(() => [
 // 간편 등록 상태 및 QR/.otrc 패널
 const quickDeviceName = ref('')
 const isQuickRegistering = ref(false)
-const activeSetupDevice = ref<Pick<UserDevice, 'device_name' | 'owntracks_username' | 'device_id' | 'tracker_id'> | null>(null)
-const qrDataUrl = ref('')
 
 // 수동 등록 폼 상태
 const newDevice = reactive({
@@ -762,236 +806,6 @@ const isSavingDevice = ref(false)
 const isCheckingSignal = ref(false)
 const signalCheckResult = ref<{ found: boolean, message: string, signal?: DeviceSignal } | null>(null)
 
-const formatSignalTimeAgo = (sig: DeviceSignal | null | undefined): string =>
-  (sig?.timestamp ? f.relative(sig.timestamp) : '') || sig?.timeAgo || ''
-
-const formatSignalTimestamp = (sig: DeviceSignal | null | undefined): string =>
-  (sig?.timestamp ? f.dateTime(sig.timestamp) : '') || sig?.timestampKst || ''
-
-const owntracksDirectUrl = computed(() => {
-  const token = (props.owntracksIngestToken || '').trim()
-  const suffix = token ? `/api/owntracks/push?token=${token}` : '/api/owntracks/push'
-  if (typeof window !== 'undefined') {
-    return `${window.location.origin}${suffix}`
-  }
-  return suffix
-})
-
-const copyOwntracksUrl = () => {
-  if (navigator.clipboard) {
-    navigator.clipboard.writeText(owntracksDirectUrl.value)
-    notify.success(t('settings.relay.toast.copiedTitle'), t('settings.relay.toast.owntracksUrlCopied'))
-  }
-}
-
-const buildDeviceConfig = (
-  dev: Pick<UserDevice, 'owntracks_username' | 'device_id' | 'tracker_id'>,
-  options?: { forQr?: boolean, maxWaypoints?: number }
-) => {
-  const limit = options?.maxWaypoints ?? (options?.forQr ? MAX_QR_WAYPOINTS : MAX_OWNTRACKS_WAYPOINTS)
-  const canAttachWaypoints = includeWaypoints.value
-    && exportPlaces.value.length > 0
-    && limit > 0
-
-  return buildOwnTracksConfigPayload({
-    url: owntracksDirectUrl.value,
-    username: dev.owntracks_username || 'user',
-    deviceId: dev.device_id || 'phone',
-    trackerId: dev.tracker_id || 'GL',
-    waypoints: canAttachWaypoints ? buildOwnTracksWaypoints(exportPlaces.value.slice(0, limit)) : undefined
-  })
-}
-
-const activeSetupDeepLink = computed(() => {
-  if (!activeSetupDevice.value) return ''
-  return buildOwnTracksDeepLink(buildDeviceConfig(activeSetupDevice.value, { forQr: false }))
-})
-
-const getDeviceSignal = (dev: Pick<UserDevice, 'tracker_id' | 'owntracks_username' | 'device_id'>): DeviceSignal | null => {
-  if (!detectedSignals.value || detectedSignals.value.length === 0) return null
-  const devTid = (dev.tracker_id || '').toLowerCase()
-  const devUser = (dev.owntracks_username || '').toLowerCase()
-  const devDev = (dev.device_id || '').toLowerCase()
-
-  return detectedSignals.value.find((s) => {
-    if (devTid && s.tid && s.tid.toLowerCase() === devTid) return true
-    if (devUser && devDev && s.username.toLowerCase() === devUser && s.deviceId.toLowerCase() === devDev) return true
-    return false
-  }) || null
-}
-
-const activeSetupSignal = computed(() =>
-  activeSetupDevice.value ? getDeviceSignal(activeSetupDevice.value) : null
-)
-
-// 연결 대기 중 5초 간격 자동 폴링 (연결되거나 패널 닫으면 즉시 해제)
-let pollTimer: ReturnType<typeof setInterval> | null = null
-
-const stopSignalPolling = () => {
-  if (pollTimer) {
-    clearInterval(pollTimer)
-    pollTimer = null
-  }
-}
-
-const startSignalPolling = () => {
-  stopSignalPolling()
-  pollTimer = setInterval(() => {
-    if (!activeSetupDevice.value || activeSetupSignal.value) {
-      stopSignalPolling()
-      return
-    }
-    refreshSignals()
-  }, 5000)
-}
-
-const generateQrForDevice = async (
-  dev: Pick<UserDevice, 'owntracks_username' | 'device_id' | 'tracker_id'>
-) => {
-  const targetCount = includeWaypoints.value
-    ? Math.min(exportPlaces.value.length, MAX_QR_WAYPOINTS)
-    : 0
-
-  qrWaypointsFallback.value = false
-  qrIncludedWaypointCount.value = 0
-
-  // 최대 10개 주요 장소를 QR에 포함 시도 (매우 긴 한글 이름으로 QR v40 용량 초과 시에만 안전하게 개수 축소)
-  for (let count = targetCount; count >= 0; count--) {
-    try {
-      const payload = buildDeviceConfig(dev, { forQr: true, maxWaypoints: count })
-      const deepLink = buildOwnTracksDeepLink(payload)
-      qrDataUrl.value = await QRCode.toDataURL(deepLink, {
-        width: 260,
-        margin: 1,
-        errorCorrectionLevel: count > 5 ? 'L' : 'M'
-      })
-      qrIncludedWaypointCount.value = payload.waypoints?.length || 0
-      qrWaypointsFallback.value = includeWaypoints.value && count < targetCount
-      return
-    } catch {
-      if (count === 0) {
-        qrDataUrl.value = ''
-      }
-    }
-  }
-}
-
-watch([activeSetupDevice, owntracksDirectUrl, includeWaypoints, exportPlaces], async ([dev]) => {
-  if (!dev) {
-    qrDataUrl.value = ''
-    qrIncludedWaypointCount.value = 0
-    qrWaypointsFallback.value = false
-    stopSignalPolling()
-    return
-  }
-  await generateQrForDevice(dev)
-  if (!activeSetupSignal.value) {
-    startSignalPolling()
-  }
-}, { deep: true })
-
-watch(activeSetupSignal, (sig) => {
-  if (sig) {
-    stopSignalPolling()
-  }
-})
-
-const reapplyPlacesToActiveQr = async (showToast = false) => {
-  isRefreshingQrPlaces.value = true
-  try {
-    await refreshExportPlaces()
-    includeWaypoints.value = true
-
-    if (!activeSetupDevice.value) {
-      const preferred = props.myDevices?.[0] || props.allFamilyDevices?.[0]
-      if (preferred) {
-        activeSetupDevice.value = {
-          device_name: preferred.device_name,
-          owntracks_username: preferred.owntracks_username,
-          device_id: preferred.device_id,
-          tracker_id: preferred.tracker_id
-        }
-        refreshSignals()
-      }
-    } else {
-      await generateQrForDevice(activeSetupDevice.value)
-    }
-
-    if (showToast) {
-      const count = Math.min(exportPlaces.value.length, MAX_OWNTRACKS_WAYPOINTS)
-      notify.success(
-        t('settings.devices.quick.reapplyQrSuccessTitle'),
-        activeSetupDevice.value
-          ? t('settings.devices.quick.reapplyQrSuccessDesc', {
-              name: activeSetupDevice.value.device_name,
-              count
-            })
-          : t('settings.devices.quick.reapplyQrNoDeviceDesc', { count })
-      )
-    }
-  } finally {
-    isRefreshingQrPlaces.value = false
-  }
-}
-
-watch(
-  () => props.autoOpenQrTrigger,
-  (trigger) => {
-    if (trigger && trigger > 0) {
-      reapplyPlacesToActiveQr(true)
-    }
-  },
-  { immediate: true }
-)
-
-onMounted(() => {
-  if (!props.autoOpenQrTrigger) {
-    refreshExportPlaces()
-  }
-})
-
-onBeforeUnmount(() => {
-  stopSignalPolling()
-})
-
-const openSetupPanel = async (dev: Pick<UserDevice, 'device_name' | 'owntracks_username' | 'device_id' | 'tracker_id'>) => {
-  await refreshExportPlaces()
-  activeSetupDevice.value = {
-    device_name: dev.device_name,
-    owntracks_username: dev.owntracks_username,
-    device_id: dev.device_id,
-    tracker_id: dev.tracker_id
-  }
-  refreshSignals()
-}
-
-const closeSetupPanel = () => {
-  activeSetupDevice.value = null
-  stopSignalPolling()
-}
-
-const downloadOtrcFile = (dev: Pick<UserDevice, 'owntracks_username' | 'device_id' | 'tracker_id'>) => {
-  const payload = buildDeviceConfig(dev, { forQr: false })
-  const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' })
-  const filename = `glog-${payload.username}-${payload.deviceId}.otrc`
-  const url = URL.createObjectURL(blob)
-  const a = document.createElement('a')
-  a.href = url
-  a.download = filename
-  document.body.appendChild(a)
-  a.click()
-  document.body.removeChild(a)
-  URL.revokeObjectURL(url)
-
-  const waypointCount = payload.waypoints?.length || 0
-  notify.success(
-    t('settings.devices.quick.otrcDownloadedTitle'),
-    waypointCount > 0
-      ? t('settings.devices.quick.otrcDownloadedWithPlacesDesc', { filename, count: waypointCount })
-      : t('settings.devices.quick.otrcDownloadedDesc', { filename })
-  )
-}
-
 const handleQuickRegister = async () => {
   const creds = generateAutoDeviceCredentials(props.currentUser, props.allFamilyDevices)
   const userName = (props.currentUser?.name || '').trim()
@@ -1002,7 +816,7 @@ const handleQuickRegister = async () => {
 
   isQuickRegistering.value = true
   try {
-    const res = await $fetch<{ success: boolean, message: string }>('/api/user/devices', {
+    const res = await $fetch<{ success: boolean, message: string, device?: { id: string } }>('/api/user/devices', {
       method: 'POST',
       body: {
         device_name: deviceName,
@@ -1017,12 +831,15 @@ const handleQuickRegister = async () => {
     quickDeviceName.value = ''
     emit('refreshDevices')
     emit('refreshOrg')
-    await openSetupPanel({
-      device_name: deviceName,
-      owntracks_username: creds.owntracks_username,
-      device_id: creds.device_id,
-      tracker_id: creds.tracker_id
-    })
+    if (res.device?.id) {
+      await openSetupPanel({
+        id: res.device.id,
+        device_name: deviceName,
+        owntracks_username: creds.owntracks_username,
+        device_id: creds.device_id,
+        tracker_id: creds.tracker_id
+      })
+    }
   } catch (err) {
     notify.fromError(err, t('settings.devices.registerFailedTitle'))
   } finally {

@@ -1030,13 +1030,12 @@
 import type { DropdownMenuItem, TabsItem } from '@nuxt/ui'
 import type { LocationCacheItem, LocationCachePageResponse, LocationCacheStats } from '#shared/types/domain'
 import { getTodayKst } from '#shared/utils/date'
+import { DEFAULT_RADIUS_METERS, usePlaceTableRows } from '~/composables/usePlaceTableRows'
 
 const { t } = useI18n()
 const notify = useNotify()
 const confirm = useConfirm()
 const f = useFormat()
-
-const DEFAULT_RADIUS_METERS = 30
 
 const scopeFilterItems = computed(() => [
   { value: 'all', label: t('settings.geocoding.filter.scopeAll') },
@@ -1084,7 +1083,6 @@ const viewModeTabItems = computed<TabsItem[]>(() => [
 const mapFocusId = ref<number | null>(null)
 const cacheCurrentPage = ref(1)
 const cachePageLimit = ref(25)
-const selectedCacheIds = ref<number[]>([])
 const cacheSavingId = ref<number | null>(null)
 
 const showManualAddForm = ref(false)
@@ -1128,6 +1126,25 @@ const {
   },
   watch: false
 })
+
+const {
+  selectedCacheIds,
+  cachedItemMap,
+  editableCacheRows,
+  syncEditableFromList,
+  isGroupExpanded,
+  toggleGroupExpand,
+  hasAnyGroupedRows,
+  areAllGroupsExpanded,
+  toggleExpandAllGroups,
+  getRowEditTitle,
+  setRowEditTitle,
+  getRowRadius,
+  setRowRadius,
+  isAllCacheSelected,
+  toggleAllCacheSelection,
+  toggleSelectCacheRow
+} = usePlaceTableRows(() => cacheTableData.value?.list)
 
 const switchToTableView = async () => {
   viewMode.value = 'table'
@@ -1191,9 +1208,6 @@ const getSaveButtonTooltip = (row: LocationCacheItem) => {
   return t('settings.geocoding.table.saveOverrideTooltip')
 }
 
-const cachedItemMap = new Map<number, LocationCacheItem>()
-const editableCacheRows = ref<Map<number, { editTitle: string, radius: number }>>(new Map())
-const expandedGroupIds = ref<number[]>([])
 const mobileEditingId = ref<number | null>(null)
 
 const toggleMobileEdit = (id: number) => {
@@ -1235,83 +1249,6 @@ const mobileActionMenuItems = computed<DropdownMenuItem[][]>(() => {
     ]
   ]
 })
-
-const registerEditableItem = (item: LocationCacheItem, force = false) => {
-  cachedItemMap.set(item.id, item)
-  if (force || !editableCacheRows.value.has(item.id)) {
-    editableCacheRows.value.set(item.id, {
-      editTitle: item.title || '',
-      radius: item.radius ?? DEFAULT_RADIUS_METERS
-    })
-  }
-}
-
-const syncEditableFromList = (list?: LocationCacheItem[], force = false) => {
-  if (!list) return
-  for (const item of list) {
-    registerEditableItem(item, force)
-    if (item.children && item.children.length > 0) {
-      for (const child of item.children) {
-        registerEditableItem(child, force)
-      }
-    }
-  }
-}
-
-watch(() => cacheTableData.value?.list, (newList) => {
-  syncEditableFromList(newList, false)
-}, { immediate: true })
-
-const isGroupExpanded = (id: number) => expandedGroupIds.value.includes(id)
-
-const toggleGroupExpand = (id: number) => {
-  const idx = expandedGroupIds.value.indexOf(id)
-  if (idx > -1) {
-    expandedGroupIds.value.splice(idx, 1)
-  } else {
-    expandedGroupIds.value.push(id)
-  }
-}
-
-const groupedRowIdsOnPage = computed(() => {
-  const list = cacheTableData.value?.list || []
-  return list.filter(item => item.children && item.children.length > 0).map(item => item.id)
-})
-
-const hasAnyGroupedRows = computed(() => groupedRowIdsOnPage.value.length > 0)
-
-const areAllGroupsExpanded = computed(() => {
-  if (groupedRowIdsOnPage.value.length === 0) return false
-  return groupedRowIdsOnPage.value.every(id => expandedGroupIds.value.includes(id))
-})
-
-const toggleExpandAllGroups = () => {
-  if (areAllGroupsExpanded.value) {
-    expandedGroupIds.value = expandedGroupIds.value.filter(id => !groupedRowIdsOnPage.value.includes(id))
-  } else {
-    expandedGroupIds.value = Array.from(new Set([...expandedGroupIds.value, ...groupedRowIdsOnPage.value]))
-  }
-}
-
-const getRowEditTitle = (id: number, fallback: string) => {
-  return editableCacheRows.value.get(id)?.editTitle ?? fallback
-}
-
-const setRowEditTitle = (id: number, val: string) => {
-  const current = editableCacheRows.value.get(id) || { editTitle: '', radius: DEFAULT_RADIUS_METERS }
-  current.editTitle = val
-  editableCacheRows.value.set(id, current)
-}
-
-const getRowRadius = (id: number, fallback?: number) => {
-  return editableCacheRows.value.get(id)?.radius ?? fallback ?? DEFAULT_RADIUS_METERS
-}
-
-const setRowRadius = (id: number, val: number) => {
-  const current = editableCacheRows.value.get(id) || { editTitle: '', radius: DEFAULT_RADIUS_METERS }
-  current.radius = val
-  editableCacheRows.value.set(id, current)
-}
 
 const prefillManualFromRow = (row: LocationCacheItem) => {
   manualForm.title = ''
@@ -1475,45 +1412,6 @@ const deleteSingleCacheRow = async (row: LocationCacheItem) => {
     await refreshCacheTable()
   } catch (err) {
     notify.fromError(err, t('settings.geocoding.toast.deleteFailedTitle'))
-  }
-}
-
-const flattenedPageRows = computed(() => {
-  const list = cacheTableData.value?.list || []
-  const result: LocationCacheItem[] = []
-  for (const item of list) {
-    result.push(item)
-    if (item.children && item.children.length > 0) {
-      result.push(...item.children)
-    }
-  }
-  return result
-})
-
-const isAllCacheSelected = computed(() => {
-  const rows = flattenedPageRows.value
-  if (rows.length === 0) return false
-  return rows.every(item => selectedCacheIds.value.includes(item.id))
-})
-
-const toggleAllCacheSelection = () => {
-  const rows = flattenedPageRows.value
-  if (isAllCacheSelected.value) {
-    selectedCacheIds.value = selectedCacheIds.value.filter(
-      id => !rows.some(item => item.id === id)
-    )
-  } else {
-    const idsToAdd = rows.map(item => item.id)
-    selectedCacheIds.value = Array.from(new Set([...selectedCacheIds.value, ...idsToAdd]))
-  }
-}
-
-const toggleSelectCacheRow = (id: number) => {
-  const idx = selectedCacheIds.value.indexOf(id)
-  if (idx > -1) {
-    selectedCacheIds.value.splice(idx, 1)
-  } else {
-    selectedCacheIds.value.push(id)
   }
 }
 

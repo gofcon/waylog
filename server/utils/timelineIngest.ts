@@ -6,6 +6,7 @@ import {
 import type { WaylogDb } from './db'
 import { getKakaoApiKey, reverseGeocode } from './geocoding'
 import { getOptionalSession, getPrimaryAdminUserId, timingSafeTokenEqual } from './security'
+import { findDeviceByIngestToken } from './deviceToken'
 
 export const DEFAULT_TIMELINE_STORAGE_KEY = 'timeline/{userId}/latest.json'
 
@@ -224,7 +225,7 @@ export async function resolveTimelineSyncActor(
   event: H3Event,
   db: WaylogDb,
   options?: { bodyToken?: string, bodyUser?: string }
-): Promise<{ userId: string | null, userEmail: string | null, via: 'session' | 'token' | 'local' }> {
+): Promise<{ userId: string | null, userEmail: string | null, via: 'session' | 'token' }> {
   const query = getQuery(event)
   const requestedUser = String(
     options?.bodyUser
@@ -253,6 +254,13 @@ export async function resolveTimelineSyncActor(
   ).trim()
 
   if (providedToken) {
+    // 기기 토큰: 그 기기 소유자로 확정 (user 파라미터로 다른 사람을 지정할 수 없음)
+    const tokenDevice = await findDeviceByIngestToken(db, providedToken)
+    if (tokenDevice) {
+      const owner = await db.get<{ id: string, email: string | null }>('SELECT id, email FROM user WHERE id = ? LIMIT 1', [tokenDevice.user_id])
+      if (owner) return { userId: owner.id, userEmail: owner.email, via: 'token' }
+    }
+
     const settingRows = await db.all<{ key: string, value: string }>(
       'SELECT key, value FROM settings WHERE key IN (\'owntracks_ingest_token\', \'expense_webhook_token\')'
     )
@@ -300,17 +308,7 @@ export async function resolveTimelineSyncActor(
     }
   }
 
-  // 단일 로컬 실행 모드에서는 비로그인 상태도 허용, Vercel 클라우드에서는 인증 필수
-  if (!db.isVercel) {
-    if (requestedUser) {
-      const targetUser = await findUserByIdentifier(db, requestedUser)
-      if (targetUser) {
-        return { userId: targetUser.id, userEmail: targetUser.email, via: 'local' }
-      }
-    }
-    return { userId: null, userEmail: null, via: 'local' }
-  }
-
+  // 비로그인·무토큰 요청은 모든 환경에서 거부 (로컬 익명 모드 제거)
   throw createError({
     statusCode: 401,
     statusMessage: '로그인이 필요하거나 유효한 보안 토큰(?token=...)이 필요합니다.'

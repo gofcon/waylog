@@ -244,3 +244,15 @@ button[disabled] {
   color: var(--color-gof-200);
 }
 
+
+/*
+ * 강조 텍스트용 primary (WCAG AA)
+ * - Nuxt UI text-primary(green-500)는 흰 배경 대비 약 2.3:1 이라 작은 글자에 부족 → 라이트 700(5.0:1) / 다크 400
+ * - 기존 text-primary-600|700 dark:text-primary-300|400 조합을 이 클래스 하나로 통일
+ */
+.text-primary-strong {
+  color: var(--ui-color-primary-700);
+}
+.dark .text-primary-strong {
+  color: var(--ui-color-primary-400);
+}
