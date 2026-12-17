@@ -106,7 +106,7 @@
           :class="[
             'justify-between gap-2 px-2.5 py-1.5 rounded-lg text-xs transition-colors cursor-pointer text-left font-normal',
             selectedMessageSource === filter.id
-              ? 'bg-primary-50 dark:bg-primary-950/60 text-primary-700 dark:text-primary-400 hover:bg-primary-50 dark:hover:bg-primary-950/60 font-bold'
+              ? 'bg-primary/10 text-primary-strong hover:bg-primary-50 dark:hover:bg-primary-950/60 font-bold'
               : 'text-toned hover:bg-elevated'
           ]"
           @click="selectedMessageSource = filter.id"
@@ -114,7 +114,7 @@
           <GIconText
             :icon="filter.icon"
             :label="filter.label"
-            :icon-class="selectedMessageSource === filter.id ? 'text-primary-600 dark:text-primary-400' : filter.iconClass"
+            :icon-class="selectedMessageSource === filter.id ? 'text-primary-strong' : filter.iconClass"
           />
           <span class="text-[11px] font-mono tabular-nums shrink-0 opacity-80">
             {{ filter.count }}
@@ -142,7 +142,7 @@
           :class="[
             'justify-between gap-2 px-2.5 py-1.5 rounded-lg text-xs transition-colors cursor-pointer text-left font-normal',
             selectedBrowseDomain === 'all'
-              ? 'bg-primary-50 dark:bg-primary-950/60 text-primary-700 dark:text-primary-400 hover:bg-primary-50 dark:hover:bg-primary-950/60 font-bold'
+              ? 'bg-primary/10 text-primary-strong hover:bg-primary-50 dark:hover:bg-primary-950/60 font-bold'
               : 'text-toned hover:bg-elevated'
           ]"
           @click="selectedBrowseDomain = 'all'"
@@ -150,7 +150,7 @@
           <GIconText
             icon="i-lucide-layers"
             :label="$t('activity.sidebar.allDomains')"
-            :icon-class="selectedBrowseDomain === 'all' ? 'text-primary-600 dark:text-primary-400' : 'text-muted'"
+            :icon-class="selectedBrowseDomain === 'all' ? 'text-primary-strong' : 'text-muted'"
           />
           <span class="text-[11px] font-mono tabular-nums shrink-0 opacity-80">
             {{ currentList.length }}
@@ -173,7 +173,7 @@
           :class="[
             'justify-between gap-2 px-2.5 py-1.5 rounded-lg text-xs transition-colors cursor-pointer text-left font-normal',
             selectedBrowseDomain === item.domain
-              ? 'bg-primary-50 dark:bg-primary-950/60 text-primary-700 dark:text-primary-400 hover:bg-primary-50 dark:hover:bg-primary-950/60 font-bold'
+              ? 'bg-primary/10 text-primary-strong hover:bg-primary-50 dark:hover:bg-primary-950/60 font-bold'
               : 'text-toned hover:bg-elevated'
           ]"
           :title="item.domain"
@@ -182,7 +182,7 @@
           <GIconText
             icon="i-lucide-globe"
             :label="item.domain"
-            :icon-class="selectedBrowseDomain === item.domain ? 'text-primary-600 dark:text-primary-400' : 'text-gof-500 dark:text-gof-400'"
+            :icon-class="selectedBrowseDomain === item.domain ? 'text-primary-strong' : 'text-gof-500 dark:text-gof-400'"
           />
           <span class="text-[11px] font-mono tabular-nums shrink-0 opacity-80">
             {{ item.count }}
@@ -275,7 +275,7 @@ const messageSourceFilters = computed<Array<{
     id: 'whatsapp',
     label: t('activity.sidebar.sourceWhatsapp'),
     icon: 'i-lucide-message-circle',
-    iconClass: 'text-primary-600 dark:text-primary-400',
+    iconClass: 'text-primary-strong',
     count: messageSummary.value.whatsappCount
   },
   {

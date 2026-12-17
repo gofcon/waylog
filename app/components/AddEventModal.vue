@@ -6,7 +6,7 @@
           <GIconText
             as="h3"
             icon="i-lucide-plus-circle"
-            icon-class="text-primary-500"
+            icon-class="text-primary"
             class="font-bold text-base gap-2"
           >
             {{ $t('diary.addModal.title') }}
@@ -38,7 +38,7 @@
                 :class="[
                   'flex flex-col items-center justify-center gap-0 p-2 rounded-xl border text-xs font-medium transition-all cursor-pointer',
                   form.category === cat.id
-                    ? 'border-primary-500 bg-primary-50 hover:bg-primary-50 dark:bg-primary-950/50 dark:hover:bg-primary-950/50 text-primary-700 dark:text-primary-400 font-bold'
+                    ? 'border-primary bg-primary-50 hover:bg-primary-50 dark:bg-primary-950/50 dark:hover:bg-primary-950/50 text-primary-strong font-bold'
                     : 'border-default bg-muted hover:bg-muted text-toned hover:border-accented'
                 ]"
                 @click="form.category = cat.id"

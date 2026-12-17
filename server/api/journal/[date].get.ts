@@ -1,8 +1,9 @@
 import { attachDeviceMetaToEvents } from '../../utils/deviceMatcher'
 import { attachPhotosToEvents } from '../../utils/photoStorage'
-import { resolveDataScope } from '../../utils/dataScope'
+import { markModifiableEvents, resolveDataScope } from '../../utils/dataScope'
 import { eventScopeCondition } from '../../utils/dataScopeRules'
 import { applyViewerAppliedState, getJournal, resolveJournalOwner } from '../../utils/journalStore'
+import { isEventVisibleInJournal } from '../../utils/journalVisibility'
 
 export default defineEventHandler(async (event) => {
   const date = getRouterParam(event, 'date')
@@ -38,6 +39,8 @@ export default defineEventHandler(async (event) => {
   ])
   // 일기 반영 상태는 요청 사용자 기준
   const events = await applyViewerAppliedState(db, owner, rawEvents)
+  // 본인 기록 여부(can_modify): 아래 일기 노출 규칙과 화면 버튼에 함께 사용
+  await markModifiableEvents(db, scope, events)
 
   let journal = journalRow
   if (!journal) {
@@ -126,43 +129,7 @@ export default defineEventHandler(async (event) => {
         distance_meters: nodeMeta ? nodeMeta.distanceMeters : null
       }
     })
-    .filter((ev) => {
-      if (ev.is_hidden === 1) return false
-
-      // 수동 입력 항목 및 결제 내역은 타임라인에 기본 표시 (WhatsApp·GPS·크롬은 활동 내역에서 선택 반영 시 노출)
-      if (
-        ev.source !== 'timeline'
-        && ev.source !== 'owntracks'
-        && ev.source !== 'chrome'
-        && ev.source !== 'whatsapp'
-      ) {
-        return true
-      }
-
-      // 1. 이미 일기에 반영(is_applied === 1)된 장소는 일기 본문 글귀를 지우더라도 좌측 타임라인 및 지도에 계속 유지!
-      if (ev.is_applied === 1) return true
-
-      // 2. 또는 일기 본문에 명시적인 ID 주석(<!-- id:... -->)이 존재하는 경우 유지
-      const hasId = Boolean(ev.id && journalContent.includes(ev.id))
-      if (hasId) return true
-
-      // 3. ID 마커가 전혀 없는 수동 작성 일기인 경우에만 [시간 + 장소명]으로 폴백 확인
-      if (journalContent) {
-        const evTime = ev.timestamp && ev.timestamp.includes('T') ? ev.timestamp.split('T')[1].substring(0, 5) : ''
-        const hasAnyIdInJournal = journalContent.includes('<!-- id:')
-        if (!hasAnyIdInJournal && evTime) {
-          const displayTitle = (ev.custom_title || ev.title || '').trim()
-          const isGenericTitle = ['차량 이동', '도보', '이동', '위치 기록', '정지'].includes(ev.title)
-          const titleMatches = Boolean(
-            !isGenericTitle
-            && ((displayTitle && journalContent.includes(displayTitle)) || (ev.title && journalContent.includes(ev.title)))
-          )
-          return titleMatches && journalContent.includes(evTime)
-        }
-      }
-
-      return false
-    })
+    .filter(ev => isEventVisibleInJournal(ev, journalContent))
 
   await Promise.all([
     attachDeviceMetaToEvents(db, appliedEvents),

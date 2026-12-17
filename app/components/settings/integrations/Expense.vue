@@ -120,7 +120,7 @@
             {{ $t('settings.integrations.expense.fileUploadButton') }}
           </UButton>
         </div>
-        <p v-if="expenseFileImportMsg" class="text-[11px] text-primary-700 dark:text-primary-400">
+        <p v-if="expenseFileImportMsg" class="text-[11px] text-primary-strong">
           {{ expenseFileImportMsg }}
         </p>
       </div>

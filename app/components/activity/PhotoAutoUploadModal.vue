@@ -9,7 +9,7 @@
         <!-- 헤더 -->
         <div class="flex items-center justify-between px-5 py-4 border-b border-default">
           <div class="flex items-center gap-2.5">
-            <div class="w-8 h-8 rounded-xl bg-primary-50 dark:bg-primary-950 text-primary-700 dark:text-primary-400 flex items-center justify-center">
+            <div class="w-8 h-8 rounded-xl bg-primary/10 text-primary-strong flex items-center justify-center">
               <UIcon name="i-lucide-images" class="text-base" />
             </div>
             <div>
@@ -53,7 +53,7 @@
 
           <template v-else>
             <!-- 로컬 / Google Drive 지정 폴더 스캔 바 -->
-            <div class="flex flex-wrap items-center justify-between gap-2.5 p-3 rounded-xl bg-primary-50/70 dark:bg-primary-950/30 border border-primary-200/70 dark:border-primary-900">
+            <div class="flex flex-wrap items-center justify-between gap-2.5 p-3 rounded-xl bg-primary/10 border border-primary/30">
               <div class="min-w-0">
                 <GIconText
                   as="p"
@@ -80,7 +80,7 @@
                 </UButton>
                 <NuxtLink
                   to="/settings?tab=integrations"
-                  class="text-[11px] px-2 py-1 rounded-lg border border-primary-300 dark:border-primary-800 text-primary-700 dark:text-primary-300 hover:bg-primary-100/70 dark:hover:bg-primary-900/50 transition-colors"
+                  class="text-[11px] px-2 py-1 rounded-lg border border-primary-300 dark:border-primary-800 text-primary-strong hover:bg-primary-100/70 dark:hover:bg-primary-900/50 transition-colors"
                   @click="closeModal"
                 >
                   {{ $t('activity.photoModal.folderSettings') }}
@@ -100,7 +100,7 @@
               :class="[
                 'border-2 border-dashed rounded-2xl p-6 text-center transition-all cursor-pointer',
                 isDragging
-                  ? 'border-primary-500 bg-primary-50/50 dark:bg-primary-950/30'
+                  ? 'border-primary bg-primary/10'
                   : 'border-accented hover:border-primary-400 bg-muted/60'
               ]"
               @dragover.prevent="isDragging = true"
@@ -120,7 +120,7 @@
                 v-if="isUploading"
                 class="py-1"
                 :label="$t('activity.photoModal.uploadingText')"
-                :ui="{ icon: 'text-primary-500', label: 'font-semibold text-default' }"
+                :ui="{ icon: 'text-primary', label: 'font-semibold text-default' }"
               />
               <template v-else>
                 <UIcon
@@ -142,7 +142,7 @@
                 as="h4"
                 icon="i-lucide-check-circle-2"
                 :truncate="false"
-                class="font-bold text-primary-700 dark:text-primary-400"
+                class="font-bold text-primary-strong"
               >
                 {{ $t('activity.photoModal.attachedHeading', { count: attachedItems.length }) }}
               </GIconText>
@@ -150,7 +150,7 @@
                 <div
                   v-for="item in attachedItems"
                   :key="item.photo.id"
-                  class="flex items-center gap-3 p-2 rounded-xl bg-primary-50/60 dark:bg-primary-950/20 border border-primary-200/70 dark:border-primary-900"
+                  class="flex items-center gap-3 p-2 rounded-xl bg-primary/10 border border-primary/30"
                 >
                   <NuxtImg
                     provider="none"
@@ -162,7 +162,7 @@
                     <GIconText
                       as="p"
                       icon="i-lucide-map-pin"
-                      icon-class="text-primary-600 dark:text-primary-400"
+                      icon-class="text-primary-strong"
                       class="font-semibold text-highlighted max-w-full"
                     >
                       {{ item.eventTitle }}
@@ -171,7 +171,7 @@
                       {{ item.fileName }} · {{ item.journalDate }}
                     </p>
                   </div>
-                  <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-primary-100 dark:bg-primary-900 text-primary-700 dark:text-primary-300 shrink-0">
+                  <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-primary-100 dark:bg-primary-900 text-primary-strong shrink-0">
                     {{ formatMatchBadge(item.matchReason, item.distanceMeters) }}
                   </span>
                 </div>

@@ -677,9 +677,20 @@ const deleteSingleItem = async (item: RefinedTimelineEvent) => {
 
 const deleteSelectedItems = async () => {
   if (selectedIds.value.length === 0) return
+  // 선택에는 일기 반영용으로 가족 기록이 섞일 수 있음 → 본인 기록만 삭제 (서버는 하나라도 남의 기록이면 전체 거부)
+  const byId = new Map(currentList.value.map(item => [item.id, item]))
+  const deletableIds = selectedIds.value.filter(id => byId.get(id)?.can_modify !== false)
+  const skippedCount = selectedIds.value.length - deletableIds.length
+  if (deletableIds.length === 0) {
+    notify.warning(t('activity.workspace.deleteFailTitle'), t('activity.readonly.bulkNoneDeletable'))
+    return
+  }
   const ok = await confirm({
     title: t('activity.workspace.bulkDeleteConfirmTitle'),
-    description: t('activity.workspace.bulkDeleteConfirmMessage', { count: selectedIds.value.length }),
+    description: [
+      t('activity.workspace.bulkDeleteConfirmMessage', { count: deletableIds.length }),
+      skippedCount > 0 ? t('activity.readonly.bulkSkipped', { count: skippedCount }) : ''
+    ].filter(Boolean).join(' '),
     confirmLabel: t('activity.workspace.bulkDeleteConfirmLabel'),
     destructive: true
   })
@@ -689,10 +700,10 @@ const deleteSelectedItems = async () => {
   try {
     const res = await $fetch<{ success: boolean, message: string, deletedCount: number }>('/api/events/batch-delete', {
       method: 'POST',
-      body: { ids: selectedIds.value }
+      body: { ids: deletableIds }
     })
     notify.success(t('activity.workspace.bulkDeleteSuccessTitle'), res.message)
-    selectedIds.value = []
+    selectedIds.value = selectedIds.value.filter(id => !deletableIds.includes(id))
     await refresh()
   } catch (err) {
     notify.fromError(err, t('activity.workspace.deleteFailTitle'))

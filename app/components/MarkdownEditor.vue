@@ -154,7 +154,7 @@
           :class="[
             'px-2 py-0.5 rounded-md text-[11px] font-medium transition-colors cursor-pointer',
             viewMode === 'split'
-              ? 'bg-default hover:bg-default shadow-xs text-primary-700 dark:text-primary-400'
+              ? 'bg-default hover:bg-default shadow-xs text-primary-strong'
               : 'text-muted hover:text-highlighted hover:bg-transparent'
           ]"
           @click="viewMode = 'split'"
@@ -169,7 +169,7 @@
           :class="[
             'px-2 py-0.5 rounded-md text-[11px] font-medium transition-colors cursor-pointer',
             viewMode === 'editor'
-              ? 'bg-default hover:bg-default shadow-xs text-primary-700 dark:text-primary-400'
+              ? 'bg-default hover:bg-default shadow-xs text-primary-strong'
               : 'text-muted hover:text-highlighted hover:bg-transparent'
           ]"
           @click="viewMode = 'editor'"
@@ -184,7 +184,7 @@
           :class="[
             'px-2 py-0.5 rounded-md text-[11px] font-medium transition-colors cursor-pointer',
             viewMode === 'preview'
-              ? 'bg-default hover:bg-default shadow-xs text-primary-700 dark:text-primary-400'
+              ? 'bg-default hover:bg-default shadow-xs text-primary-strong'
               : 'text-muted hover:text-highlighted hover:bg-transparent'
           ]"
           @click="viewMode = 'preview'"

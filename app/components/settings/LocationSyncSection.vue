@@ -211,7 +211,7 @@
       :title="$t('settings.relay.timeline.title')"
       :tooltip="$t('settings.relay.timeline.description')"
       icon="i-lucide-map-pin"
-      icon-class="text-primary-500"
+      icon-class="text-primary"
       class="text-xs"
     >
       <!-- ① 저장소(S3/R2 · 로컬 경로)에서 동기화 -->
@@ -220,7 +220,7 @@
         as="h4"
         :title="$t('settings.relay.timeline.storage.title')"
         icon="i-lucide-hard-drive-download"
-        icon-class="text-primary-500"
+        icon-class="text-primary"
         :ui="{ body: 'space-y-3 text-xs' }"
       >
         <template #actions>
@@ -450,7 +450,7 @@
         as="h4"
         :title="$t('settings.relay.timeline.manual.title')"
         icon="i-lucide-upload-cloud"
-        icon-class="text-primary-500"
+        icon-class="text-primary"
         :ui="{ body: 'space-y-3 text-xs' }"
       >
         <div class="border-2 border-dashed border-default rounded-xl p-5 text-center hover:border-primary-400 transition-colors">
@@ -473,7 +473,7 @@
               variant="inline"
               size="sm"
               :label="$t('settings.relay.timeline.manual.parsing')"
-              class="text-primary-600 dark:text-primary-400 font-medium"
+              class="text-primary-strong font-medium"
             />
           </div>
         </div>
@@ -488,7 +488,7 @@
                 <GIconText
                   as="h5"
                   icon="i-lucide-file-json"
-                  icon-class="text-primary-500 text-sm"
+                  icon-class="text-primary text-sm"
                   class="font-bold text-highlighted"
                   :truncate="false"
                 >
@@ -552,7 +552,7 @@
             <div class="flex flex-wrap items-center justify-between gap-2">
               <span class="text-xs font-semibold text-default">
                 {{ $t('settings.relay.timeline.manual.selectedTargetLabel') }}
-                <strong class="text-primary-600 dark:text-primary-400">{{ $t('settings.relay.timeline.manual.countUnit', { count: f.number(filteredTimelineEntries.length) }) }}</strong>
+                <strong class="text-primary-strong">{{ $t('settings.relay.timeline.manual.countUnit', { count: f.number(filteredTimelineEntries.length) }) }}</strong>
                 <span v-if="filteredTimelineEntries.length > 0" class="text-[11px] font-normal text-muted">
                   {{ $t('settings.relay.timeline.manual.chunksInfo', { chunks: f.number(Math.ceil(filteredTimelineEntries.length / TIMELINE_CHUNK_SIZE)) }) }}
                 </span>

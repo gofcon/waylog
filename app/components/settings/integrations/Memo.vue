@@ -5,7 +5,7 @@
     :title="$t('settings.integrations.personalMemo.title')"
     :tooltip="$t('settings.integrations.personalMemo.description')"
     icon="i-lucide-message-square-text"
-    icon-class="text-primary-600 dark:text-primary-400"
+    icon-class="text-primary-strong"
     divided
     :ui="{ body: 'text-xs' }"
   >

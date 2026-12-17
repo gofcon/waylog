@@ -209,8 +209,15 @@
         "deleteSuccessTitle": "Deleted",
         "deleteSuccessDesc": "The event has been removed from the timeline.",
         "deleteFailTitle": "Failed to Delete",
-        "unknownError": "Unknown error"
-      }
+        "unknownError": "Unknown error",
+        "removeSuccessTitle": "Removed from your journal",
+        "removeSuccessDesc": "You can add it back from the activity screen at any time.",
+        "removeFailTitle": "Could not remove it from your journal"
+      },
+      "removeTooltip": "Remove from my journal",
+      "removeConfirmTitle": "Remove from your journal?",
+      "removeConfirmMessage": "\"{name}\" will be removed from your journal. The original record and other members' journals are not affected, and you can add it back from the activity screen.",
+      "removeConfirmLabel": "Remove from journal"
     },
     "map": {
       "title": "Today's Route & Places",
@@ -687,6 +694,12 @@
         "long": "Long stay (1–3 h)",
         "longest": "Longest stay (3 h+)"
       }
+    },
+    "readonly": {
+      "badge": "Family record",
+      "tooltip": "This belongs to another member, so you cannot edit or delete it. You can still add it to your journal.",
+      "bulkSkipped": "Skipped {count} records that belong to other members.",
+      "bulkNoneDeletable": "None of the selected items are your own records, so nothing can be deleted."
     }
   },
   "settings": {

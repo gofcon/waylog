@@ -4,7 +4,7 @@
       as="h3"
       :title="$t('diary.map.title')"
       icon="i-lucide-map"
-      icon-class="text-primary-500"
+      icon-class="text-primary"
       class="shrink-0"
       :ui="{ root: 'flex-nowrap gap-2', title: 'text-sm font-bold', actions: 'gap-1.5 shrink-0' }"
     >
@@ -133,6 +133,8 @@ const initOrUpdateMap = async () => {
     const color = colorInfo.color
 
     const nodeNum = p.activity_node_number || (idx + 1)
+    // 본인 기록만 드래그로 위치 이동 (가족 기록은 고정)
+    const canDrag = p.can_modify !== false
     const safeDescAttr = escapeMapHtml(colorInfo.desc)
     const customIcon = L.divIcon({
       className: 'custom-map-pin',
@@ -141,7 +143,7 @@ const initOrUpdateMap = async () => {
         color,
         shape: colorInfo.shape,
         size: 22,
-        draggable: true,
+        draggable: canDrag,
         title: `#${nodeNum} ${safeDescAttr}`
       }),
       iconSize: [22, 22],
@@ -153,13 +155,13 @@ const initOrUpdateMap = async () => {
     const safeDescription = p.description ? escapeMapHtml(p.description) : ''
     const marker = L.marker(pos, {
       icon: customIcon,
-      draggable: true
+      draggable: canDrag
     }).bindPopup(`
       <div style="font-family: sans-serif; font-size: 12px; line-height: 1.4;">
         <strong>#${nodeNum}. ${safeTitle}</strong><br/>
         <span style="color: #64748b;">${time}</span><br/>
         ${safeDescription ? `<span style="font-size: 11px;">${safeDescription}</span><br/>` : ''}
-        <span style="font-size: 10px; color: #6366f1; font-weight: 600;">${escapeMapHtml(t('diary.map.dragToMove'))}</span>
+        ${canDrag ? `<span style="font-size: 10px; color: #6366f1; font-weight: 600;">${escapeMapHtml(t('diary.map.dragToMove'))}</span>` : ''}
       </div>
     `)
 

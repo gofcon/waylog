@@ -38,7 +38,7 @@
             <p class="text-[11px] text-muted truncate">
               {{ user.email }}
             </p>
-            <p v-if="activeOrg" class="text-[10px] text-primary-700 dark:text-primary-400 font-semibold truncate mt-0.5">
+            <p v-if="activeOrg" class="text-[10px] text-primary-strong font-semibold truncate mt-0.5">
               {{ $t('user.orgPrefix') }}: {{ activeOrg.name }} ({{ activeOrg.role }})
             </p>
           </div>
@@ -48,7 +48,7 @@
           <NuxtLink to="/settings?tab=family" class="flex items-center justify-between px-2.5 py-2 rounded-lg text-toned hover:bg-elevated transition-colors" @click="isDropdownOpen = false">
             <GIconText
               icon="i-lucide-building"
-              icon-class="text-primary-500"
+              icon-class="text-primary"
               :label="$t('user.orgManage')"
               class="gap-2"
             />
@@ -64,7 +64,7 @@
           >
             <GIconText
               icon="i-lucide-smartphone"
-              icon-class="text-primary-500"
+              icon-class="text-primary"
               :label="$t('user.deviceManage')"
               class="gap-2"
             />
@@ -76,7 +76,7 @@
           <div class="flex items-center justify-between gap-2 px-2.5 py-1">
             <GIconText
               icon="i-lucide-languages"
-              icon-class="size-3.5 text-primary-500"
+              icon-class="size-3.5 text-primary"
               :label="$t('nuxtbase.user.language')"
               class="text-xs text-muted"
             />
@@ -184,7 +184,7 @@
         <div class="pt-3 border-t border-muted flex items-center justify-between gap-2">
           <GIconText
             icon="i-lucide-languages"
-            icon-class="size-3.5 text-primary-500"
+            icon-class="size-3.5 text-primary"
             :label="$t('nuxtbase.user.language')"
             class="text-xs text-muted"
           />

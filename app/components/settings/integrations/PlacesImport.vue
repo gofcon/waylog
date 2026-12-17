@@ -5,7 +5,7 @@
     :title="$t('settings.integrations.places.title')"
     :tooltip="$t('settings.integrations.places.description')"
     icon="i-lucide-map-pin-plus"
-    icon-class="text-primary-600 dark:text-primary-400"
+    icon-class="text-primary-strong"
     divided
     :ui="{ body: 'text-xs' }"
   >
@@ -104,7 +104,7 @@
               <strong>{{ $t('settings.integrations.places.tipSharePath') }}</strong>
             </template>
             <template #geocodingLink>
-              <NuxtLink to="/settings?tab=geocoding" class="font-bold text-primary-700 dark:text-primary-400 hover:underline">
+              <NuxtLink to="/settings?tab=geocoding" class="font-bold text-primary-strong hover:underline">
                 {{ $t('settings.integrations.places.tipGeocodingLink') }}
               </NuxtLink>
             </template>

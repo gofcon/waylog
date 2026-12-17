@@ -128,7 +128,7 @@
               <li>{{ $t('user.oauthGuideStep2') }}</li>
               <li>
                 {{ $t('user.oauthGuideStep3') }}
-                <div class="mt-1 p-1.5 bg-default rounded font-mono text-[10px] text-primary-700 dark:text-primary-400 select-all break-all">
+                <div class="mt-1 p-1.5 bg-default rounded font-mono text-[10px] text-primary-strong select-all break-all">
                   {{ authStatus?.redirectUri || 'http://localhost:3000/api/auth/callback/google' }}
                 </div>
               </li>

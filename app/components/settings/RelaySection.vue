@@ -37,7 +37,7 @@
       :title="$t('settings.relay.direct.title')"
       :tooltip="$t('settings.relay.sectionDesc')"
       icon="i-lucide-cloud"
-      icon-class="text-primary-500"
+      icon-class="text-primary"
       :ui="{ body: 'space-y-3 text-xs' }"
     >
       <template #actions>

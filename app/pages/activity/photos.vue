@@ -27,7 +27,7 @@
           </div>
           <div class="flex items-center justify-between text-muted">
             <span>{{ $t('activity.photosPage.linkedLabel') }}</span>
-            <strong class="font-mono text-primary-700 dark:text-primary-400 tabular-nums">
+            <strong class="font-mono text-primary-strong tabular-nums">
               {{ $t('activity.photosPage.countUnit', { count: linkedCount }) }}
             </strong>
           </div>
@@ -50,7 +50,7 @@
             :class="[
               'justify-between gap-2 px-2.5 py-1.5 rounded-lg text-xs transition-colors cursor-pointer text-left font-normal',
               filterMode === filter.id
-                ? 'bg-primary-50 dark:bg-primary-950/60 text-primary-700 dark:text-primary-400 hover:bg-primary-50 dark:hover:bg-primary-950/60 font-bold'
+                ? 'bg-primary/10 text-primary-strong hover:bg-primary-50 dark:hover:bg-primary-950/60 font-bold'
                 : 'text-toned hover:bg-elevated'
             ]"
             @click="filterMode = filter.id"
@@ -58,7 +58,7 @@
             <GIconText
               :icon="filter.icon"
               :label="filter.label"
-              :icon-class="filterMode === filter.id ? 'text-primary-600 dark:text-primary-400' : filter.iconClass"
+              :icon-class="filterMode === filter.id ? 'text-primary-strong' : filter.iconClass"
             />
             <span class="text-[11px] font-mono tabular-nums shrink-0 opacity-80">
               {{ filter.count }}
@@ -85,7 +85,7 @@
               :class="[
                 'justify-between gap-2 px-2.5 py-1.5 rounded-lg text-xs transition-colors cursor-pointer text-left font-normal',
                 selectedPhotoDate === 'all'
-                  ? 'bg-primary-50 dark:bg-primary-950/60 text-primary-700 dark:text-primary-400 hover:bg-primary-50 dark:hover:bg-primary-950/60 font-bold'
+                  ? 'bg-primary/10 text-primary-strong hover:bg-primary-50 dark:hover:bg-primary-950/60 font-bold'
                   : 'text-toned hover:bg-elevated'
               ]"
               @click="selectedPhotoDate = 'all'"
@@ -93,7 +93,7 @@
               <GIconText
                 icon="i-lucide-layers"
                 :label="$t('activity.photosPage.allDates')"
-                :icon-class="selectedPhotoDate === 'all' ? 'text-primary-600 dark:text-primary-400' : 'text-muted'"
+                :icon-class="selectedPhotoDate === 'all' ? 'text-primary-strong' : 'text-muted'"
               />
               <span class="text-[11px] font-mono tabular-nums shrink-0 opacity-80">
                 {{ items.length }}
@@ -109,7 +109,7 @@
               :class="[
                 'justify-between gap-2 px-2.5 py-1.5 rounded-lg text-xs transition-colors cursor-pointer text-left font-normal',
                 selectedPhotoDate === group.date
-                  ? 'bg-primary-50 dark:bg-primary-950/60 text-primary-700 dark:text-primary-400 hover:bg-primary-50 dark:hover:bg-primary-950/60 font-bold'
+                  ? 'bg-primary/10 text-primary-strong hover:bg-primary-50 dark:hover:bg-primary-950/60 font-bold'
                   : 'text-toned hover:bg-elevated'
               ]"
               @click="selectDateGroup(group.date)"
@@ -117,7 +117,7 @@
               <GIconText
                 icon="i-lucide-calendar"
                 :label="group.date"
-                :icon-class="selectedPhotoDate === group.date ? 'text-primary-600 dark:text-primary-400' : 'text-muted'"
+                :icon-class="selectedPhotoDate === group.date ? 'text-primary-strong' : 'text-muted'"
                 class="font-mono"
               />
               <span class="text-[11px] font-mono tabular-nums shrink-0 opacity-80">
@@ -307,7 +307,7 @@
             :class="[
               'group rounded-xl border overflow-hidden bg-default transition-colors flex flex-col',
               selectedKeys.has(item.key)
-                ? 'border-primary-500 ring-1 ring-primary-500/40'
+                ? 'border-primary ring-1 ring-primary/40'
                 : 'border-default hover:border-accented'
             ]"
           >
@@ -372,7 +372,7 @@
               <div class="pt-1 border-t border-default/60 flex items-center justify-between gap-1.5">
                 <template v-if="item.linked">
                   <span
-                    class="text-[11px] font-medium text-primary-700 dark:text-primary-400 truncate"
+                    class="text-[11px] font-medium text-primary-strong truncate"
                     :title="`${item.linkedJournalDate || ''} · ${item.linkedEventTitle || ''}`"
                   >
                     {{ item.linkedEventTitle || item.linkedJournalDate }}
@@ -585,7 +585,7 @@ const statusFilters = computed(() => [
     id: 'linked' as const,
     label: t('activity.photosPage.reflectedBadge'),
     icon: 'i-lucide-check-circle-2',
-    iconClass: 'text-primary-500',
+    iconClass: 'text-primary',
     count: linkedCount.value
   }
 ])

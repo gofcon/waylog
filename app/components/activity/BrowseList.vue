@@ -18,7 +18,7 @@
       :class="[
         'py-3 px-2.5 flex items-start justify-between gap-3 transition-colors rounded-lg',
         selectedIds.includes(item.id)
-          ? 'bg-primary-50/40 dark:bg-primary-950/30'
+          ? 'bg-primary/10'
           : 'hover:bg-muted'
       ]"
     >
@@ -48,7 +48,7 @@
               icon="i-lucide-check-circle-2"
               icon-class="size-3"
               :truncate="false"
-              class="gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-primary-50 dark:bg-primary-950/70 text-primary-700 dark:text-primary-400 border border-primary-200 dark:border-primary-800"
+              class="gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-primary/10 text-primary-strong border border-primary/30"
             >
               {{ $t('activity.browseList.reflected') }}
             </GIconText>
@@ -114,6 +114,7 @@
         </UButton>
 
         <UButton
+          v-if="item.can_modify !== false"
           size="xs"
           color="neutral"
           variant="ghost"
@@ -125,6 +126,7 @@
         </UButton>
 
         <UButton
+          v-if="item.can_modify !== false"
           size="xs"
           color="error"
           variant="ghost"
@@ -132,6 +134,15 @@
           :loading="deletingItemId === item.id"
           :title="$t('activity.browseList.deleteTooltip')"
           @click.stop="emit('delete', item)"
+        />
+        <UBadge
+          v-else
+          color="neutral"
+          variant="subtle"
+          size="sm"
+          icon="i-lucide-lock"
+          :label="$t('activity.readonly.badge')"
+          :title="$t('activity.readonly.tooltip')"
         />
 
         <UButton

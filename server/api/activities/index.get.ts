@@ -1,4 +1,4 @@
-import { resolveDataScope } from '../../utils/dataScope'
+import { markModifiableEvents, resolveDataScope } from '../../utils/dataScope'
 import { eventScopeCondition } from '../../utils/dataScopeRules'
 import { applyViewerAppliedState, journalJoinSql, resolveJournalOwner } from '../../utils/journalStore'
 import { getTodayKst } from '#shared/utils/date'
@@ -189,7 +189,8 @@ export default defineEventHandler(async (event) => {
   // 기기 메타데이터와 사진 메타데이터를 병렬 결합
   await Promise.all([
     attachDeviceMetaToEvents(db, filtered),
-    attachPhotosToEvents(db, filtered, scope.userId)
+    attachPhotosToEvents(db, filtered, scope.userId),
+    markModifiableEvents(db, scope, filtered)
   ])
 
   return {

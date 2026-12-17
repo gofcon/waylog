@@ -209,8 +209,15 @@
         "deleteSuccessTitle": "삭제 완료",
         "deleteSuccessDesc": "타임라인에서 이벤트가 제거되었습니다.",
         "deleteFailTitle": "삭제 실패",
-        "unknownError": "알 수 없는 오류"
-      }
+        "unknownError": "알 수 없는 오류",
+        "removeSuccessTitle": "일기에서 뺐습니다",
+        "removeSuccessDesc": "활동 화면에서 언제든 다시 반영할 수 있습니다.",
+        "removeFailTitle": "일기에서 빼지 못했습니다"
+      },
+      "removeTooltip": "내 일기에서 빼기",
+      "removeConfirmTitle": "일기에서 뺄까요?",
+      "removeConfirmMessage": "\"{name}\" 항목을 내 일기에서 뺍니다. 원본 기록과 다른 구성원의 일기는 그대로 유지되며, 활동 화면에서 다시 반영할 수 있습니다.",
+      "removeConfirmLabel": "일기에서 빼기"
     },
     "map": {
       "title": "오늘의 동선 & 장소",
@@ -687,6 +694,12 @@
         "long": "장기 체류 (1~3시간)",
         "longest": "최장 체류 (3시간+)"
       }
+    },
+    "readonly": {
+      "badge": "가족 기록",
+      "tooltip": "다른 구성원의 기록이라 수정·삭제할 수 없습니다. 일기 반영은 할 수 있습니다.",
+      "bulkSkipped": "다른 구성원의 기록 {count}건은 제외했습니다.",
+      "bulkNoneDeletable": "선택한 항목 중 삭제할 수 있는 본인 기록이 없습니다."
     }
   },
   "settings": {

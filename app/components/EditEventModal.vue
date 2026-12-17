@@ -6,7 +6,7 @@
           <GIconText
             as="h3"
             icon="i-lucide-pencil"
-            icon-class="text-primary-500"
+            icon-class="text-primary"
             class="font-bold text-base gap-2"
           >
             {{ $t('diary.editModal.title') }}
@@ -25,13 +25,20 @@
         </div>
 
         <form class="p-5 space-y-4 text-sm max-h-[85vh] overflow-y-auto" @submit.prevent="submit">
+          <UAlert
+            v-if="isReadonly"
+            color="neutral"
+            variant="subtle"
+            icon="i-lucide-lock"
+            :description="$t('activity.readonly.tooltip')"
+          />
           <!-- 1. 표시명 (사용자가 지정하는 화면/일기 표시 이름) -->
           <div>
             <div class="flex items-center justify-between mb-1">
               <label class="block text-xs font-bold text-default">
                 {{ $t('diary.editModal.displayNameLabel') }}
               </label>
-              <span class="text-[10px] text-primary-700 dark:text-primary-400 font-semibold bg-primary-50 dark:bg-primary-950/60 px-1.5 py-0.5 rounded border border-primary-200 dark:border-primary-800">
+              <span class="text-[10px] text-primary-strong font-semibold bg-primary/10 px-1.5 py-0.5 rounded border border-primary/30">
                 {{ $t('diary.editModal.priorityBadge') }}
               </span>
             </div>
@@ -66,7 +73,7 @@
           <div v-if="eventData.lat && eventData.lng" class="p-2 rounded-lg bg-muted border border-default/80 flex items-center justify-between gap-2 text-xs text-muted">
             <GIconText
               icon="i-lucide-map-pin"
-              icon-class="text-primary-500 text-sm"
+              icon-class="text-primary text-sm"
               label-class="font-mono text-[11px]"
               :label="$t('diary.editModal.coordinates', { lat: Number(eventData.lat).toFixed(5), lng: Number(eventData.lng).toFixed(5) })"
             />
@@ -97,7 +104,7 @@
                 :class="[
                   'flex flex-col items-center justify-center gap-0 p-2 rounded-xl border text-xs font-medium transition-all cursor-pointer',
                   form.category === cat.id
-                    ? 'border-primary-500 bg-primary-50 hover:bg-primary-50 dark:bg-primary-950/50 dark:hover:bg-primary-950/50 text-primary-700 dark:text-primary-400 font-bold shadow-2xs'
+                    ? 'border-primary bg-primary-50 hover:bg-primary-50 dark:bg-primary-950/50 dark:hover:bg-primary-950/50 text-primary-strong font-bold shadow-2xs'
                     : 'border-default bg-muted hover:bg-muted text-toned hover:border-accented'
                 ]"
                 @click="form.category = cat.id"
@@ -157,6 +164,7 @@
               color="primary"
               icon="i-lucide-check"
               :loading="isSubmitting"
+              :disabled="isReadonly"
             >
               {{ $t('diary.editModal.save') }}
             </UButton>
@@ -207,7 +215,9 @@ const form = reactive({
 
 // 방문 기록(timeline/owntracks)은 항상 조직 공유, 웹기록(chrome)은 공유 불가
 const NON_SHAREABLE_SOURCES = ['timeline', 'owntracks', 'chrome']
-const isShareable = computed(() => !NON_SHAREABLE_SOURCES.includes(String(props.eventData?.source || '')))
+// 다른 구성원의 기록은 보기만 (서버도 403 으로 거부)
+const isReadonly = computed(() => props.eventData?.can_modify === false)
+const isShareable = computed(() => !isReadonly.value && !NON_SHAREABLE_SOURCES.includes(String(props.eventData?.source || '')))
 
 watch(() => props.eventData, (newVal) => {
   if (newVal) {
@@ -237,7 +247,7 @@ const close = () => {
 }
 
 const submit = async () => {
-  if (!props.eventData) return
+  if (!props.eventData || isReadonly.value) return
   isSubmitting.value = true
   try {
     const journalDate = props.eventData.journal_date || dayjs().format('YYYY-MM-DD')

@@ -54,6 +54,22 @@ async function loadOwnDeviceKeys(db: WaylogQueryRunner, userId: string): Promise
 }
 
 /**
+ * 목록 응답용: 각 이벤트에 can_modify(수정·삭제·위치 이동·공유 설정 가능 여부) 표시
+ * - 판단 규칙은 assertCanModifyEvents 와 동일 (화면은 이 값으로 버튼을 끄고, 서버는 다시 검사)
+ */
+export async function markModifiableEvents<T extends { user_id?: string | null, device_id?: string | null }>(
+  db: WaylogQueryRunner,
+  scope: DataScope,
+  events: T[]
+): Promise<void> {
+  if (events.length === 0) return
+  const ownDeviceKeys = await loadOwnDeviceKeys(db, scope.userId)
+  for (const ev of events) {
+    (ev as T & { can_modify: boolean }).can_modify = canModifyEvent(ev, scope, ownDeviceKeys)
+  }
+}
+
+/**
  * 이벤트 수정/삭제 권한 검사 — 본인 소유 항목만 (하나라도 권한이 없으면 403)
  */
 export async function assertCanModifyEvents(

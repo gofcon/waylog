@@ -7,7 +7,7 @@
           <GIconText
             as="h2"
             icon="i-lucide-settings-2"
-            icon-class="text-primary-500"
+            icon-class="text-primary"
             class="text-xs font-bold text-highlighted"
           >
             {{ $t('settings.nav.menuTitle') }}
@@ -26,7 +26,7 @@
     <div class="lg:hidden flex items-center gap-2 pb-3 border-b border-default">
       <GIconText
         icon="i-lucide-settings-2"
-        icon-class="text-primary-500"
+        icon-class="text-primary"
         class="text-xs font-bold text-default shrink-0"
       >
         {{ $t('settings.nav.mobileMenuLabel') }}
@@ -79,6 +79,7 @@
         :my-devices="myFamilyDevices"
         :all-family-devices="allFamilyDevices"
         :auto-open-qr-trigger="qrApplyTrigger"
+        :can-manage-org-devices="['owner', 'admin'].includes(orgDetails.myRole || '')"
         @refresh-devices="refreshDevices"
         @refresh-org="refreshOrgData"
         @manage-places="setSection('places')"

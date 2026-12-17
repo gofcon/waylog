@@ -50,6 +50,8 @@ export interface TimelineEvent {
   is_applied?: number
   /** 메모·지출 등의 조직 공유 여부 (1 = 공유) */
   is_shared?: number | null
+  /** 현재 사용자가 수정·삭제·위치 이동할 수 있는지 (목록 API 가 채움) */
+  can_modify?: boolean
   user_id?: string | null
   device_id?: string | null
   user_name?: string | null
@@ -84,6 +86,8 @@ export interface RefinedTimelineEvent {
   is_hidden: number
   is_applied?: number
   is_shared?: number | null
+  /** 현재 사용자가 수정·삭제·위치 이동·공유 설정할 수 있는지 (본인·본인 기기 기록) */
+  can_modify?: boolean
   duration_minutes: number | null
   is_activity: boolean
   activity_type: string | null

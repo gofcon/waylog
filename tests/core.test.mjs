@@ -46,6 +46,7 @@ import { fileURLToPath } from 'node:url'
 import { isPublicApiRoute } from '../server/utils/apiAccess.ts'
 import { canModifyEvent, canModifyPhoto, eventScopeCondition } from '../server/utils/dataScopeRules.ts'
 import { DatabaseSync } from 'node:sqlite'
+import { isEventVisibleInJournal } from '../server/utils/journalVisibility.ts'
 import { cleanGpsPoints, clusterGpsSegments, removeGpsSpikes } from '../server/utils/gpsSegments.ts'
 import { extractPointIdentity, findMatchingDevice, resolvePointOwner } from '../server/utils/gpsDeviceMatch.ts'
 import { generateDeviceIngestToken, looksLikeDeviceToken } from '../server/utils/deviceToken.ts'
@@ -1585,4 +1586,19 @@ test('device ingest token: owner comes from the token, unmatched points stay una
   // 공용 토큰 수신: 이름으로 매칭, 실패하면 null (동기화한 사람에게 붙이지 않음)
   assert.equal(resolvePointOwner({}, spoofed, devices)?.userId, 'mom')
   assert.equal(resolvePointOwner({}, { username: 'kid', deviceId: 'tab', trackerId: 'KI' }, devices), null)
+})
+
+test('journal visibility: per-user diary rules for own and family records', () => {
+  const base = { id: 'e1', title: '카페', timestamp: '2026-12-18T10:00:00', is_hidden: 0, is_applied: 0 }
+  // 내 메모·지출: 항상 표시 / 가족이 공유한 메모: 내가 반영했을 때만
+  assert.equal(isEventVisibleInJournal({ ...base, source: 'manual', can_modify: true }, ''), true)
+  assert.equal(isEventVisibleInJournal({ ...base, source: 'card', can_modify: false }, ''), false)
+  assert.equal(isEventVisibleInJournal({ ...base, source: 'card', can_modify: false, is_applied: 1 }, ''), true)
+  // 방문: 반영했거나 본문에 ID가 있을 때
+  assert.equal(isEventVisibleInJournal({ ...base, source: 'owntracks', can_modify: false }, ''), false)
+  assert.equal(isEventVisibleInJournal({ ...base, source: 'owntracks', can_modify: false, is_applied: 1 }, ''), true)
+  assert.equal(isEventVisibleInJournal({ ...base, source: 'owntracks' }, 'x <!-- id:e1 -->'), true)
+  // 소유자가 숨겨도 내가 반영한 항목은 내 일기에 유지
+  assert.equal(isEventVisibleInJournal({ ...base, source: 'owntracks', is_hidden: 1, is_applied: 1 }, ''), true)
+  assert.equal(isEventVisibleInJournal({ ...base, source: 'manual', can_modify: true, is_hidden: 1 }, ''), false)
 })

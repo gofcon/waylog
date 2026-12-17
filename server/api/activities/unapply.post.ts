@@ -50,14 +50,19 @@ export default defineEventHandler(async (event) => {
   const owner = await resolveJournalOwner(db, scope.userId)
 
   await db.transaction(async (tx) => {
-    // 1. 본인 기록만 숨김 처리 (다른 구성원 기록은 내 일기에서만 제외) + 본인 기준 반영 상태 해제
-    for (let i = 0; i < uniqueIds.length; i += SQLITE_CHUNK_SIZE) {
-      const chunk = uniqueIds.slice(i, i + SQLITE_CHUNK_SIZE)
-      const placeholders = chunk.map(() => '?').join(',')
+    // 1. 본인 기준 반영 상태 해제 (일기는 사람마다 따로 → 다른 구성원 일기에는 영향 없음)
+    // - 방문·이동(timeline/owntracks/whatsapp/chrome)은 반영 상태만으로 일기 노출이 결정되므로 숨기지 않음
+    // - 메모·지출 등 '항상 표시' 항목은 본인 것만 숨김 처리해야 내 일기에서 빠짐
+    const ALWAYS_SHOWN_EXCLUDED = new Set(['timeline', 'owntracks', 'chrome', 'whatsapp'])
+    const hideIds = events
+      .filter(ev => !ALWAYS_SHOWN_EXCLUDED.has(ev.source))
+      .filter(ev => ev.user_id === scope.userId || (!ev.user_id && owner.ownsLegacy))
+      .map(ev => ev.id)
+    for (let i = 0; i < hideIds.length; i += SQLITE_CHUNK_SIZE) {
+      const chunk = hideIds.slice(i, i + SQLITE_CHUNK_SIZE)
       await tx.run(
-        `UPDATE timeline_events SET is_hidden = 1
-         WHERE id IN (${placeholders}) AND (user_id = ? ${owner.ownsLegacy ? 'OR user_id IS NULL' : ''})`,
-        [...chunk, scope.userId]
+        `UPDATE timeline_events SET is_hidden = 1 WHERE id IN (${chunk.map(() => '?').join(',')})`,
+        chunk
       )
     }
     await unmarkEventsApplied(tx, owner, uniqueIds)

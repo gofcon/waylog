@@ -5,7 +5,7 @@
     :title="$t('settings.integrations.photos.localSectionTitle')"
     :tooltip="$t('settings.integrations.photos.localSectionDesc')"
     icon="i-lucide-images"
-    icon-class="text-primary-500"
+    icon-class="text-primary"
     divided
     :ui="{ body: 'text-xs' }"
   >
