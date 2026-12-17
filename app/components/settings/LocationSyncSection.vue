@@ -626,6 +626,8 @@ const settings = defineModel<SettingsFormState>('settings', { required: true })
 const props = defineProps<{
   runtimeInfo?: RuntimeInfoState
   currentUser?: { id?: string, email?: string, name?: string } | null
+  /** 관리자: 공용 토큰, 일반 사용자: 본인 기기 토큰 */
+  personalSyncToken?: string
   isSaving?: boolean
 }>()
 
@@ -716,7 +718,7 @@ const isSharedNonLocalKey = computed(() => {
 })
 
 const timelinePresignUrl = computed(() => {
-  const token = settings.value.owntracks_ingest_token || ''
+  const token = props.personalSyncToken || ''
   const key = (settings.value.timeline_storage_key || DEFAULT_STORAGE_TEMPLATE).trim()
   const userParam = props.currentUser?.email || props.currentUser?.id || ''
   const params = new URLSearchParams()
@@ -728,7 +730,7 @@ const timelinePresignUrl = computed(() => {
 })
 
 const timelineAutoSyncUrl = computed(() => {
-  const token = settings.value.owntracks_ingest_token || ''
+  const token = props.personalSyncToken || ''
   const userParam = props.currentUser?.email || props.currentUser?.id || ''
   const params = new URLSearchParams()
   if (token) params.set('token', token)

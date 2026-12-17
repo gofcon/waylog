@@ -135,6 +135,8 @@ export interface UserDevice {
   tracker_id?: string
   device_name: string
   color?: string
+  /** OwnTracks 수신 토큰 (본인 기기만, 미발급이면 null) */
+  ingest_token?: string | null
   user_name?: string | null
   user_image?: string | null
   created_at?: string

@@ -6,6 +6,7 @@ import {
 import type { WaylogDb } from './db'
 import { getKakaoApiKey, reverseGeocode } from './geocoding'
 import { getOptionalSession, getPrimaryAdminUserId, timingSafeTokenEqual } from './security'
+import { findDeviceByIngestToken } from './deviceToken'
 
 export const DEFAULT_TIMELINE_STORAGE_KEY = 'timeline/{userId}/latest.json'
 
@@ -253,6 +254,13 @@ export async function resolveTimelineSyncActor(
   ).trim()
 
   if (providedToken) {
+    // 기기 토큰: 그 기기 소유자로 확정 (user 파라미터로 다른 사람을 지정할 수 없음)
+    const tokenDevice = await findDeviceByIngestToken(db, providedToken)
+    if (tokenDevice) {
+      const owner = await db.get<{ id: string, email: string | null }>('SELECT id, email FROM user WHERE id = ? LIMIT 1', [tokenDevice.user_id])
+      if (owner) return { userId: owner.id, userEmail: owner.email, via: 'token' }
+    }
+
     const settingRows = await db.all<{ key: string, value: string }>(
       'SELECT key, value FROM settings WHERE key IN (\'owntracks_ingest_token\', \'expense_webhook_token\')'
     )

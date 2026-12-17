@@ -934,6 +934,16 @@
         "reapplyQrNoDeviceDesc": "Loaded {count} latest favorite places. Register a device first to include them automatically.",
         "qrWaypointsSkippedHint": "Due to QR size limits, only the first {max} places fit in the QR code. Download the .otrc file to include all places.",
         "advancedAccordionTitle": "Advanced: Live Signals & Manual Registration"
+      },
+      "token": {
+        "issueFailedTitle": "Could not load the device token",
+        "regenerateButton": "Regenerate token",
+        "regenerateTooltip": "Create a new receive URL for this device if the phone was lost or replaced.",
+        "regenerateConfirmTitle": "Regenerate the receive token?",
+        "regenerateConfirmDesc": "The current receive URL for {name} will stop working immediately. If the phone is still in use, scan the new QR code again.",
+        "regeneratedTitle": "Token regenerated",
+        "regeneratedDesc": "Reload the OwnTracks configuration from the new QR code or .otrc file.",
+        "guideNoTokenHint": "Each device has its own receive URL, shown when you press the QR button in the device list above. Locations sent without a token are not saved."
       }
     },
     "places": {
@@ -1823,6 +1833,7 @@
     "PLACE_SHARE_NOT_OWNER": "You can only share places you registered.",
     "DEVICE_ORG_NOT_MEMBER": "You cannot register a device in an organization you do not belong to.",
     "DEVICE_NOT_MANAGER": "You do not have permission to register or edit this member's device.",
-    "DEVICE_ID_TAKEN": "This device ID is already registered by another user. ({deviceId})"
+    "DEVICE_ID_TAKEN": "This device ID is already registered by another user. ({deviceId})",
+    "DEVICE_NOT_FOUND": "Device not found."
   }
 }

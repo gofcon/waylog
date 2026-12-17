@@ -1,4 +1,5 @@
 import { getDb } from '../../utils/db'
+import { resolveRelayTarget } from '../../utils/relayTarget'
 import { normalizeRelayUrl, SECRET_MASK_PLACEHOLDER } from '../../utils/security'
 import { formatKstKorean } from '#shared/utils/date'
 
@@ -6,18 +7,18 @@ export default defineEventHandler(async (event) => {
   const body = (await readBody(event).catch(() => ({}))) || {}
   const db = await getDb()
 
-  let relayUrl = body.url
-  let relayToken = body.token && body.token !== SECRET_MASK_PLACEHOLDER ? String(body.token).trim() : ''
-
-  if (!relayUrl) {
-    const row = await db.get<{ value?: string }>('SELECT value FROM settings WHERE key = \'relay_url\'')
-    relayUrl = row?.value || process.env.RELAY_URL || ''
-  }
-
-  if (!relayToken) {
-    const row = await db.get<{ value?: string }>('SELECT value FROM settings WHERE key = \'relay_token\'')
-    relayToken = row?.value || process.env.RELAY_TOKEN || ''
-  }
+  const rows = await db.all<{ key: string, value: string }>(
+    'SELECT key, value FROM settings WHERE key IN (\'relay_url\', \'relay_token\')'
+  )
+  const stored = Object.fromEntries(rows.map(r => [r.key, r.value])) as Record<string, string>
+  const target = resolveRelayTarget({
+    requestUrl: typeof body.url === 'string' && body.url.trim() ? normalizeRelayUrl(body.url) : '',
+    requestToken: body.token && body.token !== SECRET_MASK_PLACEHOLDER ? String(body.token).trim() : '',
+    storedUrl: normalizeRelayUrl(stored.relay_url || process.env.RELAY_URL || ''),
+    storedToken: stored.relay_token || process.env.RELAY_TOKEN || ''
+  })
+  const relayUrl = target.url
+  const relayToken = target.token
 
   if (!relayUrl) {
     return {
@@ -25,8 +26,6 @@ export default defineEventHandler(async (event) => {
       message: 'OCI 중계기 서버 주소가 설정되지 않았습니다.'
     }
   }
-
-  relayUrl = normalizeRelayUrl(relayUrl)
 
   try {
     const healthUrl = `${relayUrl}/health`

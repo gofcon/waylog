@@ -172,11 +172,25 @@ PR 5·7은 서버 작업(1~4)과 파일이 겹치지 않아 병렬 진행 가능
   - [x] 오류 코드화 기반: `shared/utils/apiErrors.ts`(코드 목록) + `server/utils/apiError.ts` + 클라이언트 `app/utils/toErrorMessage.ts`(nuxtbase 대체, `apiErrors.<CODE>` 번역) + `plugins/api-errors.ts`. 인증·권한·입력검증·기기 오류부터 적용, 코드별 ko/en 키 존재를 테스트로 검사
   - [ ] 나머지 한글 `statusMessage`를 코드로 전환
   - [x] `import-places` 분리: `placeImportParser.ts`(순수 파서, 테스트) + `placeImport.ts`(지도 링크 조회) — 427줄 → 189줄
-  - [ ] `relay`, `scan-s3`, `whatsapp` 서비스 분리
+  - [x] `relay` 분리: GPS 정제·튐 제거·방문/이동 분할(`gpsSegments.ts`), 기기 매칭(`gpsDeviceMatch.ts`), 중계기 대상 결정(`relayTarget.ts`) — 690줄 → 558줄, 단위 테스트 추가
+  - [x] `whatsapp` 분리: 메시지 종류별 저장을 `whatsappIngest.ts`로 — 405줄 → 126줄
+  - [x] `scan-s3` 입력 스키마 적용 (본문 로직 분리는 보류)
+- [x] 보안 수정: 요청 본문에 다른 중계기 주소를 넣으면 저장된 중계기 토큰이 그 주소로 전송되던 문제(`sync/relay`, `sync/relay-test`) → 저장된 토큰은 저장된 주소로만 전송
+- [x] 데이터 수정: 웹훅 사진(`sync/photo`, `telegram`, `whatsapp`) 저장 시 소유자(`user_id`) 누락 → 저장
+- [x] 보안 수정: 기기별 OwnTracks 수신 토큰
+  - 문제: 공용 수신 토큰 하나를 모든 가족에게 QR로 나눠 줬고, 수신 시 휴대폰이 보낸 username/deviceId를 그대로 믿어 다른 사람 타임라인에 좌표를 넣을 수 있었음. 매칭 안 된 좌표는 동기화한 사람에게 붙었음
+  - `user_devices.ingest_token`(기기 등록 시 발급, 예전 기기는 QR을 열 때 발급), `owntracks_points.user_id`·`user_device_id` 추가
+  - `owntracks/push`: 기기 토큰이면 기기·소유자 확정 저장, 공용 토큰은 예전 기기 호환용으로 유지
+  - `sync/relay`: 확정된 소유자 우선, 이름 매칭 실패 좌표는 제외(원본 보존, 기기 등록 후 전체 재동기화로 반영)
+  - `sync/timeline-storage`: 기기 토큰이면 그 기기 소유자로 확정(`user` 파라미터 무시)
+  - QR·.otrc·딥링크가 기기 토큰 URL 사용, 설정 패널에 "토큰 재발급"
+  - 공용 토큰은 관리자만 조회 (`ADMIN_ONLY_READ_SETTING_KEYS`)
+  - 남은 것: OCI 중계 서버 경로는 이름 매칭 유지(중계 서버 수정 필요), 모든 기기가 새 QR로 바뀌면 공용 토큰 끄기 옵션
 - [x] 보안 수정: 기기 등록 시 다른 사용자의 `device_id`를 본인 기기로 등록해 기록·향후 위치를 가로챌 수 있던 문제 → 기기 ID 전역 유일, 등록 조직 소속 검증, 관리자의 대리 등록은 같은 조직 구성원만
   - 참고: Tracker ID(2자)는 조직 단위 유일이라 다른 가족과 겹칠 수 있고, `device_id`가 TID인 레거시 기록은 같은 TID 사용자에게 매칭될 수 있음 → 마이그레이션으로 기록 소유자(`user_id`)를 채우면 영향 없음
 - [ ] 마이그레이션 운영 적용 후 호환 경로(레거시 journals 본문 폴백, `timeline_events.is_applied`) 제거
-- [ ] PR 6, 8, 9
+- [ ] PR 6: 설정 내비 `UNavigationMenu` 전환 완료(로그인 화면 확인 필요), `Geocoding`/`Devices`/`LocationSync` 분해 남음
+- [ ] PR 8, 9
 
 결정 사항 (2026-12-17): 비로그인 요청은 모든 환경에서 차단 · 입력 검증은 zod · journals 마이그레이션은 코드/로컬 테스트까지만, 운영 적용은 사용자가 백업 후 진행
 

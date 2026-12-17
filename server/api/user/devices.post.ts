@@ -6,6 +6,7 @@ import { isOrgAdminOrOwner, requireAuthSession } from '../../utils/security'
 import { readBodyWith } from '../../utils/validation'
 import { registerDeviceSchema } from '#shared/schemas/devices'
 import { apiError } from '../../utils/apiError'
+import { generateDeviceIngestToken } from '../../utils/deviceToken'
 
 async function isOrgMember(db: Awaited<ReturnType<typeof getDb>>, userId: string, orgId: string): Promise<boolean> {
   return Boolean(await db.get('SELECT 1 AS ok FROM member WHERE userId = ? AND organizationId = ?', [userId, orgId]))
@@ -151,10 +152,10 @@ export default defineEventHandler(async (event) => {
   } else {
     await db.run(
       `
-      INSERT INTO user_devices (id, user_id, organization_id, owntracks_username, device_id, tracker_id, device_name, color)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+      INSERT INTO user_devices (id, user_id, organization_id, owntracks_username, device_id, tracker_id, device_name, color, ingest_token)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
     `,
-      [id, targetUserId, targetOrgId, owntracksUsername, deviceId, trackerId, deviceName, color]
+      [id, targetUserId, targetOrgId, owntracksUsername, deviceId, trackerId, deviceName, color, generateDeviceIngestToken()]
     )
   }
 

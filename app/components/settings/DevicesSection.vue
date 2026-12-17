@@ -594,6 +594,9 @@
                       {{ $t('settings.relay.copy') }}
                     </UButton>
                   </span>
+                  <p v-if="!hasIngestTokenInGuide" class="mt-1 text-warning">
+                    {{ $t('settings.devices.token.guideNoTokenHint') }}
+                  </p>
                 </li>
                 <li>
                   <strong>{{ $t('settings.devices.guideAuthLabel') }}</strong>:
@@ -755,6 +758,16 @@ const setupPanelActions = computed(() => [
     onClick: () => reapplyPlacesToActiveQr(true)
   },
   {
+    label: t('settings.devices.token.regenerateButton'),
+    size: 'xs' as const,
+    color: 'warning' as const,
+    variant: 'ghost' as const,
+    icon: 'i-lucide-key-round',
+    loading: isIssuingToken.value,
+    tooltip: t('settings.devices.token.regenerateTooltip'),
+    onClick: () => regenerateActiveDeviceToken()
+  },
+  {
     label: t('settings.devices.quick.closeSetupButton'),
     size: 'xs' as const,
     color: 'neutral' as const,
@@ -767,7 +780,9 @@ const setupPanelActions = computed(() => [
 // 간편 등록 상태 및 QR/.otrc 패널
 const quickDeviceName = ref('')
 const isQuickRegistering = ref(false)
-const activeSetupDevice = ref<Pick<UserDevice, 'device_name' | 'owntracks_username' | 'device_id' | 'tracker_id'> | null>(null)
+type SetupDevice = Pick<UserDevice, 'id' | 'device_name' | 'owntracks_username' | 'device_id' | 'tracker_id'> & { ingest_token?: string | null }
+const activeSetupDevice = ref<SetupDevice | null>(null)
+const isIssuingToken = ref(false)
 const qrDataUrl = ref('')
 
 // 수동 등록 폼 상태
@@ -788,14 +803,18 @@ const formatSignalTimeAgo = (sig: DeviceSignal | null | undefined): string =>
 const formatSignalTimestamp = (sig: DeviceSignal | null | undefined): string =>
   (sig?.timestamp ? f.dateTime(sig.timestamp) : '') || sig?.timestampKst || ''
 
-const owntracksDirectUrl = computed(() => {
-  const token = (props.owntracksIngestToken || '').trim()
+const buildIngestUrl = (token?: string | null) => {
   const suffix = token ? `/api/owntracks/push?token=${token}` : '/api/owntracks/push'
-  if (typeof window !== 'undefined') {
-    return `${window.location.origin}${suffix}`
-  }
-  return suffix
-})
+  return typeof window !== 'undefined' ? `${window.location.origin}${suffix}` : suffix
+}
+
+// 수동 설정 안내용 URL: 열려 있는 기기의 토큰 → (관리자만) 공용 토큰 → 토큰 없는 주소
+const owntracksDirectUrl = computed(() =>
+  buildIngestUrl(activeSetupDevice.value?.ingest_token || (props.owntracksIngestToken || '').trim() || null)
+)
+const hasIngestTokenInGuide = computed(() =>
+  Boolean(activeSetupDevice.value?.ingest_token || (props.owntracksIngestToken || '').trim())
+)
 
 const copyOwntracksUrl = () => {
   if (navigator.clipboard) {
@@ -805,7 +824,7 @@ const copyOwntracksUrl = () => {
 }
 
 const buildDeviceConfig = (
-  dev: Pick<UserDevice, 'owntracks_username' | 'device_id' | 'tracker_id'>,
+  dev: Pick<SetupDevice, 'owntracks_username' | 'device_id' | 'tracker_id' | 'ingest_token'>,
   options?: { forQr?: boolean, maxWaypoints?: number }
 ) => {
   const limit = options?.maxWaypoints ?? (options?.forQr ? MAX_QR_WAYPOINTS : MAX_OWNTRACKS_WAYPOINTS)
@@ -814,7 +833,7 @@ const buildDeviceConfig = (
     && limit > 0
 
   return buildOwnTracksConfigPayload({
-    url: owntracksDirectUrl.value,
+    url: buildIngestUrl(dev.ingest_token),
     username: dev.owntracks_username || 'user',
     deviceId: dev.device_id || 'phone',
     trackerId: dev.tracker_id || 'GL',
@@ -865,9 +884,7 @@ const startSignalPolling = () => {
   }, 5000)
 }
 
-const generateQrForDevice = async (
-  dev: Pick<UserDevice, 'owntracks_username' | 'device_id' | 'tracker_id'>
-) => {
+const generateQrForDevice = async (dev: SetupDevice) => {
   const targetCount = includeWaypoints.value
     ? Math.min(exportPlaces.value.length, MAX_QR_WAYPOINTS)
     : 0
@@ -896,8 +913,8 @@ const generateQrForDevice = async (
   }
 }
 
-watch([activeSetupDevice, owntracksDirectUrl, includeWaypoints, exportPlaces], async ([dev]) => {
-  if (!dev) {
+watch([activeSetupDevice, includeWaypoints, exportPlaces], async ([dev]) => {
+  if (!dev || !dev.ingest_token) {
     qrDataUrl.value = ''
     qrIncludedWaypointCount.value = 0
     qrWaypointsFallback.value = false
@@ -925,13 +942,7 @@ const reapplyPlacesToActiveQr = async (showToast = false) => {
     if (!activeSetupDevice.value) {
       const preferred = props.myDevices?.[0] || props.allFamilyDevices?.[0]
       if (preferred) {
-        activeSetupDevice.value = {
-          device_name: preferred.device_name,
-          owntracks_username: preferred.owntracks_username,
-          device_id: preferred.device_id,
-          tracker_id: preferred.tracker_id
-        }
-        refreshSignals()
+        await openSetupPanel(preferred, { skipPlacesRefresh: true })
       }
     } else {
       await generateQrForDevice(activeSetupDevice.value)
@@ -974,15 +985,59 @@ onBeforeUnmount(() => {
   stopSignalPolling()
 })
 
-const openSetupPanel = async (dev: Pick<UserDevice, 'device_name' | 'owntracks_username' | 'device_id' | 'tracker_id'>) => {
-  await refreshExportPlaces()
-  activeSetupDevice.value = {
-    device_name: dev.device_name,
-    owntracks_username: dev.owntracks_username,
-    device_id: dev.device_id,
-    tracker_id: dev.tracker_id
+// 기기 수신 토큰 조회·발급 (예전에 등록해 토큰이 없는 기기는 이때 발급)
+const fetchDeviceToken = async (deviceId: string, regenerate = false) => {
+  const res = await $fetch<{ token: string }>(`/api/user/devices/${encodeURIComponent(deviceId)}/token`, {
+    method: 'POST',
+    body: { regenerate }
+  })
+  return res.token
+}
+
+const openSetupPanel = async (dev: SetupDevice, options: { skipPlacesRefresh?: boolean } = {}) => {
+  isIssuingToken.value = true
+  try {
+    const [token] = await Promise.all([
+      dev.ingest_token ? Promise.resolve(dev.ingest_token) : fetchDeviceToken(dev.id),
+      options.skipPlacesRefresh ? Promise.resolve() : refreshExportPlaces()
+    ])
+    activeSetupDevice.value = {
+      id: dev.id,
+      device_name: dev.device_name,
+      owntracks_username: dev.owntracks_username,
+      device_id: dev.device_id,
+      tracker_id: dev.tracker_id,
+      ingest_token: token
+    }
+    refreshSignals()
+  } catch (err) {
+    notify.fromError(err, t('settings.devices.token.issueFailedTitle'))
+  } finally {
+    isIssuingToken.value = false
   }
-  refreshSignals()
+}
+
+const regenerateActiveDeviceToken = async () => {
+  const dev = activeSetupDevice.value
+  if (!dev) return
+  const ok = await confirm({
+    title: t('settings.devices.token.regenerateConfirmTitle'),
+    description: t('settings.devices.token.regenerateConfirmDesc', { name: dev.device_name }),
+    confirmLabel: t('settings.devices.token.regenerateButton'),
+    destructive: true
+  })
+  if (!ok) return
+  isIssuingToken.value = true
+  try {
+    const token = await fetchDeviceToken(dev.id, true)
+    activeSetupDevice.value = { ...dev, ingest_token: token }
+    emit('refreshDevices')
+    notify.success(t('settings.devices.token.regeneratedTitle'), t('settings.devices.token.regeneratedDesc'))
+  } catch (err) {
+    notify.fromError(err, t('settings.devices.token.issueFailedTitle'))
+  } finally {
+    isIssuingToken.value = false
+  }
 }
 
 const closeSetupPanel = () => {
@@ -990,7 +1045,7 @@ const closeSetupPanel = () => {
   stopSignalPolling()
 }
 
-const downloadOtrcFile = (dev: Pick<UserDevice, 'owntracks_username' | 'device_id' | 'tracker_id'>) => {
+const downloadOtrcFile = (dev: SetupDevice) => {
   const payload = buildDeviceConfig(dev, { forQr: false })
   const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' })
   const filename = `glog-${payload.username}-${payload.deviceId}.otrc`
@@ -1022,7 +1077,7 @@ const handleQuickRegister = async () => {
 
   isQuickRegistering.value = true
   try {
-    const res = await $fetch<{ success: boolean, message: string }>('/api/user/devices', {
+    const res = await $fetch<{ success: boolean, message: string, device?: { id: string } }>('/api/user/devices', {
       method: 'POST',
       body: {
         device_name: deviceName,
@@ -1037,12 +1092,15 @@ const handleQuickRegister = async () => {
     quickDeviceName.value = ''
     emit('refreshDevices')
     emit('refreshOrg')
-    await openSetupPanel({
-      device_name: deviceName,
-      owntracks_username: creds.owntracks_username,
-      device_id: creds.device_id,
-      tracker_id: creds.tracker_id
-    })
+    if (res.device?.id) {
+      await openSetupPanel({
+        id: res.device.id,
+        device_name: deviceName,
+        owntracks_username: creds.owntracks_username,
+        device_id: creds.device_id,
+        tracker_id: creds.tracker_id
+      })
+    }
   } catch (err) {
     notify.fromError(err, t('settings.devices.registerFailedTitle'))
   } finally {

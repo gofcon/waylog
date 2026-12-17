@@ -46,6 +46,10 @@ import { fileURLToPath } from 'node:url'
 import { isPublicApiRoute } from '../server/utils/apiAccess.ts'
 import { canModifyEvent, canModifyPhoto, eventScopeCondition } from '../server/utils/dataScopeRules.ts'
 import { DatabaseSync } from 'node:sqlite'
+import { cleanGpsPoints, clusterGpsSegments, removeGpsSpikes } from '../server/utils/gpsSegments.ts'
+import { extractPointIdentity, findMatchingDevice, resolvePointOwner } from '../server/utils/gpsDeviceMatch.ts'
+import { generateDeviceIngestToken, looksLikeDeviceToken } from '../server/utils/deviceToken.ts'
+import { resolveRelayTarget } from '../server/utils/relayTarget.ts'
 import { parseGoogleMapsUrl, parsePlacesFile } from '../server/utils/placeImportParser.ts'
 import { API_ERROR_CODES, getApiErrorData } from '../shared/utils/apiErrors.ts'
 import {
@@ -1525,4 +1529,60 @@ test('placeImportParser: parses GeoJSON, JSON arrays, CSV and Google Maps URLs',
   )
   assert.equal(parseGoogleMapsUrl('https://maps.google.com/?q=37.1,127.2')?.lat, 37.1)
   assert.equal(parseGoogleMapsUrl('https://maps.google.com/'), null)
+})
+
+test('gps: cleaning, spike removal, visit/activity clustering and device matching', () => {
+  const at = (min, lat, lng, extra = {}) => ({ id: min, source: 'owntracks', timestamp: new Date(Date.UTC(2026, 0, 1, 0, min)).toISOString(), lat, lng, ...extra })
+  const cleaned = cleanGpsPoints([at(2, 37.5, 127), at(1, 37.5, 127), at(3, 0, 0), at(4, 37.5, 127, { accuracy: 900 })])
+  assert.deepEqual(cleaned.map(p => p.id), [1, 2])
+
+  // 1→2(약 1.1km 튐)→3(원위치): 2 제거
+  assert.deepEqual(removeGpsSpikes([at(1, 37.5, 127), at(2, 37.51, 127), at(3, 37.5, 127)]).map(p => p.id), [1, 3])
+
+  // 머무름(1,2) → 이동(3,4) → 멈춤(5,6)
+  const segs = clusterGpsSegments([
+    at(1, 37.5, 127), at(2, 37.5002, 127),
+    at(3, 37.505, 127), at(4, 37.51, 127),
+    at(5, 37.5101, 127), at(6, 37.5102, 127)
+  ])
+  assert.deepEqual(segs.map(s => [s.type, s.points.map(p => p.id)]), [
+    ['visit', [1, 2]], ['activity', [2, 3, 4]], ['visit', [5, 6]]
+  ])
+
+  const identity = extractPointIdentity({ device_id: null, raw_json: JSON.stringify({ topic: 'owntracks/Mom/phone', tid: 'mo' }) })
+  assert.deepEqual(identity, { username: 'Mom', deviceId: 'phone', trackerId: 'mo' })
+  const devices = [
+    { id: 'tid', tracker_id: 'MO' },
+    { id: 'dev', device_id: 'PHONE' },
+    { id: 'both', owntracks_username: 'mom', device_id: 'phone' }
+  ]
+  assert.equal(findMatchingDevice(identity, devices)?.id, 'both')
+  assert.equal(findMatchingDevice({ username: '', deviceId: '', trackerId: 'mo' }, devices)?.id, 'tid')
+  assert.equal(findMatchingDevice({ username: 'x', deviceId: '', trackerId: '' }, devices), null)
+
+  // 저장된 중계기 토큰은 저장된 주소로만
+  const stored = { storedUrl: 'https://relay.example', storedToken: 'secret' }
+  assert.deepEqual(resolveRelayTarget({ ...stored, requestUrl: '', requestToken: '' }), { url: 'https://relay.example', token: 'secret' })
+  assert.deepEqual(resolveRelayTarget({ ...stored, requestUrl: 'https://evil.example', requestToken: '' }), { url: 'https://evil.example', token: '' })
+  assert.deepEqual(resolveRelayTarget({ ...stored, requestUrl: 'https://evil.example', requestToken: 'mine' }), { url: 'https://evil.example', token: 'mine' })
+})
+
+test('device ingest token: owner comes from the token, unmatched points stay unassigned', () => {
+  const token = generateDeviceIngestToken()
+  assert.ok(looksLikeDeviceToken(token))
+  assert.equal(looksLikeDeviceToken('dv_short'), false)
+  assert.equal(looksLikeDeviceToken('a'.repeat(51)), false)
+
+  const devices = [
+    { id: 'd-mom', user_id: 'mom', owntracks_username: 'mom', device_id: 'phone', tracker_id: 'MO' },
+    { id: 'd-dad', user_id: 'dad', owntracks_username: 'dad', device_id: 'phone', tracker_id: 'DA' }
+  ]
+  // 기기 토큰 수신: 휴대폰이 'mom' 이라고 보내도 토큰의 기기(dad)로 확정
+  const spoofed = { username: 'mom', deviceId: 'phone', trackerId: 'MO' }
+  assert.deepEqual(resolvePointOwner({ user_id: 'dad', user_device_id: 'd-dad' }, spoofed, devices), { device: devices[1], userId: 'dad' })
+  // 기기가 삭제됐어도 소유자는 유지
+  assert.deepEqual(resolvePointOwner({ user_id: 'dad', user_device_id: 'gone' }, spoofed, devices), { device: null, userId: 'dad' })
+  // 공용 토큰 수신: 이름으로 매칭, 실패하면 null (동기화한 사람에게 붙이지 않음)
+  assert.equal(resolvePointOwner({}, spoofed, devices)?.userId, 'mom')
+  assert.equal(resolvePointOwner({}, { username: 'kid', deviceId: 'tab', trackerId: 'KI' }, devices), null)
 })

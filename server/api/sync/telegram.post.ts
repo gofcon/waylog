@@ -263,8 +263,8 @@ export default defineEventHandler(async (event) => {
         await db.run(
           `INSERT INTO event_photos (
             id, event_id, journal_date, file_path, original_name, mime_type, file_size,
-            lat, lng, taken_at, caption, storage_type, external_path
-          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 's3', ?)`,
+            lat, lng, taken_at, caption, storage_type, external_path, user_id
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 's3', ?, ?)`,
           [
             photoId,
             eventId,
@@ -277,7 +277,8 @@ export default defineEventHandler(async (event) => {
             exif.lng,
             exif.takenAt || msg.timestamp,
             caption,
-            `s3://${s3.bucket}/${objectKey}`
+            `s3://${s3.bucket}/${objectKey}`,
+            userId
           ]
         )
       } else if (!isVercelEnvironment()) {
@@ -285,8 +286,8 @@ export default defineEventHandler(async (event) => {
         await db.run(
           `INSERT INTO event_photos (
             id, event_id, journal_date, file_path, original_name, mime_type, file_size,
-            lat, lng, taken_at, caption, storage_type
-          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'local_upload')`,
+            lat, lng, taken_at, caption, storage_type, user_id
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'local_upload', ?)`,
           [
             photoId,
             eventId,
@@ -298,7 +299,8 @@ export default defineEventHandler(async (event) => {
             exif.lat,
             exif.lng,
             exif.takenAt || msg.timestamp,
-            caption
+            caption,
+            userId
           ]
         )
       }

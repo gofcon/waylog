@@ -23,6 +23,7 @@ export default defineEventHandler(async (event) => {
       d.tracker_id,
       d.device_name,
       d.color,
+      d.ingest_token,
       d.created_at,
       u.name as user_name,
       u.email as user_email,
@@ -84,6 +85,10 @@ export default defineEventHandler(async (event) => {
   }
 
   const myUserId = session?.user?.id
+  // 수신 토큰은 본인 기기에만 노출 (다른 구성원 기기는 토큰 제거)
+  for (const d of allDevices) {
+    if (d.user_id !== myUserId) d.ingest_token = null
+  }
   const myDevices = myUserId ? allDevices.filter(d => d.user_id === myUserId) : []
 
   let activeOrg: OrganizationSummary | null = null

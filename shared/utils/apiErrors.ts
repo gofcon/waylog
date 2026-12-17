@@ -14,7 +14,8 @@ export const API_ERROR_CODES = [
   'PLACE_SHARE_NOT_OWNER',
   'DEVICE_ORG_NOT_MEMBER',
   'DEVICE_NOT_MANAGER',
-  'DEVICE_ID_TAKEN'
+  'DEVICE_ID_TAKEN',
+  'DEVICE_NOT_FOUND'
 ] as const
 
 export type ApiErrorCode = typeof API_ERROR_CODES[number]

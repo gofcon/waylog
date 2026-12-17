@@ -5,7 +5,9 @@ import { matchPhotoToEvent, type PhotoMatchEventCandidate } from '../../utils/ph
 import { resolvePhotoClientUrl, resolveUserS3PhotoPrefix } from '../../utils/photoStorage'
 import { getS3Config, getS3ObjectRangeWithMeta, listS3Objects, type S3ListedObject } from '../../utils/s3Client'
 import { requireAuthSession } from '../../utils/security'
-import { isValidDateStr, toKstLocalIso } from '#shared/utils/date'
+import { toKstLocalIso } from '#shared/utils/date'
+import { scanS3PhotosSchema } from '#shared/schemas/photos'
+import { readBodyWith } from '../../utils/validation'
 
 const IMAGE_EXT_RE = /\.(?:jpe?g|png|webp|gif)$/i
 const HEADER_RANGE_BYTES = 131072
@@ -27,15 +29,10 @@ export default defineEventHandler(async (event) => {
     })
   }
 
-  const body = (await readBody(event).catch(() => ({}))) || {}
-  const targetDate = typeof body.date === 'string' && body.date.trim() ? body.date.trim() : ''
-  if (targetDate && !isValidDateStr(targetDate)) {
-    throw createError({ statusCode: 400, statusMessage: '날짜 형식이 올바르지 않습니다. (YYYY-MM-DD)' })
-  }
-  const directEventId = typeof body.eventId === 'string' ? body.eventId.trim() : ''
-  const selectedKeysRaw: string[] = Array.isArray(body.keys)
-    ? body.keys.filter((k: unknown): k is string => typeof k === 'string' && k.trim().length > 0).map((k: string) => k.trim())
-    : []
+  const body = await readBodyWith(event, scanS3PhotosSchema)
+  const targetDate = body.date
+  const directEventId = body.eventId
+  const selectedKeysRaw = body.keys
 
   const maxFiles = Math.max(10, Math.min(2000, Number(body.maxFiles) || 1000))
   const db = await getDb()

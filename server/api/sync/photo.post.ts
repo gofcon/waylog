@@ -250,9 +250,9 @@ export default defineEventHandler(async (event) => {
     `
     INSERT INTO event_photos (
       id, event_id, journal_date, file_path, original_name, mime_type, file_size,
-      lat, lng, taken_at, caption, storage_type
+      lat, lng, taken_at, caption, storage_type, user_id
     )
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
   `,
     [
       photoId,
@@ -266,7 +266,8 @@ export default defineEventHandler(async (event) => {
       finalLng,
       exif.takenAt,
       caption,
-      storageType
+      storageType,
+      userId
     ]
   )
 

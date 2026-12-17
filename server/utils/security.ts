@@ -169,6 +169,8 @@ export const ADMIN_ONLY_SETTING_KEYS = new Set<string>([
  */
 export const ADMIN_ONLY_READ_SETTING_KEYS = new Set<string>([
   'expense_webhook_token',
+  // 공용 OwnTracks 수신 토큰: 아는 사람은 누구로든 좌표를 보낼 수 있어 관리자만 조회 (일반 사용자는 기기별 토큰 사용)
+  'owntracks_ingest_token',
   'whatsapp_verify_token',
   'whatsapp_allowed_numbers',
   'whatsapp_user_map',
