@@ -1,16 +1,11 @@
+import { requireAuthSession } from '../../utils/security'
 import type { FamilyMember, OrganizationSummary, UserDevice } from '#shared/types/domain'
 import { getDb } from '../../utils/db'
-import { auth } from '../../utils/auth'
 import { ensureUserDefaultOrganization } from '../../utils/organization'
 
 export default defineEventHandler(async (event) => {
   const db = await getDb()
-  let session: Awaited<ReturnType<typeof auth.api.getSession>>
-  try {
-    session = await auth.api.getSession({ headers: event.headers })
-  } catch {
-    session = null
-  }
+  const session = await requireAuthSession(event)
 
   let activeOrgId = session?.session?.activeOrganizationId || null
   if (!activeOrgId && session?.user) {

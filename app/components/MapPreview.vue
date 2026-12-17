@@ -120,6 +120,7 @@ const initOrUpdateMap = async () => {
     const isEnd = idx === points.length - 1 && points.length > 1
     const durationMins = p.duration_minutes ?? 0
     const colorInfo = getNodeColorInfo(
+      t,
       isStart,
       isEnd,
       durationMins,

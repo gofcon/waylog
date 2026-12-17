@@ -4,6 +4,7 @@ import {
   DEFAULT_LOCATION_RADIUS_METERS,
   findRadiusDuplicate,
   formatCoordKey,
+  isSystemLocationCandidate,
   type SavedLocationCandidate
 } from '../../utils/locationMatcher'
 import { getPrimaryAdminUserId, resolveLocationActor, SYSTEM_LOCATION_SQL_EXPR, validateExternalMapUrl } from '../../utils/security'
@@ -22,7 +23,7 @@ export default defineEventHandler(async (event) => {
   const fileContent = body.fileContent
   const fileName = body.fileName || ''
 
-  const actor = await resolveLocationActor(event)
+  await resolveLocationActor(event)
   // 네이버·구글 등 외부 지도 서비스에서 가져오는 공식 장소명은 모두 관리자(시스템 공용) 연동 데이터로 저장
   // (사용자가 UI에서 직접 수정·추가한 커스텀 항목만 개별 user_id로 분리 저장)
   const scopeLabel = '시스템 공용'
@@ -292,7 +293,8 @@ export default defineEventHandler(async (event) => {
 
   // 3. DB(location_cache)에 반경(radius) 기반 중복 검사 및 고속 배치 저장 (Vercel/Turso 타임아웃 방지)
   const db = await getDb()
-  const targetUserId = actor.isAdmin ? actor.userId : await getPrimaryAdminUserId(db)
+  // 장소 등록은 누구나 가능하며 시스템 공용 장소(대표 관리자 소유)로 저장
+  const targetUserId = await getPrimaryAdminUserId(db)
 
   // 임포트 대상 좌표의 바운딩 박스로 기존 저장 위치를 한 번에 조회
   let minLat = Infinity
@@ -347,7 +349,8 @@ export default defineEventHandler(async (event) => {
 
     if (dup) {
       existingCount++
-      if (p.address && !dup.address && dup.id !== undefined) {
+      // 주소 보완은 관리자이거나 본인 소유 장소일 때만 (일반 사용자가 시스템 공용 장소를 수정하지 않도록)
+      if (p.address && !dup.address && dup.id !== undefined && isSystemLocationCandidate(dup)) {
         writeStatements.push({
           sql: `UPDATE location_cache SET address = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ? AND (address IS NULL OR address = '')`,
           args: [p.address, dup.id]

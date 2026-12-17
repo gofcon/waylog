@@ -55,6 +55,7 @@ export interface RawTimelineRow {
   metadata_json?: string | null
   is_hidden?: number | null
   is_applied?: number | null
+  is_shared?: number | null
   journal_content?: string | null
   journal_title?: string | null
   user_id?: string | null
@@ -154,6 +155,7 @@ export function refineTimelineEvents(rawRows: RawTimelineRow[]): RefinedTimeline
       metadata_json: r.metadata_json,
       is_hidden: r.is_hidden || 0,
       is_applied: r.is_applied || 0,
+      is_shared: r.is_shared ?? null,
       duration_minutes: durationMinutes,
       is_activity: isActivity,
       activity_type: meta.activityType || null,

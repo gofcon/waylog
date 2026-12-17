@@ -140,6 +140,7 @@ import 'dayjs/locale/ko'
 import 'dayjs/locale/en'
 
 definePageMeta({
+  auth: true,
   panels: {
     // left: { open: true },
     left: false,

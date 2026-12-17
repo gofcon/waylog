@@ -1,3 +1,4 @@
+import { requirePhotoAccess, requireViewableEvent, resolveDataScope } from '../../utils/dataScope'
 import { getDb } from '../../utils/db'
 
 export default defineEventHandler(async (event) => {
@@ -7,32 +8,33 @@ export default defineEventHandler(async (event) => {
   }
 
   const body = (await readBody(event).catch(() => ({}))) || {}
-  const db = await getDb()
+  const [db, scope] = await Promise.all([getDb(), resolveDataScope(event)])
 
-  const existing = await db.get<{ id: string, event_id: string, journal_date: string, caption: string }>('SELECT * FROM event_photos WHERE id = ?', [id])
-  if (!existing) {
-    throw createError({ statusCode: 404, statusMessage: '사진을 찾을 수 없습니다.' })
-  }
+  const existing = await requirePhotoAccess(
+    db,
+    scope,
+    await db.get<{ id: string, event_id: string, journal_date: string, caption: string, user_id: string | null, is_shared: number | null }>('SELECT * FROM event_photos WHERE id = ?', [id]),
+    'modify'
+  )
 
   const nextCaption = typeof body.caption === 'string' ? body.caption.trim().slice(0, 300) : existing.caption
   let nextEventId = existing.event_id
   let nextDate = existing.journal_date
 
   if (typeof body.eventId === 'string' && body.eventId.trim() && body.eventId.trim() !== existing.event_id) {
-    const targetEv = await db.get<{ id: string, journal_date: string }>(
-      'SELECT id, journal_date FROM timeline_events WHERE id = ?',
-      [body.eventId.trim()]
-    )
-    if (!targetEv) {
-      throw createError({ statusCode: 404, statusMessage: '이동할 타임라인 이벤트를 찾을 수 없습니다.' })
-    }
+    // 이동 대상 이벤트는 조회 가능한 기록이어야 함 (본인 사진을 공유된 방문 기록에 붙이는 경우 포함)
+    const targetEv = await requireViewableEvent<{ id: string, journal_date: string }>(db, scope, body.eventId.trim())
     nextEventId = targetEv.id
     nextDate = targetEv.journal_date
   }
 
+  // 공유 여부 (사진 기본값: 공유)
+  const nextShared = typeof body.isShared === 'boolean' ? (body.isShared ? 1 : 0) : (existing.is_shared ?? 1)
+
+  // 레거시(소유자 미지정) 사진을 수정하면 수정한 본인 소유로 기록
   await db.run(
-    `UPDATE event_photos SET caption = ?, event_id = ?, journal_date = ? WHERE id = ?`,
-    [nextCaption, nextEventId, nextDate, id]
+    `UPDATE event_photos SET caption = ?, event_id = ?, journal_date = ?, is_shared = ?, user_id = COALESCE(user_id, ?) WHERE id = ?`,
+    [nextCaption, nextEventId, nextDate, nextShared, scope.userId, id]
   )
 
   return {
@@ -41,6 +43,7 @@ export default defineEventHandler(async (event) => {
     event_id: nextEventId,
     journal_date: nextDate,
     caption: nextCaption,
+    is_shared: nextShared,
     message: '사진 정보가 수정되었습니다.'
   }
 })

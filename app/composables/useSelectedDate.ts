@@ -38,8 +38,6 @@ export function useSelectedDate() {
 
   const dayOfWeek = computed(() => dayjs(selectedDate.value).format('ddd'))
 
-  const formattedKorean = computed(() => dayjs(selectedDate.value).format('YYYY년 M월 D일 (ddd)'))
-
   return {
     selectedDate,
     setDate,
@@ -47,7 +45,6 @@ export function useSelectedDate() {
     nextDay,
     goToday,
     isToday,
-    dayOfWeek,
-    formattedKorean
+    dayOfWeek
   }
 }

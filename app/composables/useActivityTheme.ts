@@ -1,6 +1,5 @@
 export interface ActivityColorOption {
   id: string
-  name: string
   color: string
   badgeBg: string
   badgeBorder: string
@@ -8,7 +7,6 @@ export interface ActivityColorOption {
 
 const DEFAULT_ACTIVITY_COLOR: ActivityColorOption = {
   id: 'indigo',
-  name: '인디고 (Indigo)',
   color: '#4f46e5',
   badgeBg: 'bg-indigo-600',
   badgeBorder: 'border-indigo-600'
@@ -16,12 +14,12 @@ const DEFAULT_ACTIVITY_COLOR: ActivityColorOption = {
 
 export const ACTIVITY_COLOR_PRESETS: ActivityColorOption[] = [
   DEFAULT_ACTIVITY_COLOR,
-  { id: 'orange', name: '오렌지 (Orange)', color: '#c2410c', badgeBg: 'bg-orange-700', badgeBorder: 'border-orange-700' },
-  { id: 'emerald', name: '초록 (Emerald)', color: '#059669', badgeBg: 'bg-emerald-600', badgeBorder: 'border-emerald-600' },
-  { id: 'sky', name: '스카이블루 (Sky Blue)', color: '#0284c7', badgeBg: 'bg-sky-600', badgeBorder: 'border-sky-600' },
-  { id: 'violet', name: '바이올렛 (Violet)', color: '#7c3aed', badgeBg: 'bg-violet-600', badgeBorder: 'border-violet-600' },
-  { id: 'rose', name: '로즈 (Rose)', color: '#e11d48', badgeBg: 'bg-rose-600', badgeBorder: 'border-rose-600' },
-  { id: 'amber', name: '앰버 (Amber)', color: '#b45309', badgeBg: 'bg-amber-700', badgeBorder: 'border-amber-700' }
+  { id: 'orange', color: '#c2410c', badgeBg: 'bg-orange-700', badgeBorder: 'border-orange-700' },
+  { id: 'emerald', color: '#059669', badgeBg: 'bg-emerald-600', badgeBorder: 'border-emerald-600' },
+  { id: 'sky', color: '#0284c7', badgeBg: 'bg-sky-600', badgeBorder: 'border-sky-600' },
+  { id: 'violet', color: '#7c3aed', badgeBg: 'bg-violet-600', badgeBorder: 'border-violet-600' },
+  { id: 'rose', color: '#e11d48', badgeBg: 'bg-rose-600', badgeBorder: 'border-rose-600' },
+  { id: 'amber', color: '#b45309', badgeBg: 'bg-amber-700', badgeBorder: 'border-amber-700' }
 ]
 
 const LEGACY_HEX_TO_PRESET_ID: Record<string, string> = {

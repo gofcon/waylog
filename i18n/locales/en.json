@@ -48,7 +48,13 @@
     "sectionBrowse": "Web Browsing",
     "chromeByDate": "Sync Chrome History ({date})",
     "chromeSuccess": "Web History Sync Complete",
-    "chromeFailed": "Web History Sync Failed"
+    "chromeFailed": "Web History Sync Failed",
+    "errors": {
+      "serverConnection": "Server connection error",
+      "storageConnection": "Storage connection error",
+      "expenseRelayConnection": "OCI payment relay connection error",
+      "chromeSync": "Chrome sync error"
+    }
   },
   "date": {
     "groupLabel": "Global date selector",
@@ -291,7 +297,9 @@
       "toast": {
         "failTitle": "Failed to Update Event",
         "unknownError": "Unknown error"
-      }
+      },
+      "shareLabel": "Share with organization members",
+      "shareHint": "When on, members of your organization can see this entry. Private by default."
     },
     "photoModal": {
       "externalRefTooltip": "External folder original reference",
@@ -319,8 +327,11 @@
         "deleteSuccessTitle": "Photo Deleted",
         "processedFallback": "Done.",
         "deleteFailTitle": "Failed to Delete Photo",
-        "genericError": "An error occurred."
-      }
+        "genericError": "An error occurred.",
+        "shareFailTitle": "Could not change sharing"
+      },
+      "shareLabel": "Share with organization members",
+      "shareHint": "Turn off to keep this photo visible only to you."
     }
   },
   "calendar": {
@@ -635,6 +646,47 @@
       "dragUpdatingDesc": "Looking up street address and place name for ({lat}, {lng}).",
       "locationUpdateFailTitle": "Failed to Update Location",
       "locationUpdateFailFallback": "An error occurred while updating the location."
+    },
+    "node": {
+      "transport": {
+        "vehicle": "Vehicle",
+        "walking": "Walking",
+        "cycling": "Cycling",
+        "subway": "Subway",
+        "train": "Train",
+        "motorcycle": "Motorcycle",
+        "flight": "Flight",
+        "move": "Move"
+      },
+      "start": "Start",
+      "end": "End",
+      "startEnd": "Start/End",
+      "withMode": "{label} ({mode})",
+      "badgeWithMode": "{label} · {mode}",
+      "onlyPlace": "Only place of the day",
+      "startPlace": "Starting place of the day",
+      "endPlace": "Final place of the day",
+      "startMove": "Day start · {mode}",
+      "endMove": "Day end · {mode}",
+      "move": "{mode}",
+      "moveLabel": "Move ({mode})",
+      "moveMinutes": "{mode} {minutes} min",
+      "distance": "({km} km)",
+      "minutesTaken": "{minutes} min",
+      "stayed": "Stayed {duration}",
+      "minutes": "{minutes} min",
+      "hours": "{hours} h",
+      "hoursMinutes": "{hours} h {minutes} min",
+      "visit": {
+        "badge": "Visit",
+        "label": "Visited place",
+        "noDuration": "Visited place (no duration)",
+        "brief": "Brief visit (<15 min)",
+        "short": "Short stay (15–30 min)",
+        "medium": "Medium stay (30 min–1 h)",
+        "long": "Long stay (1–3 h)",
+        "longest": "Longest stay (3 h+)"
+      }
     }
   },
   "settings": {
@@ -1750,6 +1802,13 @@
         "deleteSuccessTitle": "Deleted",
         "deleteFailedTitle": "Delete Failed"
       }
+    }
+  },
+  "photos": {
+    "upload": {
+      "storageHttpFailed": "Storage upload failed (HTTP {status})",
+      "storageNetwork": "Storage network error (check the CORS settings)",
+      "storageFailed": "Storage upload failed."
     }
   }
 }

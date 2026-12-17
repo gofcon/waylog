@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto'
 
 export default defineEventHandler(async (event) => {
   const body = await readBody(event)
-  const db = await getDb()
+  const [db, session] = await Promise.all([getDb(), requireAuthSession(event)])
 
   const id = body.id || randomUUID()
   const journalDate = body.journal_date
@@ -25,10 +25,10 @@ export default defineEventHandler(async (event) => {
 
   await db.run(
     `
-    INSERT INTO timeline_events (id, journal_date, timestamp, source, category, title, description, amount, lat, lng, metadata_json)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    INSERT INTO timeline_events (id, journal_date, timestamp, source, category, title, description, amount, lat, lng, metadata_json, user_id)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
   `,
-    [id, journalDate, timestamp, source, category, title, description, amount, lat, lng, metadataJson]
+    [id, journalDate, timestamp, source, category, title, description, amount, lat, lng, metadataJson, session.user.id]
   )
 
   return { success: true, id }

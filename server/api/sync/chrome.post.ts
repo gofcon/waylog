@@ -17,6 +17,7 @@ function generateChromeEventId(timestamp: string, url: string): string {
 }
 
 export default defineEventHandler(async (event) => {
+  const session = await requireAuthSession(event)
   if (isVercelEnvironment()) {
     return {
       success: false,
@@ -118,8 +119,8 @@ export default defineEventHandler(async (event) => {
 
         const res = await tx.run(
           `
-          INSERT OR IGNORE INTO timeline_events (id, journal_date, timestamp, source, category, title, description, amount, lat, lng, metadata_json)
-          VALUES (?, ?, ?, 'chrome', 'browse', ?, ?, null, null, null, ?)
+          INSERT OR IGNORE INTO timeline_events (id, journal_date, timestamp, source, category, title, description, amount, lat, lng, metadata_json, user_id)
+          VALUES (?, ?, ?, 'chrome', 'browse', ?, ?, null, null, null, ?, ?)
         `,
           [
             eventId,
@@ -127,7 +128,8 @@ export default defineEventHandler(async (event) => {
             kstTime,
             title || domain,
             url,
-            JSON.stringify({ url, domain, visitCount })
+            JSON.stringify({ url, domain, visitCount }),
+            session.user.id
           ]
         )
         if (res.changes > 0) importedCount++

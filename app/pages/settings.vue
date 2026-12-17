@@ -163,8 +163,6 @@
       <SettingsIntegrationsSection
         v-else-if="activeSection === 'integrations'"
         :settings="settings"
-        :secret-status="secretStatus"
-        :env-status="envStatus"
         :runtime-info="runtimeInfo"
         :is-saving="isSavingSettings"
         :is-admin="isAdmin"
@@ -194,6 +192,7 @@ import type {
 import { authClient } from '~/utils/auth-client'
 
 definePageMeta({
+  auth: true,
   panels: {
     left: { open: true, teleport: true, size: 260 },
     right: false

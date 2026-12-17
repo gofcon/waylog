@@ -121,6 +121,18 @@
               {{ $t('diary.photoModal.saveCaption') }}
             </UButton>
           </div>
+
+          <!-- 본인 사진만 조직 공유 여부 변경 (기본: 공유) -->
+          <USwitch
+            v-if="canEditCurrent"
+            :model-value="isCurrentShared"
+            size="xs"
+            :loading="isSavingShare"
+            :label="$t('diary.photoModal.shareLabel')"
+            :description="$t('diary.photoModal.shareHint')"
+            :ui="{ label: 'text-neutral-200', description: 'text-neutral-400' }"
+            @update:model-value="toggleShare"
+          />
         </div>
       </div>
     </div>
@@ -153,6 +165,34 @@ const isDeleting = ref(false)
 const isSavingCaption = ref(false)
 
 const currentPhoto = computed(() => props.photos[currentIndex.value] || null)
+
+const { user } = useAuth()
+const isSavingShare = ref(false)
+// 서버 응답으로 바뀐 공유 상태 (props 직접 변경 대신 로컬 보관)
+const sharedOverrides = ref<Record<string, boolean>>({})
+const canEditCurrent = computed(() => {
+  const owner = currentPhoto.value?.user_id
+  return Boolean(currentPhoto.value) && (!owner || owner === user.value?.id)
+})
+const isCurrentShared = computed(() => {
+  const photo = currentPhoto.value
+  if (!photo) return true
+  return sharedOverrides.value[photo.id] ?? Number(photo.is_shared ?? 1) === 1
+})
+
+const toggleShare = async (value: boolean) => {
+  const photo = currentPhoto.value
+  if (!photo) return
+  isSavingShare.value = true
+  try {
+    await $fetch(`/api/photos/${photo.id}`, { method: 'PATCH', body: { isShared: value } })
+    sharedOverrides.value = { ...sharedOverrides.value, [photo.id]: value }
+  } catch (err: unknown) {
+    notify.error(t('diary.photoModal.toast.shareFailTitle'), toErrorMessage(err, t('diary.photoModal.toast.genericError')))
+  } finally {
+    isSavingShare.value = false
+  }
+}
 
 watch(
   () => [props.isOpen, props.initialIndex, props.photos.length],

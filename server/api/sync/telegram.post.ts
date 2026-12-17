@@ -78,14 +78,19 @@ export default defineEventHandler(async (event) => {
   const botToken = process.env.TELEGRAM_BOT_TOKEN?.trim() || tgSettings.telegram_bot_token || ''
   const webhookSecret = process.env.TELEGRAM_WEBHOOK_SECRET?.trim() || tgSettings.telegram_webhook_secret || ''
 
-  if (webhookSecret) {
-    const headerSecret = getHeader(event, 'x-telegram-bot-api-secret-token')
-    if (!verifyTelegramSecretToken(headerSecret, webhookSecret)) {
-      throw createError({
-        statusCode: 401,
-        statusMessage: '유효하지 않은 Telegram Webhook Secret Token입니다.'
-      })
-    }
+  // 세션 없이 호출되는 공개 웹훅이므로 Secret 미설정 시에도 거부 (설정 화면의 웹훅 등록이 Secret을 자동 생성·저장)
+  if (!webhookSecret) {
+    throw createError({
+      statusCode: 503,
+      statusMessage: 'Telegram Webhook Secret이 설정되지 않았습니다. 설정 화면에서 웹훅을 다시 등록해 주세요.'
+    })
+  }
+  const headerSecret = getHeader(event, 'x-telegram-bot-api-secret-token')
+  if (!verifyTelegramSecretToken(headerSecret, webhookSecret)) {
+    throw createError({
+      statusCode: 401,
+      statusMessage: '유효하지 않은 Telegram Webhook Secret Token입니다.'
+    })
   }
 
   const body = await readBody(event).catch(() => null)

@@ -48,7 +48,13 @@
     "sectionBrowse": "웹 브라우징",
     "chromeByDate": "Chrome 웹 기록 동기화 ({date})",
     "chromeSuccess": "웹 기록 동기화 완료",
-    "chromeFailed": "웹 기록 동기화 실패"
+    "chromeFailed": "웹 기록 동기화 실패",
+    "errors": {
+      "serverConnection": "서버 연결 오류",
+      "storageConnection": "저장소 연결 오류",
+      "expenseRelayConnection": "OCI 결제 중계기 연결 오류",
+      "chromeSync": "Chrome 동기화 오류"
+    }
   },
   "date": {
     "groupLabel": "공통 날짜 선택",
@@ -291,7 +297,9 @@
       "toast": {
         "failTitle": "이벤트 수정 실패",
         "unknownError": "알 수 없는 오류"
-      }
+      },
+      "shareLabel": "조직 구성원에게 공유",
+      "shareHint": "켜면 같은 조직 구성원이 이 기록을 볼 수 있습니다. 기본은 나만 보기입니다."
     },
     "photoModal": {
       "externalRefTooltip": "외부 폴더 원본 참조",
@@ -319,8 +327,11 @@
         "deleteSuccessTitle": "사진 삭제 완료",
         "processedFallback": "처리되었습니다.",
         "deleteFailTitle": "사진 삭제 실패",
-        "genericError": "오류가 발생했습니다."
-      }
+        "genericError": "오류가 발생했습니다.",
+        "shareFailTitle": "공유 설정 변경 실패"
+      },
+      "shareLabel": "조직 구성원에게 공유",
+      "shareHint": "끄면 이 사진은 나만 볼 수 있습니다."
     }
   },
   "calendar": {
@@ -635,6 +646,47 @@
       "dragUpdatingDesc": "좌표({lat}, {lng})의 도로명 및 장소명을 검색하고 있습니다.",
       "locationUpdateFailTitle": "위치 변경 실패",
       "locationUpdateFailFallback": "위치 갱신 중 오류가 발생했습니다."
+    },
+    "node": {
+      "transport": {
+        "vehicle": "차량",
+        "walking": "도보",
+        "cycling": "자전거",
+        "subway": "지하철",
+        "train": "기차",
+        "motorcycle": "오토바이",
+        "flight": "비행기",
+        "move": "이동"
+      },
+      "start": "출발",
+      "end": "도착",
+      "startEnd": "출발/도착",
+      "withMode": "{label} ({mode})",
+      "badgeWithMode": "{label} · {mode}",
+      "onlyPlace": "당일 유일 장소",
+      "startPlace": "당일 출발 장소",
+      "endPlace": "당일 도착 장소",
+      "startMove": "당일 출발 {mode} 이동",
+      "endMove": "당일 도착 {mode} 이동",
+      "move": "{mode} 이동",
+      "moveLabel": "이동 ({mode})",
+      "moveMinutes": "{mode} {minutes}분",
+      "distance": "({km}km)",
+      "minutesTaken": "{minutes}분 소요",
+      "stayed": "{duration} 체류",
+      "minutes": "{minutes}분",
+      "hours": "{hours}시간",
+      "hoursMinutes": "{hours}시간 {minutes}분",
+      "visit": {
+        "badge": "방문",
+        "label": "방문 장소",
+        "noDuration": "방문 장소 (머문 시간 미기록)",
+        "brief": "잠시 방문 (<15분)",
+        "short": "단기 체류 (15~30분)",
+        "medium": "보통 체류 (30분~1시간)",
+        "long": "장기 체류 (1~3시간)",
+        "longest": "최장 체류 (3시간+)"
+      }
     }
   },
   "settings": {
@@ -1750,6 +1802,13 @@
         "deleteSuccessTitle": "삭제 완료",
         "deleteFailedTitle": "삭제 실패"
       }
+    }
+  },
+  "photos": {
+    "upload": {
+      "storageHttpFailed": "스토리지 업로드 실패 (HTTP {status})",
+      "storageNetwork": "스토리지 네트워크 오류 (CORS 설정을 확인해주세요)",
+      "storageFailed": "스토리지 업로드에 실패했습니다."
     }
   }
 }

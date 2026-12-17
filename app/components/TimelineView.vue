@@ -259,6 +259,7 @@ const f = useFormat()
 
 const getNodeColor = (ev: TimelineEvent) => {
   return getNodeColorInfo(
+    t,
     Boolean(ev.is_start),
     Boolean(ev.is_end),
     ev.duration_minutes,

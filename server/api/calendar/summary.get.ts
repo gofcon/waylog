@@ -1,9 +1,13 @@
+import { resolveDataScope } from '../../utils/dataScope'
+import { eventScopeCondition } from '../../utils/dataScopeRules'
+import { listJournals, resolveJournalOwner } from '../../utils/journalStore'
+
 export default defineEventHandler(async (event) => {
-  const [db, session] = await Promise.all([
+  const [db, scope] = await Promise.all([
     getDb(),
-    auth.api.getSession({ headers: event.headers }).catch(() => null)
+    resolveDataScope(event)
   ])
-  const activeOrgId = session?.session?.activeOrganizationId || null
+  const eventScope = eventScopeCondition('timeline_events', scope)
 
   // 1. 이벤트 집계 (날짜별 이벤트 건수 및 지출 합계 - 활성 조직 및 미숨김 항목)
   let eventSql = `
@@ -13,31 +17,24 @@ export default defineEventHandler(async (event) => {
       SUM(CASE WHEN amount IS NOT NULL THEN amount ELSE 0 END) as total_expense
     FROM timeline_events
     WHERE (is_hidden IS NULL OR is_hidden = 0)
+      AND ${eventScope.sql}
   `
-  const params: SqlArg[] = []
-  if (activeOrgId) {
-    eventSql += ` AND (
-      user_id IN (SELECT userId FROM member WHERE organizationId = ?)
-      OR user_id IS NULL
-      OR device_id IN (SELECT device_id FROM user_devices WHERE organization_id = ?)
-      OR LOWER(device_id) IN (SELECT LOWER(tracker_id) FROM user_devices WHERE organization_id = ?)
-    )`
-    params.push(activeOrgId, activeOrgId, activeOrgId)
-  }
+  const params: SqlArg[] = [...eventScope.args]
   eventSql += ` GROUP BY journal_date`
 
   // 이벤트 집계와 일기 요약을 병렬 조회
   const [eventStats, journals] = await Promise.all([
     db.all<{ date: string, event_count: number, total_expense: number }>(eventSql, params),
-    db.all<{ date: string, title: string, mood: string, weather: string, has_content: number }>(`
-      SELECT 
-        date,
-        title,
-        mood,
-        weather,
-        (CASE WHEN LENGTH(TRIM(content)) > 0 THEN 1 ELSE 0 END) as has_content
-      FROM journals
-    `)
+    // 일기 요약은 본인 일기만
+    resolveJournalOwner(db, scope.userId)
+      .then(owner => listJournals(db, owner))
+      .then(list => list.map(j => ({
+        date: j.date,
+        title: j.title || '',
+        mood: j.mood || 'good',
+        weather: j.weather || 'sunny',
+        has_content: String(j.content || '').trim().length > 0 ? 1 : 0
+      })))
   ])
 
   const eventMap = new Map<string, { event_count: number, total_expense: number }>()

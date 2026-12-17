@@ -340,9 +340,9 @@ export default defineEventHandler(async (event) => {
         sql: `
           INSERT INTO event_photos (
             id, event_id, journal_date, file_path, original_name, mime_type, file_size,
-            lat, lng, taken_at, caption, storage_type, external_path
+            lat, lng, taken_at, caption, storage_type, external_path, user_id
           )
-          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '', 's3_ref', ?)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '', 's3_ref', ?, ?)
         `,
         args: [
           item.id,
@@ -355,7 +355,8 @@ export default defineEventHandler(async (event) => {
           item.lat,
           item.lng,
           item.takenAt,
-          item.externalPath
+          item.externalPath,
+          userId
         ]
       }))
     )

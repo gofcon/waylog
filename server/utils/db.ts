@@ -180,7 +180,7 @@ export async function getDb(): Promise<WaylogDb> {
 }
 
 // 테이블/컬럼/인덱스 추가 시 반드시 버전을 올려야 기존 DB(Turso 포함)가 fast-path를 통과하지 않고 DDL을 적용함
-const SCHEMA_FAST_VERSION = '20261215_user_telegram_links_v1'
+const SCHEMA_FAST_VERSION = '20261218_user_journals_v1'
 
 async function initializeSchema(db: WaylogDb) {
   // Fast-path: 최신 스키마 버전이 이미 적용된 DB(특히 Turso Cloud 콜드 스타트)는
@@ -224,6 +224,30 @@ async function initializeSchema(db: WaylogDb) {
       created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
       updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
     );
+
+    -- 사용자별 개인 일기 (journals 는 날짜 기준 레거시 테이블 — timeline_events FK 대상·레거시 본문 보관용)
+    CREATE TABLE IF NOT EXISTS user_journals (
+      user_id TEXT NOT NULL,
+      date TEXT NOT NULL,
+      title TEXT DEFAULT '',
+      content TEXT DEFAULT '',
+      weather TEXT DEFAULT 'sunny',
+      mood TEXT DEFAULT 'good',
+      tags TEXT DEFAULT '',
+      created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+      updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+      PRIMARY KEY (user_id, date)
+    );
+
+    -- 사용자별 일기 반영 상태 (timeline_events.is_applied 는 레거시, 마이그레이션 전 호환용)
+    CREATE TABLE IF NOT EXISTS journal_applied_events (
+      user_id TEXT NOT NULL,
+      event_id TEXT NOT NULL,
+      journal_date TEXT NOT NULL,
+      created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+      PRIMARY KEY (user_id, event_id)
+    );
+    CREATE INDEX IF NOT EXISTS idx_journal_applied_user_date ON journal_applied_events(user_id, journal_date);
 
     CREATE TABLE IF NOT EXISTS timeline_events (
       id TEXT PRIMARY KEY,
@@ -495,13 +519,18 @@ async function initializeSchema(db: WaylogDb) {
     { table: 'timeline_events', column: 'user_id', definition: 'TEXT DEFAULT NULL' },
     { table: 'timeline_events', column: 'device_id', definition: 'TEXT DEFAULT NULL' },
     { table: 'timeline_events', column: 'is_applied', definition: 'INTEGER DEFAULT 0' },
+    // 메모·지출 등 개인 항목의 조직 공유 여부 (NULL/0 = 비공유, 방문 기록은 항상 공유)
+    { table: 'timeline_events', column: 'is_shared', definition: 'INTEGER DEFAULT NULL' },
     { table: 'journals', column: 'user_id', definition: 'TEXT DEFAULT NULL' },
     { table: 'location_cache', column: 'radius', definition: 'INTEGER DEFAULT 30' },
     { table: 'location_cache', column: 'user_id', definition: 'TEXT NOT NULL DEFAULT \'system\'' },
     { table: 'location_cache', column: 'organization_id', definition: 'TEXT DEFAULT NULL' },
     { table: 'user_owntracks_places', column: 'enabled', definition: 'INTEGER NOT NULL DEFAULT 1' },
     { table: 'event_photos', column: 'storage_type', definition: 'TEXT DEFAULT \'local_upload\'' },
-    { table: 'event_photos', column: 'external_path', definition: 'TEXT DEFAULT NULL' }
+    { table: 'event_photos', column: 'external_path', definition: 'TEXT DEFAULT NULL' },
+    // 사진 소유자 (NULL = 레거시, 연결된 이벤트 소유자를 따름) · 공유 여부 (NULL/1 = 공유)
+    { table: 'event_photos', column: 'user_id', definition: 'TEXT DEFAULT NULL' },
+    { table: 'event_photos', column: 'is_shared', definition: 'INTEGER DEFAULT NULL' }
   ]
 
   const uniqueTables = Array.from(new Set(requiredColumns.map(c => c.table)))

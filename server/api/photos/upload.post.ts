@@ -1,3 +1,4 @@
+import { requireViewableEvent, resolveDataScope } from '../../utils/dataScope'
 import { randomUUID } from 'node:crypto'
 import { getDb, isVercelEnvironment } from '../../utils/db'
 import { detectImageMimeFromMagicBytes, extractExifFromJpeg } from '../../utils/exifParser'
@@ -53,7 +54,7 @@ export default defineEventHandler(async (event) => {
     throw createError({ statusCode: 400, statusMessage: `한 번에 최대 ${MAX_FILES_PER_REQUEST}장까지 업로드할 수 있습니다.` })
   }
 
-  const db = await getDb()
+  const [db, scope] = await Promise.all([getDb(), resolveDataScope(event)])
 
   interface DirectTargetEvent {
     id: string
@@ -66,16 +67,11 @@ export default defineEventHandler(async (event) => {
   let directEvent: DirectTargetEvent | null = null
 
   if (directEventId) {
-    directEvent = (await db.get<DirectTargetEvent>(
-      'SELECT id, journal_date, title, custom_title, lat, lng FROM timeline_events WHERE id = ?',
-      [directEventId]
-    )) || null
-    if (!directEvent) {
-      throw createError({ statusCode: 404, statusMessage: '사진을 첨부할 타임라인 이벤트를 찾을 수 없습니다.' })
-    }
+    // 직접 지정한 이벤트는 수정 권한이 있어야 첨부 가능
+    directEvent = await requireViewableEvent<DirectTargetEvent>(db, scope, directEventId)
   }
 
-  const getCandidatesForDate = createPhotoCandidateLoader(db)
+  const getCandidatesForDate = createPhotoCandidateLoader(db, scope.userId)
 
   const storeImage = async (
     photoId: string,
@@ -128,9 +124,9 @@ export default defineEventHandler(async (event) => {
       await db.run(
         `
         INSERT INTO event_photos (
-          id, event_id, journal_date, file_path, original_name, mime_type, file_size, lat, lng, taken_at, caption, storage_type
+          id, event_id, journal_date, file_path, original_name, mime_type, file_size, lat, lng, taken_at, caption, storage_type, user_id
         )
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       `,
         [
           photoId,
@@ -144,7 +140,8 @@ export default defineEventHandler(async (event) => {
           lng,
           effectiveTakenAt,
           caption,
-          stored.storageType
+          stored.storageType,
+          scope.userId
         ]
       )
 
@@ -217,9 +214,9 @@ export default defineEventHandler(async (event) => {
     await db.run(
       `
       INSERT INTO event_photos (
-        id, event_id, journal_date, file_path, original_name, mime_type, file_size, lat, lng, taken_at, caption, storage_type
+        id, event_id, journal_date, file_path, original_name, mime_type, file_size, lat, lng, taken_at, caption, storage_type, user_id
       )
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `,
       [
         photoId,
@@ -233,7 +230,8 @@ export default defineEventHandler(async (event) => {
         lng,
         effectiveTakenAt,
         caption,
-        stored.storageType
+        stored.storageType,
+        scope.userId
       ]
     )
 

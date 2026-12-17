@@ -211,6 +211,7 @@
 
       <!-- 마크다운 실시간 미리보기 -->
       <div v-show="viewMode === 'split' || viewMode === 'preview'" class="flex-1 min-h-0 p-4 bg-muted/50 border border-default/80 rounded-xl overflow-y-auto custom-scrollbar">
+        <!-- eslint-disable-next-line vue/no-v-html -- markdown-it(html: false)로 원시 HTML이 이스케이프됨 -->
         <div v-if="renderedMarkdown" class="doc-markdown text-sm max-w-none" v-html="renderedMarkdown" />
         <div v-else class="text-xs text-muted italic py-8 text-center">
           {{ $t('diary.editor.previewEmpty') }}

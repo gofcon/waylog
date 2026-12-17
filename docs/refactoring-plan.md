@@ -1,0 +1,174 @@
+# GLog (Waylog) 리팩터링 분석 및 작업계획
+
+> 기준 커밋: `191b972` · 분석일: 2026-12-17 · 기준 규칙: `AGENTS.md`
+> 현재 상태: `pnpm test` 통과(fail 0), `eslint` 0 errors / 9 warnings
+
+## 0. 요약
+
+| 우선순위 | 영역 | 핵심 문제 | 규모 |
+|---|---|---|---|
+| **P0** | 서버 보안 | 변경(POST/PUT/DELETE) API 다수가 인증 없음 + 비로그인 시 "관리자"로 간주 | 25개 엔드포인트 |
+| **P0** | 데이터 모델 | `journals.date`가 PK → 다중 사용자 일기 충돌 | 스키마 마이그레이션 |
+| P1 | 거대 컴포넌트 | 설정 섹션 4개가 1,000~2,200줄 | 4개 파일 |
+| P1 | 서버 공통화 | 입력 검증 없음(`readBody` 37곳, 스키마 검증 0), 인증 헬퍼 혼용 | 서버 전반 |
+| P2 | 테마 토큰 | 시맨틱 색상에 shade 직접 지정 565곳, 원시 팔레트 38곳 | 앱 전반 |
+| P2 | i18n | 하드코딩 한글 UI 문자열 (`CalendarNav`, `nodeColor`, `useActivityTheme` 등) | 9개 파일 |
+| P3 | 클라이언트 구조 | API 호출이 컴포넌트에 직접 산재, 거리 계산 함수 4중 중복 | 앱/서버 |
+
+---
+
+## 1. [P0] 서버 인증·권한 정비
+
+### 문제
+- 아래 엔드포인트는 `requireAuthSession` / `getOptionalSession` / `resolveLocationActor` / 토큰 검증 중 어느 것도 호출하지 않는다 (누구나 호출 가능).
+  - 이벤트: `events/index.post`, `events/[id].put`, `events/[id].delete`, `events/batch-delete.post`
+  - 일기: `journal/[date].post`, `export/markdown.get`
+  - 사진: `photos/[id].get|patch|delete`, `photos/upload.post`, `photos/scan-folder.post`
+  - 활동: `activities/apply.post`, `activities/unapply.post`
+  - 설정/동기화: `settings/clear-cache.post`, `settings/test-kakao.post`, `sync/chrome.post`, `sync/expense-relay.post`, `sync/photo.post`, `sync/relay-test.post`, `sync/timeline-storage(.post|-presign.get)`, `user/devices/signals.get`
+- `resolveLocationActor()`(`server/utils/security.ts:82`)는 **세션이 없으면 주 관리자 ID + `isAdmin: true`를 반환**한다. 이 함수를 쓰는 `settings/location-cache.*` 계열은 비로그인 요청도 관리자 권한으로 처리된다.
+- 데이터 조회/삭제 시 `user_id` 소유권 조건이 없다 (예: `DELETE FROM event_photos WHERE id = ?`).
+- 세션 조회 방식이 `auth.api.getSession` 직접 호출(7곳)과 `requireAuthSession`(25곳)으로 섞여 있다.
+
+### 작업
+1. **설계 결정 필요**: "로컬 단일 사용자 모드(Tauri/로컬 dev)"에서 비로그인 접근을 허용할지 여부를 runtimeConfig 플래그(예: `allowAnonymousLocal`)로 명시하고, Vercel 배포에서는 항상 차단.
+2. `server/middleware/auth.ts` 추가: `/api/**` 기본 인증 필수, 예외 allowlist(`auth/**`, `health`, `auth/status`, 웹훅·OwnTracks처럼 **자체 토큰 검증**하는 경로)만 통과. 통과 시 `event.context.auth = { userId, orgId, isAdmin }` 주입.
+3. 핸들러에서 `auth.api.getSession` 직접 호출 제거 → `event.context.auth` 또는 `requireAuthSession` 단일화.
+4. 각 쿼리에 `user_id = ?`(또는 조직 범위) 소유권 조건 추가. 공용 헬퍼 `assertOwnsEvent(db, id, userId)`, `assertOwnsPhoto(...)`.
+5. `sync/photo`, `sync/chrome`, `sync/expense-relay`는 웹훅 토큰(`user_*_webhooks`) 검증을 `timingSafeTokenEqual` 기반 공용 헬퍼 `requireWebhookToken(event, kind)`로 통일.
+
+**완료 기준**: 비로그인 `curl`로 변경 API 호출 시 401, 다른 사용자 리소스 접근 시 404/403. `tests/`에 인증 회귀 테스트 추가.
+
+## 2. [P0] 데이터 모델: 사용자별 일기
+
+### 문제
+- `journals`가 `date TEXT PRIMARY KEY` (`server/utils/db.ts:216`) → 같은 날짜의 일기를 사용자가 공유·덮어씀. `timeline_events.journal_date` FK도 날짜만 참조.
+- `INSERT OR IGNORE INTO journals (date, ...)` 패턴이 여러 엔드포인트에 반복.
+
+### 작업
+1. `journals`를 `(user_id, date)` 복합 키로 마이그레이션 (`schema_migrations`에 버전 추가, 기존 데이터는 주 관리자 ID로 백필).
+2. `timeline_events`는 FK 대신 `(user_id, journal_date)` 인덱스 + 애플리케이션 레벨 정합성(Turso 제약 고려).
+3. `ensureJournal(db, userId, date)` 헬퍼로 `INSERT OR IGNORE` 중복 제거.
+4. `server/utils/db.ts`(741줄)를 `db/client.ts` · `db/schema.ts` · `db/migrations/*.ts`로 분리.
+
+**완료 기준**: 두 계정이 같은 날짜 일기를 각각 저장·조회 가능. 기존 로컬 DB 마이그레이션 테스트 통과.
+
+## 3. [P1] 서버 공통화
+
+1. **입력 검증**: `readBody` 37곳 → `readValidatedBody(event, schema.parse)` + `zod`(또는 `valibot`). 스키마는 `shared/schemas/*`에 두어 클라이언트 폼과 공유. `events/index.post.ts`의 수작업 `Number(...)`/null 처리 반복 제거.
+2. **오류 메시지 i18n**: `statusMessage`에 한글/영문이 섞여 있음 → 코드(`statusMessage: 'PHOTO_NOT_FOUND'`) + 클라이언트에서 `toErrorMessage()`로 i18n 매핑.
+3. **대형 핸들러 분리**: `sync/relay.post.ts`(714줄), `settings/import-places.post.ts`(424), `photos/scan-s3.post.ts`(418), `sync/whatsapp.post.ts`(400) → 핸들러는 파싱·인증·응답만, 로직은 `server/utils/` 서비스로.
+4. **거리 계산 중복**: `useLeafletMap.ts`, `sync/relay.post.ts`, `photoMatcher.ts`, `timelineRefiner.ts`의 haversine → `shared/utils/geo.ts` 하나로.
+5. **S3 presign**: `photos/presign.post.ts`, `sync/timeline-storage-presign.get.ts`가 `s3Client.ts` 헬퍼를 경유하도록 통일.
+
+## 4. [P1] 거대 설정 컴포넌트 분해
+
+| 파일 | 줄 수 | 분해 방향 |
+|---|---|---|
+| `settings/IntegrationsSection.vue` | 2,169 | 이미 `GBlockSection` 5개로 나뉨 → 섹션별 파일: `IntegrationsCloudPhoto.vue`, `IntegrationsExpense.vue`, `IntegrationsMessenger.vue`(WhatsApp/Telegram) 등. 샘플 CSV/알림 텍스트는 `app/data/integrationSamples.ts`로 |
+| `settings/GeocodingSection.vue` | 1,598 | 캐시 목록/편집/공유를 하위 컴포넌트 + `useLocationCache()` 컴포저블 |
+| `settings/DevicesSection.vue` | 1,151 | 기기 목록 / 등록 QR / OwnTracks 설정을 분리, `useDevices()` |
+| `settings/LocationSyncSection.vue` | 1,003 | 동기화 소스별 하위 컴포넌트 |
+| `activity/Workspace.vue` | 812 (script 663) | `confirm` 4회 + `$fetch` 6회 → `useActivityActions()` 컴포저블로 이동 |
+| `pages/activity/photos.vue` | 744 | 필터/그리드/일괄작업 분리 |
+| `AppUserMenu.vue` | 609 | 하위 메뉴 데이터화 (`items` 배열) |
+
+원칙: 컴포넌트는 300줄 이하 목표, 상태·API는 `app/composables/use*.ts`, 반복 UI는 `items` 배열.
+
+추가:
+- `pages/settings.vue` 좌측 메뉴가 `UButton` + 수동 active 클래스 → `UNavigationMenu orientation="vertical"`로 교체.
+- `GHint`(0곳), `GBlockConfirm` 미사용: 툴팁 아이콘·`description` 보조 문구를 `hint`/`tooltip` prop으로 정리.
+
+## 5. [P2] 테마·색상 토큰
+
+- 시맨틱 색상에 shade 직접 지정 **565곳** (`text-primary-500`, `text-primary-700 dark:text-primary-400` 등) → `text-primary`, `bg-primary/10`, `border-primary/30` 등 토큰으로. 라이트/다크 분기 클래스 제거.
+- 원시 팔레트 사용:
+  - `PhotoLightboxModal.vue`(20): 어두운 오버레이 → `bg-inverted`/`text-inverted` 계열.
+  - `useActivityTheme.ts`(14): 사용자 선택 테마 색(`bg-orange-700` 등) — 사용자 커스텀 색이므로 예외로 두되, 클래스 대신 `--activity-color` CSS 변수 + `style` 바인딩으로 통일(`nodeColor.ts`와 같은 방식).
+- 카드형 박스(`rounded-xl|2xl ... border`) 33곳 점검 → 카드 중첩 제거, `GBlockSection variant="plain"` 활용.
+
+## 6. [P2] i18n 누락
+
+| 파일 | 내용 | 조치 |
+|---|---|---|
+| `CalendarNav.vue` | "일기 작성됨", "미작성", "이벤트 N건", "캘린더", `YYYY년 M월 D일`, `toLocaleString()원` | `calendar.nav.*` 키 + `useFormat()`/`GTime` + 통화 포맷 |
+| `useSelectedDate.ts` | `formattedKorean` | `useFormat()`로 교체, 이름 변경 |
+| `utils/nodeColor.ts` | 이동수단 라벨 38개('차량','도보'...) | `labelKey: 'activity.transport.walking'` 로 바꾸고 표시 시 `t()` |
+| `useActivityTheme.ts` | 테마명 '오렌지 (Orange)' 등 | `settings.appearance.activityTheme.*` |
+| `useActivitySync.ts`, `usePhotoUpload.ts` | 오류 fallback 메시지 | `sync.*` / `photos.upload.*` 키 |
+| `IntegrationsSection.vue` | 예시 CSV·알림 샘플 | 로케일별 샘플 데이터 파일로 분리(한국 결제앱 예시는 ko 전용 허용) |
+
+추가로 서버 `statusMessage` 한글 문구는 §3-2에서 처리.
+
+## 7. [P3] 클라이언트 구조
+
+- `$fetch('/api/...')`가 컴포넌트에 직접 산재 (`organization/actions` 7곳, `location-cache` 5곳 등) → 도메인별 컴포저블(`useOrganization`, `useLocationCache`, `usePhotos`)로 모으고 오류는 `useNotify().fromError`로 일관 처리.
+- `HeaderDateControl.vue`의 `sm:` 브레이크포인트 1곳 → `lg:` 2단계 규칙으로.
+- eslint 경고 9건 정리(`lint:fix`로 7건 자동).
+
+---
+
+## 실행 순서 (PR 단위)
+
+| # | PR | 의존 | 리스크 |
+|---|---|---|---|
+| 1 | 인증 미들웨어 + allowlist + 웹훅 토큰 헬퍼 (§1-1~2, 5) | – | 높음: 기존 클라이언트/Tauri 흐름 확인 필수 |
+| 2 | 리소스 소유권 조건 + 인증 회귀 테스트 (§1-3~4) | 1 | 중 |
+| 3 | `journals (user_id, date)` 마이그레이션 + `db.ts` 분리 (§2) | 2 | 높음: 운영 Turso 백업 후 진행 |
+| 4 | zod 입력 검증 + 오류 코드화 + geo/S3 공용화 (§3) | 1 | 중 |
+| 5 | `IntegrationsSection` 분해 | – | 낮음 |
+| 6 | `Geocoding`/`Devices`/`LocationSync` 분해 + 설정 내비 `UNavigationMenu` | 5 | 낮음 |
+| 7 | i18n 누락 정리 (§6) | – | 낮음 |
+| 8 | 색상 토큰 일괄 정리 (§5) | 5,6 이후(충돌 방지) | 낮음, 시각 회귀 확인 |
+| 9 | 클라이언트 API 컴포저블화·`Workspace`/`photos` 분해 (§7) | 6 | 낮음 |
+
+PR 5·7은 서버 작업(1~4)과 파일이 겹치지 않아 병렬 진행 가능.
+
+## 진행 현황 (브랜치 `refactor/nuxtbase-cleanup`)
+
+- [x] PR 5: `IntegrationsSection.vue` 2,169줄 → 부모 56줄 + `settings/integrations/{PlacesImport,Photos,Chrome,Expense,Memo}.vue`. 미사용 prop(`secretStatus`, `envStatus`) 제거
+- [x] PR 7 (일부): `nodeColor.ts`(→ `activity.node.*`), `useActivitySync`/`usePhotoUpload` 오류 문구 i18n, `useActivityTheme`의 미사용 하드코딩 `name` 제거, 미사용 `CalendarNav.vue`·`formattedKorean` 삭제
+- [x] eslint 경고 9 → 0, `HeaderDateControl`의 `sm:` → `lg:`
+- [x] PR 1: `server/middleware/auth.ts` 전역 인증 + `server/utils/apiAccess.ts` 공개 경로 allowlist, `resolveLocationActor` 관리자 폴백 제거(401), 핸들러의 `auth.api.getSession` 직접 호출 → `requireAuthSession` 단일화(요청당 세션 1회 조회 캐시), `/api/health`는 비로그인 시 상태만 반환
+  - 클라이언트: 앱 페이지 `definePageMeta({ auth: true })`, `/login` 페이지를 앱에서 재정의(Google + 이메일), 로그인 폼을 `AppLoginForm.vue`로 분리, 로그아웃 시 `/login` 이동
+  - 테스트: 공개 경로 단위 테스트 + `server/api` 전체 라우트 스캔으로 공개 목록 고정
+- [x] PR 2: 리소스 소유권 — 아래 "데이터 공유 규칙"을 따름
+  - `server/utils/dataScope.ts`(`resolveDataScope`, `assertCanModifyEvents`, `assertCanViewEvents`, `requireModifiableEvent`, `requireViewableEvent`, `requirePhotoAccess`) + 순수 규칙 `dataScopeRules.ts`
+  - 스키마 추가(NULL 허용, 데이터 변경 없음): `timeline_events.is_shared`, `event_photos.user_id`, `event_photos.is_shared`
+  - 적용: 이벤트 수정/삭제/일괄삭제/위치변경, 일기 반영/취소(조회 권한), 사진 조회/수정/삭제/첨부, 자동 매칭 후보, 일기·활동·캘린더 조회, 사진 목록
+  - UI: 기록 편집 모달에 "조직 구성원에게 공유" 스위치(메모·지출 등), 사진 뷰어에 공유 스위치
+  - 장소: 등록·가져오기는 시스템 공용(대표 관리자 소유)으로 저장, 개인 장소 조직 공유는 등록한 본인이 가능
+  - Telegram/WhatsApp 웹훅은 Secret 미설정 시 503으로 거부
+  - 다른 조직의 "사용자 없는 기기 기록"이 보이던 기존 누수 수정 (테스트로 확인)
+
+### 데이터 공유 규칙 (2026-12-18 결정)
+
+| 구분 | 항목 | 조회 | 작성·수정·삭제 |
+|---|---|---|---|
+| 전체 공유 | 장소(설정 > 시스템 > 장소관리) | 모든 사용자 | 등록은 누구나(관리자 소유로 저장), 이름 변경은 개인 커스텀으로 별도 저장·우선 표시 |
+| 조직 공유 | 방문 기록(timeline/owntracks) | 조직 구성원 | 본인만 |
+| 개인·공유 가능 | 메모·지출(whatsapp/telegram/card/manual) | 본인, 공유 시 조직 구성원 (기본 비공유) | 본인만 |
+| 개인·공유 가능 | 사진 | 본인, 공유 시 기록을 볼 수 있는 조직 구성원 (기본 공유) | 본인만 |
+| 개인 전용 | 웹기록(chrome), 작성한 일기 | 본인만 | 본인만 |
+
+- [x] PR 3: 일기 사용자별 분리
+  - 새 테이블 `user_journals (user_id, date)` · `journal_applied_events (user_id, event_id)` (스키마 초기화에서 자동 생성, 추가만)
+  - 기존 `journals`(date PK)는 `timeline_events.journal_date` FK 대상이라 PK 변경 대신 레거시 테이블로 유지 → 대규모 테이블 재구성 불필요
+  - 레거시 본문·`is_applied`는 레거시 소유자(대표 관리자, 없으면 최초 가입자)에게만 보이는 호환 경로 → 마이그레이션 전에도 앱 정상 동작
+  - `server/utils/journalStore.ts`: 조회·저장·본문 변환·사용자별 반영 상태 공통화. 일기 조회/저장, 활동, 캘린더, 내보내기, 반영/취소, 기록 수정·삭제 시 본문 동기화, Relay 자동 반영에 적용
+  - 다른 구성원 기록을 반영/취소해도 그 기록(숨김·반영 상태)은 바뀌지 않음, 본문 동기화는 본인 일기만
+  - 내보내기는 본인 일기 + 본인 기록만
+  - 정리 마이그레이션 `scripts/migrate-journals-per-user.mjs` (dry-run 기본, `--apply`, 재실행 안전): 레거시 일기 복사, 기록·사진 소유자 백필(기기 소유자 우선), 반영 상태 이전. 로컬 DB 사본으로 검증(일기 131건 일치, 소유자 없는 기록 1,281건 → 0건, 재실행 시 변경 0건)
+  - 운영 적용: 백업(`turso db shell <db> .dump > backup.sql`) 후 `TURSO_AUTH_TOKEN=... node scripts/migrate-journals-per-user.mjs --db libsql://... [--apply]`
+- [ ] 남은 항목
+  - `resolveLocationActor` 사용 핸들러의 `isAuthenticated: false` 분기 정리
+  - 마이그레이션 운영 적용 후 호환 경로(레거시 journals 본문 폴백, `timeline_events.is_applied`) 제거
+- [ ] PR 4, 6, 8, 9
+
+결정 사항 (2026-12-17): 비로그인 요청은 모든 환경에서 차단 · 입력 검증은 zod · journals 마이그레이션은 코드/로컬 테스트까지만, 운영 적용은 사용자가 백업 후 진행
+
+## 결정이 필요한 사항
+
+1. 비로그인 로컬 모드(현재 `resolveLocationActor`의 관리자 폴백)를 유지할지, 유지한다면 어떤 환경에서만 허용할지.
+2. 입력 검증 라이브러리: `zod`(생태계·Nuxt UI 폼 호환) vs `valibot`(번들 크기).
+3. 운영 Turso DB 마이그레이션 시점과 백업 절차.

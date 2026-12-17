@@ -126,13 +126,28 @@
       <div class="space-y-4 text-xs">
         <!-- 자동 배정된 식별자 요약 -->
         <div class="flex flex-wrap items-center gap-2">
-          <UBadge color="primary" variant="subtle" size="sm" class="font-mono">
+          <UBadge
+            color="primary"
+            variant="subtle"
+            size="sm"
+            class="font-mono"
+          >
             TID: {{ activeSetupDevice.tracker_id || 'GL' }}
           </UBadge>
-          <UBadge color="neutral" variant="outline" size="sm" class="font-mono">
+          <UBadge
+            color="neutral"
+            variant="outline"
+            size="sm"
+            class="font-mono"
+          >
             user: {{ activeSetupDevice.owntracks_username || 'user' }}
           </UBadge>
-          <UBadge color="neutral" variant="outline" size="sm" class="font-mono">
+          <UBadge
+            color="neutral"
+            variant="outline"
+            size="sm"
+            class="font-mono"
+          >
             device: {{ activeSetupDevice.device_id || 'phone' }}
           </UBadge>
         </div>
@@ -149,7 +164,12 @@
                 :alt="$t('settings.devices.quick.qrAlt')"
                 class="size-40"
               />
-              <GLoading v-else variant="inline" size="sm" label="" />
+              <GLoading
+                v-else
+                variant="inline"
+                size="sm"
+                label=""
+              />
             </div>
             <p class="text-[10px] text-muted text-center max-w-[192px]">
               {{ $t('settings.devices.quick.qrPrivacyNote') }}

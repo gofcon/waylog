@@ -1,6 +1,8 @@
-import type { Journal } from '#shared/types/domain'
 import { attachDeviceMetaToEvents } from '../../utils/deviceMatcher'
 import { attachPhotosToEvents } from '../../utils/photoStorage'
+import { resolveDataScope } from '../../utils/dataScope'
+import { eventScopeCondition } from '../../utils/dataScopeRules'
+import { applyViewerAppliedState, getJournal, resolveJournalOwner } from '../../utils/journalStore'
 
 export default defineEventHandler(async (event) => {
   const date = getRouterParam(event, 'date')
@@ -8,12 +10,11 @@ export default defineEventHandler(async (event) => {
     throw createError({ statusCode: 400, statusMessage: 'Date parameter is required' })
   }
 
-  const [db, session] = await Promise.all([
+  const [db, scope] = await Promise.all([
     getDb(),
-    auth.api.getSession({ headers: event.headers }).catch(() => null)
+    resolveDataScope(event)
   ])
-
-  const activeOrgId = session?.session?.activeOrganizationId || null
+  const eventScope = eventScopeCondition('e', scope)
 
   // 타임라인 이벤트 목록 조회 (당일 전체 조회 후 숨김 항목은 메모리에서 제외 — 위치 순번 산출용 중복 쿼리 제거)
   let eventsSql = `
@@ -24,24 +25,19 @@ export default defineEventHandler(async (event) => {
     FROM timeline_events e
     LEFT JOIN user u ON e.user_id = u.id
     WHERE e.journal_date = ?
+      AND ${eventScope.sql}
   `
-  const eventParams: SqlArg[] = [date]
-  if (activeOrgId) {
-    eventsSql += ` AND (
-      e.user_id IN (SELECT userId FROM member WHERE organizationId = ?)
-      OR e.user_id IS NULL
-      OR (e.device_id IS NOT NULL AND e.device_id != '' AND e.device_id IN (SELECT device_id FROM user_devices WHERE organization_id = ?))
-      OR (e.device_id IS NOT NULL AND e.device_id != '' AND LOWER(e.device_id) IN (SELECT LOWER(tracker_id) FROM user_devices WHERE organization_id = ? AND tracker_id IS NOT NULL AND tracker_id != ''))
-    )`
-    eventParams.push(activeOrgId, activeOrgId, activeOrgId)
-  }
+  const eventParams: SqlArg[] = [date, ...eventScope.args]
   eventsSql += ` ORDER BY e.timestamp ASC`
 
-  // 일기 조회와 당일 타임라인 이벤트 조회를 병렬 실행
-  const [journalRow, events] = await Promise.all([
-    db.get<Journal>('SELECT * FROM journals WHERE date = ?', [date]),
+  // 본인 일기(개인 전용) 조회와 당일 타임라인 이벤트 조회를 병렬 실행
+  const owner = await resolveJournalOwner(db, scope.userId)
+  const [journalRow, rawEvents] = await Promise.all([
+    getJournal(db, owner, date),
     db.all<RawTimelineRow>(eventsSql, eventParams)
   ])
+  // 일기 반영 상태는 요청 사용자 기준
+  const events = await applyViewerAppliedState(db, owner, rawEvents)
 
   let journal = journalRow
   if (!journal) {
@@ -170,7 +166,7 @@ export default defineEventHandler(async (event) => {
 
   await Promise.all([
     attachDeviceMetaToEvents(db, appliedEvents),
-    attachPhotosToEvents(db, appliedEvents)
+    attachPhotosToEvents(db, appliedEvents, scope.userId)
   ])
 
   return {

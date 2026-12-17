@@ -1,8 +1,8 @@
+import { requireAuthSession, normalizeRelayUrl, SECRET_MASK_PLACEHOLDER } from '../../utils/security'
 import { createHash } from 'node:crypto'
 import { getDb } from '../../utils/db'
+import { markEventsApplied, resolveJournalOwner, updateJournalContent } from '../../utils/journalStore'
 import { reverseGeocode } from '../../utils/geocoding'
-import { auth } from '../../utils/auth'
-import { normalizeRelayUrl, SECRET_MASK_PLACEHOLDER } from '../../utils/security'
 import {
   appendEventLinesToJournalContent,
   formatJournalEventLine,
@@ -49,12 +49,7 @@ export default defineEventHandler(async (event) => {
   const body = (await readBody(event).catch(() => ({}))) || {}
   const db = await getDb()
 
-  let session: Awaited<ReturnType<typeof auth.api.getSession>>
-  try {
-    session = await auth.api.getSession({ headers: event.headers })
-  } catch {
-    session = null
-  }
+  const session = await requireAuthSession(event)
   const activeOrgId = session?.session?.activeOrganizationId || null
   const currentUserId = session?.user?.id || null
 
@@ -645,34 +640,27 @@ export default defineEventHandler(async (event) => {
 
         // 머무르는 시간이 15분 이상인 방문지는 일기 본문에 자동으로 '선택 반영'
         if (item.type === 'visit' && item.durationMin >= 15) {
-          const currentJournal = await tx.get<{ content?: string, title?: string }>(
-            'SELECT content, title FROM journals WHERE date = ?',
-            [item.journalDate]
+          // 기록 소유자(없으면 동기화 요청자) 본인 일기에 반영
+          const journalOwner = await resolveJournalOwner(tx, item.assignedUserId || session.user.id)
+          const line = formatJournalEventLine({
+            id: item.eventId,
+            timestamp: item.startTime,
+            source: 'owntracks',
+            category: 'location',
+            title: item.title,
+            description: item.description
+          })
+          const added = await updateJournalContent(
+            tx,
+            journalOwner,
+            item.journalDate,
+            content => content.includes(getEventIdMarker(item.eventId)) || content.includes(item.eventId)
+              ? null
+              : appendEventLinesToJournalContent(content, line),
+            { createIfMissing: true, defaultTitle: `${item.journalDate} 하루 기록` }
           )
-          const jContent = currentJournal?.content || ''
-          const jTitle = currentJournal?.title || `${item.journalDate} 하루 기록`
-
-          if (!jContent.includes(getEventIdMarker(item.eventId)) && !jContent.includes(item.eventId)) {
-            const line = formatJournalEventLine({
-              id: item.eventId,
-              timestamp: item.startTime,
-              source: 'owntracks',
-              category: 'location',
-              title: item.title,
-              description: item.description
-            })
-            const updatedContent = appendEventLinesToJournalContent(jContent, line)
-            await tx.run(
-              `
-              INSERT INTO journals (date, title, content, updated_at)
-              VALUES (?, ?, ?, CURRENT_TIMESTAMP)
-              ON CONFLICT(date) DO UPDATE SET
-                content = excluded.content,
-                updated_at = CURRENT_TIMESTAMP
-            `,
-              [item.journalDate, jTitle, updatedContent]
-            )
-            await tx.run('UPDATE timeline_events SET is_applied = 1 WHERE id = ?', [item.eventId])
+          if (added) {
+            await markEventsApplied(tx, journalOwner.userId, [{ id: item.eventId, journal_date: item.journalDate }])
           }
         }
       }

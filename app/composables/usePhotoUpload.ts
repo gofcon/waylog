@@ -55,6 +55,8 @@ async function readClientExif(file: File): Promise<{ lat: number | null, lng: nu
 }
 
 export function usePhotoUpload() {
+  const { t } = useI18n()
+
   /**
    * S3/R2 Pre-signed 직접 업로드(Vercel 4.5MB 제한 우회) 우선 시도,
    * S3 미설정 로컬 환경에서는 자동으로 기존 multipart(/api/photos/upload) 폴백
@@ -128,7 +130,7 @@ export function usePhotoUpload() {
           if (!putRes.ok) {
             uploadErrors.push({
               fileName: meta.fileName,
-              message: `스토리지 업로드 실패 (HTTP ${putRes.status})`
+              message: t('photos.upload.storageHttpFailed', { status: putRes.status })
             })
             continue
           }
@@ -146,7 +148,7 @@ export function usePhotoUpload() {
         } catch (err: unknown) {
           uploadErrors.push({
             fileName: meta.fileName,
-            message: getErrorMessage(err, '스토리지 네트워크 오류 (CORS 설정을 확인해주세요)')
+            message: getErrorMessage(err, t('photos.upload.storageNetwork'))
           })
         }
       }
@@ -160,7 +162,7 @@ export function usePhotoUpload() {
           attached: [],
           unmatched: [],
           errors: uploadErrors,
-          message: uploadErrors[0]?.message || '스토리지 업로드에 실패했습니다.'
+          message: uploadErrors[0]?.message || t('photos.upload.storageFailed')
         }
       }
 

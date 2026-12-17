@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { getDb } from '../../utils/db'
 import { matchPhotoToEvent, type PhotoMatchEventCandidate } from '../../utils/photoMatcher'
 import { createPhotoCandidateLoader, resolvePhotoClientUrl } from '../../utils/photoStorage'
-import { resolveLocationActor } from '../../utils/security'
+import { requireViewableEvent, resolveDataScope } from '../../utils/dataScope'
 
 interface CompletePhotoItem {
   photoId?: string
@@ -26,9 +26,9 @@ export default defineEventHandler(async (event) => {
     throw createError({ statusCode: 400, statusMessage: '완료 처리할 사진 목록(items)이 필요합니다.' })
   }
 
-  const [db, actor] = await Promise.all([
+  const [db, scope] = await Promise.all([
     getDb(),
-    resolveLocationActor(event)
+    resolveDataScope(event)
   ])
 
   interface DirectTargetEvent {
@@ -42,16 +42,11 @@ export default defineEventHandler(async (event) => {
   let directEvent: DirectTargetEvent | null = null
 
   if (directEventId) {
-    directEvent = (await db.get<DirectTargetEvent>(
-      'SELECT id, journal_date, title, custom_title, lat, lng FROM timeline_events WHERE id = ?',
-      [directEventId]
-    )) || null
-    if (!directEvent) {
-      throw createError({ statusCode: 404, statusMessage: '사진을 첨부할 타임라인 이벤트를 찾을 수 없습니다.' })
-    }
+    // 직접 지정한 이벤트는 수정 권한이 있어야 첨부 가능
+    directEvent = await requireViewableEvent<DirectTargetEvent>(db, scope, directEventId)
   }
 
-  const getCandidatesForDate = createPhotoCandidateLoader(db, actor.isAuthenticated ? actor.userId : null)
+  const getCandidatesForDate = createPhotoCandidateLoader(db, scope.userId)
 
   const attached: Record<string, unknown>[] = []
   const unmatched: Record<string, unknown>[] = []
@@ -79,9 +74,9 @@ export default defineEventHandler(async (event) => {
         `
         INSERT OR REPLACE INTO event_photos (
           id, event_id, journal_date, file_path, original_name, mime_type, file_size,
-          lat, lng, taken_at, caption, storage_type
+          lat, lng, taken_at, caption, storage_type, user_id
         )
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 's3')
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 's3', ?)
       `,
         [
           photoId,
@@ -94,7 +89,8 @@ export default defineEventHandler(async (event) => {
           finalLat,
           finalLng,
           takenAt,
-          caption
+          caption,
+          scope.userId
         ]
       )
 
@@ -163,9 +159,9 @@ export default defineEventHandler(async (event) => {
       `
       INSERT OR REPLACE INTO event_photos (
         id, event_id, journal_date, file_path, original_name, mime_type, file_size,
-        lat, lng, taken_at, caption, storage_type
+        lat, lng, taken_at, caption, storage_type, user_id
       )
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 's3')
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 's3', ?)
     `,
       [
         photoId,
@@ -178,7 +174,8 @@ export default defineEventHandler(async (event) => {
         finalLat,
         finalLng,
         takenAt,
-        caption
+        caption,
+        scope.userId
       ]
     )
 

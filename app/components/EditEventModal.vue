@@ -132,6 +132,16 @@
             />
           </div>
 
+          <!-- 7. 조직 공유 (메모·지출 등 개인 항목만, 기본 비공유) -->
+          <UFormField
+            v-if="isShareable"
+            :label="$t('diary.editModal.shareLabel')"
+            :description="$t('diary.editModal.shareHint')"
+            :ui="{ container: 'mt-1' }"
+          >
+            <USwitch v-model="form.is_shared" />
+          </UFormField>
+
           <!-- 하단 액션 버튼 -->
           <div class="flex items-center justify-end gap-2 pt-3 border-t border-default">
             <UButton
@@ -191,8 +201,13 @@ const form = reactive({
   description: '',
   category: 'custom',
   time: '12:00',
-  amount: null as number | null
+  amount: null as number | null,
+  is_shared: false
 })
+
+// 방문 기록(timeline/owntracks)은 항상 조직 공유, 웹기록(chrome)은 공유 불가
+const NON_SHAREABLE_SOURCES = ['timeline', 'owntracks', 'chrome']
+const isShareable = computed(() => !NON_SHAREABLE_SOURCES.includes(String(props.eventData?.source || '')))
 
 watch(() => props.eventData, (newVal) => {
   if (newVal) {
@@ -201,6 +216,7 @@ watch(() => props.eventData, (newVal) => {
     form.description = newVal.description || ''
     form.category = newVal.category || 'custom'
     form.amount = newVal.amount !== undefined ? newVal.amount : null
+    form.is_shared = Number(newVal.is_shared) === 1
 
     if (newVal.timestamp) {
       if (newVal.timestamp.includes('T')) {
@@ -235,7 +251,8 @@ const submit = async () => {
         description: form.description,
         category: form.category,
         timestamp: newTimestamp,
-        amount: form.amount
+        amount: form.amount,
+        ...(isShareable.value ? { is_shared: form.is_shared } : {})
       }
     })
 

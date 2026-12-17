@@ -26,6 +26,10 @@ export interface EventPhoto {
   storage_type?: 'local_upload' | 'external_ref' | string
   external_path?: string | null
   created_at?: string
+  /** 사진 소유자 (NULL = 레거시) */
+  user_id?: string | null
+  /** 조직 공유 여부 (1 = 공유, 기본값) */
+  is_shared?: number
 }
 
 export interface TimelineEvent {
@@ -44,6 +48,8 @@ export interface TimelineEvent {
   metadata?: Record<string, unknown>
   is_hidden?: number
   is_applied?: number
+  /** 메모·지출 등의 조직 공유 여부 (1 = 공유) */
+  is_shared?: number | null
   user_id?: string | null
   device_id?: string | null
   user_name?: string | null
@@ -77,6 +83,7 @@ export interface RefinedTimelineEvent {
   metadata_json?: string | null
   is_hidden: number
   is_applied?: number
+  is_shared?: number | null
   duration_minutes: number | null
   is_activity: boolean
   activity_type: string | null

@@ -420,6 +420,7 @@ const routeIndexMap = computed(() => {
       const durationMins = item.duration_minutes ?? 0
 
       const colorInfo = getNodeColorInfo(
+        t,
         isStart,
         isEnd,
         durationMins,
@@ -452,6 +453,7 @@ const routeIndexMap = computed(() => {
   for (const item of activities) {
     const durationMins = item.duration_minutes ?? 0
     const colorInfo = getNodeColorInfo(
+      t,
       false,
       false,
       durationMins,

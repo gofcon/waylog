@@ -62,7 +62,8 @@ export default defineEventHandler(async (event) => {
   )
   const existingSet = new Set<string>(existingRows.map(r => normalizeComparePath(r.external_path)))
 
-  const getCandidatesForDate = createPhotoCandidateLoader(db)
+  const session = await requireAuthSession(event)
+  const getCandidatesForDate = createPhotoCandidateLoader(db, session.user.id)
 
   let alreadyLinkedCount = 0
   let skippedOtherDateCount = 0
@@ -175,9 +176,9 @@ export default defineEventHandler(async (event) => {
           `
           INSERT INTO event_photos (
             id, event_id, journal_date, file_path, original_name, mime_type, file_size,
-            lat, lng, taken_at, caption, storage_type, external_path
+            lat, lng, taken_at, caption, storage_type, external_path, user_id
           )
-          VALUES (?, ?, ?, '', ?, ?, ?, ?, ?, ?, '', 'external_ref', ?)
+          VALUES (?, ?, ?, '', ?, ?, ?, ?, ?, ?, '', 'external_ref', ?, ?)
         `,
           [
             item.id,
@@ -189,7 +190,8 @@ export default defineEventHandler(async (event) => {
             item.lat,
             item.lng,
             item.takenAt,
-            item.externalPath
+            item.externalPath,
+            session.user.id
           ]
         )
         newlyLinkedCount++

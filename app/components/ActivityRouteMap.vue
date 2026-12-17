@@ -429,6 +429,7 @@ const addClusterMarker = (
 
   const memberInfos = cluster.members.map((m) => {
     const colorInfo = getNodeColorInfo(
+      t,
       m.index === 0,
       m.index === totalInDay - 1 && totalInDay > 1,
       m.point.duration_minutes ?? 0,
@@ -569,6 +570,7 @@ const initOrUpdateMap = async (shouldFit = true) => {
 
       // 개인 색상(Color) + 모양(Shape: 출발/도착 사각형 · 이동 마름모 · 장소 원형)
       const colorInfo = getNodeColorInfo(
+        t,
         isStart,
         isEnd,
         durationMins,

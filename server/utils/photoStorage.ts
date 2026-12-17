@@ -163,9 +163,14 @@ export function resolvePhotoClientUrl(row: { id: string, storage_type?: string |
   return `/api/photos/${row.id}`
 }
 
+/**
+ * 이벤트 목록에 사진 첨부
+ * - viewerUserId 지정 시 본인 사진 + 공유(is_shared NULL/1) 사진만 첨부
+ */
 export async function attachPhotosToEvents<T extends { id: string, photos?: EventPhoto[] }>(
   db: WaylogDb,
-  events: T[]
+  events: T[],
+  viewerUserId?: string
 ): Promise<T[]> {
   if (!events || events.length === 0) return events
 
@@ -181,12 +186,14 @@ export async function attachPhotosToEvents<T extends { id: string, photos?: Even
     const rows = await db.all<Omit<EventPhoto, 'url'> & { file_path?: string }>(
       `
       SELECT id, event_id, journal_date, file_path, original_name, mime_type, file_size, lat, lng, taken_at, caption,
-             COALESCE(storage_type, 'local_upload') as storage_type, external_path, created_at
+             COALESCE(storage_type, 'local_upload') as storage_type, external_path, created_at,
+             user_id, COALESCE(is_shared, 1) as is_shared
       FROM event_photos
       WHERE event_id IN (${placeholders})
+        ${viewerUserId ? 'AND (user_id = ? OR COALESCE(is_shared, 1) = 1)' : ''}
       ORDER BY COALESCE(taken_at, created_at) ASC
     `,
-      chunk
+      viewerUserId ? [...chunk, viewerUserId] : chunk
     )
 
     for (const row of rows) {

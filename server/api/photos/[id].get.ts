@@ -1,3 +1,4 @@
+import { requirePhotoAccess, resolveDataScope } from '../../utils/dataScope'
 import fs from 'node:fs'
 import { getDb, isVercelEnvironment } from '../../utils/db'
 import { isPathInsideRoots } from '../../utils/photoFolderScanner'
@@ -10,26 +11,27 @@ export default defineEventHandler(async (event) => {
     throw createError({ statusCode: 400, statusMessage: '유효하지 않은 사진 ID입니다.' })
   }
 
-  const db = await getDb()
-  const row = await db.get<{
+  const [db, scope] = await Promise.all([getDb(), resolveDataScope(event)])
+  const photo = await db.get<{
+    event_id: string
     file_path: string
     mime_type: string
     original_name: string
     storage_type: string
     external_path?: string | null
+    user_id?: string | null
+    is_shared?: number | null
   }>(
     `
-    SELECT file_path, mime_type, original_name,
-           COALESCE(storage_type, 'local_upload') as storage_type, external_path
+    SELECT event_id, file_path, mime_type, original_name,
+           COALESCE(storage_type, 'local_upload') as storage_type, external_path, user_id, is_shared
     FROM event_photos
     WHERE id = ?
   `,
     [id]
   )
 
-  if (!row) {
-    throw createError({ statusCode: 404, statusMessage: '사진을 찾을 수 없습니다.' })
-  }
+  const row = await requirePhotoAccess(db, scope, photo, 'view')
 
   if (row.storage_type === 's3' || row.storage_type === 's3_ref') {
     const s3 = getS3Config()

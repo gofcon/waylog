@@ -1,31 +1,15 @@
+import { requireAuthSession } from '../../utils/security'
 import type { FamilyMember, OrganizationInvitation, OrganizationSummary } from '#shared/types/domain'
 import { getDb } from '../../utils/db'
-import { auth } from '../../utils/auth'
 import { ensureUserDefaultOrganization } from '../../utils/organization'
 
 export default defineEventHandler(async (event) => {
   const [db, session] = await Promise.all([
     getDb(),
-    auth.api.getSession({ headers: event.headers }).catch(() => null)
+    requireAuthSession(event)
   ])
 
-  const currentUser = session?.user || null
-  if (!currentUser) {
-    return {
-      isLoggedIn: false,
-      currentUser: null,
-      activeOrgId: null,
-      activeOrg: null,
-      myRole: null,
-      organizations: [],
-      createdCount: 0,
-      maxLimit: 3,
-      members: [],
-      sentInvitations: [],
-      receivedInvitations: []
-    }
-  }
-
+  const currentUser = session.user
   const userId = currentUser.id
   const userEmail = (currentUser.email || '').toLowerCase().trim()
 

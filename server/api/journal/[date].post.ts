@@ -1,32 +1,25 @@
+import { requireAuthSession } from '../../utils/security'
+import { resolveJournalOwner, saveJournal } from '../../utils/journalStore'
+
 export default defineEventHandler(async (event) => {
   const date = getRouterParam(event, 'date')
   if (!date) {
     throw createError({ statusCode: 400, statusMessage: 'Date is required' })
   }
 
-  const body = await readBody(event)
+  const body = (await readBody(event)) || {}
+  const session = await requireAuthSession(event)
   const db = await getDb()
 
-  const title = body.title ?? ''
-  const content = body.content ?? ''
-  const weather = body.weather ?? 'sunny'
-  const mood = body.mood ?? 'good'
-  const tags = body.tags ?? ''
-
-  await db.run(
-    `
-    INSERT INTO journals (date, title, content, weather, mood, tags, updated_at)
-    VALUES (?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
-    ON CONFLICT(date) DO UPDATE SET
-      title = excluded.title,
-      content = excluded.content,
-      weather = excluded.weather,
-      mood = excluded.mood,
-      tags = excluded.tags,
-      updated_at = CURRENT_TIMESTAMP
-  `,
-    [date, title, content, weather, mood, tags]
-  )
+  // 일기는 본인 전용 — 요청 사용자의 (user_id, date) 일기에만 저장
+  const owner = await resolveJournalOwner(db, session.user.id)
+  await saveJournal(db, owner, date, {
+    title: body.title ?? '',
+    content: body.content ?? '',
+    weather: body.weather ?? 'sunny',
+    mood: body.mood ?? 'good',
+    tags: body.tags ?? ''
+  })
 
   return { success: true, date }
 })

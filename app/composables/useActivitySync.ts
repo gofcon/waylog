@@ -60,7 +60,7 @@ export const useActivitySync = () => {
       }
       notifySyncCompleted()
     } catch (err) {
-      notify.error(t('sync.gpsFailed'), toErrorMessage(err, '서버 연결 오류'))
+      notify.error(t('sync.gpsFailed'), toErrorMessage(err, t('sync.errors.serverConnection')))
     } finally {
       isSyncingRelay.value = false
     }
@@ -85,7 +85,7 @@ export const useActivitySync = () => {
       notify.success(t('sync.storageSuccess'), res.message)
       notifySyncCompleted()
     } catch (err) {
-      notify.error(t('sync.storageFailed'), toErrorMessage(err, '저장소 연결 오류'))
+      notify.error(t('sync.storageFailed'), toErrorMessage(err, t('sync.errors.storageConnection')))
     } finally {
       isSyncingRelay.value = false
     }
@@ -100,7 +100,7 @@ export const useActivitySync = () => {
       notify.success(t('sync.expenseSuccess'), res.message)
       notifySyncCompleted()
     } catch (err) {
-      notify.error(t('sync.expenseFailed'), toErrorMessage(err, 'OCI 결제 중계기 연결 오류'))
+      notify.error(t('sync.expenseFailed'), toErrorMessage(err, t('sync.errors.expenseRelayConnection')))
     } finally {
       isSyncingExpenseRelay.value = false
     }
@@ -121,7 +121,7 @@ export const useActivitySync = () => {
         notify.error(t('sync.chromeFailed'), res.message)
       }
     } catch (err) {
-      notify.error(t('sync.chromeFailed'), toErrorMessage(err, 'Chrome 동기화 오류'))
+      notify.error(t('sync.chromeFailed'), toErrorMessage(err, t('sync.errors.chromeSync')))
     } finally {
       isSyncingChrome.value = false
     }

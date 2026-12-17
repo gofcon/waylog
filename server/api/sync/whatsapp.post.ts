@@ -103,16 +103,21 @@ export default defineEventHandler(async (event) => {
     waSettings[r.key] = (r.value || '').trim()
   }
 
-  // WHATSAPP_APP_SECRET (환경변수 우선, DB settings 폴백) 설정 시 Meta X-Hub-Signature-256 서명 필수 검증
+  // WHATSAPP_APP_SECRET (환경변수 우선, DB settings 폴백)으로 Meta X-Hub-Signature-256 서명 필수 검증
+  // 세션 없이 호출되는 공개 웹훅이므로 App Secret 미설정 시에도 거부
   const appSecret = process.env.WHATSAPP_APP_SECRET?.trim() || waSettings.whatsapp_app_secret || ''
-  if (appSecret) {
-    const signature = getHeader(event, 'x-hub-signature-256')
-    if (!verifyWhatsAppSignature(rawBuffer, signature, appSecret)) {
-      throw createError({
-        statusCode: 401,
-        statusMessage: '유효하지 않은 WhatsApp 웹훅 서명(X-Hub-Signature-256)입니다.'
-      })
-    }
+  if (!appSecret) {
+    throw createError({
+      statusCode: 503,
+      statusMessage: 'WhatsApp App Secret이 설정되지 않아 웹훅을 받을 수 없습니다. 관리자 설정에서 App Secret을 입력해 주세요.'
+    })
+  }
+  const signature = getHeader(event, 'x-hub-signature-256')
+  if (!verifyWhatsAppSignature(rawBuffer, signature, appSecret)) {
+    throw createError({
+      statusCode: 401,
+      statusMessage: '유효하지 않은 WhatsApp 웹훅 서명(X-Hub-Signature-256)입니다.'
+    })
   }
 
   let payload: unknown
