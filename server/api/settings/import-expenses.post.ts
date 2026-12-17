@@ -218,7 +218,7 @@ export default defineEventHandler(async (event) => {
   }
 
   const limited = entries.slice(0, MAX_IMPORT_ITEMS)
-  const userId = actor.isAuthenticated ? actor.userId : undefined
+  const userId = actor.userId
 
   let insertedCount = 0
   let duplicateCount = 0

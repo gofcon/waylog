@@ -3,21 +3,11 @@ import { getDb } from '../../utils/db'
 import { reverseGeocode } from '../../utils/geocoding'
 import { requireModifiableEvent, resolveDataScope } from '../../utils/dataScope'
 import { resolveJournalOwner, updateJournalContent } from '../../utils/journalStore'
+import { updateEventLocationSchema } from '#shared/schemas/events'
+import { readBodyWith } from '../../utils/validation'
 
 export default defineEventHandler(async (event) => {
-  const body = await readBody(event)
-  const { id, lat, lng } = body || {}
-
-  if (!id) {
-    throw createError({ statusCode: 400, statusMessage: '이벤트 ID(id)가 필요합니다.' })
-  }
-
-  const numLat = typeof lat === 'number' ? lat : parseFloat(lat)
-  const numLng = typeof lng === 'number' ? lng : parseFloat(lng)
-
-  if (isNaN(numLat) || isNaN(numLng)) {
-    throw createError({ statusCode: 400, statusMessage: '유효한 위도(lat)와 경도(lng) 좌표가 필요합니다.' })
-  }
+  const { id, lat: numLat, lng: numLng } = await readBodyWith(event, updateEventLocationSchema)
 
   const [db, scope] = await Promise.all([getDb(), resolveDataScope(event)])
 

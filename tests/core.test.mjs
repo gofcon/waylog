@@ -47,6 +47,12 @@ import { isPublicApiRoute } from '../server/utils/apiAccess.ts'
 import { canModifyEvent, canModifyPhoto, eventScopeCondition } from '../server/utils/dataScopeRules.ts'
 import { DatabaseSync } from 'node:sqlite'
 import {
+  createEventSchema,
+  eventIdsBodySchema,
+  updateEventLocationSchema,
+  updateEventSchema
+} from '../shared/schemas/events.ts'
+import {
   applyViewerAppliedState,
   getJournal,
   listJournals,
@@ -1333,12 +1339,14 @@ test('apiAccess: every server/api handler outside the public list requires a ses
     'GET /api/auth/status',
     'GET /api/auth/x/y',
     'GET /api/health',
+    'GET /api/sync/timeline-storage-presign',
     'GET /api/sync/whatsapp',
     'POST /api/auth/x/y',
     'POST /api/owntracks/push',
     'POST /api/sync/expense',
     'POST /api/sync/photo',
     'POST /api/sync/telegram',
+    'POST /api/sync/timeline-storage',
     'POST /api/sync/whatsapp'
   ])
   assert.ok(routes.length > 60, `expected to scan all API routes, got ${routes.length}`)
@@ -1462,4 +1470,25 @@ test('journalStore: journals are private per user with legacy fallback for the l
   // 다른 사용자의 반영 기록과 기록 자체는 건드리지 않음
   assert.deepEqual(await appliedFor(member), [0, 1, 0])
   assert.equal(sqlite.prepare('SELECT is_applied FROM timeline_events WHERE id = \'ev2\'').get().is_applied, 0)
+})
+
+test('schemas: event inputs are coerced and validated', () => {
+  const created = createEventSchema.parse({ journal_date: '2026-12-18', title: '  점심  ', amount: '12000', lat: '', lng: null })
+  assert.equal(created.title, '점심')
+  assert.equal(created.source, 'manual')
+  assert.equal(created.amount, 12000)
+  assert.equal(created.lat, null)
+  assert.equal(created.lng, null)
+  assert.equal(createEventSchema.safeParse({ journal_date: '2026/12/18', title: 'x' }).success, false)
+  assert.equal(createEventSchema.safeParse({ journal_date: '2026-12-18', title: 'x', source: 'owntracks' }).success, false)
+  assert.equal(createEventSchema.safeParse({ journal_date: '2026-12-18', title: 'x', lat: 91 }).success, false)
+
+  // 부분 수정: 보내지 않은 필드는 undefined, amount 는 null 로 비우기 가능
+  assert.deepEqual(updateEventSchema.parse({ amount: '' }), { amount: null })
+  assert.equal(updateEventSchema.parse({}).amount, undefined)
+  assert.equal(updateEventSchema.safeParse({ is_shared: 'yes' }).success, false)
+
+  assert.deepEqual(eventIdsBodySchema.parse({ ids: ['a', 'a', '', 3, 'b'] }).ids, ['a', 'b'])
+  assert.equal(eventIdsBodySchema.safeParse({ ids: ['', 1] }).success, false)
+  assert.equal(updateEventLocationSchema.safeParse({ id: 'e1', lat: '37.5', lng: 'abc' }).success, false)
 })

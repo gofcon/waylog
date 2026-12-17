@@ -224,7 +224,7 @@ export async function resolveTimelineSyncActor(
   event: H3Event,
   db: WaylogDb,
   options?: { bodyToken?: string, bodyUser?: string }
-): Promise<{ userId: string | null, userEmail: string | null, via: 'session' | 'token' | 'local' }> {
+): Promise<{ userId: string | null, userEmail: string | null, via: 'session' | 'token' }> {
   const query = getQuery(event)
   const requestedUser = String(
     options?.bodyUser
@@ -300,17 +300,7 @@ export async function resolveTimelineSyncActor(
     }
   }
 
-  // 단일 로컬 실행 모드에서는 비로그인 상태도 허용, Vercel 클라우드에서는 인증 필수
-  if (!db.isVercel) {
-    if (requestedUser) {
-      const targetUser = await findUserByIdentifier(db, requestedUser)
-      if (targetUser) {
-        return { userId: targetUser.id, userEmail: targetUser.email, via: 'local' }
-      }
-    }
-    return { userId: null, userEmail: null, via: 'local' }
-  }
-
+  // 비로그인·무토큰 요청은 모든 환경에서 거부 (로컬 익명 모드 제거)
   throw createError({
     statusCode: 401,
     statusMessage: '로그인이 필요하거나 유효한 보안 토큰(?token=...)이 필요합니다.'

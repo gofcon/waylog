@@ -160,10 +160,18 @@ PR 5·7은 서버 작업(1~4)과 파일이 겹치지 않아 병렬 진행 가능
   - 내보내기는 본인 일기 + 본인 기록만
   - 정리 마이그레이션 `scripts/migrate-journals-per-user.mjs` (dry-run 기본, `--apply`, 재실행 안전): 레거시 일기 복사, 기록·사진 소유자 백필(기기 소유자 우선), 반영 상태 이전. 로컬 DB 사본으로 검증(일기 131건 일치, 소유자 없는 기록 1,281건 → 0건, 재실행 시 변경 0건)
   - 운영 적용: 백업(`turso db shell <db> .dump > backup.sql`) 후 `TURSO_AUTH_TOKEN=... node scripts/migrate-journals-per-user.mjs --db libsql://... [--apply]`
-- [ ] 남은 항목
-  - `resolveLocationActor` 사용 핸들러의 `isAuthenticated: false` 분기 정리
-  - 마이그레이션 운영 적용 후 호환 경로(레거시 journals 본문 폴백, `timeline_events.is_applied`) 제거
-- [ ] PR 4, 6, 8, 9
+- [x] PR 1 후속: `resolveLocationActor` 사용 핸들러의 도달 불가 `isAuthenticated: false` 분기 제거
+- [x] PR 1 회귀 수정: Automate용 `sync/timeline-storage`(POST)·`sync/timeline-storage-presign`(GET)이 세션 미들웨어에 막히던 문제 → 공개 목록에 추가(핸들러가 세션/보안 토큰 검증), `resolveTimelineSyncActor`의 로컬 익명 모드 제거
+- [~] PR 4: 서버 공통화
+  - [x] `zod` 직접 의존성 추가, `server/utils/validation.ts`(`readBodyWith`) + `shared/schemas/{common,events,journal,photos}.ts`
+  - [x] 적용: 이벤트 생성/수정/위치변경/일괄삭제, 일기 반영/취소, 일기 저장, 사진 수정 (`events.post`의 소스는 수동 입력 화면 선택지로 제한)
+  - [x] 거리 계산 5곳 → `shared/utils/geo.ts`(`distanceMeters`, `distanceKm`)
+  - [x] S3 presign: 이미 `s3Client.ts` 헬퍼 경유 중이라 변경 없음
+  - [ ] 나머지 `readBody` 핸들러(설정·동기화·장소 등 약 28곳)에 스키마 적용
+  - [ ] 오류 메시지 코드화(`statusMessage` → 코드 + 클라이언트 i18n 매핑)
+  - [ ] 대형 핸들러(`relay`, `import-places`, `scan-s3`, `whatsapp`) 로직을 `server/utils` 서비스로 분리
+- [ ] 마이그레이션 운영 적용 후 호환 경로(레거시 journals 본문 폴백, `timeline_events.is_applied`) 제거
+- [ ] PR 6, 8, 9
 
 결정 사항 (2026-12-17): 비로그인 요청은 모든 환경에서 차단 · 입력 검증은 zod · journals 마이그레이션은 코드/로컬 테스트까지만, 운영 적용은 사용자가 백업 후 진행
 

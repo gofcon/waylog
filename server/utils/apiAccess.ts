@@ -12,6 +12,9 @@ const PUBLIC_API_ROUTES: Record<string, readonly string[]> = {
   '/api/sync/expense': ['POST'],
   '/api/sync/photo': ['POST'],
   '/api/sync/telegram': ['POST'],
+  // Automate 등 외부 스크립트용 — resolveTimelineSyncActor 가 세션 또는 보안 토큰을 검증
+  '/api/sync/timeline-storage': ['POST'],
+  '/api/sync/timeline-storage-presign': ['GET'],
   '/api/sync/whatsapp': ['GET', 'POST']
 }
 

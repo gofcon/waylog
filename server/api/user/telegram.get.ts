@@ -35,22 +35,6 @@ export default defineEventHandler(async (event) => {
     linkedUserCount = Number(cnt?.count || 0)
   }
 
-  if (!actor.isAuthenticated) {
-    return {
-      isAuthenticated: false,
-      systemConfigured,
-      botUsername,
-      linked: false,
-      chatId: '',
-      telegramUsername: '',
-      telegramFirstName: '',
-      linkCode: '',
-      enabled: false,
-      updatedAt: null,
-      linkedUserCount
-    }
-  }
-
   let row = await db.get<{
     link_code: string
     chat_id?: string | null

@@ -23,23 +23,6 @@ export default defineEventHandler(async (event) => {
     }
   }
 
-  if (!actor.isAuthenticated || !actor.userId) {
-    return {
-      isAuthenticated: false,
-      s3Configured: Boolean(s3),
-      bucket: s3?.bucket || '',
-      endpointHost,
-      region: s3?.region || '',
-      userPrefix: '',
-      linkedS3PhotoCount: 0,
-      webhookConfigured: false,
-      webhookToken: '',
-      webhookEnabled: false,
-      webhookLastReceivedAt: null,
-      webhookReceivedCount: 0
-    }
-  }
-
   const userPrefix = await resolveUserS3PhotoPrefix(db, actor.userId)
   const [countRow, webhookRow] = await Promise.all([
     db.get<{ cnt: number }>(

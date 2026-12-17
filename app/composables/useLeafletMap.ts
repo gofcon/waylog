@@ -1,3 +1,4 @@
+import { distanceKm } from '#shared/utils/geo'
 import type * as LType from 'leaflet'
 
 export const DEFAULT_MAP_CENTER: LType.LatLngTuple = [37.5665, 126.9780]
@@ -13,19 +14,8 @@ export function escapeMapHtml(str?: string | null): string {
     .replace(/'/g, '&#039;')
 }
 
-/** 두 위경도 좌표 간 거리 계산 (Haversine, km 단위) */
-export function calcDistanceKm(lat1: number, lon1: number, lat2: number, lon2: number): number {
-  const toRad = (x: number) => (x * Math.PI) / 180
-  const R = 6371
-  const dLat = toRad(lat2 - lat1)
-  const dLon = toRad(lon2 - lon1)
-  const a
-    = Math.sin(dLat / 2) * Math.sin(dLat / 2)
-      + Math.cos(toRad(lat1)) * Math.cos(toRad(lat2))
-      * Math.sin(dLon / 2) * Math.sin(dLon / 2)
-  const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a))
-  return R * c
-}
+/** 두 위경도 좌표 간 거리 (km) — shared/utils/geo.ts */
+export const calcDistanceKm = distanceKm
 
 export function useLeafletMap(defaultZoom = 12) {
   const mapContainerRef = ref<HTMLDivElement | null>(null)

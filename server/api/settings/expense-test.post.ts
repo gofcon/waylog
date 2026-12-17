@@ -43,7 +43,7 @@ export default defineEventHandler(async (event) => {
     rawText,
     appName,
     timestamp: body.timestamp,
-    userId: actor.isAuthenticated ? actor.userId : undefined
+    userId: actor.userId
   })
 
   return {

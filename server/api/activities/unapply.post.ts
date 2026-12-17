@@ -3,21 +3,13 @@ import type { TimelineEvent } from '#shared/types/domain'
 import { getDb } from '../../utils/db'
 import { removeEventsFromJournalContent } from '../../utils/journalSync'
 import { resolveJournalOwner, unmarkEventsApplied, updateJournalContent } from '../../utils/journalStore'
+import { applyEventsBodySchema } from '#shared/schemas/events'
+import { readBodyWith } from '../../utils/validation'
 
 const SQLITE_CHUNK_SIZE = 500
 
 export default defineEventHandler(async (event) => {
-  const body = await readBody(event)
-  const eventIds = body.eventIds as string[]
-
-  if (!eventIds || !Array.isArray(eventIds) || eventIds.length === 0) {
-    throw createError({ statusCode: 400, statusMessage: '취소할 eventIds 배열이 필요합니다.' })
-  }
-
-  const uniqueIds = Array.from(new Set(eventIds.filter((id): id is string => typeof id === 'string' && id.length > 0)))
-  if (uniqueIds.length === 0) {
-    throw createError({ statusCode: 400, statusMessage: '유효한 eventIds가 필요합니다.' })
-  }
+  const { eventIds: uniqueIds } = await readBodyWith(event, applyEventsBodySchema)
 
   const [db, scope] = await Promise.all([getDb(), resolveDataScope(event)])
 

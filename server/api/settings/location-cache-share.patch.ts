@@ -16,7 +16,7 @@ export default defineEventHandler(async (event) => {
   }
 
   const actor = await resolveLocationActor(event)
-  if (!actor.isAuthenticated || !actor.activeOrgId) {
+  if (!actor.activeOrgId) {
     throw createError({
       statusCode: 400,
       statusMessage: '활성 조직이 필요합니다.'

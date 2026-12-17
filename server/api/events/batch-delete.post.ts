@@ -4,21 +4,13 @@ import { removeEventsFromJournalContent } from '../../utils/journalSync'
 import { deletePhotosForEventIds } from '../../utils/photoStorage'
 import { assertCanModifyEvents, resolveDataScope } from '../../utils/dataScope'
 import { resolveJournalOwner, updateJournalContent } from '../../utils/journalStore'
+import { eventIdsBodySchema } from '#shared/schemas/events'
+import { readBodyWith } from '../../utils/validation'
 
 const SQLITE_CHUNK_SIZE = 500
 
 export default defineEventHandler(async (event) => {
-  const body = await readBody(event)
-  const { ids } = body || {}
-
-  if (!ids || !Array.isArray(ids) || ids.length === 0) {
-    throw createError({ statusCode: 400, statusMessage: '삭제할 이벤트 ID 배열(ids)이 필요합니다.' })
-  }
-
-  const uniqueIds = Array.from(new Set(ids.filter((id): id is string => typeof id === 'string' && id.length > 0)))
-  if (uniqueIds.length === 0) {
-    throw createError({ statusCode: 400, statusMessage: '유효한 이벤트 ID가 없습니다.' })
-  }
+  const { ids: uniqueIds } = await readBodyWith(event, eventIdsBodySchema)
 
   const [db, scope] = await Promise.all([getDb(), resolveDataScope(event)])
 

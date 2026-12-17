@@ -3,6 +3,8 @@ import { getDb } from '../../utils/db'
 import { requireModifiableEvent, resolveDataScope } from '../../utils/dataScope'
 import { ORG_SHARED_EVENT_SOURCES, PRIVATE_EVENT_SOURCES } from '../../utils/dataScopeRules'
 import { resolveJournalOwner, updateJournalContent } from '../../utils/journalStore'
+import { updateEventSchema } from '#shared/schemas/events'
+import { readBodyWith } from '../../utils/validation'
 
 export default defineEventHandler(async (event) => {
   const id = getRouterParam(event, 'id')
@@ -10,20 +12,18 @@ export default defineEventHandler(async (event) => {
     throw createError({ statusCode: 400, statusMessage: '이벤트 ID가 필요합니다.' })
   }
 
-  const body = await readBody(event)
+  const body = await readBodyWith(event, updateEventSchema)
   const [db, scope] = await Promise.all([getDb(), resolveDataScope(event)])
   const existing = await requireModifiableEvent<TimelineEvent>(db, scope, id)
 
   const customTitle = body.custom_title !== undefined
-    ? (body.custom_title && String(body.custom_title).trim() ? String(body.custom_title).trim() : null)
+    ? (body.custom_title?.trim() || null)
     : (existing.custom_title || null)
-  const title = body.title !== undefined ? String(body.title).trim() : existing.title
-  const description = body.description !== undefined ? String(body.description).trim() : existing.description
+  const title = body.title ?? existing.title
+  const description = body.description !== undefined ? body.description.trim() : existing.description
   const category = body.category || existing.category
   const timestamp = body.timestamp || existing.timestamp
-  const amount = body.amount !== undefined && body.amount !== null && body.amount !== ''
-    ? Number(body.amount)
-    : (body.amount === null ? null : existing.amount)
+  const amount = body.amount !== undefined ? body.amount : (existing.amount ?? null)
 
   // 조직 공유 여부: 메모·지출 등만 변경 가능 (방문 기록은 항상 공유, 웹기록은 공유 불가)
   let isShared = existing.is_shared ?? null

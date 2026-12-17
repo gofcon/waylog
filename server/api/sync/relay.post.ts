@@ -9,6 +9,7 @@ import {
   getEventIdMarker
 } from '../../utils/journalSync'
 import { isValidDateStr, toKstTime } from '#shared/utils/date'
+import { distanceMeters } from '#shared/utils/geo'
 
 interface RawLocationPoint {
   id: number
@@ -24,20 +25,7 @@ interface RawLocationPoint {
   raw_json?: string | null
 }
 
-// 두 좌표 간의 거리 (Haversine 공식, 단위: 미터)
-function getDistanceMeters(lat1: number, lng1: number, lat2: number, lng2: number): number {
-  const R = 6371000
-  const dLat = ((lat2 - lat1) * Math.PI) / 180
-  const dLng = ((lng2 - lng1) * Math.PI) / 180
-  const a
-    = Math.sin(dLat / 2) * Math.sin(dLat / 2)
-      + Math.cos((lat1 * Math.PI) / 180)
-      * Math.cos((lat2 * Math.PI) / 180)
-      * Math.sin(dLng / 2)
-      * Math.sin(dLng / 2)
-  const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a))
-  return R * c
-}
+const getDistanceMeters = distanceMeters
 
 // 이벤트 고유 ID 생성 (중복 적재 방지용 MD5 해시, 사용자/기기별 고유성 보장)
 function generateEventId(source: string, timestamp: string, title: string, lat?: number | null, lng?: number | null, userOrDevice?: string): string {
