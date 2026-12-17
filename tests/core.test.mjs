@@ -40,12 +40,14 @@ import {
   MAX_OWNTRACKS_WAYPOINTS
 } from '../shared/utils/owntracksConfig.ts'
 import { createHmac } from 'node:crypto'
-import { readdirSync } from 'node:fs'
+import { readdirSync, readFileSync } from 'node:fs'
 import { join, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { isPublicApiRoute } from '../server/utils/apiAccess.ts'
 import { canModifyEvent, canModifyPhoto, eventScopeCondition } from '../server/utils/dataScopeRules.ts'
 import { DatabaseSync } from 'node:sqlite'
+import { parseGoogleMapsUrl, parsePlacesFile } from '../server/utils/placeImportParser.ts'
+import { API_ERROR_CODES, getApiErrorData } from '../shared/utils/apiErrors.ts'
 import {
   createEventSchema,
   eventIdsBodySchema,
@@ -1491,4 +1493,36 @@ test('schemas: event inputs are coerced and validated', () => {
   assert.deepEqual(eventIdsBodySchema.parse({ ids: ['a', 'a', '', 3, 'b'] }).ids, ['a', 'b'])
   assert.equal(eventIdsBodySchema.safeParse({ ids: ['', 1] }).success, false)
   assert.equal(updateEventLocationSchema.safeParse({ id: 'e1', lat: '37.5', lng: 'abc' }).success, false)
+})
+
+test('apiErrors: every code is translated in ko and en, and fetch errors expose the code', () => {
+  for (const lang of ['ko', 'en']) {
+    const messages = JSON.parse(readFileSync(new URL(`../i18n/locales/${lang}.json`, import.meta.url), 'utf8'))
+    for (const code of API_ERROR_CODES) {
+      assert.equal(typeof messages.apiErrors?.[code], 'string', `${lang}: apiErrors.${code} missing`)
+    }
+  }
+  // $fetch FetchError: err.data 는 응답 본문, 그 안의 data 가 createError 의 data
+  const fetchError = { data: { statusCode: 403, statusMessage: '...', data: { code: 'RECORD_NOT_OWNER' } } }
+  assert.deepEqual(getApiErrorData(fetchError), { code: 'RECORD_NOT_OWNER', params: undefined })
+  assert.equal(getApiErrorData({ data: { data: { code: 'NOT_A_CODE' } } }), null)
+  assert.equal(getApiErrorData(new Error('x')), null)
+})
+
+test('placeImportParser: parses GeoJSON, JSON arrays, CSV and Google Maps URLs', () => {
+  const geo = JSON.stringify({ features: [{ geometry: { coordinates: [127.01, 37.5] }, properties: { Title: '카페', Location: { Address: '서울' } } }] })
+  assert.deepEqual(parsePlacesFile(geo), [{ title: '카페', address: '서울', lat: 37.5, lng: 127.01, source: 'google' }])
+  assert.deepEqual(parsePlacesFile('[{"name":"집","py":"37.1","px":"127.2"}]'), [{ title: '집', address: '', lat: 37.1, lng: 127.2, source: 'import' }])
+  assert.deepEqual(
+    parsePlacesFile('﻿"회사",37.3,127.4,"판교"\n잘못된 줄\n'),
+    [{ title: '회사', lat: 37.3, lng: 127.4, address: '판교', source: 'csv' }]
+  )
+  assert.throws(() => parsePlacesFile('{not json'))
+
+  assert.deepEqual(
+    parseGoogleMapsUrl('https://www.google.com/maps/place/Seoul+Station/@37.5547,126.9707,17z'),
+    { title: 'Seoul Station', address: '', lat: 37.5547, lng: 126.9707, source: 'google' }
+  )
+  assert.equal(parseGoogleMapsUrl('https://maps.google.com/?q=37.1,127.2')?.lat, 37.1)
+  assert.equal(parseGoogleMapsUrl('https://maps.google.com/'), null)
 })

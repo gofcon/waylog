@@ -1,9 +1,11 @@
 import { getDb } from '../../utils/db'
 import { auth } from '../../utils/auth'
+import { readBodyWith } from '../../utils/validation'
+import { organizationActionSchema } from '#shared/schemas/organization'
 
 export default defineEventHandler(async (event) => {
-  const body = await readBody(event).catch(() => ({}))
-  const action = body.action as string // 'create' | 'set_active' | 'invite' | 'accept' | 'reject' | 'cancel' | 'remove_member'
+  const body = await readBodyWith(event, organizationActionSchema)
+  const action = body.action
 
   const session = await requireAuthSession(event)
 

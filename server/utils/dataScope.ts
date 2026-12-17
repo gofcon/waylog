@@ -2,6 +2,7 @@ import type { H3Event } from 'h3'
 import { getDb, type WaylogQueryRunner } from './db'
 import { canModifyEvent, canModifyPhoto, eventScopeCondition, type DataScope } from './dataScopeRules'
 import { requireAuthSession } from './security'
+import { apiError } from './apiError'
 
 export async function resolveDataScope(event: H3Event, requestedOrgId?: string | null): Promise<DataScope> {
   const session = await requireAuthSession(event)
@@ -19,7 +20,7 @@ export async function resolveDataScope(event: H3Event, requestedOrgId?: string |
 
   const requested = requestedOrgId?.trim() || null
   if (requested && !memberships.some(m => m.organizationId === requested)) {
-    throw createError({ statusCode: 403, statusMessage: '소속되지 않은 조직입니다.' })
+    throw apiError(403, 'ORG_NOT_MEMBER', '소속되지 않은 조직입니다.')
   }
 
   const activeOrgId = session.session.activeOrganizationId || null
@@ -63,7 +64,7 @@ export async function assertCanModifyEvents(
   if (events.length === 0) return
   const ownDeviceKeys = await loadOwnDeviceKeys(db, scope.userId)
   if (!events.every(ev => canModifyEvent(ev, scope, ownDeviceKeys))) {
-    throw createError({ statusCode: 403, statusMessage: '본인 기록만 수정할 수 있습니다.' })
+    throw apiError(403, 'RECORD_NOT_OWNER', '본인 기록만 수정할 수 있습니다.')
   }
 }
 
@@ -77,7 +78,7 @@ export async function requireModifiableEvent<T extends { user_id?: string | null
 ): Promise<T> {
   const row = await db.get<T>('SELECT * FROM timeline_events WHERE id = ?', [eventId])
   if (!row) {
-    throw createError({ statusCode: 404, statusMessage: '기록을 찾을 수 없습니다.' })
+    throw apiError(404, 'RECORD_NOT_FOUND', '기록을 찾을 수 없습니다.')
   }
   await assertCanModifyEvents(db, scope, [row])
   return row
@@ -97,7 +98,7 @@ export async function assertCanViewEvents(db: WaylogQueryRunner, scope: DataScop
       [...chunk, ...cond.args]
     )
     if (rows.length !== chunk.length) {
-      throw createError({ statusCode: 404, statusMessage: '기록을 찾을 수 없습니다.' })
+      throw apiError(404, 'RECORD_NOT_FOUND', '기록을 찾을 수 없습니다.')
     }
   }
 }
@@ -109,7 +110,7 @@ export async function requireViewableEvent<T>(db: WaylogQueryRunner, scope: Data
   const cond = eventScopeCondition('e', scope)
   const row = await db.get<T>(`SELECT e.* FROM timeline_events e WHERE e.id = ? AND ${cond.sql}`, [eventId, ...cond.args])
   if (!row) {
-    throw createError({ statusCode: 404, statusMessage: '기록을 찾을 수 없습니다.' })
+    throw apiError(404, 'RECORD_NOT_FOUND', '기록을 찾을 수 없습니다.')
   }
   return row
 }
@@ -130,13 +131,13 @@ export async function requirePhotoAccess<T extends { event_id: string, user_id?:
   mode: 'view' | 'modify'
 ): Promise<T> {
   if (!photo) {
-    throw createError({ statusCode: 404, statusMessage: '사진을 찾을 수 없습니다.' })
+    throw apiError(404, 'PHOTO_NOT_FOUND', '사진을 찾을 수 없습니다.')
   }
   const isOwner = Boolean(photo.user_id) && photo.user_id === scope.userId
   if (mode === 'view') {
     if (isOwner) return photo
     if (photo.is_shared === 0) {
-      throw createError({ statusCode: 404, statusMessage: '사진을 찾을 수 없습니다.' })
+      throw apiError(404, 'PHOTO_NOT_FOUND', '사진을 찾을 수 없습니다.')
     }
     await assertCanViewEvent(db, scope, photo.event_id)
     return photo
@@ -151,7 +152,7 @@ export async function requirePhotoAccess<T extends { event_id: string, user_id?:
     eventModifiable = Boolean(ev) && canModifyEvent(ev!, scope, await loadOwnDeviceKeys(db, scope.userId))
   }
   if (!canModifyPhoto(photo, scope, eventModifiable)) {
-    throw createError({ statusCode: 403, statusMessage: '본인 사진만 수정할 수 있습니다.' })
+    throw apiError(403, 'PHOTO_NOT_OWNER', '본인 사진만 수정할 수 있습니다.')
   }
   return photo
 }

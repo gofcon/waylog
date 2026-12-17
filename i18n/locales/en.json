@@ -1810,5 +1810,19 @@
       "storageNetwork": "Storage network error (check the CORS settings)",
       "storageFailed": "Storage upload failed."
     }
+  },
+  "apiErrors": {
+    "UNAUTHORIZED": "Please sign in.",
+    "INVALID_INPUT": "Please check your input. ({field}: {message})",
+    "ORG_NOT_MEMBER": "You are not a member of this organization.",
+    "RECORD_NOT_FOUND": "Record not found.",
+    "RECORD_NOT_OWNER": "You can only edit your own records.",
+    "PHOTO_NOT_FOUND": "Photo not found.",
+    "PHOTO_NOT_OWNER": "You can only edit your own photos.",
+    "WEB_HISTORY_NOT_SHAREABLE": "Web history cannot be shared.",
+    "PLACE_SHARE_NOT_OWNER": "You can only share places you registered.",
+    "DEVICE_ORG_NOT_MEMBER": "You cannot register a device in an organization you do not belong to.",
+    "DEVICE_NOT_MANAGER": "You do not have permission to register or edit this member's device.",
+    "DEVICE_ID_TAKEN": "This device ID is already registered by another user. ({deviceId})"
   }
 }

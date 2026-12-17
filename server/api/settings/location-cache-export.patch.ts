@@ -1,18 +1,11 @@
 import { getDb } from '../../utils/db'
 import { isSystemLocationCandidate } from '../../utils/locationMatcher'
 import { resolveLocationActor } from '../../utils/security'
+import { readBodyWith } from '../../utils/validation'
+import { placeExportToggleSchema } from '#shared/schemas/settings'
 
 export default defineEventHandler(async (event) => {
-  const body = (await readBody(event).catch(() => ({}))) || {}
-  const rawId = Number(body.id)
-  const enabled = Boolean(body.enabled)
-
-  if (!Number.isInteger(rawId) || rawId <= 0) {
-    throw createError({
-      statusCode: 400,
-      statusMessage: '유효한 장소 ID가 필요합니다.'
-    })
-  }
+  const { id: rawId, enabled } = await readBodyWith(event, placeExportToggleSchema)
 
   const actor = await resolveLocationActor(event)
   const db = await getDb()

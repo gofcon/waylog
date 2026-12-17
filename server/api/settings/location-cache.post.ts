@@ -8,14 +8,12 @@ import {
   type SavedLocationCandidate
 } from '../../utils/locationMatcher'
 import { getPrimaryAdminUserId, resolveLocationActor, SYSTEM_LOCATION_SQL_EXPR } from '../../utils/security'
+import { readBodyWith } from '../../utils/validation'
+import { createPlaceSchema } from '#shared/schemas/settings'
 
 export default defineEventHandler(async (event) => {
-  const body = (await readBody(event).catch(() => ({}))) || {}
-  const title = typeof body.title === 'string' ? body.title.trim().slice(0, 200) : ''
-  const address = typeof body.address === 'string' ? body.address.trim().slice(0, 500) : ''
-  const lat = Number(body.lat)
-  const lng = Number(body.lng)
-  const radius = normalizeLocationRadius(body.radius, DEFAULT_LOCATION_RADIUS_METERS)
+  const { title, address, lat, lng, radius: rawRadius } = await readBodyWith(event, createPlaceSchema)
+  const radius = normalizeLocationRadius(rawRadius, DEFAULT_LOCATION_RADIUS_METERS)
 
   await resolveLocationActor(event)
   // 장소 등록은 누구나 가능하며 항상 시스템 공용 장소(대표 관리자 소유)로 저장
@@ -23,20 +21,6 @@ export default defineEventHandler(async (event) => {
   const db = await getDb()
   const targetUserId = await getPrimaryAdminUserId(db)
   const effectiveScope = 'system' as const
-
-  if (!title) {
-    throw createError({
-      statusCode: 400,
-      statusMessage: '장소 표시명(title)을 입력해주세요.'
-    })
-  }
-
-  if (!Number.isFinite(lat) || !Number.isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180) {
-    throw createError({
-      statusCode: 400,
-      statusMessage: '유효한 위도(lat: -90~90)와 경도(lng: -180~180)를 입력해주세요.'
-    })
-  }
 
   // 시스템 공용 장소 내 완전 중복만 차단
   const latDelta = 0.012

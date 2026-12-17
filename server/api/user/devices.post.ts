@@ -3,10 +3,17 @@ import { MAX_OWNTRACKS_WAYPOINTS } from '#shared/utils/owntracksConfig'
 import { getDb } from '../../utils/db'
 import { ensureUserDefaultOrganization } from '../../utils/organization'
 import { isOrgAdminOrOwner, requireAuthSession } from '../../utils/security'
+import { readBodyWith } from '../../utils/validation'
+import { registerDeviceSchema } from '#shared/schemas/devices'
+import { apiError } from '../../utils/apiError'
+
+async function isOrgMember(db: Awaited<ReturnType<typeof getDb>>, userId: string, orgId: string): Promise<boolean> {
+  return Boolean(await db.get('SELECT 1 AS ok FROM member WHERE userId = ? AND organizationId = ?', [userId, orgId]))
+}
 
 export default defineEventHandler(async (event) => {
   const session = await requireAuthSession(event)
-  const body = await readBody(event).catch(() => ({}))
+  const body = await readBodyWith(event, registerDeviceSchema)
   const db = await getDb()
 
   let targetOrgId = body.organization_id !== undefined ? body.organization_id : (session?.session?.activeOrganizationId || null)
@@ -14,23 +21,28 @@ export default defineEventHandler(async (event) => {
     targetOrgId = await ensureUserDefaultOrganization(session.user, session.session?.id).catch(() => null)
   }
 
-  // 조직 관리자가 타 구성원 기기를 등록하는 경우가 아니면 항상 로그인 사용자 본인 ID로 강제
+  // 등록 조직은 요청 사용자가 소속된 조직이어야 함
+  if (targetOrgId && !(await isOrgMember(db, session.user.id, targetOrgId))) {
+    throw apiError(403, 'DEVICE_ORG_NOT_MEMBER', '소속되지 않은 조직에는 기기를 등록할 수 없습니다.')
+  }
+
+  // 조직 관리자가 같은 조직 구성원의 기기를 등록하는 경우가 아니면 항상 로그인 사용자 본인 ID로 강제
   let targetUserId = session.user.id
   if (body.user_id && body.user_id !== session.user.id) {
-    if (!(await isOrgAdminOrOwner(session.user.id, targetOrgId))) {
-      throw createError({
-        statusCode: 403,
-        statusMessage: '다른 사용자의 기기를 등록하거나 수정할 권한이 없습니다.'
-      })
+    const canManage = Boolean(targetOrgId)
+      && (await isOrgAdminOrOwner(session.user.id, targetOrgId))
+      && (await isOrgMember(db, body.user_id, targetOrgId!))
+    if (!canManage) {
+      throw apiError(403, 'DEVICE_NOT_MANAGER', '다른 사용자의 기기를 등록하거나 수정할 권한이 없습니다.')
     }
     targetUserId = body.user_id
   }
 
-  const deviceId = (body.device_id || '').trim()
-  const owntracksUsername = (body.owntracks_username || '').trim()
-  const trackerId = (body.tracker_id || '').trim().toUpperCase()
-  const deviceName = (body.device_name || '').trim() || `${owntracksUsername || '스마트폰'} (${deviceId || '기기'})`
-  let color = (body.color || '').trim()
+  const deviceId = body.device_id
+  const owntracksUsername = body.owntracks_username
+  const trackerId = body.tracker_id.toUpperCase()
+  const deviceName = body.device_name || `${owntracksUsername || '스마트폰'} (${deviceId || '기기'})`
+  let color = body.color
   if (!color) {
     const existingColorRow = await db.get<{ color?: string }>(
       'SELECT color FROM user_devices WHERE user_id = ? AND color IS NOT NULL AND TRIM(color) != \'\' ORDER BY created_at DESC LIMIT 1',
@@ -79,7 +91,18 @@ export default defineEventHandler(async (event) => {
     }
   }
 
-  // 2. Username + Device ID 조합 중복 검사
+  // 2. 기기 ID는 전체 사용자 기준으로 유일해야 함 (다른 사용자의 기기를 본인 기기로 등록해 기록을 가로채는 것 방지)
+  if (deviceId) {
+    const takenByOther = await db.get<{ id: string }>(
+      'SELECT id FROM user_devices WHERE LOWER(device_id) = ? AND id != ? AND user_id != ? LIMIT 1',
+      [deviceId.toLowerCase(), id, targetUserId]
+    )
+    if (takenByOther) {
+      throw apiError(409, 'DEVICE_ID_TAKEN', `이미 다른 사용자가 등록한 기기 ID입니다. ('${deviceId}')`, { deviceId })
+    }
+  }
+
+  // 3. Username + Device ID 조합 중복 검사
   if (owntracksUsername && deviceId) {
     let duplicateDeviceQuery = `
       SELECT d.*, u.name as user_name, u.email as user_email

@@ -167,9 +167,14 @@ PR 5·7은 서버 작업(1~4)과 파일이 겹치지 않아 병렬 진행 가능
   - [x] 적용: 이벤트 생성/수정/위치변경/일괄삭제, 일기 반영/취소, 일기 저장, 사진 수정 (`events.post`의 소스는 수동 입력 화면 선택지로 제한)
   - [x] 거리 계산 5곳 → `shared/utils/geo.ts`(`distanceMeters`, `distanceKm`)
   - [x] S3 presign: 이미 `s3Client.ts` 헬퍼 경유 중이라 변경 없음
-  - [ ] 나머지 `readBody` 핸들러(설정·동기화·장소 등 약 28곳)에 스키마 적용
-  - [ ] 오류 메시지 코드화(`statusMessage` → 코드 + 클라이언트 i18n 매핑)
-  - [ ] 대형 핸들러(`relay`, `import-places`, `scan-s3`, `whatsapp`) 로직을 `server/utils` 서비스로 분리
+  - [x] 스키마 추가 적용: 기기 등록, 조직 액션, 웹훅 토큰(지출·사진), WhatsApp·Telegram 연결, 장소 등록·공유·내보내기·가져오기, 카카오 키 테스트 (`shared/schemas/{devices,organization,settings}.ts`)
+  - [ ] 남은 `readBody` 핸들러: 외부 웹훅 원문(`owntracks/push`, `sync/telegram`, `sync/expense-relay`, `sync/chrome`, `sync/timeline*`), 일괄 가져오기(`import-expenses`, `scan-*`, `photos/complete`·`presign`), `settings/index.post`(키-값 저장), 테스트용(`relay-test`, `expense-test`), `location-cache.put/delete`
+  - [x] 오류 코드화 기반: `shared/utils/apiErrors.ts`(코드 목록) + `server/utils/apiError.ts` + 클라이언트 `app/utils/toErrorMessage.ts`(nuxtbase 대체, `apiErrors.<CODE>` 번역) + `plugins/api-errors.ts`. 인증·권한·입력검증·기기 오류부터 적용, 코드별 ko/en 키 존재를 테스트로 검사
+  - [ ] 나머지 한글 `statusMessage`를 코드로 전환
+  - [x] `import-places` 분리: `placeImportParser.ts`(순수 파서, 테스트) + `placeImport.ts`(지도 링크 조회) — 427줄 → 189줄
+  - [ ] `relay`, `scan-s3`, `whatsapp` 서비스 분리
+- [x] 보안 수정: 기기 등록 시 다른 사용자의 `device_id`를 본인 기기로 등록해 기록·향후 위치를 가로챌 수 있던 문제 → 기기 ID 전역 유일, 등록 조직 소속 검증, 관리자의 대리 등록은 같은 조직 구성원만
+  - 참고: Tracker ID(2자)는 조직 단위 유일이라 다른 가족과 겹칠 수 있고, `device_id`가 TID인 레거시 기록은 같은 TID 사용자에게 매칭될 수 있음 → 마이그레이션으로 기록 소유자(`user_id`)를 채우면 영향 없음
 - [ ] 마이그레이션 운영 적용 후 호환 경로(레거시 journals 본문 폴백, `timeline_events.is_applied`) 제거
 - [ ] PR 6, 8, 9
 

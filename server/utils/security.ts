@@ -2,6 +2,7 @@ import { timingSafeEqual } from 'node:crypto'
 import type { H3Event } from 'h3'
 import { auth } from './auth'
 import { getDb } from './db'
+import { apiError } from './apiError'
 
 /**
  * 상수 시간 문자열 비교 (타이밍 공격 방지)
@@ -41,10 +42,7 @@ export async function getOptionalSession(event: H3Event): Promise<AuthSession> {
 export async function requireAuthSession(event: H3Event): Promise<NonNullable<AuthSession>> {
   const session = await getOptionalSession(event)
   if (!session?.user) {
-    throw createError({
-      statusCode: 401,
-      statusMessage: '로그인이 필요합니다.'
-    })
+    throw apiError(401, 'UNAUTHORIZED', '로그인이 필요합니다.')
   }
   event.context.authSession = session
   return session

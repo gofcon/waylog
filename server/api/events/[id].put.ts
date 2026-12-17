@@ -5,6 +5,7 @@ import { ORG_SHARED_EVENT_SOURCES, PRIVATE_EVENT_SOURCES } from '../../utils/dat
 import { resolveJournalOwner, updateJournalContent } from '../../utils/journalStore'
 import { updateEventSchema } from '#shared/schemas/events'
 import { readBodyWith } from '../../utils/validation'
+import { apiError } from '../../utils/apiError'
 
 export default defineEventHandler(async (event) => {
   const id = getRouterParam(event, 'id')
@@ -30,7 +31,7 @@ export default defineEventHandler(async (event) => {
   if (typeof body.is_shared === 'boolean') {
     const source = String(existing.source || '')
     if ((PRIVATE_EVENT_SOURCES as readonly string[]).includes(source)) {
-      throw createError({ statusCode: 400, statusMessage: '웹기록은 공유할 수 없습니다.' })
+      throw apiError(400, 'WEB_HISTORY_NOT_SHAREABLE', '웹기록은 공유할 수 없습니다.')
     }
     if (!(ORG_SHARED_EVENT_SOURCES as readonly string[]).includes(source)) {
       isShared = body.is_shared ? 1 : 0
