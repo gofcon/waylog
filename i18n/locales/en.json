@@ -512,7 +512,10 @@
       "sourceTelegramLocation": "Telegram Location",
       "sourceTelegram": "Telegram",
       "sourceCard": "Card / Pay",
-      "sourceManual": "Manual Entry"
+      "sourceManual": "Manual Entry",
+      "sourceAiClaude": "Claude",
+      "sourceAiChatgpt": "ChatGPT",
+      "sourceAiGemini": "Gemini"
     },
     "browseList": {
       "emptyTitle": "No web browsing records match the current filter.",
@@ -1863,5 +1866,30 @@
     "DEVICE_ID_TAKEN": "This device ID is already registered by another user. ({deviceId})",
     "DEVICE_NOT_FOUND": "Device not found.",
     "NODE_LINK_INVALID": "This record can only be linked to a visited place on the same day."
+  },
+  "share": {
+    "title": "Save shared content",
+    "description": "Saves text shared from another app as today's record. It links to the place you were at when saved, if any.",
+    "kindLabel": "Type",
+    "kindMemo": "Memo",
+    "contentLabel": "Content",
+    "contentCount": "{count} / {max} chars",
+    "contentHelp": "For apps that only copy, paste here.",
+    "pasteButton": "Paste from clipboard",
+    "contentPlaceholder": "Shared content appears here.",
+    "titleLabel": "Title",
+    "titlePlaceholder": "Empty uses the first line",
+    "optional": "Optional",
+    "placeLabel": "Place",
+    "placeHelp": "Enter a visited place name to link to it. [place] and {'@'}place in the content also work.",
+    "placePlaceholder": "e.g. Home",
+    "cancel": "Cancel",
+    "save": "Save",
+    "untitled": "Shared content",
+    "savedTitle": "Saved",
+    "savedDesc": "See it in Activity > Messages.",
+    "saveFailTitle": "Could not save",
+    "clipboardEmpty": "The clipboard is empty.",
+    "clipboardDenied": "Can't read the clipboard. Long-press the content box to paste."
   }
 }

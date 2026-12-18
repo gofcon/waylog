@@ -101,7 +101,10 @@ export const messageSourceBadges = defineBadgeMap({
   'telegram': { label: 'activity.messageList.sourceTelegram', color: 'info', icon: 'i-simple-icons-telegram' },
   'card': { label: 'activity.messageList.sourceCard', color: 'warning' },
   'expense': { label: 'activity.messageList.sourceManual', color: 'warning' },
-  'manual': { label: 'activity.messageList.sourceManual', color: 'neutral' }
+  'manual': { label: 'activity.messageList.sourceManual', color: 'neutral' },
+  'ai-claude': { label: 'activity.messageList.sourceAiClaude', color: 'secondary', icon: 'i-simple-icons-claude' },
+  'ai-chatgpt': { label: 'activity.messageList.sourceAiChatgpt', color: 'secondary', icon: 'i-simple-icons-openai' },
+  'ai-gemini': { label: 'activity.messageList.sourceAiGemini', color: 'secondary', icon: 'i-simple-icons-googlegemini' }
 })
 
 export function getMessageSourceBadgeKey(item: {
@@ -121,5 +124,6 @@ export function getMessageSourceBadgeKey(item: {
   }
   if (item.source === 'card') return 'card'
   if (item.amount) return 'expense'
+  if (item.category?.startsWith('ai-') && item.category in messageSourceBadges) return item.category
   return 'manual'
 }
