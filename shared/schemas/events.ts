@@ -20,7 +20,8 @@ export const createEventSchema = z.object({
   source: z.enum(MANUAL_EVENT_SOURCES).default('manual'),
   category: z.string().trim().min(1).max(40).default('custom'),
   title: z.string().trim().min(1, '제목을 입력해주세요.').max(300),
-  description: z.string().max(5000).default(''),
+  // 공유로 받은 AI 대화 본문까지 담을 수 있게 넉넉히
+  description: z.string().max(20000).default(''),
   amount: nullableNumberSchema.optional(),
   lat: nullableLatSchema.optional(),
   lng: nullableLngSchema.optional(),
@@ -32,7 +33,7 @@ export const createEventSchema = z.object({
 export const updateEventSchema = z.object({
   custom_title: z.string().max(300).nullable().optional(),
   title: z.string().trim().max(300).optional(),
-  description: z.string().max(5000).optional(),
+  description: z.string().max(20000).optional(),
   category: z.string().trim().min(1).max(40).optional(),
   timestamp: z.string().trim().min(1).max(40).optional(),
   amount: nullableNumberSchema.optional(),

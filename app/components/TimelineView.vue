@@ -423,6 +423,12 @@ const getCategoryLabel = (category: string) => {
       return t('diary.timeline.categories.browse')
     case 'media':
       return t('diary.timeline.categories.media')
+    case 'ai-claude':
+      return 'Claude'
+    case 'ai-chatgpt':
+      return 'ChatGPT'
+    case 'ai-gemini':
+      return 'Gemini'
     default:
       return t('diary.timeline.categories.other')
   }

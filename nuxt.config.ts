@@ -1,6 +1,6 @@
 // https://nuxt.com/docs/api/configuration/nuxt-config
 export default defineNuxtConfig({
-  extends: ['github:gofcon/nuxtbase#v1.5.1'],
+  extends: ['github:gofcon/nuxtbase#v1.6.1'],
   modules: ['@nuxt/content', '@nuxt/eslint'],
   ssr: false,
   app: {
