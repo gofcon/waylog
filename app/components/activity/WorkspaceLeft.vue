@@ -1,20 +1,15 @@
 <template>
-  <div class="h-full flex flex-col overflow-hidden p-3 gap-2.5">
+  <!-- 장소 목록은 버튼이 많아 모바일 슬라이드오버를 넓게 씀 (main.css 의 data-mobile-panel 규칙, 임시: nuxtbase mobileSize 옵션 생기면 삭제) -->
+  <div
+    class="h-full flex flex-col overflow-hidden p-3 gap-2.5"
+    :data-mobile-panel="mode === 'timeline' ? 'wide' : undefined"
+  >
     <!-- 공통 상단 헤더 -->
-    <div class="shrink-0 pb-2.5 border-b border-default flex items-center justify-between gap-2">
-      <GIconText
-        as="h2"
-        :icon="mode === 'timeline' ? 'i-lucide-map-pin' : mode === 'messages' ? 'i-lucide-message-circle' : 'i-lucide-globe'"
-        icon-class="text-gof-600 dark:text-gof-300"
-        class="text-sm font-bold text-highlighted"
-      >
-        {{ mode === 'timeline' ? $t('activity.sidebar.titleLocation') : mode === 'messages' ? $t('activity.sidebar.titleMessages') : $t('activity.sidebar.titleBrowse') }}
-      </GIconText>
-
-      <span class="text-xs font-medium text-muted tabular-nums shrink-0">
-        {{ $t('activity.sidebar.itemCount', { count: displayedList.length }) }}
-      </span>
-    </div>
+    <ActivitySidebarHeader
+      :icon="headerIcon"
+      :title="headerTitle"
+      :count="displayedList.length"
+    />
 
     <!-- 1. 장소 메뉴: 일괄 작업 바 + 타임라인 목록 -->
     <template v-if="mode === 'timeline'">
@@ -80,118 +75,32 @@
 
     <!-- 2. 메시지 · 지출 메뉴: 지출 요약 + 출처 필터 -->
     <template v-else-if="mode === 'messages'">
-      <section class="shrink-0 pb-3 border-b border-default space-y-1.5">
-        <div class="flex items-baseline justify-between gap-2">
-          <span class="text-xs text-muted">{{ $t('activity.sidebar.totalExpense') }}</span>
-          <strong class="text-base font-extrabold font-mono text-warning-700 dark:text-warning-300 tabular-nums">
-            {{ $t('activity.sidebar.currencyAmount', { amount: f.number(messageSummary.totalExpense) }) }}
-          </strong>
-        </div>
-        <div class="flex items-center justify-between text-xs text-muted">
-          <span>{{ $t('activity.sidebar.dateRange') }}</span>
-          <span class="font-mono text-default">
-            {{ showAllDates ? $t('activity.sidebar.allDates') : queryFrom ? `${queryFrom} ~ ${sharedDate}` : sharedDate }}
-          </span>
-        </div>
+      <!-- 화면 고유 지표만 요약 (날짜 범위는 헤더에 이미 표시) -->
+      <section class="shrink-0 pb-2.5 border-b border-default flex items-baseline justify-between gap-2">
+        <span class="text-xs text-muted">{{ $t('activity.sidebar.totalExpense') }}</span>
+        <strong class="text-base font-extrabold font-mono text-warning tabular-nums">
+          {{ $t('activity.sidebar.currencyAmount', { amount: f.number(messageSummary.totalExpense) }) }}
+        </strong>
       </section>
 
-      <section class="flex-1 min-h-0 overflow-y-auto space-y-1">
-        <h3 class="px-1.5 pb-1 text-[11px] font-bold uppercase tracking-wider text-dimmed">
-          {{ $t('activity.sidebar.sourceFilter') }}
-        </h3>
-
-        <UButton
-          v-for="filter in messageSourceFilters"
-          :key="filter.id"
-          variant="ghost"
-          color="neutral"
-          block
-          :class="[
-            'justify-between gap-2 px-2.5 py-1.5 rounded-lg text-xs transition-colors cursor-pointer text-left font-normal',
-            selectedMessageSource === filter.id
-              ? 'bg-primary/10 text-primary-strong hover:bg-primary-50 dark:hover:bg-primary-950/60 font-bold'
-              : 'text-toned hover:bg-elevated'
-          ]"
-          @click="selectedMessageSource = filter.id"
-        >
-          <GIconText
-            :icon="filter.icon"
-            :label="filter.label"
-            :icon-class="selectedMessageSource === filter.id ? 'text-primary-strong' : filter.iconClass"
-          />
-          <span class="text-[11px] font-mono tabular-nums shrink-0 opacity-80">
-            {{ filter.count }}
-          </span>
-        </UButton>
-      </section>
+      <ActivityFilterList
+        v-model="selectedMessageSource"
+        scrollable
+        :title="$t('activity.sidebar.sourceFilter')"
+        :items="messageSourceFilters"
+      />
     </template>
 
     <!-- 3. 웹 브라우징 메뉴: 도메인별 묶음 필터 -->
     <template v-else>
-      <div class="shrink-0 flex items-center justify-between text-xs text-muted px-1">
-        <span class="font-bold uppercase tracking-wider text-[11px] text-dimmed">
-          {{ $t('activity.sidebar.domainGroup') }}
-        </span>
-        <span class="font-mono tabular-nums">
-          {{ $t('activity.sidebar.siteCount', { count: browseDomains.length }) }}
-        </span>
-      </div>
-
-      <section class="flex-1 min-h-0 overflow-y-auto space-y-0.5 pr-0.5 custom-scrollbar">
-        <UButton
-          variant="ghost"
-          color="neutral"
-          block
-          :class="[
-            'justify-between gap-2 px-2.5 py-1.5 rounded-lg text-xs transition-colors cursor-pointer text-left font-normal',
-            selectedBrowseDomain === 'all'
-              ? 'bg-primary/10 text-primary-strong hover:bg-primary-50 dark:hover:bg-primary-950/60 font-bold'
-              : 'text-toned hover:bg-elevated'
-          ]"
-          @click="selectedBrowseDomain = 'all'"
-        >
-          <GIconText
-            icon="i-lucide-layers"
-            :label="$t('activity.sidebar.allDomains')"
-            :icon-class="selectedBrowseDomain === 'all' ? 'text-primary-strong' : 'text-muted'"
-          />
-          <span class="text-[11px] font-mono tabular-nums shrink-0 opacity-80">
-            {{ currentList.length }}
-          </span>
-        </UButton>
-
-        <div
-          v-if="!pending && browseDomains.length === 0"
-          class="py-8 text-center text-xs text-muted"
-        >
-          {{ $t('activity.sidebar.emptyDomains') }}
-        </div>
-
-        <UButton
-          v-for="item in browseDomains"
-          :key="item.domain"
-          variant="ghost"
-          color="neutral"
-          block
-          :class="[
-            'justify-between gap-2 px-2.5 py-1.5 rounded-lg text-xs transition-colors cursor-pointer text-left font-normal',
-            selectedBrowseDomain === item.domain
-              ? 'bg-primary/10 text-primary-strong hover:bg-primary-50 dark:hover:bg-primary-950/60 font-bold'
-              : 'text-toned hover:bg-elevated'
-          ]"
-          :title="item.domain"
-          @click="selectedBrowseDomain = item.domain"
-        >
-          <GIconText
-            icon="i-lucide-globe"
-            :label="item.domain"
-            :icon-class="selectedBrowseDomain === item.domain ? 'text-primary-strong' : 'text-gof-500 dark:text-gof-400'"
-          />
-          <span class="text-[11px] font-mono tabular-nums shrink-0 opacity-80">
-            {{ item.count }}
-          </span>
-        </UButton>
-      </section>
+      <ActivityFilterList
+        v-model="selectedBrowseDomain"
+        scrollable
+        :title="$t('activity.sidebar.domainGroup')"
+        :meta="$t('activity.sidebar.siteCount', { count: browseDomains.length })"
+        :items="browseDomainFilters"
+        :empty-text="!pending && browseDomains.length === 0 ? $t('activity.sidebar.emptyDomains') : undefined"
+      />
     </template>
   </div>
 </template>
@@ -199,6 +108,7 @@
 <script setup lang="ts">
 import {
   ACTIVITY_WORKSPACE_KEY,
+  type ActivityFilterItem,
   type ActivityMessageSourceFilter
 } from '~/utils/activityWorkspaceContext'
 
@@ -212,7 +122,6 @@ if (!ctx) {
 
 const {
   mode,
-  sharedDate,
   data,
   pending,
   currentList,
@@ -222,13 +131,11 @@ const {
   browseDomains,
   selectedBrowseDomain,
   selectedUserId,
-  showAllDates,
   sortOrder,
   onlyUnreflected,
   selectedIds,
   isLinkingNodes,
   linkNodesForCurrentDate,
-  queryFrom,
   focusedItemId,
   routeIndexMap,
   longStayVisitList,
@@ -256,13 +163,33 @@ const {
   goToJournal
 } = ctx
 
-const messageSourceFilters = computed<Array<{
-  id: ActivityMessageSourceFilter
-  label: string
-  icon: string
-  iconClass: string
-  count: number
-}>>(() => [
+const SIDEBAR_HEADERS = {
+  timeline: { icon: 'i-lucide-map-pin', titleKey: 'activity.sidebar.titleLocation' },
+  messages: { icon: 'i-lucide-message-circle', titleKey: 'activity.sidebar.titleMessages' },
+  browse: { icon: 'i-lucide-globe', titleKey: 'activity.sidebar.titleBrowse' }
+} as const
+
+const headerIcon = computed(() => SIDEBAR_HEADERS[mode.value].icon)
+const headerTitle = computed(() => t(SIDEBAR_HEADERS[mode.value].titleKey))
+
+const browseDomainFilters = computed<ActivityFilterItem[]>(() => [
+  {
+    id: 'all',
+    label: t('activity.sidebar.allDomains'),
+    icon: 'i-lucide-layers',
+    count: currentList.value.length
+  },
+  ...browseDomains.value.map(item => ({
+    id: item.domain,
+    label: item.domain,
+    icon: 'i-lucide-globe',
+    iconClass: 'text-gof-500 dark:text-gof-400',
+    count: item.count,
+    title: item.domain
+  }))
+])
+
+const messageSourceFilters = computed<Array<ActivityFilterItem & { id: ActivityMessageSourceFilter }>>(() => [
   {
     id: 'all',
     label: t('activity.sidebar.sourceAll'),

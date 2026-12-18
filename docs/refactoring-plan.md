@@ -229,7 +229,14 @@ PR 5·7은 서버 작업(1~4)과 파일이 겹치지 않아 병렬 진행 가능
   - `/share` 페이지: 공유 내용 합치기, 링크로 Claude·ChatGPT·Gemini 판별(`shared/utils/sharedText.ts`), 클립보드 붙여넣기, 장소 칸 또는 `[장소]`·`@장소`로 방문 노드 연결, 읽은 뒤 주소창의 공유 내용 삭제
   - 저장: `source: 'manual'`, `category: ai-claude | ai-chatgpt | ai-gemini | memo`, `metadata.via = 'share'`. 메시지·일기에 서비스 로고 배지
   - 기록 설명 최대 길이 5,000 → 20,000자
-- [ ] 남음: 외부 웹훅(OwnTracks·Telegram·WhatsApp·Chrome·지출 중계)과 설정 저장 API 스키마, 한글 `statusMessage` → 오류 코드(약 120곳), `LocationSyncSection` 분해, `photos.vue` 분해, OCI 중계기 기기별 토큰, 사진 뷰어 어두운 배경 색
+- [x] 활동 화면 UI 일관성 (1단계: 공용 조각 · 화면별 정리)
+  - 왼쪽 패널 공용 컴포넌트: `ActivityFilterList`(필터 목록, `items` 배열), `ActivitySidebarHeader`(아이콘·제목·건수·도움말)
+  - 상태 배지 `GBadge` + `app/utils/badges.ts`: 장소·메시지·웹은 `journalReflectBadges`(일기 반영됨 / 미반영), 사진은 `placeLinkBadges`(장소 연결 / 미연결). 미반영·미연결은 회색
+  - 사진: 헤더 날짜(구간, `?date=all`)를 따름, 큰 제목 헤더 제거 → 일괄 작업 바부터 시작, 본문 폭 `max-w-5xl`, 미리보기는 `PhotoLightboxModal`(`readonly` + `#actions` 슬롯)
+  - 빈 상태는 `UEmpty`(nuxtbase에 G 컴포넌트 없음), 로딩은 `GLoading`
+  - 왼쪽 요약: 필터와 겹치는 개수·헤더와 겹치는 조회 날짜 제거, 메시지는 총 지출만
+  - 다음 단계: `ActivityWorkspace` 로직을 컴포저블로 추출 → 페이지별 조립(웹 → 메시지 → 장소) → `ActivityWorkspace`·`WorkspaceLeft` 제거
+- [ ] 남음: 외부 웹훅(OwnTracks·Telegram·WhatsApp·Chrome·지출 중계)과 설정 저장 API 스키마, 한글 `statusMessage` → 오류 코드(약 120곳), `LocationSyncSection` 분해, `photos.vue` 분해, 모바일 패널 폭 nuxtbase 옵션 전환(아래 "임시 CSS"), OCI 중계기 기기별 토큰, 사진 뷰어 어두운 배경 색
 
 결정 사항 (2026-12-17): 비로그인 요청은 모든 환경에서 차단 · 입력 검증은 zod · journals 마이그레이션은 코드/로컬 테스트까지만, 운영 적용은 사용자가 백업 후 진행
 
@@ -243,6 +250,12 @@ PR 5·7은 서버 작업(1~4)과 파일이 겹치지 않아 병렬 진행 가능
   - 장소 표시 기능 배포 전 운영 웹훅으로 받은 메시지(`@우리집 메모 테스트 3`, `/우리집 ...`)는 제목에 표시가 그대로 남아 있음
   - 이미 주소가 들어간 일기 본문(예: 12-18)은 그날 기록을 다시 "일기 반영"할 때 주소가 빠짐
   - 예전 기록 연결은 활동 화면 메뉴의 "메시지·카드 장소 자동 연결"로 날짜·구간 단위 실행
+- **임시 CSS (nuxtbase 옵션 추가 후 바꿔야 함): 모바일 왼쪽 패널 폭**
+  - 현재: nuxtbase `layouts/default.vue`가 모바일 패널(`USlideover`)을 `max-w-xs`(320px)로 고정 → 활동 > 장소 목록 버튼 글자가 쪼개짐
+  - 임시 처리: `app/assets/css/main.css`의 `[data-slot="content"]:has([data-mobile-panel="wide"])` 규칙(폭 `min(28rem, 100vw - 1rem)`, 안쪽 여백 4px)과 `app/components/activity/WorkspaceLeft.vue` 루트의 `data-mobile-panel` 속성. Nuxt UI 내부 `data-slot` 이름에 기대므로 Nuxt UI·레이어 업데이트 때 조용히 깨질 수 있음
+  - 바꿀 방향: nuxtbase 패널 옵션에 `mobileSize`(`xs`·`sm`·`md`·`lg`·`full`, 없으면 `xs`) 추가 → `definePageMeta({ panels: { left: { mobileSize: 'lg' } } })`로 페이지에서 지정 (nuxtbase v1.7.0 예정)
+  - 옵션이 생기면: `nuxt.config.ts`의 레이어 버전 올리기 → `pages/activity/location.vue`에 `mobileSize` 지정 → 위 CSS 규칙과 `data-mobile-panel` 속성 삭제
+  - 그대로 둘 것: `TimelineList.vue` 카드 하단 버튼의 `flex-wrap` · `whitespace-nowrap` (폭과 상관없는 방어 코드)
 - 아이디어(미착수): PC Chrome 웹기록에서 `claude.ai/chat`·`chatgpt.com/c`·`gemini.google.com/app` 주소를 AI 대화로 분류, 휴대폰 AI 앱 사용 시간(MacroDroid 앱 열림·닫힘 → 전송), 공식 내보내기(`conversations.json`, Takeout) 가져오기
 
 ## 결정이 필요한 사항

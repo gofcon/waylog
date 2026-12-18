@@ -1,14 +1,12 @@
 <template>
   <!-- 빈 목록 안내 -->
-  <div v-if="items.length === 0" class="py-12 text-center text-muted">
-    <UIcon name="i-lucide-message-circle" class="text-3xl mb-2 text-dimmed" />
-    <p class="font-medium text-sm">
-      {{ $t('activity.messageList.emptyTitle') }}
-    </p>
-    <p class="text-xs text-muted mt-1">
-      {{ $t('activity.messageList.emptyDesc') }}
-    </p>
-  </div>
+  <UEmpty
+    v-if="items.length === 0"
+    variant="naked"
+    icon="i-lucide-message-circle"
+    :title="$t('activity.messageList.emptyTitle')"
+    :description="$t('activity.messageList.emptyDesc')"
+  />
 
   <!-- 메시지 / 지출 플랫 목록 -->
   <div v-else class="divide-y divide-default">
@@ -78,21 +76,11 @@
               {{ item.node_title }}
             </GIconText>
 
-            <GIconText
-              v-if="item.isIncludedInJournal"
-              icon="i-lucide-check-circle-2"
-              icon-class="size-3"
-              :truncate="false"
-              class="gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-primary/10 text-primary-strong border border-primary/30"
-            >
-              {{ $t('activity.messageList.reflected') }}
-            </GIconText>
-            <span
-              v-else
-              class="inline-flex items-center gap-1 text-[10px] font-medium px-2 py-0.5 rounded-full bg-elevated text-muted border border-default"
-            >
-              {{ $t('activity.messageList.unreflected') }}
-            </span>
+            <GBadge
+              :value="item.isIncludedInJournal ? 'reflected' : 'unreflected'"
+              :map="journalReflectBadges"
+              size="xs"
+            />
           </div>
 
           <div class="mt-1.5">

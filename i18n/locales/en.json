@@ -455,8 +455,6 @@
       "loading": "Loading...",
       "totalExpense": "Total Expenses",
       "currencyAmount": "₩{amount}",
-      "dateRange": "Period",
-      "allDates": "All Dates",
       "sourceFilter": "Filter by Source",
       "sourceAll": "All Records",
       "sourceTelegram": "Telegram",
@@ -471,8 +469,6 @@
     "timelineList": {
       "emptyTitle": "No location records match the current filter.",
       "emptyDesc": "Try changing the date filter or checking your sync settings.",
-      "reflected": "Reflected",
-      "unreflected": "Unreflected",
       "originalTitle": "(Original: {title})",
       "apply": "Reflect",
       "applyTooltip": "Reflect this place into the journal",
@@ -490,8 +486,6 @@
       "emptyTitle": "No messages or expense records match the current filter.",
       "emptyDesc": "WhatsApp messages, card/Pay transactions, and manual notes appear here first.",
       "currencyAmount": "₩{amount}",
-      "reflected": "Reflected",
-      "unreflected": "Unreflected",
       "originalTitle": "(Original: {title})",
       "apply": "Reflect",
       "applyShort": "Reflect",
@@ -520,8 +514,6 @@
     "browseList": {
       "emptyTitle": "No web browsing records match the current filter.",
       "emptyDesc": "Run Chrome sync or check another date filter.",
-      "reflected": "Reflected",
-      "unreflected": "Unreflected",
       "originalTitle": "(Original: {title})",
       "apply": "Reflect",
       "applyTooltip": "Add this item to the journal for this date",
@@ -612,27 +604,21 @@
       "attachCompleteTitle": "Selected Photos Attached",
       "attachFailedTitle": "Failed to Attach Photos",
       "imageLoadFailed": "Failed to load preview",
-      "loadMore": "Load More ({remaining} remaining)"
+      "loadMore": "Load More ({remaining} remaining)",
+      "emptyDate": "No photos for the selected date."
     },
     "photosPage": {
       "sidebarTitle": "Photos",
-      "title": "Cloud Photo Review & Reflect",
-      "description": "Preview photos synced to your R2 cloud folder and selectively attach them to visited places and your journal.",
+      "description": "Preview photos synced to your R2 cloud folder and link the ones you want to visited places. Linked photos also appear in that day's journal.",
       "countUnit": "{count}",
-      "unlinkedLabel": "Unreflected",
-      "linkedLabel": "Reflected",
-      "statusFilterTitle": "Status",
+      "statusFilterTitle": "Link Status",
       "allPhotos": "All Photos",
-      "reflectedBadge": "Reflected",
-      "unreflectedBadge": "Unreflected",
-      "dateFilterTitle": "By Date",
+      "dateFilterTitle": "Dates with Photos",
       "allDates": "All Dates",
       "goToStorageSettings": "Cloud Photo Sync Settings",
       "uploadButton": "Upload Photos",
-      "targetDateAria": "Target date for places",
       "noPlacesOnDate": "No visited places on this date",
-      "readyToReflect": "Unreflected",
-      "reflectSingleButton": "Reflect"
+      "linkSingleButton": "Link to place"
     },
     "routeMap": {
       "title": "Route Map",
@@ -715,6 +701,12 @@
       "saveFailTitle": "Could not link place",
       "optionLabel": "#{order} · {time} {name} ({minutes} min stay)",
       "unknownPlace": "Place not in the list"
+    },
+    "status": {
+      "journalReflected": "In journal",
+      "journalUnreflected": "Not in journal",
+      "placeLinked": "Linked to place",
+      "placeUnlinked": "Unlinked"
     }
   },
   "settings": {

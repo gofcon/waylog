@@ -127,3 +127,15 @@ export function getMessageSourceBadgeKey(item: {
   if (item.category?.startsWith('ai-') && item.category in messageSourceBadges) return item.category
   return 'manual'
 }
+
+/** 활동 기록의 일기 반영 상태 (장소 · 메시지 · 웹) */
+export const journalReflectBadges = defineBadgeMap({
+  reflected: { label: 'activity.status.journalReflected', color: 'primary', icon: 'i-lucide-check-circle-2' },
+  unreflected: { label: 'activity.status.journalUnreflected', color: 'neutral' }
+})
+
+/** 클라우드 사진의 장소 연결 상태 */
+export const placeLinkBadges = defineBadgeMap({
+  linked: { label: 'activity.status.placeLinked', color: 'primary', icon: 'i-lucide-map-pin-check' },
+  unlinked: { label: 'activity.status.placeUnlinked', color: 'neutral' }
+})
