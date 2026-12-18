@@ -20,6 +20,7 @@
   "dependencies": {
     "@iconify-json/lucide": "^1.2.27",
     "@iconify-json/simple-icons": "1.2.104",
+    "@internationalized/date": "^3.12.4",
     "@libsql/client": "^0.18.0",
     "@libsql/kysely-libsql": "^0.4.1",
     "@nuxt/image": "2.2.1",

@@ -1,26 +1,15 @@
 import { getDb } from '../../utils/db'
 import { clearMemoryCache } from '../../utils/geocoding'
 import { resolveLocationActor } from '../../utils/security'
+import { readBodyWith } from '../../utils/validation'
+import { deletePlacesSchema } from '#shared/schemas/settings'
 
 export default defineEventHandler(async (event) => {
-  const body = (await readBody(event).catch(() => ({}))) || {}
-  let ids: number[] = []
-  let coordKeys: string[] = []
-
-  if (Array.isArray(body.ids)) {
-    ids = body.ids.map((v: unknown) => Number(v)).filter((n: number) => Number.isInteger(n) && n > 0)
-  } else if (body.id !== undefined && body.id !== null && body.id !== '') {
-    const n = Number(body.id)
-    if (Number.isInteger(n) && n > 0) ids = [n]
-  }
-
-  if (ids.length === 0) {
-    if (Array.isArray(body.coord_keys)) {
-      coordKeys = body.coord_keys.filter((k: unknown): k is string => typeof k === 'string' && k.trim() !== '')
-    } else if (typeof body.coord_key === 'string' && body.coord_key.trim()) {
-      coordKeys = [body.coord_key.trim()]
-    }
-  }
+  const body = await readBodyWith(event, deletePlacesSchema)
+  const ids: number[] = body.ids ?? (body.id ? [body.id] : [])
+  const coordKeys: string[] = ids.length > 0
+    ? []
+    : (body.coord_keys ?? (body.coord_key ? [body.coord_key] : []))
 
   if (ids.length === 0 && coordKeys.length === 0) {
     throw createError({

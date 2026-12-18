@@ -1,5 +1,6 @@
 import type { WaylogDb } from './db'
 import { parseExpensePayload, type ExpensePayloadInput, type ParsedExpenseResult } from './expenseParser'
+import { tryAutoLinkNodes } from './nodeLinks'
 
 export interface IngestExpenseResult {
   inserted: boolean
@@ -166,6 +167,8 @@ export async function ingestExpenseEvent(
   )
 
   const inserted = res.changes > 0
+  // 같은 날 방문 노드에 연결 (장소 이름 또는 체류 시간대)
+  if (inserted) await tryAutoLinkNodes(db, [parsed.dateStr], 'expense')
   return {
     inserted,
     duplicate: !inserted,

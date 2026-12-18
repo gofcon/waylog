@@ -1,25 +1,22 @@
+/** 사용자가 고르는 개인 활동 색 (화면에는 style 바인딩으로 HEX 를 그대로 사용) */
 export interface ActivityColorOption {
   id: string
   color: string
-  badgeBg: string
-  badgeBorder: string
 }
 
 const DEFAULT_ACTIVITY_COLOR: ActivityColorOption = {
   id: 'indigo',
-  color: '#4f46e5',
-  badgeBg: 'bg-indigo-600',
-  badgeBorder: 'border-indigo-600'
+  color: '#4f46e5'
 }
 
 export const ACTIVITY_COLOR_PRESETS: ActivityColorOption[] = [
   DEFAULT_ACTIVITY_COLOR,
-  { id: 'orange', color: '#c2410c', badgeBg: 'bg-orange-700', badgeBorder: 'border-orange-700' },
-  { id: 'emerald', color: '#059669', badgeBg: 'bg-emerald-600', badgeBorder: 'border-emerald-600' },
-  { id: 'sky', color: '#0284c7', badgeBg: 'bg-sky-600', badgeBorder: 'border-sky-600' },
-  { id: 'violet', color: '#7c3aed', badgeBg: 'bg-violet-600', badgeBorder: 'border-violet-600' },
-  { id: 'rose', color: '#e11d48', badgeBg: 'bg-rose-600', badgeBorder: 'border-rose-600' },
-  { id: 'amber', color: '#b45309', badgeBg: 'bg-amber-700', badgeBorder: 'border-amber-700' }
+  { id: 'orange', color: '#c2410c' },
+  { id: 'emerald', color: '#059669' },
+  { id: 'sky', color: '#0284c7' },
+  { id: 'violet', color: '#7c3aed' },
+  { id: 'rose', color: '#e11d48' },
+  { id: 'amber', color: '#b45309' }
 ]
 
 const LEGACY_HEX_TO_PRESET_ID: Record<string, string> = {

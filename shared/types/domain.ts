@@ -32,7 +32,27 @@ export interface EventPhoto {
   is_shared?: number
 }
 
+/** 방문 노드에 연결된 메시지·카드내역·메모 요약 */
+export interface NodeLinkedItem {
+  id: string
+  source: string
+  category: string
+  timestamp: string
+  title: string
+  amount?: number | null
+  node_link_source?: string | null
+}
+
 export interface TimelineEvent {
+  /** 일기 화면에서 이 기록을 모아 보여줄 장소 노드 ID (조회 시 계산) */
+  journal_node_id?: string | null
+  /** 연결된 방문 노드 ID (메시지·카드내역·메모) · 연결 방식 'auto' | 'manual' */
+  node_event_id?: string | null
+  node_link_source?: string | null
+  /** 연결된 장소 이름 (조회 시 계산) */
+  node_title?: string | null
+  /** 이 방문 노드에 연결된 기록 (조회 시 계산) */
+  linked_items?: NodeLinkedItem[]
   id: string
   journal_date: string
   timestamp: string
@@ -70,6 +90,15 @@ export interface TimelineEvent {
 }
 
 export interface RefinedTimelineEvent {
+  /** 이 노드에 병합된 원본 노드 ID (중복 제거·인접 동일 장소 병합) */
+  merged_node_ids?: string[]
+  /** 연결된 방문 노드 ID (메시지·카드내역·메모) · 연결 방식 'auto' | 'manual' */
+  node_event_id?: string | null
+  node_link_source?: string | null
+  /** 연결된 장소 이름 (조회 시 계산) */
+  node_title?: string | null
+  /** 이 방문 노드에 연결된 기록 (조회 시 계산) */
+  linked_items?: NodeLinkedItem[]
   id: string
   journal_date: string
   timestamp: string
@@ -126,6 +155,8 @@ export interface ActivitiesApiResponse {
   activities: RefinedTimelineEvent[]
   allDates: string[]
   selectedDate: string
+  /** 구간 조회 시작일 (단일 날짜면 null) */
+  rangeFrom?: string | null
   familyMembers: FamilyMember[]
   activeOrgId: string | null
 }
@@ -272,6 +303,8 @@ export interface SettingsFormState {
   kakao_api_key: string
   expense_webhook_token: string
   owntracks_ingest_token: string
+  /** 공용 OwnTracks 토큰 수신 허용 (끄면 기기별 토큰만) */
+  owntracks_shared_token_enabled: boolean
   relay_url: string
   relay_token: string
   relay_last_synced_at: string
@@ -416,7 +449,6 @@ export interface RouteNodeBadgeInfo {
   isEnd: boolean
   totalInDay: number
   color: string
-  badgeBg: string
   badgeText: string
   label: string
   desc: string

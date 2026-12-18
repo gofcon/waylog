@@ -52,7 +52,9 @@
               {{ item.journal_date }}
             </span>
 
+            <!-- Telegram · WhatsApp 글은 왼쪽 로고로 구분되므로 배지 생략 (사진·위치·결제 등은 유지) -->
             <GBadge
+              v-if="!['telegram', 'whatsapp'].includes(getMessageSourceBadgeKey(item))"
               :value="getMessageSourceBadgeKey(item)"
               :map="messageSourceBadges"
               size="xs"
@@ -66,14 +68,14 @@
             </span>
 
             <GIconText
-              v-if="item.user_name || getWhatsAppSender(item)"
-              icon="i-lucide-user"
-              icon-class="size-[10px]"
+              v-if="item.node_title"
+              icon="i-lucide-map-pin"
+              icon-class="size-3"
               :truncate="false"
-              class="text-[10px] font-bold px-1.5 py-0.5 rounded text-white gap-1 shadow-xs"
-              :style="{ backgroundColor: item.device_color || '#0d9488' }"
+              class="gap-1 text-[10px] font-semibold px-1.5 py-0.5 rounded bg-info/10 text-info border border-info/30"
+              :title="item.node_link_source === 'manual' ? $t('activity.nodeLink.manualTooltip') : $t('activity.nodeLink.autoTooltip')"
             >
-              {{ item.user_name || getWhatsAppSender(item) }}
+              {{ item.node_title }}
             </GIconText>
 
             <GIconText
@@ -94,7 +96,8 @@
           </div>
 
           <div class="mt-1.5">
-            <p class="font-bold text-sm text-highlighted break-words">
+            <!-- 긴 메시지는 한 줄 말줄임, 전체 내용은 툴팁 -->
+            <p class="font-bold text-sm text-highlighted truncate" :title="item.custom_title || item.title">
               {{ item.custom_title || item.title }}
             </p>
             <p v-if="item.custom_title && item.custom_title !== item.title" class="text-[10px] text-muted truncate">
@@ -104,7 +107,8 @@
 
           <p
             v-if="item.description && item.description !== (item.custom_title || item.title)"
-            class="text-xs text-toned mt-1 whitespace-pre-line break-words"
+            class="text-xs text-toned mt-1 truncate"
+            :title="item.description"
           >
             {{ item.description }}
           </p>
@@ -273,20 +277,7 @@ const formatTime = (ts: string) => {
   return dayjs(ts).format('HH:mm')
 }
 
-const getSourceIcon = (item: RefinedTimelineEvent) => {
-  if (item.source === 'card' || item.amount) return 'i-lucide-credit-card'
-  if (item.source === 'whatsapp') {
-    if (item.category === 'media') return 'i-lucide-image'
-    if (item.category === 'location') return 'i-lucide-map-pin'
-    return 'i-lucide-message-circle'
-  }
-  if (item.source === 'telegram') {
-    if (item.category === 'media') return 'i-lucide-image'
-    if (item.category === 'location') return 'i-lucide-map-pin'
-    return 'i-lucide-send'
-  }
-  return 'i-lucide-sticky-note'
-}
+const getSourceIcon = (item: RefinedTimelineEvent) => getMessageSourceIcon(item)
 
 const getSourceIconClass = (item: RefinedTimelineEvent) => {
   if (item.source === 'card' || item.amount) {
@@ -299,15 +290,5 @@ const getSourceIconClass = (item: RefinedTimelineEvent) => {
     return 'bg-info-50 dark:bg-info-950/60 text-info-700 dark:text-info-400'
   }
   return 'bg-elevated text-toned'
-}
-
-const getWhatsAppSender = (item: RefinedTimelineEvent): string => {
-  if (!item.metadata_json) return ''
-  try {
-    const meta = JSON.parse(item.metadata_json)
-    return typeof meta?.senderName === 'string' ? meta.senderName : ''
-  } catch {
-    return ''
-  }
 }
 </script>

@@ -14,12 +14,15 @@ export default defineEventHandler(async (event) => {
   const query = getQuery(event)
   const db = await getDb()
 
-  const settingRow = await db.get<{ value?: string }>(
-    'SELECT value FROM settings WHERE key = \'owntracks_ingest_token\''
+  const settingRows = await db.all<{ key: string, value?: string }>(
+    'SELECT key, value FROM settings WHERE key IN (\'owntracks_ingest_token\', \'owntracks_shared_token_enabled\')'
   )
-  const envIngestToken = process.env.OWNTRACKS_INGEST_TOKEN?.trim() || ''
-  const envRelayToken = process.env.RELAY_TOKEN?.trim() || ''
-  const dbIngestToken = settingRow?.value?.trim() || ''
+  const settingValue = (key: string) => settingRows.find(r => r.key === key)?.value?.trim() || ''
+  // 관리자가 공용 토큰 수신을 끄면 기기별 토큰만 허용 (모든 기기를 새 QR 로 바꾼 뒤)
+  const sharedTokenEnabled = settingValue('owntracks_shared_token_enabled') !== 'false'
+  const envIngestToken = sharedTokenEnabled ? process.env.OWNTRACKS_INGEST_TOKEN?.trim() || '' : ''
+  const envRelayToken = sharedTokenEnabled ? process.env.RELAY_TOKEN?.trim() || '' : ''
+  const dbIngestToken = sharedTokenEnabled ? settingValue('owntracks_ingest_token') : ''
 
   // 허용 토큰 후보:
   // - OWNTRACKS_INGEST_TOKEN 환경변수가 명시된 경우 최우선 + DB UI 토큰도 일치 허용(비어있지 않으면)

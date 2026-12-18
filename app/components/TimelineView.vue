@@ -18,7 +18,7 @@
 
     <!-- 타임라인 컨텐츠 목록 -->
     <div class="flex-1 min-h-0 overflow-y-auto pr-1 space-y-3 custom-scrollbar">
-      <div v-if="events.length === 0" class="flex flex-col items-center justify-center py-12 text-center text-muted">
+      <div v-if="topLevelEvents.length === 0" class="flex flex-col items-center justify-center py-12 text-center text-muted">
         <UIcon name="i-lucide-calendar-x" class="text-3xl mb-2 text-dimmed" />
         <p class="text-sm font-medium">
           {{ $t('diary.timeline.emptyTitle') }}
@@ -29,7 +29,7 @@
       </div>
 
       <div v-else class="relative pl-6 space-y-4 before:absolute before:left-[11px] before:top-2 before:bottom-2 before:w-0.5 before:bg-accented">
-        <div v-for="ev in events" :key="ev.id" class="relative group">
+        <div v-for="ev in topLevelEvents" :key="ev.id" class="relative group">
           <!-- 타임라인 노드 점 & 노드 번호 (출발/도착: 사각형 번호 · 장소: 원형 번호 · 이동: 마름모 수단 아이콘, 색상: 개인 색상) -->
           <div
             v-if="ev.activity_node_number"
@@ -72,7 +72,7 @@
             <div class="flex items-start justify-between gap-2">
               <div class="flex-1 min-w-0">
                 <div class="flex items-center gap-1.5 flex-wrap">
-                  <!-- activity에서 부여된 노드 번호 및 시간/상태 배지 (#1 · 22분 또는 이동 수단·시간) -->
+                  <!-- 출발·도착·체류시간 또는 이동 수단·시간 배지 (번호는 왼쪽 원, 기록자는 색으로 구분) -->
                   <GIconText
                     v-if="ev.activity_node_number || ev.is_activity"
                     :icon="getNodeColor(ev).icon"
@@ -84,36 +84,21 @@
                       borderColor: getNodeColor(ev).color + '40',
                       backgroundColor: getNodeColor(ev).color + '15'
                     }"
-                    :title="ev.activity_node_number
-                      ? $t('diary.timeline.nodeBadgeTitle', { number: ev.activity_node_number, desc: getNodeColor(ev).desc })
-                      : getNodeColor(ev).desc"
+                    :title="[getNodeColor(ev).desc, ev.user_name || ev.device_name].filter(Boolean).join(' · ')"
                   >
-                    {{ ev.activity_node_number ? `#${ev.activity_node_number} · ${getNodeColor(ev).badgeText}` : getNodeColor(ev).badgeText }}
+                    {{ getNodeColor(ev).badgeText }}
                   </GIconText>
 
                   <span class="text-xs font-mono font-semibold text-muted">
                     {{ formatTime(ev.timestamp) }}
                   </span>
-                  <span :class="['text-[10px] font-medium px-1.5 py-0.5 rounded border', getCategoryTagStyle(ev.category)]">
+                  <!-- 분류 배지는 장소가 아닌 기록(메모·지출 등)에만 -->
+                  <span
+                    v-if="ev.category !== 'location'"
+                    :class="['text-[10px] font-medium px-1.5 py-0.5 rounded border', getCategoryTagStyle(ev.category)]"
+                  >
                     {{ getCategoryLabel(ev.category) }}
                   </span>
-                  <GIconText
-                    v-if="ev.device_name || ev.user_name"
-                    icon="i-lucide-smartphone"
-                    icon-class="size-[10px]"
-                    :label="ev.device_name || ev.user_name || ''"
-                    class="text-[10px] font-medium px-1.5 py-0.5 rounded border gap-1 opacity-90"
-                    :style="{
-                      borderColor: (ev.device_color || '#6366f1') + '50',
-                      color: ev.device_color || '#6366f1',
-                      backgroundColor: (ev.device_color || '#6366f1') + '15'
-                    }"
-                    :title="
-                      ev.user_name
-                        ? $t('diary.timeline.deviceTooltip', { user: ev.user_name, device: ev.device_name || $t('diary.timeline.deviceFallback') })
-                        : ev.device_name || undefined
-                    "
-                  />
                   <span v-if="ev.amount" class="text-xs font-bold text-warning-700 dark:text-warning-300 ml-auto lg:ml-0">
                     {{ $t('diary.timeline.amountUnit', { amount: f.number(ev.amount) }) }}
                   </span>
@@ -123,9 +108,41 @@
                   {{ ev.custom_title || ev.title }}
                 </p>
 
-                <p v-if="ev.description" class="text-xs text-muted mt-0.5 break-words line-clamp-2">
+                <!-- 장소의 상세 주소는 표시하지 않음 (메모 내용 등은 표시) -->
+                <p v-if="ev.description && ev.category !== 'location'" class="text-xs text-muted mt-0.5 break-words line-clamp-2">
                   {{ ev.description }}
                 </p>
+
+                <!-- 이 장소에 연결된 메시지 · 카드내역 · 메모 -->
+                <ul v-if="linkedByNode.get(ev.id)?.length" class="mt-2 space-y-1 border-l-2 border-default pl-2.5">
+                  <li
+                    v-for="linked in linkedByNode.get(ev.id)"
+                    :key="linked.id"
+                    class="group/linked flex items-center gap-1.5 text-xs min-w-0"
+                  >
+                    <UIcon :name="getMessageSourceIcon(linked)" class="size-3.5 shrink-0 text-muted" />
+                    <!-- 긴 메시지는 한 줄 말줄임, 전체 내용은 툴팁 -->
+                    <span
+                      class="min-w-0 flex-1 truncate font-medium text-default"
+                      :title="[linked.custom_title || linked.title, linked.description].filter(Boolean).join('\n')"
+                    >{{ linked.custom_title || linked.title }}</span>
+                    <span v-if="linked.amount" class="shrink-0 font-bold text-warning">
+                      {{ $t('diary.timeline.amountUnit', { amount: f.number(linked.amount) }) }}
+                    </span>
+                    <UButton
+                      v-if="linked.can_modify !== false"
+                      size="xs"
+                      color="neutral"
+                      variant="ghost"
+                      square
+                      icon="i-lucide-pencil"
+                      class="shrink-0 p-0.5 opacity-0 group-hover/linked:opacity-100 transition-opacity"
+                      :title="$t('diary.timeline.editTooltip')"
+                      :aria-label="$t('diary.timeline.editTooltip')"
+                      @click="openEditModal(linked)"
+                    />
+                  </li>
+                </ul>
 
                 <!-- 첨부 사진 썸네일 스트립 -->
                 <div v-if="ev.photos && ev.photos.length > 0" class="flex items-center gap-1.5 mt-2 overflow-x-auto pb-0.5">
@@ -301,6 +318,19 @@ const openEditModal = (ev: TimelineEvent) => {
   editingEvent.value = { ...ev, journal_date: props.currentDate }
   isEditModalOpen.value = true
 }
+
+// 장소에 연결된 기록은 장소 카드 안에 모아 보여주고 목록에서는 뺌
+const topLevelEvents = computed(() => props.events.filter(ev => !ev.journal_node_id))
+const linkedByNode = computed(() => {
+  const map = new Map<string, TimelineEvent[]>()
+  for (const ev of props.events) {
+    if (!ev.journal_node_id) continue
+    const list = map.get(ev.journal_node_id) || []
+    list.push(ev)
+    map.set(ev.journal_node_id, list)
+  }
+  return map
+})
 
 const formatTime = (ts: string) => {
   if (!ts) return ''
@@ -481,7 +511,7 @@ const removeFromJournal = async (ev: TimelineEvent) => {
   })
   if (!ok) return
   try {
-    await $fetch('/api/activities/unapply', { method: 'POST', body: { eventIds: [ev.id] } })
+    await useEventApi().unapply([ev.id])
     notify.success(t('diary.timeline.toast.removeSuccessTitle'), t('diary.timeline.toast.removeSuccessDesc'))
     emit('refresh')
   } catch (err: unknown) {

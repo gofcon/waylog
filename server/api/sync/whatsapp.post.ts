@@ -7,6 +7,7 @@ import {
   parseWhatsAppUserMap,
   verifyWhatsAppSignature
 } from '../../utils/whatsappParser'
+import { tryAutoLinkNodes } from '../../utils/nodeLinks'
 
 /**
  * Meta WhatsApp Cloud API Webhook 수신 엔드포인트 (POST /api/sync/whatsapp)
@@ -86,6 +87,8 @@ export default defineEventHandler(async (event) => {
   const ctx: WhatsAppIngestContext = { accessToken, s3: getS3Config() }
 
   let savedCount = 0
+
+  const savedDates = new Set<string>()
   let skippedCount = 0
 
   for (const msg of messages) {
@@ -113,9 +116,14 @@ export default defineEventHandler(async (event) => {
     }
 
     const result = await ingestWhatsAppMessage(db, msg, resolvedUserId, ctx)
-    if (result === 'saved') savedCount++
-    else skippedCount++
+    if (result === 'saved') {
+      savedCount++
+      savedDates.add(msg.dateStr)
+    } else skippedCount++
   }
+
+  // 메모·미디어를 같은 날 방문 노드에 연결 (지출은 ingestExpenseEvent 에서 처리)
+  await tryAutoLinkNodes(db, savedDates, 'whatsapp')
 
   return {
     success: true,

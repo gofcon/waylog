@@ -41,6 +41,9 @@
           :is-applying="isApplying"
           :is-unapplying="isUnapplying"
           :is-deleting="isDeleting"
+          show-node-link-action
+          :is-linking-nodes="isLinkingNodes"
+          @link-nodes="linkNodesForCurrentDate"
           @toggle-select-all="toggleSelectAll"
           @toggle-unreflected="onlyUnreflected = !onlyUnreflected"
           @select-long-stay="selectLongStayVisits"
@@ -87,7 +90,7 @@
         <div class="flex items-center justify-between text-xs text-muted">
           <span>{{ $t('activity.sidebar.dateRange') }}</span>
           <span class="font-mono text-default">
-            {{ showAllDates ? $t('activity.sidebar.allDates') : sharedDate }}
+            {{ showAllDates ? $t('activity.sidebar.allDates') : queryFrom ? `${queryFrom} ~ ${sharedDate}` : sharedDate }}
           </span>
         </div>
       </section>
@@ -223,6 +226,9 @@ const {
   sortOrder,
   onlyUnreflected,
   selectedIds,
+  isLinkingNodes,
+  linkNodesForCurrentDate,
+  queryFrom,
   focusedItemId,
   routeIndexMap,
   longStayVisitList,
@@ -267,14 +273,14 @@ const messageSourceFilters = computed<Array<{
   {
     id: 'telegram',
     label: t('activity.sidebar.sourceTelegram'),
-    icon: 'i-lucide-send',
+    icon: MESSAGE_SOURCE_ICONS.telegram,
     iconClass: 'text-info-600 dark:text-info-400',
     count: messageSummary.value.telegramCount
   },
   {
     id: 'whatsapp',
     label: t('activity.sidebar.sourceWhatsapp'),
-    icon: 'i-lucide-message-circle',
+    icon: MESSAGE_SOURCE_ICONS.whatsapp,
     iconClass: 'text-primary-strong',
     count: messageSummary.value.whatsappCount
   },

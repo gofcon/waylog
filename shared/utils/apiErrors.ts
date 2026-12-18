@@ -15,7 +15,8 @@ export const API_ERROR_CODES = [
   'DEVICE_ORG_NOT_MEMBER',
   'DEVICE_NOT_MANAGER',
   'DEVICE_ID_TAKEN',
-  'DEVICE_NOT_FOUND'
+  'DEVICE_NOT_FOUND',
+  'NODE_LINK_INVALID'
 ] as const
 
 export type ApiErrorCode = typeof API_ERROR_CODES[number]

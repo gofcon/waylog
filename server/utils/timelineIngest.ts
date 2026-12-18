@@ -7,6 +7,7 @@ import type { WaylogDb } from './db'
 import { getKakaoApiKey, reverseGeocode } from './geocoding'
 import { getOptionalSession, getPrimaryAdminUserId, timingSafeTokenEqual } from './security'
 import { findDeviceByIngestToken } from './deviceToken'
+import { tryAutoLinkNodes } from './nodeLinks'
 
 export const DEFAULT_TIMELINE_STORAGE_KEY = 'timeline/{userId}/latest.json'
 
@@ -152,6 +153,8 @@ export async function ingestTimelineEntries(
     for (let i = 0; i < statements.length; i += BATCH_LIMIT) {
       await db.batch(statements.slice(i, i + BATCH_LIMIT))
     }
+    // 새 방문 노드가 생긴 날짜의 메시지·카드내역을 연결
+    await tryAutoLinkNodes(db, uniqueDates, 'timeline')
   }
 
   return { importedCount, skippedCount }

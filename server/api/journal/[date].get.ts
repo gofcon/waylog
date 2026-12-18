@@ -4,6 +4,7 @@ import { markModifiableEvents, resolveDataScope } from '../../utils/dataScope'
 import { eventScopeCondition } from '../../utils/dataScopeRules'
 import { applyViewerAppliedState, getJournal, resolveJournalOwner } from '../../utils/journalStore'
 import { isEventVisibleInJournal } from '../../utils/journalVisibility'
+import { buildNodeAliasMap } from '../../utils/nodeLinks'
 
 export default defineEventHandler(async (event) => {
   const date = getRouterParam(event, 'date')
@@ -130,6 +131,15 @@ export default defineEventHandler(async (event) => {
       }
     })
     .filter(ev => isEventVisibleInJournal(ev, journalContent))
+
+  // 장소에 연결된 메시지·카드내역은 그 장소 카드 안에 모아 보여줌 (장소가 일기에 보일 때만)
+  const nodeAlias = buildNodeAliasMap(refinedDayLocations)
+  const visibleIds = new Set(appliedEvents.map(ev => ev.id))
+  for (const ev of appliedEvents as Array<typeof appliedEvents[number] & { journal_node_id?: string | null }>) {
+    if (!ev.node_event_id) continue
+    const hostId = nodeAlias.get(ev.node_event_id) || ev.node_event_id
+    ev.journal_node_id = hostId !== ev.id && visibleIds.has(hostId) ? hostId : null
+  }
 
   await Promise.all([
     attachDeviceMetaToEvents(db, appliedEvents),

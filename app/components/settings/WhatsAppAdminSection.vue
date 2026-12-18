@@ -3,7 +3,7 @@
     <GBlockSectionHeader
       :title="$t('settings.whatsappAdmin.title')"
       :tooltip="$t('settings.whatsappAdmin.description')"
-      icon="i-lucide-message-circle"
+      icon="i-simple-icons-whatsapp"
       icon-class="text-primary-strong"
     >
       <template #actions>

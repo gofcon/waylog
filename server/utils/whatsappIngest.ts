@@ -10,6 +10,7 @@ import { getKakaoApiKey, reverseGeocode } from './geocoding'
 import { buildPhotoObjectKey, savePhotoBuffer } from './photoStorage'
 import { putS3Object, type S3Config } from './s3Client'
 import { classifyWhatsAppText, type NormalizedWhatsAppMessage } from './whatsappParser'
+import { parsePlaceTag } from '#shared/utils/placeTag'
 
 const MAX_WHATSAPP_MEDIA_BYTES = 15 * 1024 * 1024
 const ALLOWED_META_MEDIA_HOST_RE = /(?:^|\.)(?:fbsbx\.com|whatsapp\.net|facebook\.com|fbcdn\.net)$/i
@@ -114,13 +115,17 @@ export async function ingestWhatsAppMessage(
     }
 
     // 일반 메모 -> 활동 내역(is_applied = 0)에 먼저 적재 (검토 후 일기 반영)
+    // `[장소] 메모` · `메모 @장소` 형식이면 장소 이름을 따로 보관 (방문 노드 연결에 사용)
+    const { place: placeHint, text: memoText } = parsePlaceTag(classified.cleanText)
+    const memo = placeHint ? classifyWhatsAppText(memoText) : classified
     await db.run('INSERT OR IGNORE INTO journals (date, title, content) VALUES (?, \'\', \'\')', [msg.dateStr])
     const metaJson = JSON.stringify({
       channel: 'whatsapp',
       wamid: msg.wamid,
       senderPhone: msg.from,
       senderName: msg.senderName,
-      rawText: msg.text
+      rawText: msg.text,
+      ...(placeHint ? { placeHint } : {})
     })
 
     const ins = await db.run(
@@ -131,7 +136,7 @@ export async function ingestWhatsAppMessage(
       )
       VALUES (?, ?, ?, 'whatsapp', 'custom', ?, ?, NULL, NULL, NULL, ?, 0, ?)
     `,
-      [msg.eventId, msg.dateStr, msg.timestamp, classified.title, classified.description, metaJson, userId]
+      [msg.eventId, msg.dateStr, msg.timestamp, memo.title, memo.description, metaJson, userId]
     )
 
     return ins.changes > 0 ? 'saved' : 'skipped'

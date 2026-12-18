@@ -55,6 +55,10 @@ export interface ActivityWorkspaceContext {
   applySelectedToJournal: () => Promise<void>
   unapplySelectedFromJournal: () => Promise<void>
   deleteSelectedItems: () => Promise<void>
+  isLinkingNodes: Ref<boolean>
+  /** 구간 조회 시작일 ('' = 단일 날짜) */
+  queryFrom: ComputedRef<string>
+  linkNodesForCurrentDate: () => Promise<void>
   selectItem: (item: RefinedTimelineEvent) => void
   applySingleItem: (item: RefinedTimelineEvent) => Promise<void>
   unapplySingleItem: (item: RefinedTimelineEvent) => Promise<void>

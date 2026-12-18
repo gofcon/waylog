@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { createEventSchema } from '#shared/schemas/events'
 import { readBodyWith } from '../../utils/validation'
+import { tryAutoLinkNodes } from '../../utils/nodeLinks'
 
 export default defineEventHandler(async (event) => {
   const body = await readBodyWith(event, createEventSchema)
@@ -22,5 +23,6 @@ export default defineEventHandler(async (event) => {
     [id, journalDate, timestamp, body.source, body.category, body.title, body.description, body.amount ?? null, body.lat ?? null, body.lng ?? null, metadataJson, session.user.id]
   )
 
+  await tryAutoLinkNodes(db, [journalDate], 'manual')
   return { success: true, id }
 })

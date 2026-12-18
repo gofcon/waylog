@@ -26,7 +26,8 @@ export function formatJournalEventLine(ev: JournalSyncEvent): string {
     return `- ${timeBadge}🌐 [${displayTitle}](${ev.description || ''}) ${marker}\n`
   }
   if (ev.category === 'location') {
-    return `- ${timeBadge}📍 **${displayTitle}**${ev.description ? ` (${ev.description})` : ''} ${marker}\n`
+    // 장소는 이름만 (상세 주소는 일기에 넣지 않음)
+    return `- ${timeBadge}📍 **${displayTitle}** ${marker}\n`
   }
   if (ev.amount) {
     return `- ${timeBadge}💳 **${displayTitle}** (${ev.amount.toLocaleString()}원) ${marker}\n`
@@ -51,6 +52,7 @@ export function appendEventLinesToJournalContent(content: string, addedLines: st
 }
 
 const ANY_EVENT_MARKER_RE = /<!--\s*id:[^\s>]+\s*-->/
+const CHILD_LINE_RE = /^[ \t]+-\s+/
 const AUTO_BULLET_LINE_RE = /^\s*-\s+\*\*\[(\d{2}:\d{2})\]\*\*\s+(?:📍|🌐|💳|💬|•)\s+/
 
 /**
@@ -73,7 +75,20 @@ export function removeEventsFromJournalContent(content: string, events: JournalS
   })
 
   const lines = content.split('\n')
-  const filteredLines = lines.filter((line: string) => {
+  // 지워지는 장소 줄 아래의 연결 기록(들여쓴 줄)은 지우지 않고 한 단계 내어 쓴다
+  let outdentChildren = false
+  const filteredLines = lines.flatMap((line: string) => {
+    const isChild = CHILD_LINE_RE.test(line)
+    if (!isChild) outdentChildren = false
+    const keep = shouldKeepLine(line)
+    if (!keep) {
+      if (!isChild) outdentChildren = true
+      return []
+    }
+    return [isChild && outdentChildren ? line.replace(CHILD_LINE_RE, '- ') : line]
+  })
+
+  function shouldKeepLine(line: string): boolean {
     // 1. 명시적 ID 마커가 있는 경우, 해당 ID와 정확히 일치할 때만 제거
     const markerMatch = line.match(/<!--\s*id:([^\s>]+)\s*-->/)
     if (markerMatch) {
@@ -96,7 +111,7 @@ export function removeEventsFromJournalContent(content: string, events: JournalS
     }
 
     return true
-  })
+  }
 
   // 자동 반영 섹션 아래에 항목이 하나도 남지 않은 경우 빈 섹션 헤더 정리
   const cleanedLines: string[] = []
@@ -117,4 +132,57 @@ export function removeEventsFromJournalContent(content: string, events: JournalS
   }
 
   return cleanedLines.join('\n').replace(/\n{3,}/g, '\n\n').trim()
+}
+
+const MARKER_ID_RE = /<!--\s*id:([^\s>]+)\s*-->/
+const TIME_BADGE_RE = /\*\*\[(\d{2}:\d{2})\]\*\*/
+
+/**
+ * 장소(방문 노드)에 연결된 메시지·카드내역·메모 줄을 그 장소 줄 아래 들여쓴 하위 항목으로 모은다
+ * - itemToNode: 기록 ID → 일기에 표시되는 장소 노드 ID
+ * - 장소 줄이 본문에 없으면 그대로 둠 (장소를 나중에 반영하면 그때 모임)
+ * - 사용자가 직접 쓴 줄은 건드리지 않음 · 여러 번 실행해도 결과가 같음
+ */
+export function nestLinkedEventLines(content: string, itemToNode: Map<string, string>): string {
+  if (!content || itemToNode.size === 0) return content || ''
+  let lines = content.split('\n')
+  const markerOf = (line: string) => line.match(MARKER_ID_RE)?.[1] || null
+
+  for (const [itemId, nodeId] of itemToNode) {
+    const itemIdx = lines.findIndex(line => markerOf(line) === itemId)
+    const nodeIdx = lines.findIndex(line => markerOf(line) === nodeId && !CHILD_LINE_RE.test(line))
+    if (itemIdx < 0 || nodeIdx < 0 || itemIdx === nodeIdx) continue
+
+    // 이미 그 장소의 하위 항목이면 건너뜀
+    if (CHILD_LINE_RE.test(lines[itemIdx]!)) {
+      let parent = itemIdx - 1
+      while (parent >= 0 && CHILD_LINE_RE.test(lines[parent]!)) parent--
+      if (parent === nodeIdx) continue
+    }
+
+    const childLine = `  - ${lines[itemIdx]!.replace(/^\s*-\s+/, '')}`
+    lines = lines.filter((_, idx) => idx !== itemIdx)
+    const parentIdx = lines.findIndex(line => markerOf(line) === nodeId && !CHILD_LINE_RE.test(line))
+    let end = parentIdx + 1
+    while (end < lines.length && CHILD_LINE_RE.test(lines[end]!)) end++
+
+    // 하위 항목은 시간순
+    const children = [...lines.slice(parentIdx + 1, end), childLine]
+      .sort((a, b) => (a.match(TIME_BADGE_RE)?.[1] || '').localeCompare(b.match(TIME_BADGE_RE)?.[1] || ''))
+    lines = [...lines.slice(0, parentIdx + 1), ...children, ...lines.slice(end)]
+  }
+
+  return lines.join('\n').replace(/\n{3,}/g, '\n\n').trim()
+}
+
+// 자동 반영된 장소 줄의 `(상세 주소)` 부분 (`- **[HH:mm]** 📍 **이름** (주소) <!-- id:... -->`)
+const LOCATION_ADDRESS_RE = /^(\s*-\s+\*\*\[\d{2}:\d{2}\]\*\*\s+📍\s+\*\*.+?\*\*)\s+\(.*\)\s+(<!--\s*id:[^\s>]+\s*-->)\s*$/
+
+/** 예전에 주소까지 넣어 반영한 장소 줄에서 주소만 뺌 (ID 마커가 있는 자동 반영 줄만, 사용자 문장은 그대로) */
+export function stripLocationAddresses(content: string): string {
+  if (!content) return content || ''
+  return content
+    .split('\n')
+    .map(line => line.replace(LOCATION_ADDRESS_RE, '$1 $2'))
+    .join('\n')
 }

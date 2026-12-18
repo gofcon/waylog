@@ -3,8 +3,11 @@ import type { TimelineEvent } from '#shared/types/domain'
 import {
   appendEventLinesToJournalContent,
   formatJournalEventLine,
-  getEventIdMarker
+  getEventIdMarker,
+  nestLinkedEventLines,
+  stripLocationAddresses
 } from '../../utils/journalSync'
+import { loadJournalNodeLinks } from '../../utils/nodeLinks'
 import { markEventsApplied, resolveJournalOwner, updateJournalContent } from '../../utils/journalStore'
 import { applyEventsBodySchema } from '#shared/schemas/events'
 import { readBodyWith } from '../../utils/validation'
@@ -54,6 +57,10 @@ export default defineEventHandler(async (event) => {
   const updatedDates: string[] = []
 
   const owner = await resolveJournalOwner(db, scope.userId)
+  // 장소에 연결된 메시지·카드내역은 일기에서도 그 장소 줄 아래로 모음
+  const nodeLinksByDate = new Map(await Promise.all(
+    [...eventsByDate.keys()].map(async date => [date, await loadJournalNodeLinks(db, date)] as const)
+  ))
 
   await db.transaction(async (tx) => {
     // 1. 본인 기록의 숨김만 복원 (다른 구성원 기록은 수정하지 않음) + 본인 기준 반영 상태 기록
@@ -81,7 +88,9 @@ export default defineEventHandler(async (event) => {
               addedLines += formatJournalEventLine(ev)
             }
           }
-          return addedLines ? appendEventLinesToJournalContent(content, addedLines).trim() : null
+          const appended = addedLines ? appendEventLinesToJournalContent(content, addedLines).trim() : content
+          const nested = nestLinkedEventLines(stripLocationAddresses(appended), nodeLinksByDate.get(date) || new Map())
+          return nested !== (content || '').trim() ? nested : null
         },
         { createIfMissing: true, defaultTitle: `${date} 하루 기록` }
       )

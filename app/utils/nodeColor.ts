@@ -2,7 +2,6 @@ export type NodeMarkerShape = 'square' | 'diamond' | 'circle'
 
 export interface NodeColorInfo {
   color: string
-  badgeBg: string
   badgeText: string
   label: string
   desc: string
@@ -71,7 +70,7 @@ export function getNodeColorInfo(
   isActivity?: boolean,
   activityType?: string | null,
   distanceMeters?: number | null,
-  customPersonalColor?: { color: string, badgeBg?: string } | null,
+  customPersonalColor?: { color: string } | null,
   deviceColor?: string | null
 ): NodeColorInfo {
   const k = (key: string, params?: Record<string, unknown>) => t(`activity.node.${key}`, params)
@@ -85,7 +84,6 @@ export function getNodeColorInfo(
   const takenText = mins > 0 ? ` · ${k('minutesTaken', { minutes: mins })}` : ''
 
   const personalColor = (deviceColor && deviceColor.trim()) || customPersonalColor?.color || '#4f46e5'
-  const personalBadgeBg = customPersonalColor?.badgeBg || 'bg-indigo-600'
 
   // 1. 출발 / 도착 노드 → 둥근 사각형 (square) + 개인 색상
   if (isStart || isEnd) {
@@ -105,7 +103,6 @@ export function getNodeColorInfo(
 
     return {
       color: personalColor,
-      badgeBg: personalBadgeBg,
       badgeText,
       label,
       desc,
@@ -123,7 +120,6 @@ export function getNodeColorInfo(
   if (isActivity) {
     return {
       color: personalColor,
-      badgeBg: personalBadgeBg,
       badgeText: mins > 0 ? k('moveMinutes', { mode: actLabel, minutes: mins }) : k('move', { mode: actLabel }),
       label: k('moveLabel', { mode: actLabel }),
       desc: `${k('move', { mode: actLabel })}${distText}${takenText}`,
@@ -171,7 +167,6 @@ export function getNodeColorInfo(
 
   return {
     color: visitColor,
-    badgeBg: personalBadgeBg,
     badgeText,
     label,
     desc,

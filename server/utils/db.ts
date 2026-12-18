@@ -180,7 +180,7 @@ export async function getDb(): Promise<WaylogDb> {
 }
 
 // 테이블/컬럼/인덱스 추가 시 반드시 버전을 올려야 기존 DB(Turso 포함)가 fast-path를 통과하지 않고 DDL을 적용함
-const SCHEMA_FAST_VERSION = '20261218_device_ingest_token_v1'
+const SCHEMA_FAST_VERSION = '20261218_node_link_v1'
 
 async function initializeSchema(db: WaylogDb) {
   // Fast-path: 최신 스키마 버전이 이미 적용된 DB(특히 Turso Cloud 콜드 스타트)는
@@ -534,7 +534,10 @@ async function initializeSchema(db: WaylogDb) {
     // 기기별 OwnTracks 수신 토큰 (NULL = 미발급, QR 을 열 때 발급) · 수신 시 확정된 소유자/기기
     { table: 'user_devices', column: 'ingest_token', definition: 'TEXT DEFAULT NULL' },
     { table: 'owntracks_points', column: 'user_id', definition: 'TEXT DEFAULT NULL' },
-    { table: 'owntracks_points', column: 'user_device_id', definition: 'TEXT DEFAULT NULL' }
+    { table: 'owntracks_points', column: 'user_device_id', definition: 'TEXT DEFAULT NULL' },
+    // 메시지·카드내역·메모가 연결된 방문 노드 (NULL = 미연결) · 연결 방식 ('auto' | 'manual', NULL = 아직 자동 연결 안 함)
+    { table: 'timeline_events', column: 'node_event_id', definition: 'TEXT DEFAULT NULL' },
+    { table: 'timeline_events', column: 'node_link_source', definition: 'TEXT DEFAULT NULL' }
   ]
 
   const uniqueTables = Array.from(new Set(requiredColumns.map(c => c.table)))
@@ -558,6 +561,7 @@ async function initializeSchema(db: WaylogDb) {
 
   await db.exec(`
     CREATE INDEX IF NOT EXISTS idx_user_devices_org ON user_devices(organization_id);
+    CREATE INDEX IF NOT EXISTS idx_events_node_link ON timeline_events(node_event_id);
     CREATE UNIQUE INDEX IF NOT EXISTS idx_user_devices_ingest_token ON user_devices(ingest_token) WHERE ingest_token IS NOT NULL;
     CREATE INDEX IF NOT EXISTS idx_owntracks_points_user ON owntracks_points(user_id);
     CREATE INDEX IF NOT EXISTS idx_events_user ON timeline_events(user_id);

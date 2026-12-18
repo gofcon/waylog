@@ -27,20 +27,9 @@
           v-if="displayedDistanceKm > 0"
           class="text-xs font-medium text-muted hidden lg:inline-block"
         >
-          {{ selectedMapDate === 'all' ? $t('activity.routeMap.totalDistance') : $t('activity.routeMap.dayDistance') }}:
+          {{ $t('activity.routeMap.totalDistance') }}:
           <strong class="text-gof-700 dark:text-gof-300">{{ displayedDistanceKm.toFixed(1) }} km</strong>
         </span>
-
-        <USelect
-          v-if="availableDateList.length > 0 || selectedMapDate !== 'all'"
-          :model-value="selectedMapDate || 'all'"
-          :items="dateSelectItems"
-          size="xs"
-          :aria-label="$t('activity.routeMap.dateSelectAria')"
-          :ui="{ content: 'min-w-(--reka-select-trigger-width) w-auto z-50' }"
-          class="h-7 min-w-[120px]"
-          @update:model-value="val => selectMapDate(String(val || 'all'))"
-        />
 
         <UButton
           size="xs"
@@ -106,15 +95,11 @@ interface RoutePoint extends RefinedTimelineEvent {
 const props = defineProps<{
   items: RefinedTimelineEvent[]
   selectedId?: string | null
-  selectedDate?: string
-  allDates?: string[]
 }>()
 
 const emit = defineEmits<{
-  'select': [itemId: string]
-  'update:selectedDate': [date: string]
-  'changeDate': [date: string]
-  'locationUpdated': [event: RefinedTimelineEvent]
+  select: [itemId: string]
+  locationUpdated: [event: RefinedTimelineEvent]
 }>()
 
 let markersLayer: LType.LayerGroup | null = null
@@ -123,9 +108,6 @@ const markerMap = new Map<string, LType.Marker>()
 const polylineMap = new Map<string, LType.Polyline>()
 let isUpdatingFromDrag = false
 let lastFittedSignature = ''
-
-// 선택된 지도 일자 ('all' 또는 특정 'YYYY-MM-DD')
-const selectedMapDate = ref<string>(props.selectedDate || 'all')
 
 // 1. 유효한 좌표를 가진 항목 필터링 (지도 마커는 실제 방문 장소만 표시, 이동 구간은 경로선/목록으로 표현)
 const validPoints = computed<RoutePoint[]>(() => {
@@ -253,85 +235,22 @@ const pointsByDate = computed(() => {
   return groups
 })
 
-// 존재하는 모든 일자 목록 (서버 allDates와 현재 points의 합집합, 최신순 정렬)
-const availableDateList = computed(() => {
-  const set = new Set<string>()
-  if (props.allDates && Array.isArray(props.allDates)) {
-    props.allDates.forEach((d) => {
-      if (d) set.add(d)
-    })
-  }
-  for (const d of pointsByDate.value.keys()) {
-    if (d && d !== 'unknown') set.add(d)
-  }
-  return Array.from(set).sort((a, b) => b.localeCompare(a))
-})
+// 목록에 있는 일자 (헤더에서 고른 날짜·구간), 최신순 — 날짜별로 경로를 따로 그림
+const availableDateList = computed(() =>
+  Array.from(pointsByDate.value.keys())
+    .filter(d => d && d !== 'unknown')
+    .sort((a, b) => b.localeCompare(a))
+)
 
-// 현재 지도에 표시할 포인트 목록
-const displayedPoints = computed<RoutePoint[]>(() => {
-  if (selectedMapDate.value === 'all') {
-    const list: RoutePoint[] = []
-    for (const d of availableDateList.value) {
-      list.push(...(pointsByDate.value.get(d) || []))
-    }
-    return list
-  }
-  return pointsByDate.value.get(selectedMapDate.value) || []
-})
-
-const formatDateLabel = (dateStr: string) => {
-  if (!dateStr || dateStr === 'unknown') return t('activity.routeMap.dateUnknown')
-  const parts = dateStr.split('-')
-  if (parts.length === 3) {
-    return t('activity.routeMap.monthDay', {
-      month: parseInt(parts[1]),
-      day: parseInt(parts[2])
-    })
-  }
-  return dateStr
-}
-
-const dateSelectItems = computed(() => {
-  const options: { label: string, value: string }[] = [
-    {
-      label: t('activity.routeMap.allDates', { count: availableDateList.value.length }),
-      value: 'all'
-    }
-  ]
-
-  if (
-    selectedMapDate.value
-    && selectedMapDate.value !== 'all'
-    && !availableDateList.value.includes(selectedMapDate.value)
-  ) {
-    options.push({
-      label: `${formatDateLabel(selectedMapDate.value)} ${t('activity.routeMap.pointCountParen', { count: 0 })}`,
-      value: selectedMapDate.value
-    })
-  }
-
-  for (const d of availableDateList.value) {
-    const pointSuffix = pointsByDate.value.has(d)
-      ? ` ${t('activity.routeMap.pointCountParen', { count: pointsByDate.value.get(d)?.length })}`
-      : ''
-    options.push({
-      label: `${formatDateLabel(d)}${pointSuffix}`,
-      value: d
-    })
-  }
-
-  return options
-})
+// 현재 지도에 표시할 포인트 목록 (목록 전체)
+const displayedPoints = computed<RoutePoint[]>(() =>
+  availableDateList.value.flatMap(d => pointsByDate.value.get(d) || [])
+)
 
 // 현재 표시 중인 경로들의 이동거리(km) 계산
 const displayedDistanceKm = computed(() => {
-  const targetDates
-    = selectedMapDate.value === 'all'
-      ? availableDateList.value
-      : [selectedMapDate.value]
-
   let total = 0
-  for (const d of targetDates) {
+  for (const d of availableDateList.value) {
     const pts = pointsByDate.value.get(d) || []
     for (const [, ownerPts] of groupPointsByOwner(pts)) {
       if (ownerPts.length < 2) continue
@@ -347,15 +266,6 @@ const displayedDistanceKm = computed(() => {
   }
   return total
 })
-
-// 날짜 chip 선택 시 사이드바 및 상단 날짜와 연동
-const selectMapDate = (dateKey: string) => {
-  selectedMapDate.value = dateKey
-  const targetDate = dateKey === 'all' ? '' : dateKey
-  emit('update:selectedDate', targetDate)
-  emit('changeDate', targetDate)
-  initOrUpdateMap(true)
-}
 
 // 마커 팝업 HTML 생성 함수
 const getPopupHtml = (
@@ -515,12 +425,7 @@ const initOrUpdateMap = async (shouldFit = true) => {
   polylineMap.clear()
 
   // 3. 렌더링 대상 일자 목록 결정
-  const targetDates
-    = selectedMapDate.value === 'all'
-      ? availableDateList.value
-      : [selectedMapDate.value]
-
-  targetDates.forEach((dateKey) => {
+  availableDateList.value.forEach((dateKey) => {
     const pts = pointsByDate.value.get(dateKey) || []
     if (pts.length === 0) {
       // 장소가 없고 이동만 있는 날짜: 구성원별 이동 경로선만 개인 색상 점선으로 표시
@@ -735,7 +640,7 @@ const initOrUpdateMap = async (shouldFit = true) => {
 
 const getDisplayedRouteSignature = (): string => {
   if (displayedPoints.value.length === 0) return ''
-  return `${selectedMapDate.value}|${displayedPoints.value
+  return `${displayedPoints.value
     .map(p => `${p.lat.toFixed(5)},${p.lng.toFixed(5)}`)
     .join(';')}`
 }
@@ -749,20 +654,6 @@ const fitRouteBounds = () => {
   lastFittedSignature = getDisplayedRouteSignature()
 }
 
-// 상위 컴포넌트(activity.vue)에서 날짜 변경 시 지도 선택 일자 동기화
-watch(
-  () => props.selectedDate,
-  (newDate) => {
-    const target = !newDate || newDate === '' ? 'all' : newDate
-    if (selectedMapDate.value !== target) {
-      selectedMapDate.value = target
-      nextTick(() => {
-        initOrUpdateMap(true)
-      })
-    }
-  }
-)
-
 // 선택된 항목 변경 감지 시 마커(장소) 또는 이동 구간(이전 장소→다음 장소) 포커스
 watch(
   () => props.selectedId,
@@ -770,22 +661,7 @@ watch(
     const map = getMap()
     if (!newId || !map) return
 
-    const targetPlace = validPoints.value.find(p => p.id === newId)
-    const targetAny = targetPlace || props.items.find(p => p.id === newId)
-    if (targetAny) {
-      const itemDate
-        = targetAny.journal_date
-          || (targetAny.timestamp ? targetAny.timestamp.split('T')[0] : '')
-      if (
-        itemDate
-        && selectedMapDate.value !== 'all'
-        && selectedMapDate.value !== itemDate
-      ) {
-        selectedMapDate.value = itemDate
-        emit('update:selectedDate', itemDate)
-        initOrUpdateMap(true)
-      }
-    }
+    const targetAny = props.items.find(p => p.id === newId)
 
     nextTick(() => {
       const marker = markerMap.get(newId)

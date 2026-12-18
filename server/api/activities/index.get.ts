@@ -5,11 +5,19 @@ import { getTodayKst } from '#shared/utils/date'
 import type { FamilyMember } from '#shared/types/domain'
 import { attachDeviceMetaToEvents } from '../../utils/deviceMatcher'
 import { attachPhotosToEvents } from '../../utils/photoStorage'
+import { attachNodeLinks } from '../../utils/nodeLinks'
 
 export default defineEventHandler(async (event) => {
   const query = getQuery(event)
   const type = (query.type as string) || 'all' // 'all' | 'timeline' | 'messages' | 'browse'
   const dateFilter = query.date as string // 'YYYY-MM-DD' or undefined
+  // 조회 구간 시작일 (date 가 구간의 마지막 날) — 목록 조회 전용, 최대 31일
+  const fromRaw = typeof query.from === 'string' ? query.from : ''
+  const rangeFrom = /^\d{4}-\d{2}-\d{2}$/.test(fromRaw) && /^\d{4}-\d{2}-\d{2}$/.test(dateFilter || '') && fromRaw < dateFilter
+    ? (Date.parse(dateFilter) - Date.parse(fromRaw) > 30 * 86400000
+        ? new Date(Date.parse(dateFilter) - 30 * 86400000).toISOString().slice(0, 10)
+        : fromRaw)
+    : ''
   const userFilter = query.userId as string // 'all' | 'unassigned' | specific userId
   const onlyUnreflected = query.unreflected === 'true'
   const sortParam = (query.sort as string) || 'asc'
@@ -78,7 +86,10 @@ export default defineEventHandler(async (event) => {
       sql += ` AND (e.source = 'chrome' OR e.category = 'browse')`
     }
 
-    if (targetDate) {
+    if (targetDate && rangeFrom) {
+      sql += ` AND e.journal_date BETWEEN ? AND ?`
+      params.push(rangeFrom, targetDate)
+    } else if (targetDate) {
       sql += ` AND e.journal_date = ?`
       params.push(targetDate)
     }
@@ -92,7 +103,7 @@ export default defineEventHandler(async (event) => {
       }
     }
 
-    sql += ` ORDER BY e.timestamp ASC LIMIT 1000`
+    sql += ` ORDER BY e.timestamp ASC LIMIT ${rangeFrom ? 5000 : 1000}`
     // 일기 반영 상태는 요청 사용자 기준으로 다시 계산
     return db.all<RawTimelineRow>(sql, params).then(rows => applyViewerAppliedState(db, owner, rows))
   }
@@ -190,7 +201,8 @@ export default defineEventHandler(async (event) => {
   await Promise.all([
     attachDeviceMetaToEvents(db, filtered),
     attachPhotosToEvents(db, filtered, scope.userId),
-    markModifiableEvents(db, scope, filtered)
+    markModifiableEvents(db, scope, filtered),
+    attachNodeLinks(db, filtered, rowScope.sql, rowScope.args)
   ])
 
   return {
@@ -199,6 +211,7 @@ export default defineEventHandler(async (event) => {
     activities: filtered,
     allDates,
     selectedDate: resolvedDate || '',
+    rangeFrom: rangeFrom || null,
     familyMembers,
     activeOrgId
   }

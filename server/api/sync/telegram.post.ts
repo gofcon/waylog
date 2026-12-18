@@ -7,6 +7,8 @@ import { buildPhotoObjectKey, resolveUserS3PhotoPrefix, savePhotoBuffer } from '
 import { getS3Config, putS3Object } from '../../utils/s3Client'
 import { extractTelegramMessage, verifyTelegramSecretToken } from '../../utils/telegramParser'
 import { classifyWhatsAppText } from '../../utils/whatsappParser'
+import { tryAutoLinkNodes } from '../../utils/nodeLinks'
+import { parsePlaceTag } from '#shared/utils/placeTag'
 
 const MAX_TELEGRAM_PHOTO_BYTES = 15 * 1024 * 1024
 
@@ -179,15 +181,18 @@ export default defineEventHandler(async (event) => {
       return { ok: true, saved: ingestRes.inserted ? 1 : 0, kind: 'expense' }
     }
 
-    const lines = msg.text.split(/\r?\n/).map(l => l.trim()).filter(Boolean)
-    const firstLine = lines[0] || msg.text
+    // `[장소] 메모` · `메모 @장소` 형식이면 장소 이름을 따로 보관 (방문 노드 연결에 사용)
+    const { place: placeHint, text: memoText } = parsePlaceTag(msg.text)
+    const lines = memoText.split(/\r?\n/).map(l => l.trim()).filter(Boolean)
+    const firstLine = lines[0] || memoText
     const title = firstLine.length > 80 ? `${firstLine.slice(0, 77)}...` : firstLine
-    const description = lines.length > 1 ? lines.slice(1).join('\n') : (firstLine.length > 80 ? msg.text : '')
+    const description = lines.length > 1 ? lines.slice(1).join('\n') : (firstLine.length > 80 ? memoText : '')
     const metaJson = JSON.stringify({
       senderName: msg.senderName,
       senderUsername: msg.senderUsername,
       chatId: msg.chatId,
-      telegramMessageId: msg.messageId
+      telegramMessageId: msg.messageId,
+      ...(placeHint ? { placeHint } : {})
     })
 
     const res = await db.run(
@@ -197,6 +202,7 @@ export default defineEventHandler(async (event) => {
       [eventId, msg.dateStr, msg.timestamp, title, description, metaJson, userId]
     )
     if (res.changes > 0) {
+      await tryAutoLinkNodes(db, [msg.dateStr], 'telegram')
       await sendTelegramReply(botToken, msg.chatId, `📝 메모 저장 완료: ${title}`)
     }
     return { ok: true, saved: res.changes > 0 ? 1 : 0, kind: 'memo' }

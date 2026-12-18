@@ -6,7 +6,9 @@ import {
   AUTO_REFLECTED_SECTION_HEADER,
   appendEventLinesToJournalContent,
   formatJournalEventLine,
-  removeEventsFromJournalContent
+  nestLinkedEventLines,
+  removeEventsFromJournalContent,
+  stripLocationAddresses
 } from '../server/utils/journalSync.ts'
 import { refineTimelineEvents } from '../server/utils/timelineRefiner.ts'
 import { buildZipBuffer } from '../server/utils/zipBuilder.ts'
@@ -47,6 +49,8 @@ import { isPublicApiRoute } from '../server/utils/apiAccess.ts'
 import { canModifyEvent, canModifyPhoto, eventScopeCondition } from '../server/utils/dataScopeRules.ts'
 import { DatabaseSync } from 'node:sqlite'
 import { isEventVisibleInJournal } from '../server/utils/journalVisibility.ts'
+import { matchItemToNode, nodeNameKeys } from '../server/utils/nodeLinkMatcher.ts'
+import { parsePlaceTag } from '../shared/utils/placeTag.ts'
 import { cleanGpsPoints, clusterGpsSegments, removeGpsSpikes } from '../server/utils/gpsSegments.ts'
 import { extractPointIdentity, findMatchingDevice, resolvePointOwner } from '../server/utils/gpsDeviceMatch.ts'
 import { generateDeviceIngestToken, looksLikeDeviceToken } from '../server/utils/deviceToken.ts'
@@ -245,6 +249,14 @@ test('journalSync preserves user-written prose while removing auto-reflected lin
   const appended = appendEventLinesToJournalContent(cleaned, addedLine)
   assert.ok(appended.includes(AUTO_REFLECTED_SECTION_HEADER))
   assert.ok(appended.includes('<!-- id:evt-3 -->'))
+  // 장소 줄에는 상세 주소를 넣지 않음
+  assert.equal(addedLine, '- **[18:00]** 📍 **교보문고** <!-- id:evt-3 -->\n')
+  // 예전 형식(주소 포함) 자동 반영 줄은 주소만 빠지고, 사용자 문장은 그대로
+  const legacy = '- 강남(역삼동)에서 점심\n- **[09:15]** 📍 **스타벅스 강남역점** (서울 강남구 테헤란로 1) <!-- id:evt-1 -->\n  - **[09:30]** 💳 **커피** (5,800원) <!-- id:c1 -->'
+  assert.equal(
+    stripLocationAddresses(legacy),
+    '- 강남(역삼동)에서 점심\n- **[09:15]** 📍 **스타벅스 강남역점** <!-- id:evt-1 -->\n  - **[09:30]** 💳 **커피** (5,800원) <!-- id:c1 -->'
+  )
 })
 
 test('timelineRefiner deduplicates identical nodes and absorbs path breadcrumbs', () => {
@@ -1601,4 +1613,115 @@ test('journal visibility: per-user diary rules for own and family records', () =
   // 소유자가 숨겨도 내가 반영한 항목은 내 일기에 유지
   assert.equal(isEventVisibleInJournal({ ...base, source: 'owntracks', is_hidden: 1, is_applied: 1 }, ''), true)
   assert.equal(isEventVisibleInJournal({ ...base, source: 'manual', can_modify: true, is_hidden: 1 }, ''), false)
+})
+
+test('node link: messages and card records attach to the right visit node', () => {
+  const visit = (id, title, start, end, user = 'me') => ({
+    id, title, journal_date: '2026-12-16', timestamp: start, user_id: user,
+    metadata_json: JSON.stringify({ endTime: end })
+  })
+  const nodes = [
+    visit('home', '우리집', '2026-12-16T05:20:00', '2026-12-16T11:05:00'),
+    visit('cafe', '스타벅스 고잔점', '2026-12-16T13:30:00', '2026-12-16T14:20:00'),
+    visit('saesol', '새솔동 일대', '2026-12-16T15:00:00', '2026-12-16T15:10:00'),
+    { id: 'bus', title: '이동', journal_date: '2026-12-16', timestamp: '2026-12-16T13:00:00', user_id: 'me', metadata_json: JSON.stringify({ activityType: 'IN_BUS' }) },
+    visit('family', '스타벅스 고잔점', '2026-12-16T13:30:00', '2026-12-16T14:20:00', 'mom')
+  ]
+  const item = (title, ts, extra = {}) => ({ journal_date: '2026-12-16', timestamp: ts, title, user_id: 'me', ...extra })
+
+  // 이름이 본문에 있으면 시간이 멀어도 그 장소 (공백 무시)
+  assert.deepEqual(matchItemToNode(nodes, item('스타벅스고잔점 5,800원', '2026-12-16T18:00:00')), { nodeId: 'cafe', reason: 'name' })
+  // '일대' 접미어는 빼고 비교
+  assert.deepEqual(matchItemToNode(nodes, item('새솔동 산책 메모', '2026-12-16T20:00:00')), { nodeId: 'saesol', reason: 'name' })
+  // 이름이 없으면 체류 시간대 (앞뒤 30분)
+  assert.deepEqual(matchItemToNode(nodes, item('김밥천국', '2026-12-16T14:40:00')), { nodeId: 'cafe', reason: 'time' })
+  assert.equal(matchItemToNode(nodes, item('김밥천국', '2026-12-16T22:00:00')), null)
+  // 다른 날짜 · 다른 소유자 노드에는 붙지 않음, 이동 노드 제외
+  assert.equal(matchItemToNode(nodes, item('스타벅스 고잔점', '2026-12-17T13:40:00', { journal_date: '2026-12-17' })), null)
+  assert.equal(matchItemToNode(nodes, item('메모', '2026-12-16T13:40:00', { user_id: 'kid' })), null)
+  assert.equal(matchItemToNode(nodes, item('버스 안 메모', '2026-12-16T13:01:00'))?.nodeId === 'bus', false)
+  // 한 글자 이름은 이름 매칭에서 제외
+  assert.deepEqual(nodeNameKeys({ title: '집' }), [])
+})
+
+test('place tag: [place] memo and @place split the place from the memo', () => {
+  assert.deepEqual(parsePlaceTag('[스타벅스 강남점] 커피 한잔'), { place: '스타벅스 강남점', text: '커피 한잔' })
+  assert.deepEqual(parsePlaceTag('[우리집]'), { place: '우리집', text: '우리집' })
+  // @장소 는 어디에나
+  assert.deepEqual(parsePlaceTag('커피 한잔 @스타벅스'), { place: '스타벅스', text: '커피 한잔' })
+  assert.deepEqual(parsePlaceTag('@우리집 저녁 먹음'), { place: '우리집', text: '저녁 먹음' })
+  assert.deepEqual(parsePlaceTag('오늘 @회사 회의'), { place: '회사', text: '오늘 회의' })
+  assert.deepEqual(parsePlaceTag('도착 @우리집.'), { place: '우리집', text: '도착' })
+  // / · # · 이메일 · 중간 괄호는 장소가 아님
+  assert.deepEqual(parsePlaceTag('/우리집 저녁'), { place: null, text: '/우리집 저녁' })
+  assert.deepEqual(parsePlaceTag('#일기 오늘'), { place: null, text: '#일기 오늘' })
+  assert.deepEqual(parsePlaceTag('메일 user@example.com 확인'), { place: null, text: '메일 user@example.com 확인' })
+  assert.deepEqual(parsePlaceTag('오늘 [메모] 중간 괄호'), { place: null, text: '오늘 [메모] 중간 괄호' })
+})
+
+test('node link: place hint wins over time, and partial names match', () => {
+  const visit = (id, title, start, end) => ({
+    id, title, journal_date: '2026-12-18', timestamp: start, user_id: 'me',
+    metadata_json: JSON.stringify({ endTime: end })
+  })
+  const nodes = [
+    visit('home', '우리집', '2026-12-18T02:11:00', '2026-12-18T09:00:00'),
+    visit('cafe', '스타벅스 강남점', '2026-12-18T15:00:00', '2026-12-18T16:00:00')
+  ]
+  const at = (title, placeHint, ts = '2026-12-18T15:20:00') => matchItemToNode(nodes, { journal_date: '2026-12-18', timestamp: ts, title, user_id: 'me', placeHint })
+  // 시간은 카페지만 장소 표시가 우리집이면 우리집
+  assert.deepEqual(at('저녁 메뉴 고민', '우리집'), { nodeId: 'home', reason: 'place' })
+  // 장소 표시가 노드 이름의 일부여도 연결
+  assert.deepEqual(at('커피', '스타벅스', '2026-12-18T20:00:00'), { nodeId: 'cafe', reason: 'place' })
+  // 저장 전 제목에 남은 태그도 인식
+  assert.deepEqual(at('[우리집] 빨래', null), { nodeId: 'home', reason: 'place' })
+  assert.deepEqual(at('빨래 @우리집', null), { nodeId: 'home', reason: 'place' })
+  // 맞는 장소가 없으면 시간 규칙으로
+  assert.deepEqual(at('메모', '회사'), { nodeId: 'cafe', reason: 'time' })
+})
+
+test('refiner: merged visits keep the merged node ids for linked records', () => {
+  const row = (id, ts) => ({
+    id, journal_date: '2026-12-18', timestamp: ts, source: 'owntracks', category: 'location',
+    title: '우리집', lat: 37.5, lng: 127.0, user_id: 'me',
+    metadata_json: JSON.stringify({ endTime: ts, durationMinutes: 1 })
+  })
+  const refined = refineTimelineEvents([row('a', '2026-12-18T02:11:00'), row('b', '2026-12-18T02:21:00')])
+  const visits = refined.filter(e => !e.is_activity)
+  assert.equal(visits.length, 1)
+  assert.deepEqual(visits[0].merged_node_ids, ['b'])
+})
+
+test('journal: linked messages and card records nest under their place line', () => {
+  const home = { id: 'home', timestamp: '2026-12-18T02:11:00', source: 'owntracks', category: 'location', title: '우리집' }
+  const cafe = { id: 'cafe', timestamp: '2026-12-18T15:00:00', source: 'owntracks', category: 'location', title: '카페' }
+  const memo = { id: 'memo', timestamp: '2026-12-18T18:08:00', source: 'telegram', category: 'memo', title: '빨래' }
+  const card = { id: 'card', timestamp: '2026-12-18T09:30:00', source: 'card', category: 'expense', title: '편의점', amount: 3000 }
+  const links = new Map([['memo', 'home'], ['card', 'home']])
+
+  let content = appendEventLinesToJournalContent('오늘 일기', [home, memo, cafe, card].map(formatJournalEventLine).join(''))
+  content = nestLinkedEventLines(content, links)
+  const lines = content.split('\n')
+  const homeIdx = lines.findIndex(l => l.includes('id:home'))
+  // 장소 바로 아래에 시간순으로 들여쓰기
+  assert.match(lines[homeIdx + 1], /^ {2}- \*\*\[09:30\]\*\* 💳/)
+  assert.match(lines[homeIdx + 2], /^ {2}- \*\*\[18:08\]\*\* •/)
+  assert.match(lines[homeIdx + 3], /id:cafe/)
+  assert.ok(content.startsWith('오늘 일기'))
+  // 다시 실행해도 그대로
+  assert.equal(nestLinkedEventLines(content, links), content)
+
+  // 장소가 본문에 없으면 그대로 둠
+  const onlyMemo = appendEventLinesToJournalContent('', formatJournalEventLine(memo))
+  assert.equal(nestLinkedEventLines(onlyMemo, links), onlyMemo)
+
+  // 장소를 반영 취소하면 연결 기록은 남고 한 단계 내어 씀
+  const removed = removeEventsFromJournalContent(content, [home])
+  assert.ok(!removed.includes('id:home'))
+  assert.match(removed, /^- \*\*\[09:30\]\*\* 💳.*id:card/m)
+  assert.match(removed, /^- \*\*\[18:08\]\*\*.*id:memo/m)
+  // 연결 기록만 반영 취소
+  const memoRemoved = removeEventsFromJournalContent(content, [memo])
+  assert.ok(!memoRemoved.includes('id:memo'))
+  assert.match(memoRemoved, /^ {2}- .*id:card/m)
 })
