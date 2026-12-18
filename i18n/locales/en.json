@@ -61,7 +61,13 @@
     "prevDay": "Previous day",
     "nextDay": "Next day",
     "selectDate": "Select date",
-    "dateInput": "Date input"
+    "dateInput": "Date input",
+    "prevRange": "Previous {days} days",
+    "nextRange": "Next {days} days",
+    "rangeDays": "{days} days",
+    "rangeHint": "Click a day twice for one date, or a start and end for a range (up to {max} days). The last day is used for date-based work such as the diary.",
+    "singleDay": "Last day only",
+    "today": "Today"
   },
   "user": {
     "orgPrefix": "Org",
@@ -182,9 +188,6 @@
       "emptyTitle": "No events recorded.",
       "emptyDesc": "Click the [+ Add] button at the top right to record an event.",
       "nodeTitle": "Activity node #{number} ({desc})",
-      "nodeBadgeTitle": "Activity log node #{number} ({desc})",
-      "deviceTooltip": "{user} ({device})",
-      "deviceFallback": "Device",
       "amountUnit": "{amount} KRW",
       "attachPhotoTooltip": "Attach photos to this place/event",
       "editTooltip": "Edit event",
@@ -306,7 +309,8 @@
         "unknownError": "Unknown error"
       },
       "shareLabel": "Share with organization members",
-      "shareHint": "When on, members of your organization can see this entry. Private by default."
+      "shareHint": "When on, members of your organization can see this entry. Private by default.",
+      "originalMessageLabel": "Original message (collected title)"
     },
     "photoModal": {
       "externalRefTooltip": "External folder original reference",
@@ -467,7 +471,6 @@
     "timelineList": {
       "emptyTitle": "No location records match the current filter.",
       "emptyDesc": "Try changing the date filter or checking your sync settings.",
-      "nodeBadge": "Node #{index} · {badge}",
       "reflected": "Reflected",
       "unreflected": "Unreflected",
       "originalTitle": "(Original: {title})",
@@ -480,7 +483,8 @@
       "editTooltip": "Edit details (title, time, description, etc.)",
       "deleteTooltip": "Delete item",
       "journal": "Journal",
-      "goToJournalTooltip": "View journal for this date"
+      "goToJournalTooltip": "View journal for this date",
+      "moveDuration": "{minutes} min move"
     },
     "messageList": {
       "emptyTitle": "No messages or expense records match the current filter.",
@@ -542,7 +546,8 @@
       "menuDeleteSelected": "Delete selected",
       "menuOnlyUnreflected": "Unreflected only",
       "menuSortAsc": "Chronological (Oldest first)",
-      "menuSortDesc": "Latest first"
+      "menuSortDesc": "Latest first",
+      "menuLinkNodes": "Link messages and cards to places"
     },
     "photoModal": {
       "title": "Auto-Match Photo Location Upload",
@@ -630,16 +635,10 @@
       "title": "Route Map",
       "placeCount": "{count} places",
       "totalDistance": "Total distance",
-      "dayDistance": "Day distance",
-      "dateSelectAria": "Select map date",
-      "allDates": "All Dates ({count}d)",
-      "pointCountParen": "({count})",
       "fitRoute": "Fit Route",
       "fitRouteTooltip": "Zoom and center map to fit all route points",
       "emptyTitle": "No location coordinates to display",
       "emptyDesc": "No activities with GPS coordinates were found for the selected period. Try another date or check your Google Timeline data.",
-      "dateUnknown": "Unknown",
-      "monthDay": "{month}/{day}",
       "popupOriginal": "(Original: {title})",
       "popupReflected": "✓ Reflected",
       "popupUnreflected": "Unreflected",
@@ -700,6 +699,19 @@
       "tooltip": "This belongs to another member, so you cannot edit or delete it. You can still add it to your journal.",
       "bulkSkipped": "Skipped {count} records that belong to other members.",
       "bulkNoneDeletable": "None of the selected items are your own records, so nothing can be deleted."
+    },
+    "nodeLink": {
+      "autoSuccessTitle": "Places linked",
+      "autoSuccessDesc": "Linked {count} records to visited places.",
+      "autoFailTitle": "Could not link places",
+      "autoTooltip": "Linked automatically by place name or stay time",
+      "manualTooltip": "Linked manually",
+      "fieldLabel": "Linked place",
+      "fieldHint": "Attach this record to a place visited on the same day. Start a message with [Place name] or add {'@'}Place anywhere in it to link it to that place first.",
+      "none": "Not linked",
+      "saveFailTitle": "Could not link place",
+      "optionLabel": "#{order} · {time} {name} ({minutes} min stay)",
+      "unknownPlace": "Place not in the list"
     }
   },
   "settings": {
@@ -1083,7 +1095,9 @@
         "urlLabel": "OwnTracks HTTP Mode URL",
         "tokenLabel": "Direct Ingest Secret Token (OWNTRACKS_INGEST_TOKEN)",
         "hint": "* Paste the URL above in OwnTracks → {path} to save real-time coordinates directly into the DB ({table}).",
-        "hintPath": "[Connection > Mode: HTTP]"
+        "hintPath": "[Connection > Mode: HTTP]",
+        "sharedTokenEnabledLabel": "Accept locations sent with the shared token",
+        "sharedTokenEnabledHint": "Compatibility option for phones set up with the old shared URL. Turn it off once every member has re-scanned the QR code from the device screen. When off, only locations sent with a device token are saved."
       },
       "oci": {
         "title": "② OCI Relay Server (Optional · Can run alongside)",
@@ -1847,6 +1861,7 @@
     "DEVICE_ORG_NOT_MEMBER": "You cannot register a device in an organization you do not belong to.",
     "DEVICE_NOT_MANAGER": "You do not have permission to register or edit this member's device.",
     "DEVICE_ID_TAKEN": "This device ID is already registered by another user. ({deviceId})",
-    "DEVICE_NOT_FOUND": "Device not found."
+    "DEVICE_NOT_FOUND": "Device not found.",
+    "NODE_LINK_INVALID": "This record can only be linked to a visited place on the same day."
   }
 }

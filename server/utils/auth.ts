@@ -60,11 +60,13 @@ function resolveTrustedOrigins(): string[] {
   return Array.from(origins)
 }
 
-const socialProviders: { google?: { clientId: string, clientSecret: string } } = {}
+const socialProviders: { google?: { clientId: string, clientSecret: string, prompt: 'select_account' } } = {}
 if (process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET) {
   socialProviders.google = {
     clientId: process.env.GOOGLE_CLIENT_ID,
-    clientSecret: process.env.GOOGLE_CLIENT_SECRET
+    clientSecret: process.env.GOOGLE_CLIENT_SECRET,
+    // 로그아웃 후 다시 로그인할 때 브라우저에 남은 Google 계정으로 바로 들어가지 않고 계정 선택 화면을 띄움
+    prompt: 'select_account'
   }
 }
 

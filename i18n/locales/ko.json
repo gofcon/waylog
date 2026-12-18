@@ -61,7 +61,13 @@
     "prevDay": "이전 날짜",
     "nextDay": "다음 날짜",
     "selectDate": "날짜 선택",
-    "dateInput": "날짜 입력"
+    "dateInput": "날짜 입력",
+    "prevRange": "이전 {days}일",
+    "nextRange": "다음 {days}일",
+    "rangeDays": "{days}일",
+    "rangeHint": "하루를 두 번 누르면 그 날짜, 시작·끝을 누르면 기간(최대 {max}일)으로 조회합니다. 기간의 마지막 날이 일기 등 날짜 기준 작업에 쓰입니다.",
+    "singleDay": "마지막 날만",
+    "today": "오늘"
   },
   "user": {
     "orgPrefix": "조직",
@@ -182,9 +188,6 @@
       "emptyTitle": "기록된 이벤트가 없습니다.",
       "emptyDesc": "우측 상단 [+ 추가] 버튼으로 이벤트를 등록해보세요.",
       "nodeTitle": "활동 노드 #{number} ({desc})",
-      "nodeBadgeTitle": "활동 내역 #{number}번 노드 ({desc})",
-      "deviceTooltip": "{user} ({device})",
-      "deviceFallback": "기기",
       "amountUnit": "{amount}원",
       "attachPhotoTooltip": "이 위치/이벤트에 사진 첨부",
       "editTooltip": "이벤트 수정",
@@ -306,7 +309,8 @@
         "unknownError": "알 수 없는 오류"
       },
       "shareLabel": "조직 구성원에게 공유",
-      "shareHint": "켜면 같은 조직 구성원이 이 기록을 볼 수 있습니다. 기본은 나만 보기입니다."
+      "shareHint": "켜면 같은 조직 구성원이 이 기록을 볼 수 있습니다. 기본은 나만 보기입니다.",
+      "originalMessageLabel": "원본 메시지 (수집 원문 제목)"
     },
     "photoModal": {
       "externalRefTooltip": "외부 폴더 원본 참조",
@@ -467,7 +471,6 @@
     "timelineList": {
       "emptyTitle": "해당 조건의 위치 기록이 없습니다.",
       "emptyDesc": "날짜 필터를 변경하거나 설정을 확인해보세요.",
-      "nodeBadge": "노드 #{index} · {badge}",
       "reflected": "반영됨",
       "unreflected": "미반영",
       "originalTitle": "(원본: {title})",
@@ -480,7 +483,8 @@
       "editTooltip": "정보 수정 (표시명, 시간, 설명 등)",
       "deleteTooltip": "항목 삭제",
       "journal": "일기",
-      "goToJournalTooltip": "해당 날짜 일기 보기"
+      "goToJournalTooltip": "해당 날짜 일기 보기",
+      "moveDuration": "{minutes}분 이동"
     },
     "messageList": {
       "emptyTitle": "해당 조건의 메시지·지출 기록이 없습니다.",
@@ -542,7 +546,8 @@
       "menuDeleteSelected": "선택 항목 삭제",
       "menuOnlyUnreflected": "미반영 항목만 보기",
       "menuSortAsc": "시간순 (오름차순)",
-      "menuSortDesc": "최신순 (내림차순)"
+      "menuSortDesc": "최신순 (내림차순)",
+      "menuLinkNodes": "메시지·카드 장소 자동 연결"
     },
     "photoModal": {
       "title": "사진 위치 자동 매칭 업로드",
@@ -630,16 +635,10 @@
       "title": "이동 경로 지도",
       "placeCount": "{count}개 장소",
       "totalDistance": "총 이동거리",
-      "dayDistance": "해당일 이동거리",
-      "dateSelectAria": "지도 일자 선택",
-      "allDates": "전체 일자 ({count}일)",
-      "pointCountParen": "({count}곳)",
       "fitRoute": "경로 맞춤",
       "fitRouteTooltip": "모든 경로가 보이도록 지도 확대/축소 맞춤",
       "emptyTitle": "표시할 위치 좌표 정보가 없습니다",
       "emptyDesc": "선택한 기간에 좌표(위도/경도)가 기록된 활동 내역이 없습니다. 다른 날짜를 선택하거나 Google 타임라인 데이터를 확인해보세요.",
-      "dateUnknown": "미정",
-      "monthDay": "{month}월 {day}일",
       "popupOriginal": "(원본: {title})",
       "popupReflected": "✓ 일기 반영됨",
       "popupUnreflected": "미반영",
@@ -700,6 +699,19 @@
       "tooltip": "다른 구성원의 기록이라 수정·삭제할 수 없습니다. 일기 반영은 할 수 있습니다.",
       "bulkSkipped": "다른 구성원의 기록 {count}건은 제외했습니다.",
       "bulkNoneDeletable": "선택한 항목 중 삭제할 수 있는 본인 기록이 없습니다."
+    },
+    "nodeLink": {
+      "autoSuccessTitle": "장소 자동 연결 완료",
+      "autoSuccessDesc": "{count}건을 방문 장소에 연결했습니다.",
+      "autoFailTitle": "장소 자동 연결 실패",
+      "autoTooltip": "장소 이름 또는 체류 시간으로 자동 연결됨",
+      "manualTooltip": "직접 연결함",
+      "fieldLabel": "연결된 장소",
+      "fieldHint": "같은 날 방문한 장소에 이 기록을 붙입니다. 메시지를 [장소 이름] 메모 형식으로 보내거나 메모 안에 {'@'}장소 를 넣으면 그 장소에 먼저 연결됩니다.",
+      "none": "연결 안 함",
+      "saveFailTitle": "장소 연결 실패",
+      "optionLabel": "{order}번 · {time} {name} ({minutes}분 체류)",
+      "unknownPlace": "목록에 없는 장소"
     }
   },
   "settings": {
@@ -1083,7 +1095,9 @@
         "urlLabel": "OwnTracks HTTP 모드 URL",
         "tokenLabel": "직접 수신 보안 토큰 (OWNTRACKS_INGEST_TOKEN)",
         "hint": "* OwnTracks 앱 → {path}에 위 URL을 붙여넣으면 실시간 좌표가 DB({table})에 바로 저장됩니다.",
-        "hintPath": "[연결 > 모드: HTTP]"
+        "hintPath": "[연결 > 모드: HTTP]",
+        "sharedTokenEnabledLabel": "공용 토큰으로 위치 수신 허용",
+        "sharedTokenEnabledHint": "예전에 공용 주소로 설정한 휴대폰을 위한 호환 옵션입니다. 모든 가족이 기기 등록 화면의 QR로 다시 설정했다면 끄세요. 끄면 기기별 토큰으로 보낸 위치만 저장됩니다."
       },
       "oci": {
         "title": "② OCI 중계기 서버 (선택 · 병행 가능)",
@@ -1847,6 +1861,7 @@
     "DEVICE_ORG_NOT_MEMBER": "소속되지 않은 조직에는 기기를 등록할 수 없습니다.",
     "DEVICE_NOT_MANAGER": "다른 사용자의 기기를 등록하거나 수정할 권한이 없습니다.",
     "DEVICE_ID_TAKEN": "이미 다른 사용자가 등록한 기기 ID입니다. ({deviceId})",
-    "DEVICE_NOT_FOUND": "해당 기기를 찾을 수 없습니다."
+    "DEVICE_NOT_FOUND": "해당 기기를 찾을 수 없습니다.",
+    "NODE_LINK_INVALID": "이 기록은 같은 날짜의 방문 장소에만 연결할 수 있습니다."
   }
 }

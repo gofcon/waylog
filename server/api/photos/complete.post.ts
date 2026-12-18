@@ -3,6 +3,8 @@ import { getDb } from '../../utils/db'
 import { matchPhotoToEvent, type PhotoMatchEventCandidate } from '../../utils/photoMatcher'
 import { createPhotoCandidateLoader, resolvePhotoClientUrl } from '../../utils/photoStorage'
 import { requireViewableEvent, resolveDataScope } from '../../utils/dataScope'
+import { readBodyWith } from '../../utils/validation'
+import { completePhotosSchema } from '#shared/schemas/photos'
 
 interface CompletePhotoItem {
   photoId?: string
@@ -17,14 +19,10 @@ interface CompletePhotoItem {
 }
 
 export default defineEventHandler(async (event) => {
-  const body = (await readBody(event).catch(() => ({}))) || {}
-  const items: CompletePhotoItem[] = Array.isArray(body.items) ? body.items : []
-  const directEventId = typeof body.eventId === 'string' ? body.eventId.trim() : ''
-  const preferredDate = typeof body.date === 'string' ? body.date.trim() : ''
-
-  if (items.length === 0) {
-    throw createError({ statusCode: 400, statusMessage: '완료 처리할 사진 목록(items)이 필요합니다.' })
-  }
+  const body = await readBodyWith(event, completePhotosSchema)
+  const items: CompletePhotoItem[] = body.items
+  const directEventId = body.eventId
+  const preferredDate = body.date
 
   const [db, scope] = await Promise.all([
     getDb(),

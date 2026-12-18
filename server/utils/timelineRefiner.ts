@@ -46,6 +46,8 @@ export interface RawTimelineRow {
   is_hidden?: number | null
   is_applied?: number | null
   is_shared?: number | null
+  node_event_id?: string | null
+  node_link_source?: string | null
   journal_content?: string | null
   journal_title?: string | null
   user_id?: string | null
@@ -146,6 +148,8 @@ export function refineTimelineEvents(rawRows: RawTimelineRow[]): RefinedTimeline
       is_hidden: r.is_hidden || 0,
       is_applied: r.is_applied || 0,
       is_shared: r.is_shared ?? null,
+      node_event_id: r.node_event_id ?? null,
+      node_link_source: r.node_link_source ?? null,
       duration_minutes: durationMinutes,
       is_activity: isActivity,
       activity_type: meta.activityType || null,
@@ -163,6 +167,8 @@ export function refineTimelineEvents(rawRows: RawTimelineRow[]): RefinedTimeline
       user_image: r.user_image || meta.user?.image || null,
       device_name: r.device_name || meta.user?.deviceName || null,
       device_color: r.device_color || meta.user?.color || null,
+      /** 이 노드에 병합·중복 제거된 원본 노드 ID (메시지·카드 연결을 표시할 때 사용) */
+      merged_node_ids: [] as string[],
       _startTime: startTime,
       _endTime: endTime,
       _startLocation: meta.startLocation && isValidCoordPair(meta.startLocation.lat, meta.startLocation.lng)
@@ -190,14 +196,18 @@ export function refineTimelineEvents(rawRows: RawTimelineRow[]): RefinedTimeline
 
     // 중복 제거: 동일 timestamp + 동일 제목 또는 동일 좌표
     const deduped: typeof dayList = []
-    const seen = new Set<string>()
+    const seen = new Map<string, (typeof dayList)[number]>()
     for (const item of dayList) {
       const latStr = item.lat != null ? item.lat.toFixed(4) : ''
       const lngStr = item.lng != null ? item.lng.toFixed(4) : ''
       const key = `${item.timestamp}_${item.title || ''}_${latStr}_${lngStr}`
-      if (!seen.has(key)) {
-        seen.add(key)
+      const first = seen.get(key)
+      if (!first) {
+        seen.set(key, item)
         deduped.push(item)
+      } else {
+        // 중복으로 빠진 노드에 연결된 기록도 남은 노드에서 보이도록 ID 를 기억
+        first.merged_node_ids.push(item.id)
       }
     }
 
@@ -291,6 +301,7 @@ export function refineTimelineEvents(rawRows: RawTimelineRow[]): RefinedTimeline
             } else if (curr.duration_minutes) {
               prevSameOwner.duration_minutes = (prevSameOwner.duration_minutes || 0) + curr.duration_minutes
             }
+            prevSameOwner.merged_node_ids.push(curr.id, ...curr.merged_node_ids)
             if (!prevSameOwner.custom_title && curr.custom_title) {
               prevSameOwner.custom_title = curr.custom_title
               prevSameOwner.display_title = curr.display_title

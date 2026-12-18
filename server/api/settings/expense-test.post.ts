@@ -2,14 +2,12 @@ import { getDb } from '../../utils/db'
 import { ingestExpenseEvent } from '../../utils/expenseIngest'
 import { parseExpensePayload } from '../../utils/expenseParser'
 import { resolveLocationActor } from '../../utils/security'
+import { readBodyWith } from '../../utils/validation'
+import { expenseTestSchema } from '#shared/schemas/settings'
 
 export default defineEventHandler(async (event) => {
-  const body = (await readBody(event).catch(() => ({}))) || {}
-  const mode = body.mode === 'save' ? 'save' : 'preview'
-
-  const rawText = typeof body.rawText === 'string' ? body.rawText.trim() : ''
-  const notificationTitle = typeof body.notificationTitle === 'string' ? body.notificationTitle.trim() : ''
-  const appName = typeof body.appName === 'string' ? body.appName.trim() : ''
+  const body = await readBodyWith(event, expenseTestSchema)
+  const { mode, rawText, notificationTitle, appName } = body
 
   if (!rawText && !notificationTitle) {
     throw createError({

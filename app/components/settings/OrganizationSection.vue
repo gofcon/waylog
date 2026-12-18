@@ -364,6 +364,7 @@ const emit = defineEmits<{
 
 const { t } = useI18n()
 const notify = useNotify()
+const orgApi = useOrganizationApi()
 const confirm = useConfirm()
 
 const showCreateOrgForm = ref(false)
@@ -421,14 +422,7 @@ const handleCreateOrganization = async () => {
   }
   isCreatingOrg.value = true
   try {
-    const res = await $fetch<{ success: boolean, message: string }>('/api/organization/actions', {
-      method: 'POST',
-      body: {
-        action: 'create',
-        name: newOrg.name.trim(),
-        slug: newOrg.slug.trim()
-      }
-    })
+    const res = await orgApi.create(newOrg.name.trim(), newOrg.slug.trim())
     notify.success(t('settings.organization.createSuccessTitle'), res.message)
     newOrg.name = ''
     newOrg.slug = ''
@@ -446,13 +440,7 @@ const handleSwitchOrganization = async (orgId: string) => {
   if (orgId === props.orgDetails.activeOrgId) return
   isSwitchingOrg.value = true
   try {
-    await $fetch<{ success: boolean, message: string }>('/api/organization/actions', {
-      method: 'POST',
-      body: {
-        action: 'set_active',
-        organizationId: orgId
-      }
-    })
+    await orgApi.setActive(orgId)
     notify.success(t('settings.organization.switchSuccessTitle'), t('settings.organization.switchSuccessDesc'))
     emit('refreshOrg')
     emit('refreshDevices')
@@ -470,15 +458,7 @@ const handleInviteMember = async () => {
   }
   isInviting.value = true
   try {
-    const res = await $fetch<{ success: boolean, message: string }>('/api/organization/actions', {
-      method: 'POST',
-      body: {
-        action: 'invite',
-        organizationId: props.orgDetails.activeOrgId,
-        email: inviteEmail.value.trim(),
-        role: inviteRole.value
-      }
-    })
+    const res = await orgApi.invite(props.orgDetails.activeOrgId, inviteEmail.value.trim(), inviteRole.value)
     notify.success(t('settings.organization.inviteSuccessTitle'), res.message)
     inviteEmail.value = ''
     emit('refreshOrg')
@@ -491,13 +471,7 @@ const handleInviteMember = async () => {
 
 const handleAcceptInvitation = async (invitationId: string) => {
   try {
-    const res = await $fetch<{ success: boolean, message: string }>('/api/organization/actions', {
-      method: 'POST',
-      body: {
-        action: 'accept',
-        invitationId
-      }
-    })
+    const res = await orgApi.acceptInvitation(invitationId)
     notify.success(t('settings.organization.acceptSuccessTitle'), res.message)
     emit('refreshOrg')
     emit('refreshDevices')
@@ -515,13 +489,7 @@ const handleRejectInvitation = async (invitationId: string) => {
   })
   if (!ok) return
   try {
-    const res = await $fetch<{ success: boolean, message: string }>('/api/organization/actions', {
-      method: 'POST',
-      body: {
-        action: 'reject',
-        invitationId
-      }
-    })
+    const res = await orgApi.rejectInvitation(invitationId)
     notify.success(t('settings.organization.rejectSuccessTitle'), res.message)
     emit('refreshOrg')
   } catch (err) {
@@ -538,13 +506,7 @@ const handleCancelInvitation = async (invitationId: string) => {
   })
   if (!ok) return
   try {
-    const res = await $fetch<{ success: boolean, message: string }>('/api/organization/actions', {
-      method: 'POST',
-      body: {
-        action: 'cancel',
-        invitationId
-      }
-    })
+    const res = await orgApi.cancelInvitation(invitationId)
     notify.success(t('settings.organization.cancelInviteSuccessTitle'), res.message)
     emit('refreshOrg')
   } catch (err) {
@@ -561,14 +523,7 @@ const handleRemoveMember = async (targetUserId: string, targetName: string) => {
   })
   if (!ok) return
   try {
-    const res = await $fetch<{ success: boolean, message: string }>('/api/organization/actions', {
-      method: 'POST',
-      body: {
-        action: 'remove_member',
-        organizationId: props.orgDetails.activeOrgId,
-        userId: targetUserId
-      }
-    })
+    const res = await orgApi.removeMember(props.orgDetails.activeOrgId, targetUserId)
     notify.success(t('settings.organization.removeMemberSuccessTitle'), res.message)
     emit('refreshOrg')
     emit('refreshDevices')

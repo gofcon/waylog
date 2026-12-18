@@ -69,7 +69,7 @@
           <GBlockSettingRow
             :label="$t('settings.integrations.personalMemo.telegram.enableLabel')"
             :description="$t('settings.integrations.personalMemo.telegram.enableDesc')"
-            icon="i-lucide-send"
+            icon="i-simple-icons-telegram"
             :ui="{ label: 'text-xs font-medium text-default', description: 'text-[11px] text-muted' }"
           >
             <div class="flex items-center gap-2">
@@ -223,7 +223,7 @@
           <GBlockSettingRow
             :label="$t('settings.integrations.whatsappPersonal.enableLabel')"
             :description="$t('settings.integrations.whatsappPersonal.enableDesc')"
-            icon="i-lucide-message-circle"
+            icon="i-simple-icons-whatsapp"
             :ui="{ label: 'text-xs font-medium text-default', description: 'text-[11px] text-muted' }"
           >
             <div class="flex items-center gap-2">

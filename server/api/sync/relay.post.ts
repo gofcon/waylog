@@ -1,6 +1,9 @@
 import { requireAuthSession, normalizeRelayUrl, SECRET_MASK_PLACEHOLDER } from '../../utils/security'
 import { createHash } from 'node:crypto'
 import { getDb } from '../../utils/db'
+import { apiError } from '../../utils/apiError'
+import { readBodyWith } from '../../utils/validation'
+import { relaySyncSchema } from '#shared/schemas/settings'
 import { resolveRelayTarget } from '../../utils/relayTarget'
 import { cleanGpsPoints, clusterGpsSegments, removeGpsSpikes, type RawLocationPoint } from '../../utils/gpsSegments'
 import { extractPointIdentity, resolvePointOwner, type PointIdentity } from '../../utils/gpsDeviceMatch'
@@ -13,6 +16,7 @@ import {
 } from '../../utils/journalSync'
 import { isValidDateStr, toKstTime } from '#shared/utils/date'
 import { distanceMeters } from '#shared/utils/geo'
+import { tryAutoLinkNodes } from '../../utils/nodeLinks'
 
 // 이벤트 고유 ID 생성 (중복 적재 방지용 MD5 해시, 사용자/기기별 고유성 보장)
 function generateEventId(source: string, timestamp: string, title: string, lat?: number | null, lng?: number | null, userOrDevice?: string): string {
@@ -21,7 +25,7 @@ function generateEventId(source: string, timestamp: string, title: string, lat?:
 }
 
 export default defineEventHandler(async (event) => {
-  const body = (await readBody(event).catch(() => ({}))) || {}
+  const body = await readBodyWith(event, relaySyncSchema)
   const db = await getDb()
 
   const session = await requireAuthSession(event)
@@ -35,25 +39,22 @@ export default defineEventHandler(async (event) => {
   for (const r of rows) settingsMap[r.key] = r.value
 
   const { url: relayUrl, token: relayToken } = resolveRelayTarget({
-    requestUrl: typeof body.url === 'string' && body.url.trim() ? normalizeRelayUrl(body.url) : '',
-    requestToken: body.token && body.token !== SECRET_MASK_PLACEHOLDER ? String(body.token).trim() : '',
+    requestUrl: body.url ? normalizeRelayUrl(body.url) : '',
+    requestToken: body.token && body.token !== SECRET_MASK_PLACEHOLDER ? body.token : '',
     storedUrl: normalizeRelayUrl(settingsMap.relay_url || process.env.RELAY_URL || ''),
     storedToken: settingsMap.relay_token || process.env.RELAY_TOKEN || ''
   })
 
-  const isFullSync = Boolean(body.fullSync)
-  const targetDate = typeof body.date === 'string' && body.date.trim() ? body.date.trim() : ''
+  const isFullSync = body.fullSync
+  const targetDate = body.date
   if (targetDate && !isValidDateStr(targetDate)) {
-    throw createError({
-      statusCode: 400,
-      statusMessage: '날짜 형식이 올바르지 않습니다. (YYYY-MM-DD)'
-    })
+    throw apiError(400, 'INVALID_INPUT', '날짜 형식이 올바르지 않습니다. (YYYY-MM-DD)', { field: 'date', message: 'YYYY-MM-DD' })
   }
 
   const prevSyncedAt = settingsMap.relay_last_synced_at || ''
   const initialSince = (isFullSync || targetDate)
     ? ''
-    : (typeof body.since === 'string' && body.since.trim() ? body.since.trim() : prevSyncedAt)
+    : (body.since || prevSyncedAt)
   const kakaoApiKey = (await getKakaoApiKey()) || settingsMap.kakao_api_key
 
   // 2. GPS 원시 좌표 수집 (직접 수신 DB owntracks_points + OCI 중계기 병합 지원)
@@ -543,6 +544,11 @@ export default defineEventHandler(async (event) => {
       [String(validPoints.length)]
     )
   })
+
+  // 새 방문 노드가 생긴 날짜의 메시지·카드내역을 노드에 연결
+  if (eventsCreated > 0) {
+    await tryAutoLinkNodes(db, preparedEvents.map(item => item.journalDate), 'relay')
+  }
 
   const statsSummary = Array.from(userStats.values()).map(s => `${s.name}: ${s.count}건`).join(', ')
   const pageNote = pagesFetched > 1 ? ` (${pagesFetched}회 분할 수집${hasMore ? ', 잔여 데이터 있음' : ''})` : ''

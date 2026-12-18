@@ -9,10 +9,7 @@
         <ActivityRouteMap
           :items="currentList"
           :selected-id="focusedItemId"
-          :selected-date="effectiveDate"
-          :all-dates="data?.allDates"
           @select="handleMapSelect"
-          @update:selected-date="onMapDateUpdate"
           @location-updated="handleLocationUpdated"
         />
         <template #fallback>
@@ -44,6 +41,9 @@
           :is-applying="isApplying"
           :is-unapplying="isUnapplying"
           :is-deleting="isDeleting"
+          show-node-link-action
+          :is-linking-nodes="isLinkingNodes"
+          @link-nodes="linkNodesForCurrentDate"
           @toggle-select-all="toggleSelectAll"
           @toggle-unreflected="onlyUnreflected = !onlyUnreflected"
           @apply-selected="applySelectedToJournal"
@@ -171,16 +171,19 @@ const route = useRoute()
 const router = useRouter()
 const { currentColor } = useActivityTheme()
 const notify = useNotify()
+const eventApi = useEventApi()
 const confirm = useConfirm()
-const { selectedDate: sharedDate, setDate: setSharedDate } = useSelectedDate()
+const { selectedDate: sharedDate, setDate: setSharedDate, rangeFrom, isRange } = useSelectedDate()
 const { syncVersion } = useActivitySync()
 
 const queryType = computed(() => props.mode)
 const queryToday = computed(() => dayjs().format('YYYY-MM-DD'))
 const showAllDates = ref(route.query.date === 'all')
 const queryDate = computed(() => (showAllDates.value ? '' : sharedDate.value))
+// 구간 조회: 시작일 (date 가 마지막 날)
+const queryFrom = computed(() => (!showAllDates.value && isRange.value ? rangeFrom.value : ''))
 
-watch(sharedDate, () => {
+watch([sharedDate, rangeFrom], () => {
   showAllDates.value = false
 })
 
@@ -199,38 +202,27 @@ const isUnapplying = ref(false)
 const unapplyingItemId = ref<string | null>(null)
 const deletingItemId = ref<string | null>(null)
 const isDeleting = ref(false)
+const isLinkingNodes = ref(false)
 
 const { data, pending, refresh } = useLazyFetch<ActivitiesApiResponse>(() => '/api/activities', {
   query: {
     type: queryType,
     date: queryDate,
+    from: queryFrom,
     today: queryToday,
     unreflected: onlyUnreflected,
     sort: sortOrder,
     userId: selectedUserId
   },
-  watch: [queryType, queryDate, onlyUnreflected, sortOrder, selectedUserId]
+  watch: [queryType, queryDate, queryFrom, onlyUnreflected, sortOrder, selectedUserId]
 })
 
 watch(syncVersion, () => {
   refresh()
 })
 
-const effectiveDate = computed(() => {
-  return showAllDates.value ? '' : sharedDate.value
-})
-
 const toggleAllDates = () => {
   showAllDates.value = !showAllDates.value
-}
-
-const onMapDateUpdate = (newDate: string) => {
-  if (!newDate) {
-    showAllDates.value = true
-    return
-  }
-  showAllDates.value = false
-  setSharedDate(newDate)
 }
 
 const toggleSortOrder = () => {
@@ -437,7 +429,6 @@ const routeIndexMap = computed(() => {
         isEnd,
         totalInDay: list.length,
         color: colorInfo.color,
-        badgeBg: colorInfo.badgeBg,
         badgeText: colorInfo.badgeText,
         label: colorInfo.label,
         desc: colorInfo.desc,
@@ -469,7 +460,6 @@ const routeIndexMap = computed(() => {
       isEnd: false,
       totalInDay: 0,
       color: colorInfo.color,
-      badgeBg: colorInfo.badgeBg,
       badgeText: colorInfo.badgeText,
       label: colorInfo.label,
       desc: colorInfo.desc,
@@ -496,22 +486,22 @@ const handleMapSelect = (itemId: string) => {
   })
 }
 
+// 이동 노드는 일기 반영·선택 대상이 아님 (목록에 시간·소요시간만 표시)
+const selectableList = computed(() => displayedList.value.filter(item => !item.is_activity))
+
 const isAllSelected = computed(() => {
-  if (displayedList.value.length === 0) return false
-  return displayedList.value.every(item => selectedIds.value.includes(item.id))
+  if (selectableList.value.length === 0) return false
+  return selectableList.value.every(item => selectedIds.value.includes(item.id))
 })
 
 const toggleSelectAll = () => {
-  selectedIds.value = isAllSelected.value ? [] : displayedList.value.map(item => item.id)
+  selectedIds.value = isAllSelected.value ? [] : selectableList.value.map(item => item.id)
 }
 
 const applySingleItem = async (item: RefinedTimelineEvent) => {
   applyingItemId.value = item.id
   try {
-    await $fetch('/api/activities/apply', {
-      method: 'POST',
-      body: { eventIds: [item.id] }
-    })
+    await eventApi.apply([item.id])
     notify.success(
       t('activity.workspace.applySuccessTitle'),
       t('activity.workspace.applySuccessDesc', { name: item.custom_title || item.title })
@@ -528,10 +518,7 @@ const applySelectedToJournal = async () => {
   if (selectedIds.value.length === 0) return
   isApplying.value = true
   try {
-    const res = await $fetch<{ success: boolean, message: string }>('/api/activities/apply', {
-      method: 'POST',
-      body: { eventIds: selectedIds.value }
-    })
+    const res = await eventApi.apply(selectedIds.value)
     notify.success(t('activity.workspace.bulkApplySuccessTitle'), res.message)
     selectedIds.value = []
     await refresh()
@@ -551,10 +538,7 @@ const unapplySingleItem = async (item: RefinedTimelineEvent) => {
   if (!ok) return
   unapplyingItemId.value = item.id
   try {
-    await $fetch('/api/activities/unapply', {
-      method: 'POST',
-      body: { eventIds: [item.id] }
-    })
+    await eventApi.unapply([item.id])
     notify.success(
       t('activity.workspace.unapplySuccessTitle'),
       t('activity.workspace.unapplySuccessDesc', { name: item.custom_title || item.title })
@@ -577,10 +561,7 @@ const unapplySelectedFromJournal = async () => {
   if (!ok) return
   isUnapplying.value = true
   try {
-    const res = await $fetch<{ success: boolean, message: string }>('/api/activities/unapply', {
-      method: 'POST',
-      body: { eventIds: selectedIds.value }
-    })
+    const res = await eventApi.unapply(selectedIds.value)
     notify.success(t('activity.workspace.bulkUnapplySuccessTitle'), res.message)
     selectedIds.value = []
     await refresh()
@@ -659,9 +640,7 @@ const deleteSingleItem = async (item: RefinedTimelineEvent) => {
 
   deletingItemId.value = item.id
   try {
-    await $fetch(`/api/events/${item.id}?permanent=true`, {
-      method: 'DELETE'
-    })
+    await eventApi.remove(item.id)
     notify.success(
       t('activity.workspace.deleteSuccessTitle'),
       t('activity.workspace.deleteSuccessDesc', { name })
@@ -698,10 +677,7 @@ const deleteSelectedItems = async () => {
 
   isDeleting.value = true
   try {
-    const res = await $fetch<{ success: boolean, message: string, deletedCount: number }>('/api/events/batch-delete', {
-      method: 'POST',
-      body: { ids: deletableIds }
-    })
+    const res = await eventApi.removeMany(deletableIds)
     notify.success(t('activity.workspace.bulkDeleteSuccessTitle'), res.message)
     selectedIds.value = selectedIds.value.filter(id => !deletableIds.includes(id))
     await refresh()
@@ -778,9 +754,24 @@ const onPhotoCaptionUpdated = async ({ id, caption }: { id: string, caption: str
   await refresh()
 }
 
+// 메시지·카드내역·메모를 같은 날 방문 장소에 자동 연결 (선택한 날짜, 전체 보기면 모든 날짜)
+const linkNodesForCurrentDate = async () => {
+  isLinkingNodes.value = true
+  try {
+    const res = await eventApi.autoLinkNodes(queryDate.value || undefined, queryFrom.value || undefined)
+    notify.success(t('activity.nodeLink.autoSuccessTitle'), t('activity.nodeLink.autoSuccessDesc', { count: res.linked }))
+    await refresh()
+  } catch (err) {
+    notify.fromError(err, t('activity.nodeLink.autoFailTitle'))
+  } finally {
+    isLinkingNodes.value = false
+  }
+}
+
 provide(ACTIVITY_WORKSPACE_KEY, {
   mode: queryType,
   sharedDate,
+  queryFrom,
   data,
   pending,
   currentList,
@@ -801,6 +792,8 @@ provide(ACTIVITY_WORKSPACE_KEY, {
   isApplying,
   isUnapplying,
   isDeleting,
+  isLinkingNodes,
+  linkNodesForCurrentDate,
   applyingItemId,
   unapplyingItemId,
   deletingItemId,

@@ -2,9 +2,11 @@ import { getDb } from '../../utils/db'
 import { resolveRelayTarget } from '../../utils/relayTarget'
 import { normalizeRelayUrl, SECRET_MASK_PLACEHOLDER } from '../../utils/security'
 import { formatKstKorean } from '#shared/utils/date'
+import { readBodyWith } from '../../utils/validation'
+import { relaySyncSchema } from '#shared/schemas/settings'
 
 export default defineEventHandler(async (event) => {
-  const body = (await readBody(event).catch(() => ({}))) || {}
+  const body = await readBodyWith(event, relaySyncSchema)
   const db = await getDb()
 
   const rows = await db.all<{ key: string, value: string }>(
@@ -12,8 +14,8 @@ export default defineEventHandler(async (event) => {
   )
   const stored = Object.fromEntries(rows.map(r => [r.key, r.value])) as Record<string, string>
   const target = resolveRelayTarget({
-    requestUrl: typeof body.url === 'string' && body.url.trim() ? normalizeRelayUrl(body.url) : '',
-    requestToken: body.token && body.token !== SECRET_MASK_PLACEHOLDER ? String(body.token).trim() : '',
+    requestUrl: body.url ? normalizeRelayUrl(body.url) : '',
+    requestToken: body.token && body.token !== SECRET_MASK_PLACEHOLDER ? body.token : '',
     storedUrl: normalizeRelayUrl(stored.relay_url || process.env.RELAY_URL || ''),
     storedToken: stored.relay_token || process.env.RELAY_TOKEN || ''
   })

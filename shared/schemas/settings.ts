@@ -40,3 +40,29 @@ export const importPlacesSchema = z.object({
   fileContent: z.string().max(4_000_000).optional(),
   fileName: z.string().trim().max(255).default('')
 })
+
+/** 장소 삭제: id 목록 또는 좌표 키 목록 (단건 id / coord_key 도 허용) */
+export const deletePlacesSchema = z.object({
+  ids: z.array(z.coerce.number().int().positive()).max(5000).optional(),
+  id: z.coerce.number().int().positive().optional(),
+  coord_keys: z.array(z.string().trim().min(1).max(100)).max(5000).optional(),
+  coord_key: z.string().trim().max(100).optional()
+})
+
+/** 결제 알림 파싱 테스트 */
+export const expenseTestSchema = z.object({
+  mode: z.enum(['preview', 'save']).optional().default('preview'),
+  rawText: z.string().trim().max(5000).optional().default(''),
+  notificationTitle: z.string().trim().max(500).optional().default(''),
+  appName: z.string().trim().max(100).optional().default(''),
+  timestamp: z.string().trim().max(40).optional()
+})
+
+/** 위치 동기화(중계기 + 직접 수신) — url/token 을 비우면 저장된 설정 사용 */
+export const relaySyncSchema = z.object({
+  url: z.string().trim().max(500).nullish().transform(v => v || ''),
+  token: z.string().trim().max(500).nullish().transform(v => v || ''),
+  date: z.union([z.string().regex(/^\d{4}-\d{2}-\d{2}$/, '날짜 형식이 올바르지 않습니다. (YYYY-MM-DD)'), z.literal('')]).nullish().transform(v => v || ''),
+  since: z.string().trim().max(40).nullish().transform(v => v || ''),
+  fullSync: z.boolean().optional().default(false)
+})

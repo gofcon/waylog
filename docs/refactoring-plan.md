@@ -205,7 +205,12 @@ PR 5·7은 서버 작업(1~4)과 파일이 겹치지 않아 병렬 진행 가능
   - 일기 노출(`journalVisibility.ts`): 가족이 공유한 메모·지출은 내가 반영했을 때만, 소유자가 숨겨도 내가 반영한 항목은 유지
   - 기기 QR 버튼: 본인 기기 또는 같은 조직 관리자만
   - 캘린더 합계: 공유된 내용(본인 + 가족 공유) 합계 유지
-- [ ] PR 9
+- [x] PR 9 (일부, 브랜치 `refactor/followups`): `useOrganizationApi`(조직 관리 7곳), `useEventApi`(활동 화면 반영·취소·삭제 6곳 + 일기 타임라인)
+- [x] 입력 검증 추가: 사진 등록 완료(`completePhotosSchema`), 장소 삭제(`deletePlacesSchema`), 결제 알림 테스트(`expenseTestSchema`), 위치 동기화·중계기 테스트(`relaySyncSchema`)
+- [x] 공용 OwnTracks 토큰 끄기: `owntracks_shared_token_enabled`(관리자 설정, 기본 켜짐). 끄면 기기별 토큰만 수신
+- [x] 활동 테마의 미사용 원시 팔레트 클래스(`badgeBg`/`badgeBorder`, `bg-indigo-600` 등) 제거 — 색은 HEX + style 바인딩만 사용
+- [x] 메시지·카드내역·메모 → 방문 노드 연결: `timeline_events.node_event_id`·`node_link_source` 컬럼, `nodeLinkMatcher`(장소 이름 → 체류 시간대 ±30분), 수집 시 자동 연결, `POST /api/activities/link-nodes` 일괄 연결, `POST /api/events/:id/node-link` 수동 연결·해제(수동은 자동이 덮어쓰지 않음)
+- [ ] 남음: 외부 웹훅(OwnTracks·Telegram·WhatsApp·Chrome·지출 중계)과 설정 저장 API 스키마, 한글 `statusMessage` → 오류 코드(약 120곳), `LocationSyncSection` 분해, `photos.vue` 분해, OCI 중계기 기기별 토큰, 사진 뷰어 어두운 배경 색
 
 결정 사항 (2026-12-17): 비로그인 요청은 모든 환경에서 차단 · 입력 검증은 zod · journals 마이그레이션은 코드/로컬 테스트까지만, 운영 적용은 사용자가 백업 후 진행
 

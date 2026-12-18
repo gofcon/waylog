@@ -122,6 +122,7 @@ export async function resolveLocationActor(event: H3Event): Promise<{
  * 설정 API에서 수정 허용하는 키 화이트리스트
  */
 export const ALLOWED_SETTING_KEYS = new Set<string>([
+  'owntracks_shared_token_enabled',
   'chrome_path',
   'chrome_enabled',
   'timeline_enabled',
@@ -149,6 +150,7 @@ export const ALLOWED_SETTING_KEYS = new Set<string>([
  * 시스템 관리자(admin_yn = 'Y')만 수정 가능한 전역 인프라 설정 키
  */
 export const ADMIN_ONLY_SETTING_KEYS = new Set<string>([
+  'owntracks_shared_token_enabled',
   'expense_webhook_token',
   'owntracks_ingest_token',
   'relay_url',

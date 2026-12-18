@@ -323,7 +323,7 @@ const rawNavGroups = computed<{ title: string, items: NavItem[] }[]>(() => [
       {
         id: 'whatsappAdmin',
         label: t('settings.nav.items.whatsappAdmin'),
-        icon: 'i-lucide-message-circle',
+        icon: 'i-simple-icons-whatsapp',
         adminOnly: true
       },
       {
@@ -379,6 +379,7 @@ const isSavingSettings = ref(false)
 
 const settings = reactive<SettingsFormState>({
   chrome_enabled: true,
+  owntracks_shared_token_enabled: true,
   chrome_path: '',
   kakao_api_key: '',
   expense_webhook_token: '',
@@ -468,6 +469,7 @@ watch(
       const s = val.settings
       settings.chrome_path = s.chrome_path || ''
       settings.chrome_enabled = s.chrome_enabled !== 'false'
+      settings.owntracks_shared_token_enabled = s.owntracks_shared_token_enabled !== 'false'
       settings.kakao_api_key = ''
       settings.expense_webhook_token = s.expense_webhook_token || ''
       settings.owntracks_ingest_token = s.owntracks_ingest_token || ''
@@ -533,6 +535,7 @@ const saveSettings = async () => {
         kakao_api_key: settings.kakao_api_key,
         expense_webhook_token: settings.expense_webhook_token,
         owntracks_ingest_token: settings.owntracks_ingest_token,
+        owntracks_shared_token_enabled: String(settings.owntracks_shared_token_enabled),
         activity_color: activityTheme.selectedColorId.value,
         device_color: activityTheme.currentColor.value.color,
         relay_url: settings.relay_url,

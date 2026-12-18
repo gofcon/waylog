@@ -22,16 +22,23 @@ export function useLeafletMap(defaultZoom = 12) {
   let leafletModule: typeof import('leaflet') | null = null
   let mapInstance: LType.Map | null = null
   let resizeObserver: ResizeObserver | null = null
+  // 컴포넌트가 사라진 뒤에는 지도를 만들지 않음
+  // (모바일 첫 진입 시 layout 이 desktop → mobile 로 바뀌며 페이지가 한 번 다시 그려짐)
+  let disposed = false
 
   const ensureMap = async (): Promise<{ L: typeof import('leaflet'), map: LType.Map } | null> => {
-    if (typeof window === 'undefined' || !mapContainerRef.value) return null
+    if (typeof window === 'undefined' || disposed || !mapContainerRef.value) return null
 
     if (!leafletModule) {
       leafletModule = (await import('leaflet')).default
     }
 
+    // leaflet 을 불러오는 동안 컴포넌트가 사라졌거나 지도 영역이 없어졌으면 중단
+    const container = mapContainerRef.value
+    if (disposed || !container || !container.isConnected) return null
+
     if (!mapInstance) {
-      mapInstance = leafletModule.map(mapContainerRef.value, {
+      mapInstance = leafletModule.map(container, {
         zoomControl: true,
         attributionControl: false
       }).setView(DEFAULT_MAP_CENTER, defaultZoom)
@@ -44,7 +51,7 @@ export function useLeafletMap(defaultZoom = 12) {
         resizeObserver = new ResizeObserver(() => {
           mapInstance?.invalidateSize({ animate: false })
         })
-        resizeObserver.observe(mapContainerRef.value)
+        resizeObserver.observe(container)
       }
     }
 
@@ -73,6 +80,7 @@ export function useLeafletMap(defaultZoom = 12) {
   }
 
   onBeforeUnmount(() => {
+    disposed = true
     destroyMap()
   })
 

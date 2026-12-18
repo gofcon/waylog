@@ -6,7 +6,7 @@ import type { LocationCacheItem } from '#shared/types/domain'
 
 export const DEFAULT_RADIUS_METERS = 30
 
-export function usePlaceTableRows(list: () => LocationCacheItem[] | undefined) {
+export function usePlaceTableRows(getList: () => LocationCacheItem[] | undefined) {
   const selectedCacheIds = ref<number[]>([])
 
   const cachedItemMap = new Map<number, LocationCacheItem>()
@@ -35,7 +35,7 @@ export function usePlaceTableRows(list: () => LocationCacheItem[] | undefined) {
     }
   }
 
-  watch(() => list(), (newList) => {
+  watch(() => getList(), (newList) => {
     syncEditableFromList(newList, false)
   }, { immediate: true })
 
@@ -51,8 +51,8 @@ export function usePlaceTableRows(list: () => LocationCacheItem[] | undefined) {
   }
 
   const groupedRowIdsOnPage = computed(() => {
-    const list = list() || []
-    return list.filter(item => item.children && item.children.length > 0).map(item => item.id)
+    const rows = getList() || []
+    return rows.filter(item => item.children && item.children.length > 0).map(item => item.id)
   })
 
   const hasAnyGroupedRows = computed(() => groupedRowIdsOnPage.value.length > 0)
@@ -91,9 +91,9 @@ export function usePlaceTableRows(list: () => LocationCacheItem[] | undefined) {
   }
 
   const flattenedPageRows = computed(() => {
-    const list = list() || []
+    const rows = getList() || []
     const result: LocationCacheItem[] = []
-    for (const item of list) {
+    for (const item of rows) {
       result.push(item)
       if (item.children && item.children.length > 0) {
         result.push(...item.children)

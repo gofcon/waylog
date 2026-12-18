@@ -74,7 +74,16 @@
             size="sm"
             class="w-full font-mono"
             :ui="{ base: 'text-[11px]' }"
+            :disabled="!settings.owntracks_shared_token_enabled"
           />
+        </UFormField>
+
+        <UFormField
+          :label="$t('settings.relay.direct.sharedTokenEnabledLabel')"
+          :description="$t('settings.relay.direct.sharedTokenEnabledHint')"
+          size="xs"
+        >
+          <USwitch v-model="settings.owntracks_shared_token_enabled" />
         </UFormField>
       </div>
 

@@ -47,3 +47,14 @@ export const updateEventLocationSchema = z.object({
 
 export const eventIdsBodySchema = z.object({ ids: idListSchema })
 export const applyEventsBodySchema = z.object({ eventIds: idListSchema })
+
+/** 메시지·카드내역·메모 ↔ 방문 노드 수동 연결 (null = 연결 해제, 이후 자동 연결도 하지 않음) */
+export const nodeLinkBodySchema = z.object({
+  nodeEventId: idSchema.nullable()
+})
+
+/** 기존 기록을 방문 노드에 자동 연결 (date 가 없으면 내 기록이 있는 모든 날짜, from 이 있으면 from ~ date 의 날짜별로) */
+export const autoLinkNodesBodySchema = z.object({
+  date: dateStrSchema.optional(),
+  from: dateStrSchema.optional()
+})

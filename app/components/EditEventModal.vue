@@ -58,13 +58,13 @@
           <!-- 2. 수집 원본 장소명 / 제목 (참고용 및 백업) -->
           <div>
             <label class="block text-xs font-semibold text-muted mb-1">
-              {{ $t('diary.editModal.originalTitleLabel') }}
+              {{ isNodeLinkable ? $t('diary.editModal.originalMessageLabel') : $t('diary.editModal.originalTitleLabel') }}
             </label>
             <UInput
               v-model="form.title"
               type="text"
               size="sm"
-              :placeholder="$t('diary.editModal.originalTitlePlaceholder')"
+              :placeholder="isNodeLinkable ? $t('diary.editModal.originalMessageLabel') : $t('diary.editModal.originalTitlePlaceholder')"
               class="w-full"
             />
           </div>
@@ -149,6 +149,22 @@
             <USwitch v-model="form.is_shared" />
           </UFormField>
 
+          <!-- 8. 방문 장소 연결 (메시지·카드내역·메모만, 같은 날 방문지) -->
+          <UFormField
+            v-if="isNodeLinkable"
+            :label="$t('activity.nodeLink.fieldLabel')"
+            :description="$t('activity.nodeLink.fieldHint')"
+            :ui="{ container: 'mt-1' }"
+          >
+            <USelect
+              v-model="form.node_event_id"
+              :items="nodeOptions"
+              :loading="isLoadingNodes"
+              icon="i-lucide-map-pin"
+              class="w-full"
+            />
+          </UFormField>
+
           <!-- 하단 액션 버튼 -->
           <div class="flex items-center justify-end gap-2 pt-3 border-t border-default">
             <UButton
@@ -203,6 +219,10 @@ const categories = computed(() => [
   { id: 'custom', label: t('diary.editModal.categories.custom'), icon: 'i-lucide-check-circle' }
 ])
 
+// USelect 는 빈 값을 고를 수 없어 '연결 안 함'을 별도 값으로 표시
+const NO_NODE = '__none__'
+const NODE_LINKABLE_SOURCES = ['whatsapp', 'telegram', 'card', 'manual']
+
 const form = reactive({
   custom_title: '',
   title: '',
@@ -210,7 +230,8 @@ const form = reactive({
   category: 'custom',
   time: '12:00',
   amount: null as number | null,
-  is_shared: false
+  is_shared: false,
+  node_event_id: NO_NODE
 })
 
 // 방문 기록(timeline/owntracks)은 항상 조직 공유, 웹기록(chrome)은 공유 불가
@@ -218,6 +239,69 @@ const NON_SHAREABLE_SOURCES = ['timeline', 'owntracks', 'chrome']
 // 다른 구성원의 기록은 보기만 (서버도 403 으로 거부)
 const isReadonly = computed(() => props.eventData?.can_modify === false)
 const isShareable = computed(() => !isReadonly.value && !NON_SHAREABLE_SOURCES.includes(String(props.eventData?.source || '')))
+const isNodeLinkable = computed(() =>
+  !isReadonly.value
+  && NODE_LINKABLE_SOURCES.includes(String(props.eventData?.source || ''))
+  && !['location', 'browse'].includes(String(props.eventData?.category || ''))
+)
+
+// 같은 날 방문 장소 목록 (이동·경로 노드 제외)
+const eventApi = useEventApi()
+type DayNode = RefinedTimelineEvent & { order: number }
+const dayNodes = ref<DayNode[]>([])
+const isLoadingNodes = ref(false)
+const initialNodeId = ref(NO_NODE)
+const nodeOptions = computed(() => {
+  const options = [
+    { label: t('activity.nodeLink.none'), value: NO_NODE },
+    ...dayNodes.value.map(node => ({
+      // 장소 목록의 번호 · 도착 시각 · 장소 이름 · 체류 시간 (사람이 알아볼 수 있는 정보)
+      label: t('activity.nodeLink.optionLabel', {
+        order: node.order,
+        time: dayjs(node.timestamp).format('HH:mm'),
+        name: node.custom_title || node.display_title || node.title,
+        minutes: node.duration_minutes || 0
+      }),
+      value: node.id
+    }))
+  ]
+  // 목록에 없는 장소(숨김 처리 등)에 연결돼 있으면 이름으로라도 표시
+  if (form.node_event_id !== NO_NODE && !options.some(option => option.value === form.node_event_id)) {
+    options.push({ label: props.eventData?.node_title || t('activity.nodeLink.unknownPlace'), value: form.node_event_id })
+  }
+  return options
+})
+
+watch(() => [props.isOpen, props.eventData?.id] as const, async ([open]) => {
+  dayNodes.value = []
+  if (!open || !isNodeLinkable.value || !props.eventData?.journal_date) return
+  isLoadingNodes.value = true
+  try {
+    const res = await $fetch<{ activities: RefinedTimelineEvent[] }>('/api/activities', {
+      query: { type: 'timeline', date: props.eventData.journal_date, sort: 'asc' }
+    })
+    // 번호는 장소 목록과 같게 (그날 방문지 시간순), 선택지는 기록 주인의 방문지만
+    const owner = props.eventData.user_id || null
+    dayNodes.value = res.activities
+      .filter(node => !node.is_activity && !node.is_path)
+      .map((node, index) => ({ ...node, order: index + 1 }))
+      .filter(node => (node.user_id || null) === owner)
+
+    // 연결된 원본 노드가 장소 목록에서 다른 노드에 병합됐으면 그 노드로 표시
+    const linkedId = form.node_event_id
+    if (linkedId !== NO_NODE && !dayNodes.value.some(node => node.id === linkedId)) {
+      const host = dayNodes.value.find(node => node.merged_node_ids?.includes(linkedId))
+      if (host) {
+        form.node_event_id = host.id
+        initialNodeId.value = host.id
+      }
+    }
+  } catch {
+    dayNodes.value = []
+  } finally {
+    isLoadingNodes.value = false
+  }
+}, { immediate: true })
 
 watch(() => props.eventData, (newVal) => {
   if (newVal) {
@@ -227,6 +311,8 @@ watch(() => props.eventData, (newVal) => {
     form.category = newVal.category || 'custom'
     form.amount = newVal.amount !== undefined ? newVal.amount : null
     form.is_shared = Number(newVal.is_shared) === 1
+    form.node_event_id = newVal.node_event_id || NO_NODE
+    initialNodeId.value = form.node_event_id
 
     if (newVal.timestamp) {
       if (newVal.timestamp.includes('T')) {
@@ -265,6 +351,15 @@ const submit = async () => {
         ...(isShareable.value ? { is_shared: form.is_shared } : {})
       }
     })
+
+    // 장소 연결을 바꿨을 때만 저장 (직접 정한 연결은 자동 연결이 덮어쓰지 않음)
+    if (isNodeLinkable.value && form.node_event_id !== initialNodeId.value) {
+      try {
+        await eventApi.linkNode(props.eventData.id, form.node_event_id === NO_NODE ? null : form.node_event_id)
+      } catch (linkErr: unknown) {
+        notify.fromError(linkErr, t('activity.nodeLink.saveFailTitle'))
+      }
+    }
 
     emit('updated', res.event)
     close()

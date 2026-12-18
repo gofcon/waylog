@@ -95,10 +95,10 @@ export function getLocationSourceBadgeKey(row: {
 export const messageSourceBadges = defineBadgeMap({
   'whatsapp-media': { label: 'activity.messageList.sourceWhatsappPhoto', color: 'primary' },
   'whatsapp-location': { label: 'activity.messageList.sourceWhatsappLocation', color: 'primary' },
-  'whatsapp': { label: 'activity.messageList.sourceWhatsapp', color: 'primary' },
+  'whatsapp': { label: 'activity.messageList.sourceWhatsapp', color: 'primary', icon: 'i-simple-icons-whatsapp' },
   'telegram-media': { label: 'activity.messageList.sourceTelegramPhoto', color: 'info' },
   'telegram-location': { label: 'activity.messageList.sourceTelegramLocation', color: 'info' },
-  'telegram': { label: 'activity.messageList.sourceTelegram', color: 'info' },
+  'telegram': { label: 'activity.messageList.sourceTelegram', color: 'info', icon: 'i-simple-icons-telegram' },
   'card': { label: 'activity.messageList.sourceCard', color: 'warning' },
   'expense': { label: 'activity.messageList.sourceManual', color: 'warning' },
   'manual': { label: 'activity.messageList.sourceManual', color: 'neutral' }
