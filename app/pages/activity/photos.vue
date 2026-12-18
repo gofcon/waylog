@@ -2,15 +2,13 @@
   <div class="h-full overflow-y-auto">
     <!-- Left 패널: 사진 필터 (상태별 · 날짜별 · 대상 날짜 장소) -->
     <AppPanelTeleport to="left">
-      <div class="h-full flex flex-col overflow-hidden p-3 gap-2.5">
-        <ActivitySidebarHeader
-          icon="i-lucide-images"
-          :title="$t('activity.photosPage.sidebarTitle')"
-          :count="filteredItems.length"
-          :count-text="$t('activity.photosPage.countUnit', { count: filteredItems.length })"
-          :hint="$t('activity.photosPage.description')"
-        />
-
+      <ActivitySidebar
+        icon="i-lucide-images"
+        :title="$t('activity.photosPage.sidebarTitle')"
+        :count="filteredItems.length"
+        :count-text="$t('activity.photosPage.countUnit', { count: filteredItems.length })"
+        :hint="$t('activity.photosPage.description')"
+      >
         <!-- 상태 필터 -->
         <ActivityFilterList
           v-model="filterMode"
@@ -42,7 +40,7 @@
             {{ $t('activity.photosPage.goToStorageSettings') }}
           </UButton>
         </div>
-      </div>
+      </ActivitySidebar>
     </AppPanelTeleport>
 
     <!-- Main 영역: 사진 갤러리 (제목은 왼쪽 패널 헤더, 본문은 일괄 작업 바부터) -->
@@ -334,7 +332,7 @@ import type {
   S3CloudPhotoItem,
   S3CloudPhotoListResponse
 } from '#shared/types/domain'
-import type { ActivityFilterItem } from '~/utils/activityWorkspaceContext'
+import type { ActivityFilterItem } from '~/utils/activityTypes'
 
 definePageMeta({
   auth: true,

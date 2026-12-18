@@ -58,7 +58,7 @@
 </template>
 
 <script setup lang="ts" generic="T extends string">
-import type { ActivityFilterItem } from '~/utils/activityWorkspaceContext'
+import type { ActivityFilterItem } from '~/utils/activityTypes'
 
 /**
  * 활동 화면(장소·메시지·웹·사진) 왼쪽 패널의 필터 목록.
