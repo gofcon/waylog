@@ -124,7 +124,7 @@
 
 PR 5·7은 서버 작업(1~4)과 파일이 겹치지 않아 병렬 진행 가능.
 
-## 진행 현황 (브랜치 `refactor/nuxtbase-cleanup`)
+## 진행 현황 (브랜치 `refactor/nuxtbase-cleanup` → 이후 작업 브랜치 `refactor/followups`)
 
 - [x] PR 5: `IntegrationsSection.vue` 2,169줄 → 부모 56줄 + `settings/integrations/{PlacesImport,Photos,Chrome,Expense,Memo}.vue`. 미사용 prop(`secretStatus`, `envStatus`) 제거
 - [x] PR 7 (일부): `nodeColor.ts`(→ `activity.node.*`), `useActivitySync`/`usePhotoUpload` 오류 문구 i18n, `useActivityTheme`의 미사용 하드코딩 `name` 제거, 미사용 `CalendarNav.vue`·`formattedKorean` 삭제
@@ -210,9 +210,40 @@ PR 5·7은 서버 작업(1~4)과 파일이 겹치지 않아 병렬 진행 가능
 - [x] 공용 OwnTracks 토큰 끄기: `owntracks_shared_token_enabled`(관리자 설정, 기본 켜짐). 끄면 기기별 토큰만 수신
 - [x] 활동 테마의 미사용 원시 팔레트 클래스(`badgeBg`/`badgeBorder`, `bg-indigo-600` 등) 제거 — 색은 HEX + style 바인딩만 사용
 - [x] 메시지·카드내역·메모 → 방문 노드 연결: `timeline_events.node_event_id`·`node_link_source` 컬럼, `nodeLinkMatcher`(장소 이름 → 체류 시간대 ±30분), 수집 시 자동 연결, `POST /api/activities/link-nodes` 일괄 연결, `POST /api/events/:id/node-link` 수동 연결·해제(수동은 자동이 덮어쓰지 않음)
+  - 장소 표시(`shared/utils/placeTag.ts`): 메시지 맨 앞 `[장소] 메모`, 또는 본문 어디든 `@장소`. `/`·`#`은 표시가 아님. Telegram·WhatsApp 수집 시 `metadata.placeHint`로 저장하고 매칭에서 가장 먼저 씀
+  - 병합된 노드: `timelineRefiner`가 합친 원본 노드 ID를 `merged_node_ids`로 남기고, 연결이 합쳐진 노드를 가리키면 화면에 보이는 노드로 바꿔 표시(`buildNodeAliasMap`)
+  - 일기: 연결된 기록은 장소 카드 안에 묶어 표시(`journal_node_id`), 본문 마크다운에서도 장소 줄 아래 들여쓰기(`nestLinkedEventLines`). 장소 줄이 빠지면 하위 줄은 내어쓰기
+  - 수정 모달 "연결된 장소": `1번 · 02:11 우리집 (10분 체류)` 형식
+- [x] 헤더 날짜 구간 선택(`UCalendar range`, 최대 31일, URL `?from=&date=`)
+  - 구간은 조회·목록용, 날짜가 하나 필요한 곳(일기 등)은 구간의 마지막 날. 개별 기록 설정은 날짜 기준 그대로
+  - 활동 API `from` + `date` → `BETWEEN`. 여러 날 지도 노드 겹침은 날짜별 출발·도착으로 구분되므로 따로 처리하지 않음
+  - 활동 > 장소 지도 위 날짜 선택(`USelect`) 제거
+- [x] 카드 표시 정리
+  - 장소 카드 배지: `노드 #n ·` 제거, 출발·도착·체류시간만 (번호는 왼쪽 원)
+  - 메시지 카드: Telegram·WhatsApp 배지와 사용자 이름 배지 제거(왼쪽 브랜드 로고로 구분), 제목·내용은 한 줄 말줄임 + 툴팁
+  - 일기 카드: 사용자 이름 배지, `#n`, 장소 기록의 "장소" 분류 배지·상세 주소, 연결된 기록의 시각 제거. 연결된 기록은 제목 한 줄
+  - Telegram·WhatsApp 아이콘은 `i-simple-icons-*` 브랜드 로고 (`app/utils/messageSourceIcons.ts`)
+- [x] 일기 본문의 장소 줄에서 상세 주소 제거(`formatJournalEventLine`). 예전 줄의 주소는 일기 반영 시 `stripLocationAddresses`가 정리
+- [x] 휴대폰 공유 목록으로 AI 대화·메모 저장
+  - nuxtbase `v1.6.1`의 `site.manifest.shareTarget` 사용 (`app/app.config.ts`) → `/site.webmanifest`에 `share_target` (`/share?title=&text=&url=`, GET)
+  - `/share` 페이지: 공유 내용 합치기, 링크로 Claude·ChatGPT·Gemini 판별(`shared/utils/sharedText.ts`), 클립보드 붙여넣기, 장소 칸 또는 `[장소]`·`@장소`로 방문 노드 연결, 읽은 뒤 주소창의 공유 내용 삭제
+  - 저장: `source: 'manual'`, `category: ai-claude | ai-chatgpt | ai-gemini | memo`, `metadata.via = 'share'`. 메시지·일기에 서비스 로고 배지
+  - 기록 설명 최대 길이 5,000 → 20,000자
 - [ ] 남음: 외부 웹훅(OwnTracks·Telegram·WhatsApp·Chrome·지출 중계)과 설정 저장 API 스키마, 한글 `statusMessage` → 오류 코드(약 120곳), `LocationSyncSection` 분해, `photos.vue` 분해, OCI 중계기 기기별 토큰, 사진 뷰어 어두운 배경 색
 
 결정 사항 (2026-12-17): 비로그인 요청은 모든 환경에서 차단 · 입력 검증은 zod · journals 마이그레이션은 코드/로컬 테스트까지만, 운영 적용은 사용자가 백업 후 진행
+
+## 현재 상태와 남은 확인 사항 (2026-12-18)
+
+- `main`과 `refactor/followups`가 같은 커밋(`b328e65`). 다음 작업은 `refactor/followups`에서 이어 가고, 요청 없이 새 브랜치를 만들지 않음
+- 운영 DB: 새 컬럼 `node_event_id`·`node_link_source`는 스키마 초기화에서 자동 추가(추가만, 기존 데이터 변경 없음)
+- 공유 목록: 배포 후 휴대폰에서 기존 GLog 앱을 설치 삭제하고 Chrome에서 "앱 설치"를 다시 해야 목록에 나옴 (manifest 캐시 1시간). **아직 실기기 확인 안 함.** 공유 페이지 저장도 실제로 눌러 확인하지 않음
+- iPhone은 웹 앱 공유 대상 미지원 → 필요하면 단축어로 `/share?text=` 호출
+- 과거 데이터
+  - 장소 표시 기능 배포 전 운영 웹훅으로 받은 메시지(`@우리집 메모 테스트 3`, `/우리집 ...`)는 제목에 표시가 그대로 남아 있음
+  - 이미 주소가 들어간 일기 본문(예: 12-18)은 그날 기록을 다시 "일기 반영"할 때 주소가 빠짐
+  - 예전 기록 연결은 활동 화면 메뉴의 "메시지·카드 장소 자동 연결"로 날짜·구간 단위 실행
+- 아이디어(미착수): PC Chrome 웹기록에서 `claude.ai/chat`·`chatgpt.com/c`·`gemini.google.com/app` 주소를 AI 대화로 분류, 휴대폰 AI 앱 사용 시간(MacroDroid 앱 열림·닫힘 → 전송), 공식 내보내기(`conversations.json`, Takeout) 가져오기
 
 ## 결정이 필요한 사항
 
