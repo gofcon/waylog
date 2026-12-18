@@ -1,4 +1,7 @@
-/** 사용자가 고르는 개인 활동 색 (화면에는 style 바인딩으로 HEX 를 그대로 사용) */
+import { authClient } from '~/utils/auth-client'
+import { DEFAULT_PERSONAL_COLOR, isHexColor } from '#shared/utils/personalColor'
+
+/** 사용자가 고르는 개인 색 (화면에는 style 바인딩으로 HEX 를 그대로 사용) */
 export interface ActivityColorOption {
   id: string
   color: string
@@ -6,7 +9,7 @@ export interface ActivityColorOption {
 
 const DEFAULT_ACTIVITY_COLOR: ActivityColorOption = {
   id: 'indigo',
-  color: '#4f46e5'
+  color: DEFAULT_PERSONAL_COLOR
 }
 
 export const ACTIVITY_COLOR_PRESETS: ActivityColorOption[] = [
@@ -34,48 +37,50 @@ export function resolveActivityColorPreset(idOrHex?: string | null): ActivityCol
   return ACTIVITY_COLOR_PRESETS.find(p => p.id === aliased || p.color.toLowerCase() === aliased) || null
 }
 
+/**
+ * 내 개인 색 (사용자마다 하나, 서버 user.color)
+ * - 로그인 세션에 함께 오므로 따로 조회하지 않음. 없으면 기본 색
+ * - 기록 · 지도는 서버가 붙여 보내는 주인 색(device_color)을 쓰고, 이 값은 대체 색 · 설정 화면용
+ */
 export function useActivityTheme() {
-  const selectedColorId = useState<string>('activity_color_id', () => 'indigo')
-
-  // 클라이언트 로컬스토리지에서 이전 설정 복구
-  if (import.meta.client) {
-    try {
-      const saved = localStorage.getItem('activity_color_id')
-      if (saved && ACTIVITY_COLOR_PRESETS.some(p => p.id === saved)) {
-        selectedColorId.value = saved
-      }
-    } catch { /* ignore */ }
-  }
+  const session = authClient.useSession()
+  // 저장 직후 세션을 다시 받기 전까지 바로 보이게
+  const savedColor = useState<string | null>('personal_color_saved', () => null)
+  // 아직 개인 색을 고른 적 없는 사용자(user.color 비어 있음): 서버가 기록에 쓰는 예전 기기 색으로 맞춤
+  const legacyColor = useState<string | null>('personal_color_legacy', () => null)
 
   const currentColor = computed<ActivityColorOption>(() => {
-    return ACTIVITY_COLOR_PRESETS.find(p => p.id === selectedColorId.value) ?? DEFAULT_ACTIVITY_COLOR
+    const raw = savedColor.value
+      || (session.value?.data?.user as { color?: string | null } | undefined)?.color
+      || legacyColor.value
+    if (!raw) return DEFAULT_ACTIVITY_COLOR
+    return resolveActivityColorPreset(raw) ?? (isHexColor(raw) ? { id: 'custom', color: raw.toLowerCase() } : DEFAULT_ACTIVITY_COLOR)
   })
+  const selectedColorId = computed(() => currentColor.value.id)
 
-  const setColor = async (idOrHex: string, saveToDb = true) => {
+  /** 프리셋 id 또는 HEX 로 내 개인 색 저장 → 내 모든 기록 · 기기의 색이 바뀜 */
+  const setColor = async (idOrHex: string) => {
     const matched = resolveActivityColorPreset(idOrHex)
     if (!matched) return
-    selectedColorId.value = matched.id
-    if (import.meta.client) {
-      try {
-        localStorage.setItem('activity_color_id', matched.id)
-      } catch { /* ignore */ }
+    const previous = savedColor.value
+    savedColor.value = matched.color
+    try {
+      await $fetch('/api/user/color', { method: 'PUT', body: { color: matched.color } })
+      await authClient.getSession()
+    } catch (err) {
+      savedColor.value = previous
+      throw err
     }
+  }
 
-    if (saveToDb) {
-      try {
-        await $fetch('/api/settings', {
-          method: 'POST',
-          body: {
-            activity_color: matched.id,
-            device_color: matched.color
-          }
-        })
-      } catch { /* ignore */ }
-    }
+  /** 세션에 개인 색이 없을 때 쓸 예전 기기 색 (설정 > 기기 목록에서 알려 줌) */
+  const setLegacyColor = (hex?: string | null) => {
+    legacyColor.value = isHexColor(hex) ? hex.toLowerCase() : null
   }
 
   return {
     selectedColorId,
+    setLegacyColor,
     currentColor,
     setColor,
     presets: ACTIVITY_COLOR_PRESETS

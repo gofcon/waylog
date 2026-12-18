@@ -240,6 +240,10 @@ PR 5·7은 서버 작업(1~4)과 파일이 겹치지 않아 병렬 진행 가능
   - 컴포넌트: `ActivitySidebar`(왼쪽 패널 틀·헤더), `ActivityActionDialogs`(수정 모달·사진 뷰어·숨긴 파일 입력), `ActivityFilterList`, `ActivityBulkActionBar`
   - 페이지(`pages/activity/location|messages|browse|photos.vue`)가 `AppPanelTeleport` 내용과 본문을 직접 가짐. 타입은 `app/utils/activityTypes.ts`
   - 선택 정리: 필터 변경뿐 아니라 목록을 새로 받을 때도 화면에 없는 항목을 선택에서 뺌
+- [x] 활동 > AI 사용 내역 (`/activity/ai`): 메시지 · 웹 기록 중 AI 대화(category `ai-*` 또는 본문에 Claude · ChatGPT · Gemini 주소)를 `type=ai` 로 따로 조회하고 메시지 · 웹 목록에서는 뺌 (`server/utils/aiEvents.ts` SQL 조건 ↔ `shared/utils/aiService.ts` 화면 판별, 같은 기준 유지). left = 반영 상태 · 서비스 · 가져온 곳 필터(`useAiFilter`), main = 목록, right(640px) = 질문 · 답변(`shared/utils/aiConversation.ts`, 답변은 MDC 마크다운). 공유 저장한 AI 대화는 저장 뒤 이 화면으로 이동
+- [x] AI 대화 내보내기 가져오기 (활동 > AI 왼쪽 "내보내기 파일 가져오기"): Claude `conversations-000.zip`(메일 링크는 manifest json → 그 안의 주소로 받음) · ChatGPT 내보내기 zip 을 브라우저에서 풀어(`shared/utils/zipReader.ts`, DecompressionStream) 대화 × KST 날짜 기록으로 바꾸고(`shared/utils/aiExport.ts`, 본문은 `[Q]`/`[A]` 줄 표시) 900k 글자 · 200건 묶음으로 `POST /api/ai/import` 전송. `source='ai'`, id = md5(사용자 + 서비스 + 대화 + 날짜) → 다시 가져오면 제목 · 본문만 갱신. AI 기록은 일기에 본문 대신 `🤖 [제목](원본 주소)` 한 줄로 반영. Claude 답변은 마지막 도구 호출 뒤 글(최종 답)만, 그림 블록 자리 안내문("This block is not supported…")은 지움. 가져온 대화는 지난 날짜에 흩어지므로 AI 화면 왼쪽에 "기록 있는 날짜"(API `dateCounts`) 목록. Gemini(Google Takeout) 는 아직 없음
+- [x] 개인 색 사용자마다 하나로 통합: `user.color`(추가 열, NULL 이면 최근 기기 색 → 기본 색, `shared/utils/personalColor.ts`). 서버가 기록 · 구성원 · 기기에 붙이는 색은 모두 사용자 색(`PERSONAL_COLOR_SQL`, `attachDeviceMetaToEvents`), 앱 전체 `settings` 의 `activity_color`/`device_color` 와 브라우저 localStorage 는 더 이상 쓰지 않음. 내 색은 세션(better-auth additionalFields `color`)으로 받고 `PUT /api/user/color` 로 저장. `user_devices.color` 열은 읽지 않지만 지우지 않음(나중에 직접 삭제). better-auth 는 스키마 검사 실패를 프로세스 동안 기억하므로 세션 조회 전 항상 `getDb()`(스키마 초기화) 먼저
+- [x] 기록 주인 배지 복구(`ActivityOwnerBadge`): 메시지 · 웹 · AI 목록과 AI 상세, 구성원 둘 이상일 때만. 데스크톱 = 이름, 모바일 = 첫 글자 `UAvatar`, 배경 = 주인의 개인 색
 - [ ] 남음: 외부 웹훅(OwnTracks·Telegram·WhatsApp·Chrome·지출 중계)과 설정 저장 API 스키마, 한글 `statusMessage` → 오류 코드(약 120곳), `LocationSyncSection` 분해, `photos.vue` 분해, 모바일 패널 폭 nuxtbase 옵션 전환(아래 "임시 CSS"), OCI 중계기 기기별 토큰, 사진 뷰어 어두운 배경 색
 
 결정 사항 (2026-12-17): 비로그인 요청은 모든 환경에서 차단 · 입력 검증은 zod · journals 마이그레이션은 코드/로컬 테스트까지만, 운영 적용은 사용자가 백업 후 진행
@@ -254,11 +258,11 @@ PR 5·7은 서버 작업(1~4)과 파일이 겹치지 않아 병렬 진행 가능
   - 장소 표시 기능 배포 전 운영 웹훅으로 받은 메시지(`@우리집 메모 테스트 3`, `/우리집 ...`)는 제목에 표시가 그대로 남아 있음
   - 이미 주소가 들어간 일기 본문(예: 12-18)은 그날 기록을 다시 "일기 반영"할 때 주소가 빠짐
   - 예전 기록 연결은 활동 화면 메뉴의 "메시지·카드 장소 자동 연결"로 날짜·구간 단위 실행
-- **임시 CSS (nuxtbase 옵션 추가 후 바꿔야 함): 모바일 왼쪽 패널 폭**
+- **임시 CSS (nuxtbase 옵션 추가 후 바꿔야 함): 모바일 왼쪽 · 오른쪽 패널 폭**
   - 현재: nuxtbase `layouts/default.vue`가 모바일 패널(`USlideover`)을 `max-w-xs`(320px)로 고정 → 활동 > 장소 목록 버튼 글자가 쪼개짐
-  - 임시 처리: `app/assets/css/main.css`의 `[data-slot="content"]:has([data-mobile-panel="wide"])` 규칙(폭 `min(28rem, 100vw - 1rem)`, 안쪽 여백 4px)과 `ActivitySidebar`(`app/components/activity/Sidebar.vue`)의 `mobileWide` prop이 붙이는 `data-mobile-panel` 속성 (`pages/activity/location.vue`의 `mobile-wide`). Nuxt UI 내부 `data-slot` 이름에 기대므로 Nuxt UI·레이어 업데이트 때 조용히 깨질 수 있음
+  - 임시 처리: `app/assets/css/main.css`의 `[data-slot="content"]:has([data-mobile-panel="wide"])` 규칙(폭 `min(28rem, 100vw - 1rem)`, 안쪽 여백 4px)과 `ActivitySidebar`(`app/components/activity/Sidebar.vue`)의 `mobileWide` prop이 붙이는 `data-mobile-panel` 속성 (`pages/activity/location.vue`의 `mobile-wide`), `ActivityAiDetail`(`app/components/activity/AiDetail.vue`) 루트의 `data-mobile-panel="wide"` (활동 > AI 오른쪽 패널). Nuxt UI 내부 `data-slot` 이름에 기대므로 Nuxt UI·레이어 업데이트 때 조용히 깨질 수 있음
   - 바꿀 방향: nuxtbase 패널 옵션에 `mobileSize`(`xs`·`sm`·`md`·`lg`·`full`, 없으면 `xs`) 추가 → `definePageMeta({ panels: { left: { mobileSize: 'lg' } } })`로 페이지에서 지정 (nuxtbase v1.7.0 예정)
-  - 옵션이 생기면: `nuxt.config.ts`의 레이어 버전 올리기 → `pages/activity/location.vue`에 `mobileSize` 지정 → 위 CSS 규칙, `ActivitySidebar`의 `mobileWide` prop, `location.vue`의 `mobile-wide` 삭제
+  - 옵션이 생기면: `nuxt.config.ts`의 레이어 버전 올리기 → `pages/activity/location.vue`(left) · `pages/activity/ai.vue`(right)에 `mobileSize` 지정 → 위 CSS 규칙, `ActivitySidebar`의 `mobileWide` prop, `location.vue`의 `mobile-wide`, `AiDetail.vue`의 `data-mobile-panel` 삭제
   - 그대로 둘 것: `TimelineList.vue` 카드 하단 버튼의 `flex-wrap` · `whitespace-nowrap` (폭과 상관없는 방어 코드)
 - 아이디어(미착수): PC Chrome 웹기록에서 `claude.ai/chat`·`chatgpt.com/c`·`gemini.google.com/app` 주소를 AI 대화로 분류, 휴대폰 AI 앱 사용 시간(MacroDroid 앱 열림·닫힘 → 전송), 공식 내보내기(`conversations.json`, Takeout) 가져오기
 

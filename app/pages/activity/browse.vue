@@ -49,6 +49,7 @@
         <UContextMenu :items="bulkContextMenuItems">
           <ActivityBrowseList
             v-model:selected-ids="selectedIds"
+            :show-owner="hasMultipleMembers"
             :items="displayedList"
             :applying-item-id="applyingItemId"
             :unapplying-item-id="unapplyingItemId"
@@ -80,6 +81,9 @@ const feed = useActivityFeed('browse')
 const { data, pending, currentList, onlyUnreflected, sortOrder, selectedUserId } = feed
 
 const { selectedBrowseDomain, browseDomains, displayedList, domainFilterItems } = useBrowseDomainFilter(currentList)
+
+// 구성원이 둘 이상이면 기록마다 주인 배지 (개인 색)
+const hasMultipleMembers = computed(() => (data.value?.familyMembers?.length ?? 0) > 1)
 
 const actions = useActivityActions(feed, displayedList)
 const {

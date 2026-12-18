@@ -1,6 +1,14 @@
 import type { Ref } from 'vue'
 import type { RefinedTimelineEvent } from '#shared/types/domain'
-import type { ActivityFilterItem, ActivityMessageSourceFilter, BrowseDomainSummary } from '~/utils/activityTypes'
+import { detectAiOrigin, detectAiService } from '#shared/utils/aiService'
+import type {
+  ActivityFilterItem,
+  ActivityMessageSourceFilter,
+  AiOriginFilter,
+  AiReflectFilter,
+  AiServiceFilter,
+  BrowseDomainSummary
+} from '~/utils/activityTypes'
 
 /**
  * 활동 > 메시지 · 지출: 출처별 필터와 지출 요약
@@ -134,4 +142,75 @@ export function useBrowseDomainFilter(list: Ref<RefinedTimelineEvent[]>) {
   ])
 
   return { selectedBrowseDomain, browseDomains, displayedList, domainFilterItems }
+}
+
+/**
+ * 활동 > AI: 반영 상태 · 서비스 · 가져온 곳 필터 (세 조건을 함께 적용)
+ * - 각 필터의 개수는 다른 두 조건을 적용한 결과 기준 → 누르면 그 개수만큼 남음
+ */
+export function useAiFilter(list: Ref<RefinedTimelineEvent[]>) {
+  const { t } = useI18n()
+  const selectedReflect = ref<AiReflectFilter>('all')
+  const selectedService = ref<AiServiceFilter>('all')
+  const selectedOrigin = ref<AiOriginFilter>('all')
+
+  const serviceOf = (item: RefinedTimelineEvent): AiServiceFilter => detectAiService(item) ?? 'other'
+
+  const matchReflect = (item: RefinedTimelineEvent, value: AiReflectFilter) =>
+    value === 'all' || (value === 'reflected') === Boolean(item.isIncludedInJournal)
+  const matchService = (item: RefinedTimelineEvent, value: AiServiceFilter) =>
+    value === 'all' || serviceOf(item) === value
+  const matchOrigin = (item: RefinedTimelineEvent, value: AiOriginFilter) =>
+    value === 'all' || detectAiOrigin(item) === value
+
+  const displayedList = computed(() => list.value.filter(item =>
+    matchReflect(item, selectedReflect.value)
+    && matchService(item, selectedService.value)
+    && matchOrigin(item, selectedOrigin.value)
+  ))
+
+  const countBy = (pred: (item: RefinedTimelineEvent) => boolean) => list.value.filter(pred).length
+
+  const reflectFilterItems = computed<Array<ActivityFilterItem & { id: AiReflectFilter }>>(() => {
+    const base = (item: RefinedTimelineEvent) => matchService(item, selectedService.value) && matchOrigin(item, selectedOrigin.value)
+    return [
+      { id: 'all', label: t('activity.ai.filterAll'), icon: 'i-lucide-layers', count: countBy(base) },
+      { id: 'unreflected', label: t('activity.status.journalUnreflected'), icon: 'i-lucide-circle-dashed', count: countBy(i => base(i) && !i.isIncludedInJournal) },
+      { id: 'reflected', label: t('activity.status.journalReflected'), icon: 'i-lucide-check-circle-2', count: countBy(i => base(i) && Boolean(i.isIncludedInJournal)) }
+    ]
+  })
+
+  const serviceFilterItems = computed<Array<ActivityFilterItem & { id: AiServiceFilter }>>(() => {
+    const base = (item: RefinedTimelineEvent) => matchReflect(item, selectedReflect.value) && matchOrigin(item, selectedOrigin.value)
+    const items: Array<ActivityFilterItem & { id: AiServiceFilter }> = [
+      { id: 'all', label: t('activity.ai.filterAll'), icon: 'i-lucide-layers', count: countBy(base) },
+      { id: 'claude', label: t('activity.messageList.sourceAiClaude'), icon: AI_CATEGORY_ICONS['ai-claude']!, count: countBy(i => base(i) && serviceOf(i) === 'claude') },
+      { id: 'chatgpt', label: t('activity.messageList.sourceAiChatgpt'), icon: AI_CATEGORY_ICONS['ai-chatgpt']!, count: countBy(i => base(i) && serviceOf(i) === 'chatgpt') },
+      { id: 'gemini', label: t('activity.messageList.sourceAiGemini'), icon: AI_CATEGORY_ICONS['ai-gemini']!, count: countBy(i => base(i) && serviceOf(i) === 'gemini') }
+    ]
+    const otherCount = countBy(i => base(i) && serviceOf(i) === 'other')
+    if (otherCount > 0) items.push({ id: 'other', label: t('activity.ai.serviceOther'), icon: 'i-lucide-sparkles', count: otherCount })
+    return items
+  })
+
+  const originFilterItems = computed<Array<ActivityFilterItem & { id: AiOriginFilter }>>(() => {
+    const base = (item: RefinedTimelineEvent) => matchReflect(item, selectedReflect.value) && matchService(item, selectedService.value)
+    return [
+      { id: 'all', label: t('activity.ai.filterAll'), icon: 'i-lucide-layers', count: countBy(base) },
+      { id: 'share', label: t('activity.ai.originShare'), icon: 'i-lucide-share-2', count: countBy(i => base(i) && detectAiOrigin(i) === 'share') },
+      { id: 'web', label: t('activity.ai.originWeb'), icon: 'i-lucide-globe', count: countBy(i => base(i) && detectAiOrigin(i) === 'web') },
+      { id: 'message', label: t('activity.ai.originMessage'), icon: 'i-lucide-message-circle', count: countBy(i => base(i) && detectAiOrigin(i) === 'message') },
+      { id: 'export', label: t('activity.ai.originExport'), icon: 'i-lucide-file-archive', count: countBy(i => base(i) && detectAiOrigin(i) === 'export') }
+    ]
+  })
+
+  return {
+    selectedReflect,
+    selectedService,
+    selectedOrigin,
+    displayedList,
+    reflectFilterItems,
+    serviceFilterItems,
+    originFilterItems
+  }
 }

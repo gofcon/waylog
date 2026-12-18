@@ -180,7 +180,7 @@ export async function getDb(): Promise<WaylogDb> {
 }
 
 // 테이블/컬럼/인덱스 추가 시 반드시 버전을 올려야 기존 DB(Turso 포함)가 fast-path를 통과하지 않고 DDL을 적용함
-const SCHEMA_FAST_VERSION = '20261218_node_link_v1'
+const SCHEMA_FAST_VERSION = '20261219_user_color_v1'
 
 async function initializeSchema(db: WaylogDb) {
   // Fast-path: 최신 스키마 버전이 이미 적용된 DB(특히 Turso Cloud 콜드 스타트)는
@@ -302,6 +302,7 @@ async function initializeSchema(db: WaylogDb) {
       emailVerified INTEGER NOT NULL DEFAULT 0,
       image TEXT,
       admin_yn TEXT NOT NULL DEFAULT 'N',
+      color TEXT DEFAULT NULL,
       createdAt DATETIME NOT NULL,
       updatedAt DATETIME NOT NULL
     );
@@ -537,7 +538,9 @@ async function initializeSchema(db: WaylogDb) {
     { table: 'owntracks_points', column: 'user_device_id', definition: 'TEXT DEFAULT NULL' },
     // 메시지·카드내역·메모가 연결된 방문 노드 (NULL = 미연결) · 연결 방식 ('auto' | 'manual', NULL = 아직 자동 연결 안 함)
     { table: 'timeline_events', column: 'node_event_id', definition: 'TEXT DEFAULT NULL' },
-    { table: 'timeline_events', column: 'node_link_source', definition: 'TEXT DEFAULT NULL' }
+    { table: 'timeline_events', column: 'node_link_source', definition: 'TEXT DEFAULT NULL' },
+    // 개인 색 (사용자마다 하나, NULL = 예전 기기 색 → 기본 색)
+    { table: 'user', column: 'color', definition: 'TEXT DEFAULT NULL' }
   ]
 
   const uniqueTables = Array.from(new Set(requiredColumns.map(c => c.table)))

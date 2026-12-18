@@ -7,6 +7,7 @@ import { readBodyWith } from '../../utils/validation'
 import { registerDeviceSchema } from '#shared/schemas/devices'
 import { apiError } from '../../utils/apiError'
 import { generateDeviceIngestToken } from '../../utils/deviceToken'
+import { resolvePersonalColor } from '#shared/utils/personalColor'
 
 async function isOrgMember(db: Awaited<ReturnType<typeof getDb>>, userId: string, orgId: string): Promise<boolean> {
   return Boolean(await db.get('SELECT 1 AS ok FROM member WHERE userId = ? AND organizationId = ?', [userId, orgId]))
@@ -43,20 +44,15 @@ export default defineEventHandler(async (event) => {
   const owntracksUsername = body.owntracks_username
   const trackerId = body.tracker_id.toUpperCase()
   const deviceName = body.device_name || `${owntracksUsername || '스마트폰'} (${deviceId || '기기'})`
+  // 기기 색 열은 예전 값 호환용: 화면은 사용자 개인 색(user.color)을 씀 → 주인의 개인 색으로 맞춰 둠
   let color = body.color
   if (!color) {
-    const existingColorRow = await db.get<{ color?: string }>(
+    const owner = await db.get<{ color?: string | null }>('SELECT color FROM user WHERE id = ?', [targetUserId])
+    const latestDevice = await db.get<{ color?: string | null }>(
       'SELECT color FROM user_devices WHERE user_id = ? AND color IS NOT NULL AND TRIM(color) != \'\' ORDER BY created_at DESC LIMIT 1',
       [targetUserId]
     )
-    if (existingColorRow?.color) {
-      color = existingColorRow.color
-    } else {
-      const settingColorRow = await db.get<{ value?: string }>(
-        'SELECT value FROM settings WHERE key = \'device_color\' LIMIT 1'
-      )
-      color = settingColorRow?.value?.trim() || '#4f46e5'
-    }
+    color = resolvePersonalColor(owner?.color, latestDevice?.color)
   }
 
   if (!owntracksUsername && !deviceId && !trackerId) {

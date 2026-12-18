@@ -58,6 +58,7 @@
         <UContextMenu :items="bulkContextMenuItems">
           <ActivityMessageList
             v-model:selected-ids="selectedIds"
+            :show-owner="hasMultipleMembers"
             :items="displayedList"
             :applying-item-id="applyingItemId"
             :unapplying-item-id="unapplyingItemId"
@@ -94,6 +95,9 @@ const feed = useActivityFeed('messages')
 const { data, pending, currentList, onlyUnreflected, sortOrder, selectedUserId } = feed
 
 const { selectedMessageSource, messageSummary, displayedList, sourceFilterItems } = useMessageSourceFilter(currentList)
+
+// 구성원이 둘 이상이면 기록마다 주인 배지 (개인 색)
+const hasMultipleMembers = computed(() => (data.value?.familyMembers?.length ?? 0) > 1)
 
 const actions = useActivityActions(feed, displayedList)
 const {

@@ -1,3 +1,5 @@
+import { detectAiService } from '#shared/utils/aiService'
+
 export const orgRoleBadges = defineBadgeMap({
   owner: { label: 'settings.organization.roleBadges.owner', color: 'warning' },
   admin: { label: 'settings.organization.roleBadges.admin', color: 'info' },
@@ -110,8 +112,12 @@ export const messageSourceBadges = defineBadgeMap({
 export function getMessageSourceBadgeKey(item: {
   source?: string | null
   category?: string | null
+  description?: string | null
   amount?: number | null
 }): string {
+  // AI 대화(공유 · 웹 기록 · 메신저 링크)는 서비스 배지
+  const ai = item.source === 'card' ? null : detectAiService(item)
+  if (ai) return `ai-${ai}`
   if (item.source === 'whatsapp') {
     if (item.category === 'media') return 'whatsapp-media'
     if (item.category === 'location') return 'whatsapp-location'
@@ -124,7 +130,6 @@ export function getMessageSourceBadgeKey(item: {
   }
   if (item.source === 'card') return 'card'
   if (item.amount) return 'expense'
-  if (item.category?.startsWith('ai-') && item.category in messageSourceBadges) return item.category
   return 'manual'
 }
 
@@ -138,4 +143,12 @@ export const journalReflectBadges = defineBadgeMap({
 export const placeLinkBadges = defineBadgeMap({
   linked: { label: 'activity.status.placeLinked', color: 'primary', icon: 'i-lucide-map-pin-check' },
   unlinked: { label: 'activity.status.placeUnlinked', color: 'neutral' }
+})
+
+/** AI 기록을 가져온 곳 (활동 > AI) */
+export const aiOriginBadges = defineBadgeMap({
+  share: { label: 'activity.ai.originShare', color: 'neutral', icon: 'i-lucide-share-2' },
+  web: { label: 'activity.ai.originWeb', color: 'neutral', icon: 'i-lucide-globe' },
+  message: { label: 'activity.ai.originMessage', color: 'neutral', icon: 'i-lucide-message-circle' },
+  export: { label: 'activity.ai.originExport', color: 'neutral', icon: 'i-lucide-file-archive' }
 })

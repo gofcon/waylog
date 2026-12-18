@@ -151,6 +151,7 @@ const emit = defineEmits<{
 }>()
 
 const activityTheme = useActivityTheme()
+const notify = useNotify()
 const colorMode = useColorMode()
 const { t, locale, locales, setLocale } = useI18n()
 
@@ -175,7 +176,7 @@ const optionRadioUi = {
 const selectedActivityColor = computed({
   get: () => activityTheme.selectedColorId.value,
   set: (id: string) => {
-    activityTheme.setColor(id)
+    activityTheme.setColor(id).catch(err => notify.fromError(err))
     const preset = activityTheme.presets.find(p => p.id === id)
     if (preset) {
       deviceColor.value = preset.color

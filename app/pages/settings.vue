@@ -199,7 +199,11 @@ const personalSyncToken = computed(() =>
   || myFamilyDevices.value.find(d => d.ingest_token)?.ingest_token
   || ''
 )
-const deviceColor = ref('#4f46e5')
+// 개인 색은 사용자마다 하나 (세션의 user.color) — 기기 등록 기본 색 · 화면 설정 미리보기
+const deviceColor = computed({
+  get: () => activityTheme.currentColor.value.color,
+  set: () => { /* 화면 설정에서 setColor 로 바로 저장 */ }
+})
 const qrApplyTrigger = ref(0)
 
 const applyPlacesToDeviceQr = () => {
@@ -207,15 +211,10 @@ const applyPlacesToDeviceQr = () => {
   setSection('devices')
 }
 
+// 개인 색을 아직 고르지 않았다면 내 기기 색(서버가 기록에 쓰는 색)으로 미리보기 · 기본 색을 맞춤
 watch(
   () => devicesData.value?.myDevices,
-  (myDevices) => {
-    const firstColor = myDevices?.find(d => d.color)?.color
-    if (firstColor) {
-      deviceColor.value = firstColor
-      activityTheme.setColor(firstColor, false)
-    }
-  },
+  myDevices => activityTheme.setLegacyColor(myDevices?.find(d => d.color)?.color),
   { immediate: true }
 )
 
@@ -488,13 +487,6 @@ watch(
       settings.telegram_bot_token = ''
       settings.telegram_bot_username = s.telegram_bot_username || ''
       settings.telegram_webhook_secret = s.telegram_webhook_secret || ''
-      if (s.activity_color) {
-        activityTheme.setColor(s.activity_color, false)
-        deviceColor.value = activityTheme.currentColor.value.color
-      } else if (s.device_color) {
-        deviceColor.value = s.device_color
-        activityTheme.setColor(s.device_color, false)
-      }
     }
     if (val.runtimeInfo) {
       Object.assign(runtimeInfo, val.runtimeInfo)
@@ -536,8 +528,6 @@ const saveSettings = async () => {
         expense_webhook_token: settings.expense_webhook_token,
         owntracks_ingest_token: settings.owntracks_ingest_token,
         owntracks_shared_token_enabled: String(settings.owntracks_shared_token_enabled),
-        activity_color: activityTheme.selectedColorId.value,
-        device_color: activityTheme.currentColor.value.color,
         relay_url: settings.relay_url,
         relay_token: settings.relay_token,
         timeline_storage_key: settings.timeline_storage_key,

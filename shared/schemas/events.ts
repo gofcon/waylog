@@ -33,7 +33,8 @@ export const createEventSchema = z.object({
 export const updateEventSchema = z.object({
   custom_title: z.string().max(300).nullable().optional(),
   title: z.string().trim().max(300).optional(),
-  description: z.string().max(20000).optional(),
+  // 내보내기로 가져온 AI 대화(하루치 대화 전체)도 수정할 수 있게 가져오기 한도와 맞춤
+  description: z.string().max(200000).optional(),
   category: z.string().trim().min(1).max(40).optional(),
   timestamp: z.string().trim().min(1).max(40).optional(),
   amount: nullableNumberSchema.optional(),

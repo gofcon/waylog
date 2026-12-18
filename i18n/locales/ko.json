@@ -9,6 +9,8 @@
     "photosDesc": "R2 클라우드 사진 미리보기 및 타임라인·일기 선택 반영",
     "browse": "웹 기록",
     "browseDesc": "Chrome 방문 기록 검토 및 일기 반영",
+    "ai": "AI 사용",
+    "aiDesc": "Claude · ChatGPT · Gemini 대화 기록",
     "diary": "일기",
     "calendar": "캘린더",
     "doc": "문서",
@@ -707,6 +709,84 @@
       "journalUnreflected": "미반영",
       "placeLinked": "장소 연결",
       "placeUnlinked": "미연결"
+    },
+    "ai": {
+      "title": "AI 사용 내역",
+      "description": "휴대폰 공유로 저장한 대화와 웹 기록 · 메시지에 들어온 AI 대화를 모아 봅니다. 고르면 오른쪽에서 질문과 답변을 읽을 수 있습니다.",
+      "reflectFilter": "반영 상태",
+      "serviceFilter": "서비스",
+      "originFilter": "가져온 곳",
+      "dateFilter": "기록 있는 날짜",
+      "allDates": "전체 기간",
+      "filterAll": "전체",
+      "serviceOther": "기타",
+      "originShare": "공유 저장",
+      "originWeb": "웹 기록",
+      "originMessage": "메시지",
+      "originExport": "내보내기 파일",
+      "loading": "AI 사용 내역을 불러오는 중…",
+      "emptyTitle": "AI 사용 기록이 없습니다",
+      "emptyDesc": "휴대폰에서 AI 대화를 GLog 로 공유하거나, 웹 기록을 동기화하면 여기에 모입니다.",
+      "detail": {
+        "emptyTitle": "고른 기록이 없습니다",
+        "emptyDesc": "가운데 목록에서 기록을 고르면 질문과 답변을 보여 줍니다.",
+        "editTooltip": "제목 · 본문 수정",
+        "openOriginal": "원본 대화 열기",
+        "conversationTitle": "대화 제목",
+        "webOnlyNotice": "웹 기록에는 대화 제목과 주소만 남습니다. 내용은 원본 대화에서 확인하세요.",
+        "noQuestionNotice": "질문이 함께 저장되지 않았습니다. 수정에서 제목에 질문을 적으면 질문으로 보여 줍니다.",
+        "question": "질문",
+        "answer": "답변",
+        "emptyBody": "저장된 내용이 없습니다."
+      },
+      "import": {
+        "button": "내보내기 파일 가져오기",
+        "title": "AI 대화 내보내기 가져오기",
+        "description": "Claude · ChatGPT 에서 받은 내보내기 파일을 올리면 대화를 날짜별 기록으로 모읍니다. 파일은 브라우저에서 읽고 대화 내용만 저장합니다.",
+        "howClaudeTitle": "Claude 파일 받는 법",
+        "howClaude": "1. claude.ai → 설정 → 개인정보 → 데이터 내보내기\n2. 메일로 온 링크를 열면 목록 파일(manifest-….json)이 받아집니다.\n3. 목록 파일 안의 conversations-000.zip 주소를 claude.ai 에 로그인한 브라우저에서 열어 받습니다.\n4. 받은 conversations-000.zip 을 여기에 올리세요.",
+        "howChatgptTitle": "ChatGPT 파일 받는 법",
+        "howChatgpt": "1. chatgpt.com → 설정 → 데이터 제어 → 데이터 내보내기\n2. 메일로 온 링크에서 zip 을 받습니다.\n3. 받은 zip 을 그대로 여기에 올리세요.",
+        "fileLabel": "zip 또는 json 파일을 끌어다 놓거나 고르세요",
+        "fileDescription": "Claude conversations-000.zip · ChatGPT 내보내기 zip · conversations.json",
+        "reading": "파일을 읽는 중…",
+        "previewConversations": "대화",
+        "previewRecords": "저장할 기록",
+        "previewRange": "기간",
+        "conversationCount": "{count}개 (Claude {claude} · ChatGPT {chatgpt})",
+        "recordCount": "{count}개 (대화 × 날짜)",
+        "submit": "가져오기",
+        "cancel": "취소",
+        "close": "닫기",
+        "doneTitle": "가져오기를 마쳤습니다",
+        "doneDescription": "새로 {inserted}개를 추가하고 {updated}개를 갱신했습니다. 목록을 전체 기간으로 보여 줍니다.",
+        "failTitle": "가져오기에 실패했습니다",
+        "errors": {
+          "noConversations": {
+            "title": "대화를 찾지 못했습니다",
+            "description": "Claude 는 conversations-000.zip, ChatGPT 는 메일로 받은 zip 을 올려 주세요."
+          },
+          "manifest": {
+            "title": "목록 파일만 올렸습니다",
+            "description": "manifest 파일에는 대화가 없습니다. 그 안의 conversations-000.zip 주소를 열어 받은 zip 을 올려 주세요."
+          },
+          "zipInvalid": {
+            "title": "zip 파일을 열 수 없습니다",
+            "description": "받는 도중 끊겼을 수 있습니다. 다시 받아 올려 주세요."
+          },
+          "zipUnsupported": {
+            "title": "지원하지 않는 zip 형식입니다",
+            "description": "zip 을 풀어서 안의 json 파일을 올려 주세요."
+          },
+          "readFailed": {
+            "title": "파일을 읽지 못했습니다",
+            "description": "다른 파일을 고르거나 다시 받아 올려 주세요."
+          }
+        }
+      }
+    },
+    "ownerBadge": {
+      "aria": "{name}의 기록"
     }
   },
   "settings": {
@@ -1882,6 +1962,7 @@
     "savedDesc": "활동 > 메시지에서 확인할 수 있습니다.",
     "saveFailTitle": "저장하지 못했습니다",
     "clipboardEmpty": "클립보드가 비어 있습니다.",
-    "clipboardDenied": "클립보드를 읽을 수 없습니다. 내용 칸을 길게 눌러 붙여넣으세요."
+    "clipboardDenied": "클립보드를 읽을 수 없습니다. 내용 칸을 길게 눌러 붙여넣으세요.",
+    "savedAiDesc": "AI 사용 내역에 저장했습니다."
   }
 }

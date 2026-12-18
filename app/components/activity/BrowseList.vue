@@ -41,6 +41,9 @@
               {{ item.journal_date }}
             </span>
 
+            <!-- 구성원이 둘 이상일 때 누구 기록인지 (개인 색) -->
+            <ActivityOwnerBadge v-if="showOwner" :item="item" />
+
             <GBadge
               :value="item.isIncludedInJournal ? 'reflected' : 'unreflected'"
               :map="journalReflectBadges"
@@ -158,6 +161,8 @@ const props = defineProps<{
   applyingItemId: string | null
   unapplyingItemId: string | null
   deletingItemId: string | null
+  /** 기록 주인 배지 표시 (구성원 둘 이상) */
+  showOwner?: boolean
 }>()
 
 const emit = defineEmits<{

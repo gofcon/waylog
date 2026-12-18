@@ -17,6 +17,7 @@ import {
 import { isValidDateStr, toKstTime } from '#shared/utils/date'
 import { distanceMeters } from '#shared/utils/geo'
 import { tryAutoLinkNodes } from '../../utils/nodeLinks'
+import { DEFAULT_PERSONAL_COLOR, PERSONAL_COLOR_SQL } from '#shared/utils/personalColor'
 
 // 이벤트 고유 ID 생성 (중복 적재 방지용 MD5 해시, 사용자/기기별 고유성 보장)
 function generateEventId(source: string, timestamp: string, title: string, lat?: number | null, lng?: number | null, userOrDevice?: string): string {
@@ -236,7 +237,7 @@ export default defineEventHandler(async (event) => {
       d.device_id,
       d.tracker_id,
       d.device_name,
-      d.color,
+      ${PERSONAL_COLOR_SQL} as color,
       u.name as user_name,
       u.image as user_image
     FROM user_devices d
@@ -312,7 +313,7 @@ export default defineEventHandler(async (event) => {
     const assignedUserId: string | null = group.userId
     const assignedDeviceId = matchedDevice?.device_id || group.identity.deviceId || null
     const userDisplayName = matchedDevice?.user_name || matchedDevice?.device_name || group.identity.username || '가족'
-    const userColor = matchedDevice?.color || '#4f46e5'
+    const userColor = matchedDevice?.color || DEFAULT_PERSONAL_COLOR
 
     // 방문/이동 세그먼트 분할
     const segments = clusterGpsSegments(pts)

@@ -154,6 +154,8 @@ export interface ActivitiesApiResponse {
   filteredCount: number
   activities: RefinedTimelineEvent[]
   allDates: string[]
+  /** 날짜별 원본 기록 개수 (정교화 전) */
+  dateCounts?: Record<string, number>
   selectedDate: string
   /** 구간 조회 시작일 (단일 날짜면 null) */
   rangeFrom?: string | null

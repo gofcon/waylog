@@ -26,6 +26,12 @@
         "description": "menu.browseDesc",
         "icon": "i-lucide-globe",
         "to": "/activity/browse"
+      },
+      {
+        "label": "menu.ai",
+        "description": "menu.aiDesc",
+        "icon": "i-lucide-sparkles",
+        "to": "/activity/ai"
       }
     ]
   },

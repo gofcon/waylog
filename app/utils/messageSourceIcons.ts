@@ -1,3 +1,5 @@
+import { detectAiService } from '#shared/utils/aiService'
+
 /** 메시지 출처별 아이콘 (Telegram · WhatsApp 은 브랜드 로고) */
 export const MESSAGE_SOURCE_ICONS = {
   telegram: 'i-simple-icons-telegram',
@@ -14,9 +16,11 @@ export const AI_CATEGORY_ICONS: Record<string, string> = {
 }
 
 /** 기록 하나의 아이콘: 결제 → 카드, Telegram/WhatsApp → 로고(사진·위치는 그 내용 아이콘), 나머지 → 메모 */
-export function getMessageSourceIcon(item: { source?: string | null, category?: string | null, amount?: number | null }): string {
+export function getMessageSourceIcon(item: { source?: string | null, category?: string | null, description?: string | null, amount?: number | null }): string {
   if (item.source === 'card' || item.amount) return MESSAGE_SOURCE_ICONS.card
-  if (item.category && AI_CATEGORY_ICONS[item.category]) return AI_CATEGORY_ICONS[item.category]!
+  // AI 대화: 공유 저장(category) 또는 본문의 대화 주소 (웹 기록 · 메신저로 보낸 링크)
+  const ai = detectAiService(item)
+  if (ai) return AI_CATEGORY_ICONS[`ai-${ai}`]!
   if (item.source === 'telegram' || item.source === 'whatsapp') {
     if (item.category === 'media') return 'i-lucide-image'
     if (item.category === 'location') return 'i-lucide-map-pin'

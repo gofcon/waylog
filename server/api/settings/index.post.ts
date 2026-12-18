@@ -59,14 +59,6 @@ export default defineEventHandler(async (event) => {
     args: [k, v]
   }))
 
-  const savedDeviceColor = entriesToSave.find(([k]) => k === 'device_color')?.[1]
-  if (savedDeviceColor && actor.userId) {
-    batchQueries.push({
-      sql: 'UPDATE user_devices SET color = ? WHERE user_id = ?',
-      args: [savedDeviceColor, actor.userId]
-    })
-  }
-
   if (batchQueries.length > 0) {
     await db.batch(batchQueries)
   }

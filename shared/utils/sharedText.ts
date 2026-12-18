@@ -6,7 +6,8 @@ export type ShareKind = typeof SHARE_KINDS[number]
 const AI_HOSTS: { kind: Exclude<ShareKind, 'memo'>, re: RegExp }[] = [
   { kind: 'claude', re: /(^|\.)claude\.ai$/i },
   { kind: 'chatgpt', re: /(^|\.)(chatgpt\.com|chat\.openai\.com)$/i },
-  { kind: 'gemini', re: /(^|\.)(gemini\.google\.com|g\.co)$/i }
+  // share.gemini.google: Gemini 앱의 대화 공유 주소
+  { kind: 'gemini', re: /(^|\.)(gemini\.google\.com|gemini\.google|g\.co)$/i }
 ]
 
 const URL_RE = /https?:\/\/[^\s<>"']+/gi

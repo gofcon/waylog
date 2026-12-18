@@ -93,6 +93,12 @@ function createAuthInstance() {
           required: false,
           defaultValue: 'N',
           input: false
+        },
+        // 개인 색 (HEX). 설정 > 화면에서 바꿈 (PUT /api/user/color), 세션으로 화면에 전달
+        color: {
+          type: 'string',
+          required: false,
+          input: false
         }
       }
     },

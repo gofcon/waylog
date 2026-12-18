@@ -22,6 +22,11 @@ export function formatJournalEventLine(ev: JournalSyncEvent): string {
   const displayTitle = (ev.custom_title || ev.title || '').trim()
   const marker = getEventIdMarker(ev.id)
 
+  // AI 대화는 본문(하루치 대화 전체일 수 있음) 대신 제목 + 원본 대화 주소 한 줄
+  if (ev.category?.startsWith('ai-')) {
+    const url = (ev.description || '').match(/https?:\/\/[^\s<>"')]+/)?.[0]
+    return `- ${timeBadge}🤖 ${url ? `[${displayTitle}](${url})` : `**${displayTitle}**`} ${marker}\n`
+  }
   if (ev.category === 'browse' || ev.source === 'chrome') {
     return `- ${timeBadge}🌐 [${displayTitle}](${ev.description || ''}) ${marker}\n`
   }
@@ -53,7 +58,7 @@ export function appendEventLinesToJournalContent(content: string, addedLines: st
 
 const ANY_EVENT_MARKER_RE = /<!--\s*id:[^\s>]+\s*-->/
 const CHILD_LINE_RE = /^[ \t]+-\s+/
-const AUTO_BULLET_LINE_RE = /^\s*-\s+\*\*\[(\d{2}:\d{2})\]\*\*\s+(?:📍|🌐|💳|💬|•)\s+/
+const AUTO_BULLET_LINE_RE = /^\s*-\s+\*\*\[(\d{2}:\d{2})\]\*\*\s+(?:📍|🌐|💳|💬|🤖|•)\s+/
 
 /**
  * 일기 본문에서 삭제/반영취소된 이벤트의 자동 반영 라인만 안전하게 제거합니다.

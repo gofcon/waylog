@@ -1,6 +1,7 @@
 import { getDb } from '../../../utils/db'
 import { formatKstKorean, formatTimeAgo } from '#shared/utils/date'
 import type { DeviceSignal, UserDevice } from '#shared/types/domain'
+import { PERSONAL_COLOR_SQL } from '#shared/utils/personalColor'
 
 export default defineEventHandler(async (event) => {
   const query = getQuery(event)
@@ -72,7 +73,7 @@ export default defineEventHandler(async (event) => {
       d.device_id,
       d.tracker_id,
       d.device_name,
-      d.color,
+      ${PERSONAL_COLOR_SQL} as color,
       u.name as user_name
     FROM user_devices d
     LEFT JOIN user u ON d.user_id = u.id

@@ -29,6 +29,9 @@ declare module 'h3' {
  */
 export async function getOptionalSession(event: H3Event): Promise<AuthSession> {
   if (event.context.authSession) return event.context.authSession
+  // 스키마 초기화(컬럼 추가)가 끝난 뒤에 세션 조회: better-auth 는 스키마 검사 실패를 프로세스가 끝날 때까지 기억하므로
+  // 새 컬럼(예: user.color)이 생기기 전에 검사하면 재시작 전까지 로그인이 막힘
+  await getDb()
   try {
     return await auth.api.getSession({ headers: event.headers })
   } catch {
@@ -130,8 +133,6 @@ export const ALLOWED_SETTING_KEYS = new Set<string>([
   'kakao_api_key',
   'expense_webhook_token',
   'owntracks_ingest_token',
-  'activity_color',
-  'device_color',
   'relay_url',
   'relay_token',
   'photo_library_paths',

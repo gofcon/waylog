@@ -9,6 +9,8 @@
     "photosDesc": "Preview R2 cloud photos and selectively reflect into timeline & journal",
     "browse": "Web History",
     "browseDesc": "Review Chrome browsing history and reflect into journal",
+    "ai": "AI usage",
+    "aiDesc": "Claude · ChatGPT · Gemini conversations",
     "diary": "Diary",
     "calendar": "Calendar",
     "doc": "Docs",
@@ -707,6 +709,84 @@
       "journalUnreflected": "Not in journal",
       "placeLinked": "Linked to place",
       "placeUnlinked": "Unlinked"
+    },
+    "ai": {
+      "title": "AI usage",
+      "description": "Conversations shared from your phone, plus AI chats found in web history and messages. Pick one to read the question and answer on the right.",
+      "reflectFilter": "Journal status",
+      "serviceFilter": "Service",
+      "originFilter": "Origin",
+      "dateFilter": "Dates with records",
+      "allDates": "All dates",
+      "filterAll": "All",
+      "serviceOther": "Other",
+      "originShare": "Shared",
+      "originWeb": "Web history",
+      "originMessage": "Messages",
+      "originExport": "Export file",
+      "loading": "Loading AI usage…",
+      "emptyTitle": "No AI usage yet",
+      "emptyDesc": "Share an AI conversation to GLog from your phone, or sync web history, and it shows up here.",
+      "detail": {
+        "emptyTitle": "Nothing selected",
+        "emptyDesc": "Pick a record from the list to see its question and answer.",
+        "editTooltip": "Edit title and body",
+        "openOriginal": "Open original",
+        "conversationTitle": "Conversation title",
+        "webOnlyNotice": "Web history keeps only the conversation title and address. Open the original to read it.",
+        "noQuestionNotice": "The question was not saved with this record. Put it in the title via Edit to show it as the question.",
+        "question": "Question",
+        "answer": "Answer",
+        "emptyBody": "Nothing was saved."
+      },
+      "import": {
+        "button": "Import export file",
+        "title": "Import AI conversation export",
+        "description": "Upload an export file from Claude or ChatGPT to collect conversations as daily records. The file is read in your browser and only conversation text is saved.",
+        "howClaudeTitle": "Getting the Claude file",
+        "howClaude": "1. claude.ai → Settings → Privacy → Export data\n2. The link in the email downloads a list file (manifest-….json).\n3. Open the conversations-000.zip address from that list in a browser signed in to claude.ai.\n4. Upload conversations-000.zip here.",
+        "howChatgptTitle": "Getting the ChatGPT file",
+        "howChatgpt": "1. chatgpt.com → Settings → Data controls → Export data\n2. Download the zip from the email link.\n3. Upload that zip here as is.",
+        "fileLabel": "Drop or choose a zip or json file",
+        "fileDescription": "Claude conversations-000.zip · ChatGPT export zip · conversations.json",
+        "reading": "Reading file…",
+        "previewConversations": "Conversations",
+        "previewRecords": "Records to save",
+        "previewRange": "Period",
+        "conversationCount": "{count} (Claude {claude} · ChatGPT {chatgpt})",
+        "recordCount": "{count} (conversation × day)",
+        "submit": "Import",
+        "cancel": "Cancel",
+        "close": "Close",
+        "doneTitle": "Import finished",
+        "doneDescription": "Added {inserted} and updated {updated}. The list now shows all dates.",
+        "failTitle": "Import failed",
+        "errors": {
+          "noConversations": {
+            "title": "No conversations found",
+            "description": "Upload conversations-000.zip for Claude, or the zip from the email for ChatGPT."
+          },
+          "manifest": {
+            "title": "Only the list file was uploaded",
+            "description": "The manifest file has no conversations. Open the conversations-000.zip address inside it and upload that zip."
+          },
+          "zipInvalid": {
+            "title": "Cannot open the zip file",
+            "description": "The download may have been cut off. Download it again and upload."
+          },
+          "zipUnsupported": {
+            "title": "Unsupported zip format",
+            "description": "Unzip it and upload the json file inside."
+          },
+          "readFailed": {
+            "title": "Could not read the file",
+            "description": "Choose another file or download it again."
+          }
+        }
+      }
+    },
+    "ownerBadge": {
+      "aria": "Record by {name}"
     }
   },
   "settings": {
@@ -1882,6 +1962,7 @@
     "savedDesc": "See it in Activity > Messages.",
     "saveFailTitle": "Could not save",
     "clipboardEmpty": "The clipboard is empty.",
-    "clipboardDenied": "Can't read the clipboard. Long-press the content box to paste."
+    "clipboardDenied": "Can't read the clipboard. Long-press the content box to paste.",
+    "savedAiDesc": "Saved to AI usage."
   }
 }
