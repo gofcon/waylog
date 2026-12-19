@@ -1128,6 +1128,51 @@
       "copy": "복사",
       "syncFromActivity": "활동 내역에서 동기화",
       "unknownError": "알 수 없는 오류",
+      "syncWebhook": {
+        "title": "동기화 웹훅",
+        "tooltip": "다른 앱이 새 데이터가 들어왔다고 이 주소를 호출하면 GPS·타임라인·사진 동기화가 자동으로 실행됩니다.",
+        "enabledLabel": "웹훅 사용",
+        "createLabel": "웹훅 주소 만들기",
+        "createDesc": "다른 앱의 웹훅 설정에 등록할 내 전용 주소를 만듭니다.",
+        "createButton": "주소 만들기",
+        "urlLabel": "웹훅 URL (POST)",
+        "urlHelp": "이 주소를 아는 사람은 동기화를 실행할 수 있으니 공개된 곳에 올리지 마세요.",
+        "sourceHint": "하나만 실행하려면 주소 끝에 &source=gps, &source=timeline, &source=photos 중 하나를 붙이세요. GPS는 10분 간격으로 모아서 처리합니다.",
+        "testButton": "테스트",
+        "regenerateButton": "재발급",
+        "deleteButton": "삭제",
+        "lastReceived": "마지막 호출",
+        "receivedCount": "총 {count}회",
+        "neverReceived": "아직 호출된 적이 없습니다.",
+        "stepLabel": "{source} · {status}",
+        "sources": {
+          "gps": "GPS",
+          "timeline": "타임라인",
+          "photos": "사진"
+        },
+        "status": {
+          "ok": "{count}건 반영",
+          "skipped": "해당 없음",
+          "waiting": "대기 중",
+          "failed": "실패"
+        },
+        "toast": {
+          "created": "웹훅 주소를 만들었습니다.",
+          "enabled": "웹훅을 켰습니다.",
+          "paused": "웹훅을 껐습니다.",
+          "regenerated": "새 주소를 발급했습니다.",
+          "deleted": "웹훅 주소를 삭제했습니다.",
+          "tested": "웹훅을 호출했습니다.",
+          "testFailed": "웹훅 호출 실패",
+          "saveFailed": "웹훅 저장 실패"
+        },
+        "confirm": {
+          "regenerateTitle": "웹훅 주소 재발급",
+          "regenerateMessage": "지금 주소는 바로 쓸 수 없게 됩니다. 등록한 앱마다 새 주소로 바꿔야 합니다.",
+          "deleteTitle": "웹훅 주소 삭제",
+          "deleteMessage": "이 주소를 등록한 앱은 더 이상 동기화를 실행할 수 없습니다."
+        }
+      },
       "places": {
         "title": "외부 지도 장소 가져오기 (Import)",
         "description": "네이버 MY플레이스 공유 폴더/개별 장소, 구글 지도 링크, Google Takeout·CSV 파일을 시스템 공용 저장 위치로 일괄 등록합니다.",

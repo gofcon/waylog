@@ -461,6 +461,22 @@ async function initializeSchema(db: WaylogDb) {
 
     CREATE INDEX IF NOT EXISTS idx_user_photo_webhooks_token ON user_photo_webhooks(token);
 
+    -- 동기화 알림 웹훅 (POST /api/hooks/sync): pending 은 대기 중인 작업, lease_until(ms) 은 실행 중 표시
+    CREATE TABLE IF NOT EXISTS user_sync_webhooks (
+      user_id TEXT PRIMARY KEY NOT NULL,
+      token TEXT NOT NULL UNIQUE,
+      enabled INTEGER NOT NULL DEFAULT 1,
+      last_received_at DATETIME DEFAULT NULL,
+      received_count INTEGER NOT NULL DEFAULT 0,
+      pending TEXT NOT NULL DEFAULT '',
+      lease_until INTEGER NOT NULL DEFAULT 0,
+      last_gps_at INTEGER NOT NULL DEFAULT 0,
+      last_result TEXT DEFAULT NULL,
+      created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+      updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+      FOREIGN KEY (user_id) REFERENCES user(id) ON DELETE CASCADE
+    );
+
     CREATE TABLE IF NOT EXISTS schema_migrations (
       id TEXT PRIMARY KEY,
       applied_at DATETIME DEFAULT CURRENT_TIMESTAMP
