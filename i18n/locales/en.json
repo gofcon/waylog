@@ -1128,6 +1128,51 @@
       "copy": "Copy",
       "syncFromActivity": "Sync from Activity",
       "unknownError": "Unknown error",
+      "syncWebhook": {
+        "title": "Sync webhook",
+        "tooltip": "When another app calls this URL to say new data has arrived, GPS, timeline and photo sync run automatically.",
+        "enabledLabel": "Enable webhook",
+        "createLabel": "Create a webhook URL",
+        "createDesc": "Creates your own URL to register in another app's webhook settings.",
+        "createButton": "Create URL",
+        "urlLabel": "Webhook URL (POST)",
+        "urlHelp": "Anyone with this URL can start a sync, so do not post it publicly.",
+        "sourceHint": "To run only one sync, add &source=gps, &source=timeline or &source=photos to the URL. GPS is processed at most every 10 minutes.",
+        "testButton": "Test",
+        "regenerateButton": "Regenerate",
+        "deleteButton": "Delete",
+        "lastReceived": "Last call",
+        "receivedCount": "{count} calls",
+        "neverReceived": "Not called yet.",
+        "stepLabel": "{source} · {status}",
+        "sources": {
+          "gps": "GPS",
+          "timeline": "Timeline",
+          "photos": "Photos"
+        },
+        "status": {
+          "ok": "{count} updated",
+          "skipped": "not applicable",
+          "waiting": "waiting",
+          "failed": "failed"
+        },
+        "toast": {
+          "created": "Webhook URL created.",
+          "enabled": "Webhook turned on.",
+          "paused": "Webhook turned off.",
+          "regenerated": "New URL issued.",
+          "deleted": "Webhook URL deleted.",
+          "tested": "Webhook called.",
+          "testFailed": "Webhook call failed",
+          "saveFailed": "Could not save the webhook"
+        },
+        "confirm": {
+          "regenerateTitle": "Regenerate webhook URL",
+          "regenerateMessage": "The current URL stops working immediately. Update it in every app where you registered it.",
+          "deleteTitle": "Delete webhook URL",
+          "deleteMessage": "Apps using this URL will no longer be able to start a sync."
+        }
+      },
       "places": {
         "title": "Import External Map Places",
         "description": "Batch-register shared Naver MY Place folders/places, Google Maps links, and Google Takeout or CSV files as shared system saved locations.",

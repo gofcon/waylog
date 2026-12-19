@@ -366,6 +366,23 @@ export interface UserExpenseWebhookState {
   receivedCount: number
 }
 
+export interface SyncWebhookStepResult {
+  /** waiting: GPS 는 10분 간격으로 모아서 처리 */
+  status: 'ok' | 'skipped' | 'waiting' | 'failed'
+  count?: number
+}
+
+export type SyncWebhookResults = Partial<Record<'gps' | 'timeline' | 'photos', SyncWebhookStepResult>>
+
+export interface SyncWebhookState {
+  configured: boolean
+  token: string
+  enabled: boolean
+  lastReceivedAt: string | null
+  receivedCount: number
+  lastResult: SyncWebhookResults | null
+}
+
 export interface UserPhotoStorageState {
   isAuthenticated: boolean
   s3Configured: boolean
@@ -412,6 +429,7 @@ export interface RelaySyncResponse {
   success: boolean
   totalPoints: number
   eventsCreated: number
+  eventsUpdated?: number
   visitsCount: number
   activitiesCount: number
   pagesFetched?: number

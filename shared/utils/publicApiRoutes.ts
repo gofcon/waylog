@@ -7,6 +7,7 @@
 export const PUBLIC_API_ROUTES: { path: string, methods: string[] }[] = [
   // Tauri 기동 확인용 (비로그인 시 상태만 반환)
   { path: '/api/health', methods: ['GET'] },
+  { path: '/api/hooks/sync', methods: ['POST'] },
   { path: '/api/owntracks/push', methods: ['POST'] },
   { path: '/api/sync/expense', methods: ['POST'] },
   { path: '/api/sync/photo', methods: ['POST'] },

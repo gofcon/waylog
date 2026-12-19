@@ -50,6 +50,7 @@ import { aiPreviewText, parseAiConversation } from '../shared/utils/aiConversati
 import { aiEventCondition } from '../server/utils/aiEvents.ts'
 import { chunkAiExportRecords, parseAiExportJson, toAiExportRecords } from '../shared/utils/aiExport.ts'
 import { readZipTextEntries } from '../shared/utils/zipReader.ts'
+import { parsePendingSources, resolveSyncWebhookSources } from '../server/utils/syncWebhookSources.ts'
 import { PUBLIC_API_ROUTES } from '../shared/utils/publicApiRoutes.ts'
 import { canModifyEvent, canModifyPhoto, eventScopeCondition } from '../server/utils/dataScopeRules.ts'
 import { DatabaseSync } from 'node:sqlite'
@@ -57,6 +58,7 @@ import { isEventVisibleInJournal } from '../server/utils/journalVisibility.ts'
 import { matchItemToNode, nodeNameKeys } from '../server/utils/nodeLinkMatcher.ts'
 import { parsePlaceTag } from '../shared/utils/placeTag.ts'
 import { cleanGpsPoints, clusterGpsSegments, removeGpsSpikes } from '../server/utils/gpsSegments.ts'
+import { parseStoredGpsEvent, planGpsEventChanges } from '../server/utils/gpsReconcile.ts'
 import { extractPointIdentity, findMatchingDevice, resolvePointOwner } from '../server/utils/gpsDeviceMatch.ts'
 import { generateDeviceIngestToken, looksLikeDeviceToken } from '../server/utils/deviceToken.ts'
 import { resolveRelayTarget } from '../server/utils/relayTarget.ts'
@@ -1347,6 +1349,7 @@ test('apiAccess: every server/api handler outside the public list requires a ses
     'GET /api/health',
     'GET /api/sync/timeline-storage-presign',
     'GET /api/sync/whatsapp',
+    'POST /api/hooks/sync',
     'POST /api/owntracks/push',
     'POST /api/sync/expense',
     'POST /api/sync/photo',
@@ -1852,4 +1855,64 @@ test('AI 기록 일기 반영 줄: 본문 대신 제목 + 원본 주소', () => 
     description: 'https://claude.ai/chat/c-1\n\n[Q]\n긴 대화...'
   })
   assert.equal(line, '- **[09:30]** 🤖 [Nuxt 질문](https://claude.ai/chat/c-1) <!-- id:e1 -->\n')
+})
+
+test('gps: late points fix existing visits/trips instead of duplicating them', () => {
+  const at = (min, lat) => ({ id: min, source: 'owntracks', timestamp: new Date(Date.UTC(2026, 0, 1, 1, min)).toISOString(), lat, lng: 127 })
+  const kst = min => `2026-01-01T${String(10 + Math.floor(min / 60)).padStart(2, '0')}:${String(min % 60).padStart(2, '0')}:00`
+  const visit = (id, from, to, lat, pointCount, extra = {}) => parseStoredGpsEvent({
+    id, timestamp: kst(from), lat, lng: 127, metadata_json: JSON.stringify({ semanticType: 'VISIT', startTime: kst(from), endTime: kst(to), pointCount }), ...extra
+  })
+  const trip = (id, from, to, count) => parseStoredGpsEvent({
+    id, timestamp: kst(from), lat: 37.5, lng: 127, metadata_json: JSON.stringify({ activityType: 'WALKING', startTime: kst(from), endTime: kst(to), simplifiedRawPath: Array(count).fill([37.5, 127]) })
+  })
+  const plan = (points, stored, lateIds) =>
+    planGpsEventChanges(clusterGpsSegments(points), stored, points, p => lateIds.includes(p.id))
+  const summary = changes => changes.map(c => c.kind === 'insert'
+    ? ['insert', c.segment.type, c.segment.points.map(p => p.id)]
+    : [c.kind, c.id, c.points ? c.points.map(p => p.id) : [(c.startMs - Date.UTC(2026, 0, 1, 1)) / 60000, (c.endMs - Date.UTC(2026, 0, 1, 1)) / 60000]])
+
+  // 이동 중간 좌표가 늦게 도착: 기존 이동의 경로만 채움
+  const tripPoints = [at(0, 37.5), at(10, 37.5), at(15, 37.52), at(20, 37.54), at(30, 37.5401)]
+  const tripStored = [visit('home', 0, 10, 37.5, 2), trip('trip', 10, 20, 2), visit('work', 30, 30, 37.5401, 1)]
+  assert.deepEqual(summary(plan(tripPoints, tripStored, [15])), [['activity-path', 'trip', [10, 15, 20]]])
+  // 새 좌표도 바뀐 것도 없으면 아무것도 하지 않음 (다시 동기화해도 중복 없음)
+  const full = [tripStored[0], trip('trip', 10, 20, 3), tripStored[2]]
+  assert.deepEqual(plan(tripPoints, full, tripPoints.map(p => p.id)), [])
+
+  // 이어지는 체류는 같은 방문을 늘림
+  assert.deepEqual(summary(plan([at(0, 37.5), at(10, 37.5), at(40, 37.5)], [visit('home', 0, 10, 37.5, 2)], [40])), [['visit-time', 'home', [0, 40]]])
+
+  // 집에 계속 있던 것으로 저장됐는데 중간 외출이 늦게 도착: 방문을 나누고 외출을 추가
+  const split = [at(0, 37.5), at(10, 37.5), at(20, 37.52), at(25, 37.5201), at(40, 37.5), at(50, 37.5)]
+  assert.deepEqual(summary(plan(split, [visit('home', 0, 50, 37.5, 4)], [20, 25])), [
+    ['visit-time', 'home', [0, 10]],
+    ['insert', 'activity', [10, 20]],
+    ['insert', 'visit', [25]],
+    ['insert', 'activity', [25, 40]],
+    ['insert', 'visit', [50]]
+  ])
+
+  // 원래 좌표가 DB 에 다 없는 기록(중계기)은 줄이지 않고, 지운 기록은 되살리지 않음
+  assert.deepEqual(plan([at(0, 37.5), at(10, 37.5)], [visit('relay', 0, 50, 37.5, 9)], [10]), [])
+  assert.deepEqual(summary(plan(tripPoints, [tripStored[0], tripStored[2]], [30])), [])
+
+  // 사용자가 시각을 고친 방문은 시작을 바꾸지 않음
+  const edited = visit('edited', 5, 10, 37.5, 2, { timestamp: kst(7) })
+  assert.equal(edited.timeEdited, true)
+  assert.deepEqual(summary(plan([at(0, 37.5), at(5, 37.5), at(10, 37.5), at(20, 37.5)], [edited], [0, 20])), [['visit-time', 'edited', [5, 20]]])
+})
+
+test('sync webhook: decides what to sync from the query, then the file path, else everything', () => {
+  const all = ['gps', 'timeline', 'photos']
+  assert.deepEqual(resolveSyncWebhookSources(undefined, null), all)
+  assert.deepEqual(resolveSyncWebhookSources('all', null), all)
+  assert.deepEqual(resolveSyncWebhookSources('photos, GPS', null), ['gps', 'photos'])
+  assert.equal(resolveSyncWebhookSources('photos,nope', null), null)
+  assert.deepEqual(resolveSyncWebhookSources(undefined, { object: { key: 'photos/u/1/a.JPG' } }), ['photos'])
+  assert.deepEqual(resolveSyncWebhookSources(undefined, { Records: [{ s3: { object: { key: 'timeline/1/latest.json' } } }] }), ['timeline'])
+  assert.deepEqual(resolveSyncWebhookSources(undefined, { source: 'someapp', hello: 1 }), all)
+  assert.deepEqual(resolveSyncWebhookSources('gps', { key: 'a.jpg' }), ['gps'])
+  assert.deepEqual(parsePendingSources('photos,gps,photos,x,'), ['gps', 'photos'])
+  assert.deepEqual(parsePendingSources(null), [])
 })
