@@ -180,7 +180,7 @@ export async function getDb(): Promise<WaylogDb> {
 }
 
 // 테이블/컬럼/인덱스 추가 시 반드시 버전을 올려야 기존 DB(Turso 포함)가 fast-path를 통과하지 않고 DDL을 적용함
-const SCHEMA_FAST_VERSION = '20261219_user_color_v1'
+const SCHEMA_FAST_VERSION = '20261219_user_sync_webhooks_v1'
 
 async function initializeSchema(db: WaylogDb) {
   // Fast-path: 최신 스키마 버전이 이미 적용된 DB(특히 Turso Cloud 콜드 스타트)는
