@@ -21,6 +21,11 @@ header.gof-header a[href="/"]:has(> img) > span {
   }
 }
 
+/* 로고 이미지는 흰색: 밝은 바탕에 놓이는 본문(로그인 카드)에서만 라이트 모드일 때 반전. 헤더는 항상 어두운 바탕이라 그대로 둠 */
+html:not(.dark) main img[src*="waylog-logo"] {
+  filter: invert(1);
+}
+
 /* 고정 패널 레이아웃(default/workspace)에서 html/body 바깥 이중 스크롤바 원천 차단 */
 html:has([data-app-fixed]),
 body:has([data-app-fixed]) {
