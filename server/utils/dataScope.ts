@@ -1,7 +1,6 @@
 import type { H3Event } from 'h3'
 import { getDb, type WaylogQueryRunner } from './db'
 import { canModifyEvent, canModifyPhoto, eventScopeCondition, type DataScope } from './dataScopeRules'
-import { requireAuthSession } from './security'
 import { apiError } from './apiError'
 
 export async function resolveDataScope(event: H3Event, requestedOrgId?: string | null): Promise<DataScope> {

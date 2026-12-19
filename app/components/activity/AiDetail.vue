@@ -1,9 +1,6 @@
 <template>
   <!-- 활동 > AI 오른쪽: 고른 기록의 질문 · 답변 -->
-  <div
-    class="h-full flex flex-col overflow-hidden"
-    data-mobile-panel="wide"
-  >
+  <div class="h-full flex flex-col overflow-hidden">
     <UEmpty
       v-if="!item"
       variant="naked"

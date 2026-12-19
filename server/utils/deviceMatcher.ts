@@ -1,5 +1,4 @@
 import type { WaylogDb } from './db'
-import { DEFAULT_PERSONAL_COLOR, resolvePersonalColor } from '#shared/utils/personalColor'
 
 interface DeviceRow {
   id: string
@@ -40,7 +39,7 @@ export async function attachDeviceMetaToEvents<
     if (d.user_id && d.color && !latestDeviceColor.has(d.user_id)) latestDeviceColor.set(d.user_id, d.color)
   }
   const userColor = new Map(users.map(u => [u.id, u.color]))
-  const personalColorOf = (userId: string) => resolvePersonalColor(userColor.get(userId), latestDeviceColor.get(userId))
+  const personalColorOf = (userId: string) => resolvePersonalColor([userColor.get(userId), latestDeviceColor.get(userId)])
 
   for (const row of rows) {
     // 기록의 색 = 주인의 개인 색 (동기화 당시 기기 색이 아니라 지금 색). 주인이 없으면 기본 색

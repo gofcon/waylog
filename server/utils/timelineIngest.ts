@@ -5,7 +5,7 @@ import {
 } from '#shared/utils/timelineParser.mjs'
 import type { WaylogDb } from './db'
 import { getKakaoApiKey, reverseGeocode } from './geocoding'
-import { getOptionalSession, getPrimaryAdminUserId, timingSafeTokenEqual } from './security'
+import { getPrimaryAdminUserId, timingSafeTokenEqual } from './security'
 import { findDeviceByIngestToken } from './deviceToken'
 import { tryAutoLinkNodes } from './nodeLinks'
 
@@ -239,7 +239,7 @@ export async function resolveTimelineSyncActor(
     || ''
   ).trim()
 
-  const session = await getOptionalSession(event)
+  const session = await getAuthSession(event)
   if (session?.user?.id) {
     return {
       userId: session.user.id,

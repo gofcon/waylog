@@ -21,18 +21,6 @@ header.gof-header a[href="/"]:has(> img) > span {
   }
 }
 
-/* TODO: nuxtbase 패널 옵션 mobileSize 가 생기면 삭제 (docs/refactoring-plan.md "임시 CSS" 참고)
-   모바일 왼쪽/오른쪽 패널(nuxtbase USlideover, 기본 max-w-xs = 320px)을 넓게 써야 하는 화면
-   패널 내용 루트에 data-mobile-panel="wide" 를 두면 화면 폭에 맞춰 넓히고 바깥 여백을 줄임 (예: 활동 > 장소) */
-@media (max-width: 1023.98px) {
-  [data-slot="content"]:has([data-mobile-panel="wide"]) {
-    max-width: min(28rem, calc(100vw - 1rem));
-  }
-  [data-slot="content"]:has([data-mobile-panel="wide"]) > [data-slot="body"] {
-    padding: 0.25rem;
-  }
-}
-
 /* 고정 패널 레이아웃(default/workspace)에서 html/body 바깥 이중 스크롤바 원천 차단 */
 html:has([data-app-fixed]),
 body:has([data-app-fixed]) {

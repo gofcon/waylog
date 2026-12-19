@@ -4,7 +4,6 @@ import { detectImageMimeFromMagicBytes, extractExifFromJpeg } from '../../utils/
 import { matchPhotoToEvent, type PhotoMatchEventCandidate } from '../../utils/photoMatcher'
 import { resolvePhotoClientUrl, resolveUserS3PhotoPrefix } from '../../utils/photoStorage'
 import { getS3Config, getS3ObjectRangeWithMeta, listS3Objects, type S3ListedObject } from '../../utils/s3Client'
-import { requireAuthSession } from '../../utils/security'
 import { toKstLocalIso } from '#shared/utils/date'
 import { scanS3PhotosSchema } from '#shared/schemas/photos'
 import { readBodyWith } from '../../utils/validation'

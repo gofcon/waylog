@@ -128,7 +128,7 @@ definePageMeta({
   auth: true,
   panels: {
     left: { open: true, teleport: true, size: 280, minSize: 220, maxSize: 380 },
-    right: { open: true, teleport: true, size: 640, minSize: 400, maxSize: 960 }
+    right: { open: true, teleport: true, size: 640, minSize: 400, maxSize: 960, mobileSize: 'md' }
   }
 })
 

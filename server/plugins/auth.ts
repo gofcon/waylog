@@ -1,0 +1,83 @@
+import { createHash } from 'node:crypto'
+import { LibsqlDialect } from '@libsql/kysely-libsql'
+import { getDb, getRawLibsqlClient, isVercelEnvironment } from '../utils/db'
+
+/**
+ * nuxtbase 인증(better-auth)에 더하는 앱 옵션
+ * - 로그인 방법 · 조직 · API 보호는 app.config.ts 의 auth, 세션 조회는 getAuthSession / requireAuthSession (layer)
+ */
+
+function resolveAuthSecret(): string {
+  const envSecret = process.env.BETTER_AUTH_SECRET?.trim()
+  if (envSecret && envSecret.length >= 32) {
+    return envSecret
+  }
+
+  if (isVercelEnvironment()) {
+    // Vercel에서는 반드시 BETTER_AUTH_SECRET(32자 이상) 설정 권장; 미설정 시 결정적 해시 폴백으로 크래시 방지
+    const fallbackSeed = process.env.TURSO_AUTH_TOKEN || process.env.VERCEL_PROJECT_ID || 'waylog-vercel-fallback'
+    console.warn('[Auth] BETTER_AUTH_SECRET 환경변수가 32자 미만입니다. 운영 배포 전 반드시 설정하세요.')
+    return createHash('sha256').update(`waylog-auth:${fallbackSeed}`).digest('hex')
+  }
+
+  // 로컬 개발 환경에서 .env 미설정 시 프로세스 재시작 후에도 세션이 유지되는 결정적 개발용 시크릿
+  return createHash('sha256')
+    .update(`waylog-local-dev:${process.cwd()}`)
+    .digest('hex')
+}
+
+function resolveBaseUrl(): string {
+  if (process.env.VERCEL_ENV === 'preview' && process.env.VERCEL_URL?.trim()) {
+    return `https://${process.env.VERCEL_URL.trim()}`
+  }
+  if (process.env.BETTER_AUTH_URL?.trim()) {
+    return process.env.BETTER_AUTH_URL.trim().replace(/\/+$/, '')
+  }
+  if (process.env.VERCEL_PROJECT_PRODUCTION_URL?.trim()) {
+    return `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL.trim()}`
+  }
+  if (process.env.VERCEL_URL?.trim()) {
+    return `https://${process.env.VERCEL_URL.trim()}`
+  }
+  return 'http://localhost:3000'
+}
+
+function resolveTrustedOrigins(): string[] {
+  const origins = new Set<string>(['http://localhost:3000', 'http://127.0.0.1:3000'])
+  const candidates = [
+    process.env.BETTER_AUTH_URL,
+    process.env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}` : '',
+    process.env.VERCEL_BRANCH_URL ? `https://${process.env.VERCEL_BRANCH_URL}` : '',
+    process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : ''
+  ]
+  for (const c of candidates) {
+    if (!c) continue
+    try {
+      origins.add(new URL(c.trim()).origin)
+    } catch { /* ignore */ }
+  }
+  if (process.env.VERCEL_ENV === 'preview') {
+    origins.add('https://*.vercel.app')
+  }
+  return Array.from(origins)
+}
+
+export default defineNitroPlugin(() => {
+  defineNuxtbaseAuth({
+    baseURL: resolveBaseUrl(),
+    secret: resolveAuthSecret(),
+    trustedOrigins: resolveTrustedOrigins(),
+    // 앱 DB(Turso / data/lifelog.db)를 kysely 로 연결. getter: 첫 로그인 요청 때 만듦 (DB 설정이 없어도 서버는 뜨게)
+    get database() {
+      const dialect = new LibsqlDialect({ client: getRawLibsqlClient() } as unknown as ConstructorParameters<typeof LibsqlDialect>[0])
+      return { dialect, type: 'sqlite' as const }
+    },
+    user: {
+      additionalFields: {
+        admin_yn: { type: 'string', required: false, defaultValue: 'N', input: false }
+      }
+    },
+    // 스키마 초기화(열 추가)가 세션 조회보다 먼저 끝나야 함
+    ready: getDb
+  })
+})

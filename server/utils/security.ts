@@ -1,8 +1,6 @@
 import { timingSafeEqual } from 'node:crypto'
 import type { H3Event } from 'h3'
-import { auth } from './auth'
 import { getDb } from './db'
-import { apiError } from './apiError'
 
 /**
  * 상수 시간 문자열 비교 (타이밍 공격 방지)
@@ -15,53 +13,12 @@ export function timingSafeTokenEqual(a?: string | null, b?: string | null): bool
   return timingSafeEqual(bufA, bufB)
 }
 
-export type AuthSession = Awaited<ReturnType<typeof auth.api.getSession>>
-
-declare module 'h3' {
-  interface H3EventContext {
-    /** server/middleware/auth.ts 가 검증한 세션 (요청당 1회 조회 캐시) */
-    authSession?: NonNullable<AuthSession>
-  }
-}
-
-/**
- * 현재 요청의 세션 조회 (미로그인 시 null)
- */
-export async function getOptionalSession(event: H3Event): Promise<AuthSession> {
-  if (event.context.authSession) return event.context.authSession
-  // 스키마 초기화(컬럼 추가)가 끝난 뒤에 세션 조회: better-auth 는 스키마 검사 실패를 프로세스가 끝날 때까지 기억하므로
-  // 새 컬럼(예: user.color)이 생기기 전에 검사하면 재시작 전까지 로그인이 막힘
-  await getDb()
-  try {
-    return await auth.api.getSession({ headers: event.headers })
-  } catch {
-    return null
-  }
-}
-
-/**
- * 인증 필수 엔드포인트용 세션 검증 (미들웨어에서 검증된 세션이 있으면 재사용)
- */
-export async function requireAuthSession(event: H3Event): Promise<NonNullable<AuthSession>> {
-  const session = await getOptionalSession(event)
-  if (!session?.user) {
-    throw apiError(401, 'UNAUTHORIZED', '로그인이 필요합니다.')
-  }
-  event.context.authSession = session
-  return session
-}
-
 /**
  * 조직 내 소유자/관리자 여부 확인
  */
 export async function isOrgAdminOrOwner(userId: string, organizationId?: string | null): Promise<boolean> {
-  if (!userId || !organizationId) return false
-  const db = await getDb()
-  const row = await db.get<{ role?: string }>(
-    'SELECT role FROM member WHERE organizationId = ? AND userId = ?',
-    [organizationId, userId]
-  )
-  return row?.role === 'owner' || row?.role === 'admin'
+  const role = await getOrganizationRole(userId, organizationId)
+  return role === 'owner' || role === 'admin'
 }
 
 export const SYSTEM_FALLBACK_USER_ID = 'system'

@@ -7,7 +7,6 @@ import { attachDeviceMetaToEvents } from '../../utils/deviceMatcher'
 import { attachPhotosToEvents } from '../../utils/photoStorage'
 import { attachNodeLinks } from '../../utils/nodeLinks'
 import { MESSAGE_SOURCES_SQL, aiEventCondition } from '../../utils/aiEvents'
-import { PERSONAL_COLOR_SQL } from '#shared/utils/personalColor'
 
 export default defineEventHandler(async (event) => {
   const query = getQuery(event)

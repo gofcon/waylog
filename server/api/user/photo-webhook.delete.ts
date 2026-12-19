@@ -1,5 +1,4 @@
 import { getDb } from '../../utils/db'
-import { requireAuthSession } from '../../utils/security'
 
 /**
  * 현재 로그인 사용자의 개인 사진 자동 업로드 웹훅 삭제(연동 해제)

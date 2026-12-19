@@ -6,7 +6,6 @@
         icon="i-lucide-map-pin"
         :title="$t('activity.sidebar.titleLocation')"
         :count="currentList.length"
-        mobile-wide
       >
         <GLoading
           v-if="pending"
@@ -95,7 +94,7 @@
 definePageMeta({
   auth: true,
   panels: {
-    left: { open: true, teleport: true, size: 380, minSize: 300, maxSize: 520 },
+    left: { open: true, teleport: true, size: 380, minSize: 300, maxSize: 520, mobileSize: 'md' },
     right: false
   }
 })

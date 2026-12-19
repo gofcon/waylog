@@ -1,4 +1,4 @@
-import { requireAuthSession, normalizeRelayUrl, SECRET_MASK_PLACEHOLDER } from '../../utils/security'
+import { normalizeRelayUrl, SECRET_MASK_PLACEHOLDER } from '../../utils/security'
 import { createHash } from 'node:crypto'
 import { getDb } from '../../utils/db'
 import { apiError } from '../../utils/apiError'
@@ -17,7 +17,6 @@ import {
 import { isValidDateStr, toKstTime } from '#shared/utils/date'
 import { distanceMeters } from '#shared/utils/geo'
 import { tryAutoLinkNodes } from '../../utils/nodeLinks'
-import { DEFAULT_PERSONAL_COLOR, PERSONAL_COLOR_SQL } from '#shared/utils/personalColor'
 
 // 이벤트 고유 ID 생성 (중복 적재 방지용 MD5 해시, 사용자/기기별 고유성 보장)
 function generateEventId(source: string, timestamp: string, title: string, lat?: number | null, lng?: number | null, userOrDevice?: string): string {

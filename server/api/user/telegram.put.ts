@@ -1,6 +1,5 @@
 import { randomBytes } from 'node:crypto'
 import { getDb } from '../../utils/db'
-import { requireAuthSession } from '../../utils/security'
 import { readBodyWith } from '../../utils/validation'
 import { telegramLinkSchema } from '#shared/schemas/settings'
 

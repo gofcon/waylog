@@ -1,11 +1,4 @@
-import {
-  ADMIN_ONLY_SETTING_KEYS,
-  ALLOWED_SETTING_KEYS,
-  MASKED_SETTING_KEYS,
-  SECRET_MASK_PLACEHOLDER,
-  normalizeRelayUrl,
-  resolveLocationActor
-} from '../../utils/security'
+import { ADMIN_ONLY_SETTING_KEYS, ALLOWED_SETTING_KEYS, MASKED_SETTING_KEYS, SECRET_MASK_PLACEHOLDER, normalizeRelayUrl, resolveLocationActor } from '../../utils/security'
 
 export default defineEventHandler(async (event) => {
   const body = (await readBody(event).catch(() => ({}))) || {}

@@ -1,11 +1,5 @@
 import { detectAiService } from '#shared/utils/aiService'
 
-export const orgRoleBadges = defineBadgeMap({
-  owner: { label: 'settings.organization.roleBadges.owner', color: 'warning' },
-  admin: { label: 'settings.organization.roleBadges.admin', color: 'info' },
-  member: { label: 'settings.organization.roleBadges.member', color: 'neutral' }
-})
-
 export const locationSourceBadges = defineBadgeMap({
   'org': {
     label: 'settings.geocoding.scope.org',

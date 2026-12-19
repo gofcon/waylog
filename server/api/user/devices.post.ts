@@ -1,13 +1,11 @@
 import { randomUUID } from 'node:crypto'
 import { MAX_OWNTRACKS_WAYPOINTS } from '#shared/utils/owntracksConfig'
 import { getDb } from '../../utils/db'
-import { ensureUserDefaultOrganization } from '../../utils/organization'
-import { isOrgAdminOrOwner, requireAuthSession } from '../../utils/security'
+import { isOrgAdminOrOwner } from '../../utils/security'
 import { readBodyWith } from '../../utils/validation'
 import { registerDeviceSchema } from '#shared/schemas/devices'
 import { apiError } from '../../utils/apiError'
 import { generateDeviceIngestToken } from '../../utils/deviceToken'
-import { resolvePersonalColor } from '#shared/utils/personalColor'
 
 async function isOrgMember(db: Awaited<ReturnType<typeof getDb>>, userId: string, orgId: string): Promise<boolean> {
   return Boolean(await db.get('SELECT 1 AS ok FROM member WHERE userId = ? AND organizationId = ?', [userId, orgId]))
@@ -20,7 +18,7 @@ export default defineEventHandler(async (event) => {
 
   let targetOrgId = body.organization_id !== undefined ? body.organization_id : (session?.session?.activeOrganizationId || null)
   if (!targetOrgId && body.organization_id === undefined) {
-    targetOrgId = await ensureUserDefaultOrganization(session.user, session.session?.id).catch(() => null)
+    targetOrgId = await ensurePersonalOrganization(session.user).catch(() => null)
   }
 
   // 등록 조직은 요청 사용자가 소속된 조직이어야 함
@@ -52,7 +50,7 @@ export default defineEventHandler(async (event) => {
       'SELECT color FROM user_devices WHERE user_id = ? AND color IS NOT NULL AND TRIM(color) != \'\' ORDER BY created_at DESC LIMIT 1',
       [targetUserId]
     )
-    color = resolvePersonalColor(owner?.color, latestDevice?.color)
+    color = resolvePersonalColor([owner?.color, latestDevice?.color])
   }
 
   if (!owntracksUsername && !deviceId && !trackerId) {

@@ -21,4 +21,10 @@ const {
   photoModalEvents,
   notifySyncCompleted
 } = useActivitySync()
+
+// 활성 조직이 바뀌면(사용자 메뉴 · 설정에서 전환, 초대 수락, 나가기) 화면 데이터를 새 조직 범위로 다시 읽음
+const { session } = useAuth()
+watch(() => session.value?.session.activeOrganizationId, (current, previous) => {
+  if (current && previous && current !== previous) refreshNuxtData()
+})
 </script>

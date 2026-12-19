@@ -25,7 +25,6 @@
 
 <script setup lang="ts">
 import type { RefinedTimelineEvent } from '#shared/types/domain'
-import { DEFAULT_PERSONAL_COLOR } from '#shared/utils/personalColor'
 
 const props = defineProps<{
   item: Pick<RefinedTimelineEvent, 'user_name' | 'device_color' | 'metadata_json'>
@@ -43,6 +42,6 @@ function senderOf(metadataJson?: string | null): string {
 }
 
 const name = computed(() => (props.item.user_name || senderOf(props.item.metadata_json)).trim())
-// 서버가 기록마다 붙여 보내는 주인의 개인 색 (shared/utils/personalColor.ts)
+// 서버가 기록마다 붙여 보내는 주인의 개인 색 (nuxtbase resolvePersonalColor)
 const color = computed(() => props.item.device_color || DEFAULT_PERSONAL_COLOR)
 </script>

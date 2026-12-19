@@ -44,15 +44,29 @@
     <!-- 메인 설정 컨텐츠 영역 -->
     <main class="w-full space-y-6">
       <div v-if="activeSection === 'family'" class="space-y-6">
-        <SettingsOrganizationSection
-          :org-details="orgDetails"
-          :current-user="currentUser"
-          :device-count="allFamilyDevices.length"
-          @refresh-org="refreshOrgData"
-          @refresh-devices="refreshDevices"
-        />
+        <GBlockOrganization
+          :tooltip="$t('settings.organization.description')"
+          variant="plain"
+          :ui="{ title: 'text-xl' }"
+        >
+          <template #stats>
+            <GIconText
+              icon="i-lucide-smartphone"
+              :label="$t('settings.organization.deviceCount', { count: allFamilyDevices.length })"
+              class="text-xs text-muted"
+            />
+          </template>
+          <template #member-extra="{ member }">
+            <GIconText
+              icon="i-lucide-smartphone"
+              :label="String(deviceCountOf(member.userId))"
+              :aria-label="$t('settings.organization.deviceCount', { count: deviceCountOf(member.userId) })"
+              class="text-xs text-muted"
+            />
+          </template>
+        </GBlockOrganization>
         <SettingsDevicesSection
-          :active-org-id="orgDetails.activeOrgId"
+          :active-org-id="activeOrgId"
           :relay-url="settings.relay_url"
           :owntracks-ingest-token="isAdmin ? settings.owntracks_ingest_token : ''"
           :all-family-devices="allFamilyDevices"
@@ -64,24 +78,21 @@
 
       <SettingsAppearanceSection
         v-else-if="activeSection === 'appearance'"
-        v-model:device-color="deviceColor"
-        :is-saving="isSavingSettings"
-        @save="saveSettings"
       />
 
       <SettingsDevicesSection
         v-else-if="activeSection === 'devices'"
-        :active-org-id="orgDetails.activeOrgId"
+        :active-org-id="activeOrgId"
         :relay-url="settings.relay_url"
         :owntracks-ingest-token="isAdmin ? settings.owntracks_ingest_token : ''"
-        :default-device-color="deviceColor"
+        :default-device-color="activityTheme.currentColor.value.color"
         :current-user="currentUser"
         :my-devices="myFamilyDevices"
         :all-family-devices="allFamilyDevices"
         :auto-open-qr-trigger="qrApplyTrigger"
-        :can-manage-org-devices="['owner', 'admin'].includes(orgDetails.myRole || '')"
+        :can-manage-org-devices="org.canManage.value"
         @refresh-devices="refreshDevices"
-        @refresh-org="refreshOrgData"
+        @refresh-org="org.refresh"
         @manage-places="setSection('places')"
       />
 
@@ -144,13 +155,11 @@ import type { NavigationMenuItem, SelectItem } from '@nuxt/ui'
 import type {
   DevicesApiResponse,
   EnvStatusState,
-  OrganizationDetails,
   RuntimeInfoState,
   SecretStatusState,
   SettingsFormState,
   UserDevice
 } from '#shared/types/domain'
-import { authClient } from '~/utils/auth-client'
 
 definePageMeta({
   auth: true,
@@ -166,27 +175,13 @@ const { t } = useI18n()
 const activityTheme = useActivityTheme()
 const notify = useNotify()
 
-const session = authClient.useSession()
-const currentUser = computed(() => session.value?.data?.user || null)
+const { user: currentUser } = useAuth()
+const org = useOrganization()
+const activeOrgId = computed(() => org.active.value?.id ?? null)
 
-const EMPTY_ORG_DETAILS: OrganizationDetails = {
-  isLoggedIn: false,
-  currentUser: null,
-  activeOrgId: null,
-  activeOrg: null,
-  myRole: null,
-  organizations: [],
-  createdCount: 0,
-  maxLimit: 3,
-  members: [],
-  sentInvitations: [],
-  receivedInvitations: []
-}
-
-const { data: orgData, refresh: refreshOrgData } = useLazyFetch<OrganizationDetails>('/api/organization/details', {
-  key: 'waylog-org-details'
+onMounted(() => {
+  if (!org.loaded.value) org.refresh().catch(err => notify.fromError(err))
 })
-const orgDetails = computed<OrganizationDetails>(() => orgData.value || EMPTY_ORG_DETAILS)
 
 const { data: devicesData, refresh: refreshDevices } = useLazyFetch<DevicesApiResponse>('/api/user/devices', {
   key: 'waylog-user-devices'
@@ -199,11 +194,13 @@ const personalSyncToken = computed(() =>
   || myFamilyDevices.value.find(d => d.ingest_token)?.ingest_token
   || ''
 )
-// 개인 색은 사용자마다 하나 (세션의 user.color) — 기기 등록 기본 색 · 화면 설정 미리보기
-const deviceColor = computed({
-  get: () => activityTheme.currentColor.value.color,
-  set: () => { /* 화면 설정에서 setColor 로 바로 저장 */ }
+const deviceCountOf = (userId: string) => allFamilyDevices.value.filter(d => d.user_id === userId).length
+
+// 조직 구성원이 바뀌면(수락 · 내보내기) 기기 목록도 다시 읽음 (조직 전환은 AppOverlays 가 전체를 다시 읽음)
+watch(() => org.members.value.length, (_, previous) => {
+  if (previous) refreshDevices()
 })
+
 const qrApplyTrigger = ref(0)
 
 const applyPlacesToDeviceQr = () => {
@@ -268,8 +265,8 @@ const rawNavGroups = computed<{ title: string, items: NavItem[] }[]>(() => [
         id: 'family',
         label: t('settings.nav.items.family'),
         icon: 'i-lucide-building-2',
-        badge: orgDetails.value.organizations?.length
-          ? t('settings.nav.orgCountBadge', { count: orgDetails.value.organizations.length })
+        badge: org.organizations.value.length
+          ? t('settings.nav.orgCountBadge', { count: org.organizations.value.length })
           : undefined
       }
     ]
@@ -446,7 +443,7 @@ const isAdmin = computed(() => {
   if (typeof initialSettings.value?.isAdmin === 'boolean') {
     return initialSettings.value.isAdmin
   }
-  const userAdminYn = (currentUser.value as { admin_yn?: string | null } | null)?.admin_yn
+  const userAdminYn = currentUser.value?.admin_yn as string | null | undefined
   return userAdminYn?.toUpperCase() === 'Y'
 })
 

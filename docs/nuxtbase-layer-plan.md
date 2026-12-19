@@ -3,9 +3,32 @@
 Waylog 에 있는 공통 기능을 `github:gofcon/nuxtbase`(로컬 `D:\Nuxt\layer\nuxtbase`)로 옮기는 계획.
 작업은 nuxtbase 에서 하고, 버전마다 Waylog 의 `extends` 를 올려 바꿔 끼운다.
 
-- 현재: Waylog `extends: ['github:gofcon/nuxtbase#v1.6.1']`, nuxtbase 최신 태그 `v1.6.1` (+ 태그 안 된 커밋: share target manifest)
+- 현재 (2026-12-19): Waylog `extends: ['github:gofcon/nuxtbase#v1.9.0']`. 1~3단계는 nuxtbase 가 `v1.9.0` 하나로 냈고 Waylog 적용 완료, 남은 것은 4단계
 - 원칙: **일반 기능은 layer, Waylog 데이터 모델에 묶인 것은 앱**. layer 화면은 slot 으로 앱 정보를 끼울 자리를 둔다
 - layer 규칙: i18n 키는 `nuxtbase.*`, 설정은 `app.config.ts`, 공통 컴포넌트는 `G*` / `GBlock*`, README 에 사용법 기록
+
+---
+
+## 적용 결과 (v1.9.0, 2026-12-19)
+
+| 기능 | layer 것을 씀 | Waylog 에 남긴 것 |
+|---|---|---|
+| 로그인 서버 | `serverAuth`, `getAuthSession`, `requireAuthSession`, `/api/auth/**` | `server/plugins/auth.ts`: DB 연결(kysely), `admin_yn`, secret · 주소, `ready: getDb` |
+| API 보호 | `auth.protectApi` + 서버 미들웨어 | 공개 웹훅 목록 `shared/utils/publicApiRoutes.ts` |
+| 로그인 화면 · 사용자 메뉴 | `/login`, `AppUserMenu`(조직 전환 포함), `useAuth()` | 없음 |
+| 조직 · 멤버 | `GBlockOrganization`, `useOrganization`, 개인 조직 자동 생성 | 기기 수(`#stats`, `#member-extra`), 조직이 바뀌면 화면 데이터 다시 읽기(`AppOverlays.vue`), 공유 규칙 `dataScope*` |
+| 화면 설정 · 개인 색 | `GBlockAppearance`, `useUserColor`, `resolvePersonalColor`, `PUT /api/nuxtbase/user/color` | 지도 미리보기(`#preview`), 예전 기기 색 대체(`useActivityTheme`), `PERSONAL_COLOR_SQL` |
+| 모바일 패널 폭 | `mobileSize` | 없음 (임시 CSS 삭제) |
+
+주의할 점
+- **`useDB()` 덮어쓰기**: layer 서버 코드(개인 색 저장 · 개인 조직)가 앱 DB 를 쓰도록 `server/lib/useDB.ts` 를 `nuxt.config` 의 `nitro.imports`(priority)로 지정. `server/utils` 에 같은 이름으로 두면 dev 와 build 에서 다른 쪽이 선택됨
+- 날짜 형식: layer 는 drizzle 로 정수(ms), better-auth(kysely)는 ISO 문자열로 저장 → layer 가 만든 개인 조직 · 멤버의 `createdAt`, 색 저장 때의 `user.updatedAt` 은 정수. 둘 다 읽는 데 문제없음. SQL 로 날짜를 비교할 일이 생기면 주의
+- 받은 초대는 이메일 인증을 한 계정(Google 포함)에만 보임. 이메일 · 비밀번호 가입자를 초대하려면 인증 메일 발송 설정 필요
+
+layer 에서 고치면 좋은 것 (다음 버전)
+- `useDB` 를 앱이 정식으로 바꿀 수 있는 옵션 (예: `defineNuxtbaseAuth({ client })`) → 위 덮어쓰기 삭제
+- `AppUserMenu` 앱 메뉴 항목을 `app.config` / 메뉴 데이터로 받기 (지금은 `AppHeader` 가 props 없이 그려서 앱이 항목을 넣을 수 없음 → 예전 "조직 관리 · 기기 관리" 바로가기 · 받은 초대 개수 배지가 빠짐)
+- `useUserColor` 의 예전 색 대체 값(fallback) 옵션 → `useActivityTheme` 의 내부 상태 키 사용 삭제
 
 ---
 
@@ -41,7 +64,7 @@ extends: ['../../Nuxt/layer/nuxtbase'] // 확인 끝나면 github:gofcon/nuxtbas
 
 ---
 
-## 1단계 — v1.7.0: 화면 설정 · 개인 색 · 모바일 패널 폭 (작음, 안전)
+## 1단계 — v1.7.0: 화면 설정 · 개인 색 · 모바일 패널 폭 (작음, 안전) ✅ v1.9.0 에 포함
 
 인증 구조를 거의 건드리지 않는 것부터.
 
@@ -73,7 +96,7 @@ extends: ['../../Nuxt/layer/nuxtbase'] // 확인 끝나면 github:gofcon/nuxtbas
 
 ---
 
-## 2단계 — v1.8.0: 인증 통합 (큼, 로그인에 직접 영향)
+## 2단계 — v1.8.0: 인증 통합 (큼, 로그인에 직접 영향) ✅ v1.9.0 에 포함
 
 Waylog 가 layer 인증을 통째로 덮어쓰는 구조를 없앤다. 3단계(조직)의 전제.
 
@@ -112,7 +135,7 @@ Waylog 가 layer 인증을 통째로 덮어쓰는 구조를 없앤다. 3단계(�
 
 ---
 
-## 3단계 — v1.9.0: 조직 · 멤버 관리
+## 3단계 — v1.9.0: 조직 · 멤버 관리 ✅ v1.9.0 에 포함
 
 ### 나누기
 | layer (일반) | Waylog (앱 전용) |

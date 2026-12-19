@@ -1,7 +1,6 @@
 import { getDb } from '../../../utils/db'
 import { formatKstKorean, formatTimeAgo } from '#shared/utils/date'
 import type { DeviceSignal, UserDevice } from '#shared/types/domain'
-import { PERSONAL_COLOR_SQL } from '#shared/utils/personalColor'
 
 export default defineEventHandler(async (event) => {
   const query = getQuery(event)

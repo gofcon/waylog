@@ -1,6 +1,11 @@
 // https://nuxt.com/docs/api/configuration/nuxt-config
+import { fileURLToPath } from 'node:url'
+
+// import 문에 그대로 들어가므로 Windows 에서도 / 로
+const useDBPath = fileURLToPath(new URL('./server/lib/useDB.ts', import.meta.url)).replaceAll('\\', '/')
+
 export default defineNuxtConfig({
-  extends: ['github:gofcon/nuxtbase#v1.6.1'],
+  extends: ['github:gofcon/nuxtbase#v1.9.0'],
   modules: ['@nuxt/content', '@nuxt/eslint'],
   ssr: false,
   app: {
@@ -28,27 +33,34 @@ export default defineNuxtConfig({
     '/': { prerender: false }
   },
   compatibilityDate: '2026-09-06',
-  nitro: process.env.VERCEL
-    ? {
-        externals: {
-          inline: ['@libsql/kysely-libsql']
-        },
-        rollupConfig: {
-          plugins: [
-            {
-              name: 'vercel-libsql-http-only',
-              async resolveId(id: string, importer?: string) {
-                // Exact match only (prevents recursive prefix rewriting of @libsql/client/http)
-                if (id === '@libsql/client') {
-                  return this.resolve('@libsql/client/http', importer, { skipSelf: true })
+  nitro: {
+    imports: {
+      // nuxtbase 의 useDB() 대신 앱 DB 연결 (server/lib/useDB.ts)
+      imports: [{ name: 'useDB', from: useDBPath, priority: 10 }]
+    },
+    ...(process.env.VERCEL
+      ? {
+          externals: {
+            // @libsql/client 를 아래 플러그인이 http 로 바꿀 수 있게 번들에 포함
+            inline: ['@libsql/kysely-libsql', 'drizzle-orm']
+          },
+          rollupConfig: {
+            plugins: [
+              {
+                name: 'vercel-libsql-http-only',
+                async resolveId(id: string, importer?: string) {
+                  // Exact match only (prevents recursive prefix rewriting of @libsql/client/http)
+                  if (id === '@libsql/client') {
+                    return this.resolve('@libsql/client/http', importer, { skipSelf: true })
+                  }
+                  return null
                 }
-                return null
               }
-            }
-          ]
+            ]
+          }
         }
-      }
-    : undefined,
+      : {})
+  },
   eslint: {
     config: {
       stylistic: {

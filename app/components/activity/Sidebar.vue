@@ -1,9 +1,5 @@
 <template>
-  <!-- mobileWide: 모바일 슬라이드오버를 넓게 씀 (main.css 의 data-mobile-panel 규칙, 임시: nuxtbase mobileSize 옵션 생기면 삭제) -->
-  <div
-    class="h-full flex flex-col overflow-hidden p-3 gap-2.5"
-    :data-mobile-panel="mobileWide ? 'wide' : undefined"
-  >
+  <div class="h-full flex flex-col overflow-hidden p-3 gap-2.5">
     <header class="shrink-0 pb-2.5 border-b border-default flex items-center justify-between gap-2">
       <div class="flex items-center gap-1 min-w-0">
         <GIconText
@@ -39,7 +35,5 @@ defineProps<{
   countText?: string
   /** 제목 옆 도움말 툴팁 */
   hint?: string
-  /** 모바일 패널을 넓게 (버튼이 많은 목록) */
-  mobileWide?: boolean
 }>()
 </script>

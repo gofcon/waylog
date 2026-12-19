@@ -228,30 +228,6 @@ export interface OrganizationSummary {
   logo?: string | null
 }
 
-export interface OrganizationInvitation {
-  id: string
-  email?: string
-  role?: string
-  organization_name?: string
-  organization_slug?: string
-  inviter_name?: string
-  inviter_email?: string
-}
-
-export interface OrganizationDetails {
-  isLoggedIn: boolean
-  currentUser: { id: string, name?: string, email?: string, image?: string | null } | null
-  activeOrgId: string | null
-  activeOrg: OrganizationSummary | null
-  myRole: 'owner' | 'admin' | 'member' | string | null
-  organizations: OrganizationSummary[]
-  createdCount: number
-  maxLimit: number
-  members: FamilyMember[]
-  sentInvitations: OrganizationInvitation[]
-  receivedInvitations: OrganizationInvitation[]
-}
-
 export interface LocationCacheItem {
   id: number
   coord_key: string

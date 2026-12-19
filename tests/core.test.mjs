@@ -50,7 +50,7 @@ import { aiPreviewText, parseAiConversation } from '../shared/utils/aiConversati
 import { aiEventCondition } from '../server/utils/aiEvents.ts'
 import { chunkAiExportRecords, parseAiExportJson, toAiExportRecords } from '../shared/utils/aiExport.ts'
 import { readZipTextEntries } from '../shared/utils/zipReader.ts'
-import { isPublicApiRoute } from '../server/utils/apiAccess.ts'
+import { PUBLIC_API_ROUTES } from '../shared/utils/publicApiRoutes.ts'
 import { canModifyEvent, canModifyPhoto, eventScopeCondition } from '../server/utils/dataScopeRules.ts'
 import { DatabaseSync } from 'node:sqlite'
 import { isEventVisibleInJournal } from '../server/utils/journalVisibility.ts'
@@ -1319,25 +1319,6 @@ test('telegramParser extracts /start link codes, text, photos, locations, and ve
   assert.equal(locMsg?.location?.lng, 126.978)
 })
 
-test('apiAccess: only auth/health/internal and self-verifying webhooks skip the session check', () => {
-  assert.equal(isPublicApiRoute('/api/auth/get-session', 'GET'), true)
-  assert.equal(isPublicApiRoute('/api/auth/sign-in/email', 'POST'), true)
-  assert.equal(isPublicApiRoute('/api/_nuxt_icon/lucide.json', 'GET'), true)
-  assert.equal(isPublicApiRoute('/api/health', 'GET'), true)
-  assert.equal(isPublicApiRoute('/api/health/', 'GET'), true)
-  assert.equal(isPublicApiRoute('/api/sync/photo', 'POST'), true)
-  assert.equal(isPublicApiRoute('/api/sync/whatsapp', 'GET'), true)
-
-  // 웹훅도 허용된 메서드만 공개
-  assert.equal(isPublicApiRoute('/api/sync/photo', 'GET'), false)
-  assert.equal(isPublicApiRoute('/api/health', 'POST'), false)
-  // 일반 API·경로 조작은 차단
-  assert.equal(isPublicApiRoute('/api/events', 'POST'), false)
-  assert.equal(isPublicApiRoute('/api/events/abc', 'DELETE'), false)
-  assert.equal(isPublicApiRoute('/api/sync/photo/../../events', 'POST'), false)
-  assert.equal(isPublicApiRoute('/api/authx', 'GET'), false)
-})
-
 test('apiAccess: every server/api handler outside the public list requires a session', () => {
   const apiRoot = fileURLToPath(new URL('../server/api/', import.meta.url))
   const routes = []
@@ -1358,14 +1339,14 @@ test('apiAccess: every server/api handler outside the public list requires a ses
   }
   walk(apiRoot)
 
-  const publicRoutes = routes.filter(r => isPublicApiRoute(r.split(' ')[1], r.split(' ')[0])).sort()
+  // 경로 검사 자체는 nuxtbase(isPublicApiRoute). 여기서는 공개 목록이 실제 핸들러와 맞고, 뜻밖의 공개 API 가 없는지 확인
+  const publicRoutes = PUBLIC_API_ROUTES.flatMap(r => r.methods.map(m => `${m} ${r.path}`)).sort()
+  assert.ok(publicRoutes.every(r => routes.includes(r)), 'public routes must match existing handlers')
+  assert.ok(!routes.some(r => r.includes('/api/auth/') || r.includes('/api/_')), 'app must not add always-public routes')
   assert.deepEqual(publicRoutes, [
-    'GET /api/auth/status',
-    'GET /api/auth/x/y',
     'GET /api/health',
     'GET /api/sync/timeline-storage-presign',
     'GET /api/sync/whatsapp',
-    'POST /api/auth/x/y',
     'POST /api/owntracks/push',
     'POST /api/sync/expense',
     'POST /api/sync/photo',
@@ -1871,12 +1852,4 @@ test('AI 기록 일기 반영 줄: 본문 대신 제목 + 원본 주소', () => 
     description: 'https://claude.ai/chat/c-1\n\n[Q]\n긴 대화...'
   })
   assert.equal(line, '- **[09:30]** 🤖 [Nuxt 질문](https://claude.ai/chat/c-1) <!-- id:e1 -->\n')
-})
-
-test('개인 색: 사용자 색 → 기기 색 → 기본 색', async () => {
-  const { resolvePersonalColor, DEFAULT_PERSONAL_COLOR } = await import('../shared/utils/personalColor.ts')
-  assert.equal(resolvePersonalColor('#C2410C', '#059669'), '#c2410c')
-  assert.equal(resolvePersonalColor(null, '#059669'), '#059669')
-  assert.equal(resolvePersonalColor('', 'red'), DEFAULT_PERSONAL_COLOR)
-  assert.equal(resolvePersonalColor(), DEFAULT_PERSONAL_COLOR)
 })

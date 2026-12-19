@@ -1,9 +1,4 @@
-import {
-  ADMIN_ONLY_READ_SETTING_KEYS,
-  INTERNAL_ONLY_SETTING_KEYS,
-  MASKED_SETTING_KEYS,
-  resolveLocationActor
-} from '../../utils/security'
+import { ADMIN_ONLY_READ_SETTING_KEYS, INTERNAL_ONLY_SETTING_KEYS, MASKED_SETTING_KEYS, resolveLocationActor } from '../../utils/security'
 import { getS3Config } from '../../utils/s3Client'
 
 export default defineEventHandler(async (event) => {
