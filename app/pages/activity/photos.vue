@@ -2,130 +2,29 @@
   <div class="h-full overflow-y-auto">
     <!-- Left 패널: 사진 필터 (상태별 · 날짜별 · 대상 날짜 장소) -->
     <AppPanelTeleport to="left">
-      <div class="h-full flex flex-col overflow-hidden p-3 gap-3">
-        <div class="shrink-0 pb-2.5 border-b border-default flex items-center justify-between gap-2">
-          <GIconText
-            as="h2"
-            icon="i-lucide-images"
-            icon-class="text-gof-600 dark:text-gof-300"
-            class="text-sm font-bold text-highlighted"
-          >
-            {{ $t('activity.photosPage.sidebarTitle') }}
-          </GIconText>
-          <span class="text-xs font-medium text-muted tabular-nums shrink-0">
-            {{ $t('activity.photosPage.countUnit', { count: filteredItems.length }) }}
-          </span>
-        </div>
-
-        <!-- 요약 정보 -->
-        <section class="shrink-0 pb-3 border-b border-default space-y-1.5 text-xs">
-          <div class="flex items-center justify-between text-muted">
-            <span>{{ $t('activity.photosPage.unlinkedLabel') }}</span>
-            <strong class="font-mono text-warning-700 dark:text-warning-300 tabular-nums">
-              {{ $t('activity.photosPage.countUnit', { count: unlinkedCount }) }}
-            </strong>
-          </div>
-          <div class="flex items-center justify-between text-muted">
-            <span>{{ $t('activity.photosPage.linkedLabel') }}</span>
-            <strong class="font-mono text-primary-strong tabular-nums">
-              {{ $t('activity.photosPage.countUnit', { count: linkedCount }) }}
-            </strong>
-          </div>
-          <p v-if="prefix" class="text-[10px] font-mono text-dimmed truncate pt-0.5" :title="prefix">
-            {{ prefix }}
-          </p>
-        </section>
-
+      <ActivitySidebar
+        icon="i-lucide-images"
+        :title="$t('activity.photosPage.sidebarTitle')"
+        :count="filteredItems.length"
+        :count-text="$t('activity.photosPage.countUnit', { count: filteredItems.length })"
+        :hint="$t('activity.photosPage.description')"
+      >
         <!-- 상태 필터 -->
-        <section class="shrink-0 space-y-1">
-          <h3 class="px-1.5 pb-1 text-[11px] font-bold uppercase tracking-wider text-dimmed">
-            {{ $t('activity.photosPage.statusFilterTitle') }}
-          </h3>
-          <UButton
-            v-for="filter in statusFilters"
-            :key="filter.id"
-            variant="ghost"
-            color="neutral"
-            block
-            :class="[
-              'justify-between gap-2 px-2.5 py-1.5 rounded-lg text-xs transition-colors cursor-pointer text-left font-normal',
-              filterMode === filter.id
-                ? 'bg-primary/10 text-primary-strong hover:bg-primary-50 dark:hover:bg-primary-950/60 font-bold'
-                : 'text-toned hover:bg-elevated'
-            ]"
-            @click="filterMode = filter.id"
-          >
-            <GIconText
-              :icon="filter.icon"
-              :label="filter.label"
-              :icon-class="filterMode === filter.id ? 'text-primary-strong' : filter.iconClass"
-            />
-            <span class="text-[11px] font-mono tabular-nums shrink-0 opacity-80">
-              {{ filter.count }}
-            </span>
-          </UButton>
-        </section>
+        <ActivityFilterList
+          v-model="filterMode"
+          :title="$t('activity.photosPage.statusFilterTitle')"
+          :items="statusFilters"
+        />
 
         <!-- 날짜별 필터 -->
-        <section class="flex-1 min-h-0 flex flex-col overflow-hidden">
-          <div class="shrink-0 flex items-center justify-between px-1.5 pb-1">
-            <h3 class="text-[11px] font-bold uppercase tracking-wider text-dimmed">
-              {{ $t('activity.photosPage.dateFilterTitle') }}
-            </h3>
-            <span class="text-[11px] font-mono text-muted tabular-nums">
-              {{ dateGroups.length }}
-            </span>
-          </div>
-
-          <div class="flex-1 min-h-0 overflow-y-auto space-y-0.5 pr-0.5">
-            <UButton
-              variant="ghost"
-              color="neutral"
-              block
-              :class="[
-                'justify-between gap-2 px-2.5 py-1.5 rounded-lg text-xs transition-colors cursor-pointer text-left font-normal',
-                selectedPhotoDate === 'all'
-                  ? 'bg-primary/10 text-primary-strong hover:bg-primary-50 dark:hover:bg-primary-950/60 font-bold'
-                  : 'text-toned hover:bg-elevated'
-              ]"
-              @click="selectedPhotoDate = 'all'"
-            >
-              <GIconText
-                icon="i-lucide-layers"
-                :label="$t('activity.photosPage.allDates')"
-                :icon-class="selectedPhotoDate === 'all' ? 'text-primary-strong' : 'text-muted'"
-              />
-              <span class="text-[11px] font-mono tabular-nums shrink-0 opacity-80">
-                {{ items.length }}
-              </span>
-            </UButton>
-
-            <UButton
-              v-for="group in dateGroups"
-              :key="group.date"
-              variant="ghost"
-              color="neutral"
-              block
-              :class="[
-                'justify-between gap-2 px-2.5 py-1.5 rounded-lg text-xs transition-colors cursor-pointer text-left font-normal',
-                selectedPhotoDate === group.date
-                  ? 'bg-primary/10 text-primary-strong hover:bg-primary-50 dark:hover:bg-primary-950/60 font-bold'
-                  : 'text-toned hover:bg-elevated'
-              ]"
-              @click="selectDateGroup(group.date)"
-            >
-              <GIconText
-                icon="i-lucide-calendar"
-                :label="group.date"
-                :icon-class="selectedPhotoDate === group.date ? 'text-primary-strong' : 'text-muted'"
-                class="font-mono"
-              />
-              <span class="text-[11px] font-mono tabular-nums shrink-0 opacity-80">
-                {{ group.count }}
-              </span>
-            </UButton>
-          </div>
-        </section>
+        <ActivityFilterList
+          :model-value="dateFilterValue"
+          scrollable
+          :title="$t('activity.photosPage.dateFilterTitle')"
+          :meta="String(dateGroups.length)"
+          :items="dateFilters"
+          @update:model-value="onDateFilterSelect"
+        />
 
         <!-- 하단: 클라우드 연동 설정 바로가기 -->
         <div class="shrink-0 pt-2 border-t border-default">
@@ -141,65 +40,33 @@
             {{ $t('activity.photosPage.goToStorageSettings') }}
           </UButton>
         </div>
-      </div>
+      </ActivitySidebar>
     </AppPanelTeleport>
 
-    <!-- Main 영역: 사진 갤러리 · 선택 일괄 반영 -->
-    <UContainer as="section" class="max-w-6xl mx-auto p-3 lg:p-6 space-y-4">
-      <GBlockSectionHeader
-        :title="$t('activity.photosPage.title')"
-        :tooltip="$t('activity.photosPage.description')"
-        icon="i-lucide-images"
-        icon-class="text-gof-600 dark:text-gof-300"
-      >
-        <template #actions>
-          <UButton
-            size="sm"
-            color="primary"
-            variant="solid"
-            icon="i-lucide-upload"
-            @click="openPhotoUploadModal()"
-          >
-            {{ $t('activity.photosPage.uploadButton') }}
-          </UButton>
-          <UButton
-            size="sm"
-            color="neutral"
-            variant="outline"
-            icon="i-lucide-refresh-cw"
-            :loading="isLoading"
-            @click="loadPhotos"
-          >
-            {{ $t('activity.cloudPhotos.refresh') }}
-          </UButton>
-        </template>
-      </GBlockSectionHeader>
-
-      <!-- 일괄 선택 & 반영 툴바 -->
-      <section class="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 p-3 rounded-xl bg-muted/50 border border-default text-xs">
-        <div class="flex flex-wrap items-center gap-2">
-          <UButton
+    <!-- Main 영역: 사진 갤러리 (제목은 왼쪽 패널 헤더, 본문은 일괄 작업 바부터) -->
+    <UContainer as="section" class="max-w-5xl mx-auto p-3 lg:p-6 space-y-3">
+      <!-- 일괄 작업 바: 다른 활동 화면의 ActivityBulkActionBar 와 같은 배치 -->
+      <div class="pb-3 border-b border-default flex flex-wrap items-center justify-between gap-3">
+        <div class="flex flex-wrap items-center gap-2 min-w-0">
+          <UCheckbox
             v-if="selectableVisibleKeys.length > 0"
-            size="xs"
-            color="neutral"
-            variant="outline"
-            icon="i-lucide-check-square"
-            @click="toggleSelectAllVisible"
-          >
-            {{ allVisibleSelected ? $t('activity.cloudPhotos.deselectAll') : $t('activity.cloudPhotos.selectAllUnlinked') }}
-          </UButton>
+            :model-value="allVisibleSelected"
+            :label="$t('activity.cloudPhotos.selectAllUnlinked')"
+            :ui="{ label: 'text-xs font-semibold text-toned cursor-pointer' }"
+            @update:model-value="toggleSelectAllVisible"
+          />
 
           <UBadge
             v-if="selectedKeys.size > 0"
             color="primary"
-            variant="solid"
-            size="xs"
+            variant="subtle"
+            size="sm"
           >
             {{ $t('activity.cloudPhotos.selectedCount', { count: selectedKeys.size }) }}
           </UBadge>
 
           <UButton
-            size="xs"
+            size="sm"
             color="primary"
             icon="i-lucide-sparkles"
             :disabled="selectedKeys.size === 0"
@@ -208,31 +75,21 @@
           >
             {{ $t('activity.cloudPhotos.autoAttachSelected') }}
           </UButton>
-        </div>
 
-        <!-- 지정 날짜 방문 장소에 수동 반영 -->
-        <div class="flex flex-wrap items-center gap-1.5">
-          <UInput
-            :model-value="sharedDate"
-            type="date"
-            size="xs"
-            class="w-36 font-mono"
-            :aria-label="$t('activity.photosPage.targetDateAria')"
-            @update:model-value="(val) => { if (val) setDate(String(val)) }"
-          />
+          <!-- 헤더 날짜의 방문 장소에 직접 연결 -->
           <USelect
             v-model="targetEventId"
             :items="selectablePlaceItems"
             :placeholder="selectablePlaceItems.length > 0 ? $t('activity.cloudPhotos.pickPlacePlaceholder') : $t('activity.photosPage.noPlacesOnDate')"
             :disabled="selectablePlaceItems.length === 0"
-            size="xs"
+            size="sm"
             class="w-48 lg:w-56"
           />
           <UButton
-            size="xs"
+            size="sm"
             color="neutral"
-            variant="solid"
-            icon="i-lucide-pin"
+            variant="outline"
+            icon="i-lucide-map-pin"
             :disabled="selectedKeys.size === 0 || !targetEventId"
             :loading="isAttaching"
             @click="attachKeys(Array.from(selectedKeys), targetEventId)"
@@ -240,7 +97,31 @@
             {{ $t('activity.cloudPhotos.attachToPlace') }}
           </UButton>
         </div>
-      </section>
+
+        <div class="flex items-center gap-1.5 shrink-0">
+          <UButton
+            size="sm"
+            color="primary"
+            variant="soft"
+            icon="i-lucide-upload"
+            @click="openPhotoUploadModal()"
+          >
+            {{ $t('activity.photosPage.uploadButton') }}
+          </UButton>
+          <UTooltip :text="$t('activity.cloudPhotos.refresh')">
+            <UButton
+              size="sm"
+              color="neutral"
+              variant="outline"
+              icon="i-lucide-refresh-cw"
+              square
+              :loading="isLoading"
+              :aria-label="$t('activity.cloudPhotos.refresh')"
+              @click="loadPhotos"
+            />
+          </UTooltip>
+        </div>
+      </div>
 
       <!-- 결과 메시지 -->
       <UAlert
@@ -290,12 +171,11 @@
         :description="loadError"
       />
 
-      <UAlert
+      <UEmpty
         v-else-if="filteredItems.length === 0"
-        color="neutral"
-        variant="subtle"
+        variant="naked"
         icon="i-lucide-images"
-        :description="items.length === 0 ? $t('activity.cloudPhotos.emptyBucket', { prefix: prefix || 'photos/u/' }) : $t('activity.cloudPhotos.emptyFilter')"
+        :description="emptyMessage"
       />
 
       <!-- 사진 그리드 -->
@@ -327,7 +207,7 @@
                 loading="lazy"
                 decoding="async"
                 class="absolute inset-0 w-full h-full object-cover cursor-pointer transition-transform group-hover:scale-[1.02]"
-                @click="previewItem = item"
+                @click="openPreview(item.key)"
                 @error="markImageFailed(item.key)"
               />
 
@@ -343,14 +223,13 @@
                 />
               </div>
 
-              <div class="absolute top-2 right-2 z-10">
-                <UBadge
-                  :color="item.linked ? 'success' : 'warning'"
-                  variant="solid"
+              <!-- 목록 화면과 같은 subtle 배지, 사진 위에서도 읽히도록 바탕만 깔아줌 -->
+              <div class="absolute top-2 right-2 z-10 rounded-md bg-default shadow-xs">
+                <GBadge
+                  :value="item.linked ? 'linked' : 'unlinked'"
+                  :map="placeLinkBadges"
                   size="xs"
-                >
-                  {{ item.linked ? $t('activity.photosPage.reflectedBadge') : $t('activity.photosPage.unreflectedBadge') }}
-                </UBadge>
+                />
               </div>
             </div>
 
@@ -368,7 +247,7 @@
                 </div>
               </div>
 
-              <!-- 하단 상태 / 단건 반영 버튼 -->
+              <!-- 하단 연결 장소 / 단건 장소 연결 버튼 -->
               <div class="pt-1 border-t border-default/60 flex items-center justify-between gap-1.5">
                 <template v-if="item.linked">
                   <span
@@ -389,22 +268,18 @@
                     {{ $t('activity.timelineList.journal') }}
                   </UButton>
                 </template>
-                <template v-else>
-                  <span class="text-[11px] text-muted truncate">
-                    {{ $t('activity.photosPage.readyToReflect') }}
-                  </span>
-                  <UButton
-                    size="xs"
-                    color="primary"
-                    variant="soft"
-                    icon="i-lucide-sparkles"
-                    class="shrink-0"
-                    :loading="attachingSingleKey === item.key"
-                    @click="attachSingle(item.key)"
-                  >
-                    {{ $t('activity.photosPage.reflectSingleButton') }}
-                  </UButton>
-                </template>
+                <UButton
+                  v-else
+                  size="xs"
+                  color="primary"
+                  variant="soft"
+                  icon="i-lucide-map-pin"
+                  class="shrink-0 ml-auto"
+                  :loading="attachingSingleKey === item.key"
+                  @click="attachSingle(item.key)"
+                >
+                  {{ $t('activity.photosPage.linkSingleButton') }}
+                </UButton>
               </div>
             </div>
           </article>
@@ -424,56 +299,27 @@
       </div>
     </UContainer>
 
-    <!-- 확대 미리보기 모달 -->
-    <Teleport to="body">
-      <div
-        v-if="previewItem"
-        class="fixed inset-0 z-[80] bg-black/80 backdrop-blur-xs flex items-center justify-center p-4"
-        @click.self="previewItem = null"
-      >
-        <div class="max-w-3xl w-full bg-default border border-default rounded-2xl overflow-hidden shadow-2xl">
-          <div class="flex items-center justify-between gap-2 px-4 py-2.5 border-b border-default">
-            <div class="min-w-0">
-              <p class="font-bold text-xs text-highlighted truncate">
-                {{ previewItem.fileName }}
-              </p>
-              <p class="text-[10px] text-muted font-mono truncate">
-                {{ previewItem.relPath }} · {{ formatBytes(previewItem.size) }}
-              </p>
-            </div>
-            <div class="flex items-center gap-1.5 shrink-0">
-              <UButton
-                v-if="!previewItem.linked"
-                size="xs"
-                :color="selectedKeys.has(previewItem.key) ? 'neutral' : 'primary'"
-                :variant="selectedKeys.has(previewItem.key) ? 'outline' : 'solid'"
-                :icon="selectedKeys.has(previewItem.key) ? 'i-lucide-check' : 'i-lucide-plus'"
-                @click="toggleKey(previewItem.key)"
-              >
-                {{ selectedKeys.has(previewItem.key) ? $t('activity.cloudPhotos.selectedLabel') : $t('activity.cloudPhotos.selectForAttach') }}
-              </UButton>
-              <UButton
-                size="xs"
-                color="neutral"
-                variant="ghost"
-                icon="i-lucide-x"
-                square
-                :aria-label="$t('activity.photoModal.close')"
-                @click="previewItem = null"
-              />
-            </div>
-          </div>
-          <div class="bg-black flex items-center justify-center max-h-[75vh] overflow-hidden">
-            <NuxtImg
-              provider="none"
-              :src="previewItem.previewUrl"
-              :alt="previewItem.fileName"
-              class="max-h-[75vh] w-auto object-contain"
-            />
-          </div>
-        </div>
-      </div>
-    </Teleport>
+    <!-- 확대 미리보기: 다른 활동 화면과 같은 사진 뷰어 (보기 전용) -->
+    <PhotoLightboxModal
+      readonly
+      :is-open="previewIndex !== null"
+      :photos="previewPhotos"
+      :initial-index="previewIndex ?? 0"
+      @close="previewIndex = null"
+    >
+      <template #actions="{ index }">
+        <UButton
+          v-if="filteredItems[index] && !filteredItems[index].linked"
+          size="xs"
+          :color="selectedKeys.has(filteredItems[index].key) ? 'neutral' : 'primary'"
+          :variant="selectedKeys.has(filteredItems[index].key) ? 'outline' : 'solid'"
+          :icon="selectedKeys.has(filteredItems[index].key) ? 'i-lucide-check' : 'i-lucide-plus'"
+          @click="toggleKey(filteredItems[index].key)"
+        >
+          {{ selectedKeys.has(filteredItems[index].key) ? $t('activity.cloudPhotos.selectedLabel') : $t('activity.cloudPhotos.selectForAttach') }}
+        </UButton>
+      </template>
+    </PhotoLightboxModal>
   </div>
 </template>
 
@@ -481,10 +327,12 @@
 import dayjs from 'dayjs'
 import type {
   ActivitiesApiResponse,
+  EventPhoto,
   RefinedTimelineEvent,
   S3CloudPhotoItem,
   S3CloudPhotoListResponse
 } from '#shared/types/domain'
+import type { ActivityFilterItem } from '~/utils/activityTypes'
 
 definePageMeta({
   auth: true,
@@ -494,10 +342,11 @@ definePageMeta({
   }
 })
 
+const route = useRoute()
 const router = useRouter()
 const { t } = useI18n()
 const notify = useNotify()
-const { selectedDate: sharedDate, setDate } = useSelectedDate()
+const { selectedDate: sharedDate, setDate, rangeFrom, isRange } = useSelectedDate()
 const { openPhotoUploadModal, syncVersion, notifySyncCompleted } = useActivitySync()
 
 const isLoading = ref(false)
@@ -510,12 +359,13 @@ const s3Configured = ref(true)
 const prefix = ref('')
 const items = ref<S3CloudPhotoItem[]>([])
 const filterMode = ref<'unlinked' | 'all' | 'linked'>('unlinked')
-const selectedPhotoDate = ref<string>('all')
+// 다른 활동 화면과 같이 헤더 날짜(구간)를 따름. ?date=all 이면 전체 기간
+const showAllDates = ref(route.query.date === 'all')
 const selectedKeys = ref<Set<string>>(new Set())
 const failedImageKeys = ref<Set<string>>(new Set())
 const visibleLimit = ref(16)
 const targetEventId = ref<string | undefined>(undefined)
-const previewItem = ref<S3CloudPhotoItem | null>(null)
+const previewIndex = ref<number | null>(null)
 
 const markImageFailed = (key: string) => {
   const next = new Set(failedImageKeys.value)
@@ -563,29 +413,44 @@ const getItemDateStr = (item: S3CloudPhotoItem): string => {
   return ''
 }
 
-const linkedCount = computed(() => items.value.filter(i => i.linked).length)
-const unlinkedCount = computed(() => items.value.filter(i => !i.linked).length)
+watch([sharedDate, rangeFrom], () => {
+  showAllDates.value = false
+})
 
-const statusFilters = computed(() => [
+// 헤더 날짜(구간) 안의 사진
+const dateScopedItems = computed(() => {
+  if (showAllDates.value) return items.value
+  const from = rangeFrom.value
+  const to = sharedDate.value
+  return items.value.filter((item) => {
+    const d = getItemDateStr(item)
+    return Boolean(d) && d >= from && d <= to
+  })
+})
+
+const linkedCount = computed(() => dateScopedItems.value.filter(i => i.linked).length)
+const unlinkedCount = computed(() => dateScopedItems.value.filter(i => !i.linked).length)
+
+type PhotoStatusFilter = 'unlinked' | 'all' | 'linked'
+
+const statusFilters = computed<Array<ActivityFilterItem & { id: PhotoStatusFilter }>>(() => [
   {
-    id: 'unlinked' as const,
-    label: t('activity.photosPage.unreflectedBadge'),
-    icon: 'i-lucide-clock',
-    iconClass: 'text-warning-500',
+    id: 'unlinked',
+    label: t('activity.status.placeUnlinked'),
+    icon: 'i-lucide-circle-dashed',
     count: unlinkedCount.value
   },
   {
-    id: 'all' as const,
+    id: 'all',
     label: t('activity.photosPage.allPhotos'),
     icon: 'i-lucide-images',
     iconClass: 'text-muted',
-    count: items.value.length
+    count: dateScopedItems.value.length
   },
   {
-    id: 'linked' as const,
-    label: t('activity.photosPage.reflectedBadge'),
-    icon: 'i-lucide-check-circle-2',
-    iconClass: 'text-primary',
+    id: 'linked',
+    label: t('activity.status.placeLinked'),
+    icon: 'i-lucide-map-pin-check',
     count: linkedCount.value
   }
 ])
@@ -602,18 +467,73 @@ const dateGroups = computed(() => {
     .map(([date, count]) => ({ date, count }))
 })
 
+const dateFilters = computed<ActivityFilterItem[]>(() => [
+  {
+    id: 'all',
+    label: t('activity.photosPage.allDates'),
+    icon: 'i-lucide-layers',
+    count: items.value.length
+  },
+  ...dateGroups.value.map(group => ({
+    id: group.date,
+    label: group.date,
+    icon: 'i-lucide-calendar',
+    count: group.count,
+    mono: true
+  }))
+])
+
+// 날짜 목록: 선택 = 전체 기간 또는 헤더의 단일 날짜 (구간이면 선택 표시 없음)
+const dateFilterValue = computed(() => {
+  if (showAllDates.value) return 'all'
+  return isRange.value ? '' : sharedDate.value
+})
+
+const onDateFilterSelect = (id: string) => {
+  if (id === 'all') {
+    showAllDates.value = true
+    return
+  }
+  setDate(id)
+  showAllDates.value = false
+}
+
 const filteredItems = computed(() => {
-  return items.value.filter((item) => {
+  return dateScopedItems.value.filter((item) => {
     if (filterMode.value === 'unlinked' && item.linked) return false
     if (filterMode.value === 'linked' && !item.linked) return false
-    if (selectedPhotoDate.value !== 'all' && getItemDateStr(item) !== selectedPhotoDate.value) return false
     return true
   })
 })
 
+const emptyMessage = computed(() => {
+  if (items.value.length === 0) return t('activity.cloudPhotos.emptyBucket', { prefix: prefix.value || 'photos/u/' })
+  if (dateScopedItems.value.length === 0) return t('activity.cloudPhotos.emptyDate')
+  return t('activity.cloudPhotos.emptyFilter')
+})
+
+// 미리보기 뷰어용 (현재 필터 결과 안에서 좌우 이동)
+const previewPhotos = computed<EventPhoto[]>(() =>
+  filteredItems.value.map(item => ({
+    id: item.linkedPhotoId || item.key,
+    event_id: item.linkedEventId || '',
+    journal_date: getItemDateStr(item),
+    url: item.previewUrl,
+    original_name: item.fileName,
+    mime_type: '',
+    file_size: item.size,
+    taken_at: item.takenAt
+  }))
+)
+
+const openPreview = (key: string) => {
+  const idx = filteredItems.value.findIndex(i => i.key === key)
+  if (idx >= 0) previewIndex.value = idx
+}
+
 const visibleItems = computed(() => filteredItems.value.slice(0, visibleLimit.value))
 
-watch([filterMode, selectedPhotoDate], () => {
+watch([filterMode, dateScopedItems], () => {
   visibleLimit.value = 16
 })
 
@@ -631,13 +551,6 @@ const formatBytes = (bytes: number): string => {
   if (bytes < 1024) return `${bytes} B`
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(0)} KB`
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`
-}
-
-const selectDateGroup = (date: string) => {
-  selectedPhotoDate.value = date
-  if (/^\d{4}-\d{2}-\d{2}$/.test(date)) {
-    setDate(date)
-  }
 }
 
 const toggleKey = (key: string) => {
@@ -681,7 +594,7 @@ const loadPhotos = async () => {
     }
     selectedKeys.value = pruned
 
-    if (filterMode.value === 'unlinked' && unlinkedKeySet.size === 0 && items.value.length > 0) {
+    if (filterMode.value === 'unlinked' && unlinkedCount.value === 0 && dateScopedItems.value.length > 0) {
       filterMode.value = 'all'
     }
   } catch (err: unknown) {

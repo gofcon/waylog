@@ -1,14 +1,12 @@
 <template>
   <!-- 빈 목록 안내 -->
-  <div v-if="items.length === 0" class="py-12 text-center text-muted">
-    <UIcon name="i-lucide-message-circle" class="text-3xl mb-2 text-dimmed" />
-    <p class="font-medium text-sm">
-      {{ $t('activity.messageList.emptyTitle') }}
-    </p>
-    <p class="text-xs text-muted mt-1">
-      {{ $t('activity.messageList.emptyDesc') }}
-    </p>
-  </div>
+  <UEmpty
+    v-if="items.length === 0"
+    variant="naked"
+    :icon="emptyIcon || 'i-lucide-message-circle'"
+    :title="emptyTitle || $t('activity.messageList.emptyTitle')"
+    :description="emptyDescription || $t('activity.messageList.emptyDesc')"
+  />
 
   <!-- 메시지 / 지출 플랫 목록 -->
   <div v-else class="divide-y divide-default">
@@ -52,6 +50,9 @@
               {{ item.journal_date }}
             </span>
 
+            <!-- 구성원이 둘 이상일 때 누구 기록인지 (개인 색) -->
+            <ActivityOwnerBadge v-if="showOwner" :item="item" />
+
             <!-- Telegram · WhatsApp 글은 왼쪽 로고로 구분되므로 배지 생략 (사진·위치·결제 등은 유지) -->
             <GBadge
               v-if="!['telegram', 'whatsapp'].includes(getMessageSourceBadgeKey(item))"
@@ -78,21 +79,11 @@
               {{ item.node_title }}
             </GIconText>
 
-            <GIconText
-              v-if="item.isIncludedInJournal"
-              icon="i-lucide-check-circle-2"
-              icon-class="size-3"
-              :truncate="false"
-              class="gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-primary/10 text-primary-strong border border-primary/30"
-            >
-              {{ $t('activity.messageList.reflected') }}
-            </GIconText>
-            <span
-              v-else
-              class="inline-flex items-center gap-1 text-[10px] font-medium px-2 py-0.5 rounded-full bg-elevated text-muted border border-default"
-            >
-              {{ $t('activity.messageList.unreflected') }}
-            </span>
+            <GBadge
+              :value="item.isIncludedInJournal ? 'reflected' : 'unreflected'"
+              :map="journalReflectBadges"
+              size="xs"
+            />
           </div>
 
           <div class="mt-1.5">
@@ -106,11 +97,11 @@
           </div>
 
           <p
-            v-if="item.description && item.description !== (item.custom_title || item.title)"
+            v-if="previewOf(item) && previewOf(item) !== (item.custom_title || item.title)"
             class="text-xs text-toned mt-1 truncate"
-            :title="item.description"
+            :title="previewOf(item)"
           >
-            {{ item.description }}
+            {{ previewOf(item) }}
           </p>
 
           <!-- 첨부 사진 썸네일 -->
@@ -237,6 +228,8 @@
 </template>
 
 <script setup lang="ts">
+import { aiPreviewText } from '#shared/utils/aiConversation'
+import { detectAiService } from '#shared/utils/aiService'
 import dayjs from 'dayjs'
 import type { RefinedTimelineEvent } from '#shared/types/domain'
 
@@ -251,6 +244,12 @@ const props = defineProps<{
   unapplyingItemId: string | null
   deletingItemId: string | null
   uploadingPhotoItemId?: string | null
+  /** 기록 주인 배지 표시 (구성원 둘 이상) */
+  showOwner?: boolean
+  /** 빈 목록 안내 (다른 화면에서 쓸 때) */
+  emptyIcon?: string
+  emptyTitle?: string
+  emptyDescription?: string
 }>()
 
 const emit = defineEmits<{
@@ -278,6 +277,9 @@ const formatTime = (ts: string) => {
 }
 
 const getSourceIcon = (item: RefinedTimelineEvent) => getMessageSourceIcon(item)
+
+// AI 대화는 주소 · [Q]/[A] 표시 대신 첫 질문을 미리보기로
+const previewOf = (item: RefinedTimelineEvent) => (detectAiService(item) ? aiPreviewText(item.description) : (item.description || ''))
 
 const getSourceIconClass = (item: RefinedTimelineEvent) => {
   if (item.source === 'card' || item.amount) {

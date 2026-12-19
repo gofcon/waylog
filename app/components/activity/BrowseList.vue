@@ -1,14 +1,12 @@
 <template>
   <!-- 빈 목록 안내 -->
-  <div v-if="items.length === 0" class="py-12 text-center text-muted">
-    <UIcon name="i-lucide-globe" class="text-3xl mb-2 text-dimmed" />
-    <p class="font-medium text-sm">
-      {{ $t('activity.browseList.emptyTitle') }}
-    </p>
-    <p class="text-xs text-muted mt-1">
-      {{ $t('activity.browseList.emptyDesc') }}
-    </p>
-  </div>
+  <UEmpty
+    v-if="items.length === 0"
+    variant="naked"
+    icon="i-lucide-globe"
+    :title="$t('activity.browseList.emptyTitle')"
+    :description="$t('activity.browseList.emptyDesc')"
+  />
 
   <!-- 웹 탐색 항목 플랫 목록 -->
   <div v-else class="divide-y divide-default">
@@ -43,21 +41,14 @@
               {{ item.journal_date }}
             </span>
 
-            <GIconText
-              v-if="item.isIncludedInJournal"
-              icon="i-lucide-check-circle-2"
-              icon-class="size-3"
-              :truncate="false"
-              class="gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-primary/10 text-primary-strong border border-primary/30"
-            >
-              {{ $t('activity.browseList.reflected') }}
-            </GIconText>
-            <span
-              v-else
-              class="inline-flex items-center gap-1 text-[10px] font-medium px-2 py-0.5 rounded-full bg-elevated text-muted border border-default"
-            >
-              {{ $t('activity.browseList.unreflected') }}
-            </span>
+            <!-- 구성원이 둘 이상일 때 누구 기록인지 (개인 색) -->
+            <ActivityOwnerBadge v-if="showOwner" :item="item" />
+
+            <GBadge
+              :value="item.isIncludedInJournal ? 'reflected' : 'unreflected'"
+              :map="journalReflectBadges"
+              size="xs"
+            />
           </div>
 
           <div class="mt-1">
@@ -170,6 +161,8 @@ const props = defineProps<{
   applyingItemId: string | null
   unapplyingItemId: string | null
   deletingItemId: string | null
+  /** 기록 주인 배지 표시 (구성원 둘 이상) */
+  showOwner?: boolean
 }>()
 
 const emit = defineEmits<{

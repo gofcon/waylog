@@ -1,8 +1,6 @@
 import { timingSafeEqual } from 'node:crypto'
 import type { H3Event } from 'h3'
-import { auth } from './auth'
 import { getDb } from './db'
-import { apiError } from './apiError'
 
 /**
  * 상수 시간 문자열 비교 (타이밍 공격 방지)
@@ -15,50 +13,12 @@ export function timingSafeTokenEqual(a?: string | null, b?: string | null): bool
   return timingSafeEqual(bufA, bufB)
 }
 
-export type AuthSession = Awaited<ReturnType<typeof auth.api.getSession>>
-
-declare module 'h3' {
-  interface H3EventContext {
-    /** server/middleware/auth.ts 가 검증한 세션 (요청당 1회 조회 캐시) */
-    authSession?: NonNullable<AuthSession>
-  }
-}
-
-/**
- * 현재 요청의 세션 조회 (미로그인 시 null)
- */
-export async function getOptionalSession(event: H3Event): Promise<AuthSession> {
-  if (event.context.authSession) return event.context.authSession
-  try {
-    return await auth.api.getSession({ headers: event.headers })
-  } catch {
-    return null
-  }
-}
-
-/**
- * 인증 필수 엔드포인트용 세션 검증 (미들웨어에서 검증된 세션이 있으면 재사용)
- */
-export async function requireAuthSession(event: H3Event): Promise<NonNullable<AuthSession>> {
-  const session = await getOptionalSession(event)
-  if (!session?.user) {
-    throw apiError(401, 'UNAUTHORIZED', '로그인이 필요합니다.')
-  }
-  event.context.authSession = session
-  return session
-}
-
 /**
  * 조직 내 소유자/관리자 여부 확인
  */
 export async function isOrgAdminOrOwner(userId: string, organizationId?: string | null): Promise<boolean> {
-  if (!userId || !organizationId) return false
-  const db = await getDb()
-  const row = await db.get<{ role?: string }>(
-    'SELECT role FROM member WHERE organizationId = ? AND userId = ?',
-    [organizationId, userId]
-  )
-  return row?.role === 'owner' || row?.role === 'admin'
+  const role = await getOrganizationRole(userId, organizationId)
+  return role === 'owner' || role === 'admin'
 }
 
 export const SYSTEM_FALLBACK_USER_ID = 'system'
@@ -130,8 +90,6 @@ export const ALLOWED_SETTING_KEYS = new Set<string>([
   'kakao_api_key',
   'expense_webhook_token',
   'owntracks_ingest_token',
-  'activity_color',
-  'device_color',
   'relay_url',
   'relay_token',
   'photo_library_paths',

@@ -1,4 +1,3 @@
-import { requireAuthSession } from '../../utils/security'
 import { resolveJournalOwner, saveJournal } from '../../utils/journalStore'
 import { saveJournalSchema } from '#shared/schemas/journal'
 import { readBodyWith } from '../../utils/validation'

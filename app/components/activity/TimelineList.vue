@@ -1,14 +1,12 @@
 <template>
   <!-- 빈 목록 안내 -->
-  <div v-if="items.length === 0" class="py-10 text-center text-muted">
-    <UIcon name="i-lucide-map-pin-off" class="text-3xl mb-2 text-dimmed" />
-    <p class="font-medium text-sm">
-      {{ $t('activity.timelineList.emptyTitle') }}
-    </p>
-    <p class="text-xs text-muted mt-1">
-      {{ $t('activity.timelineList.emptyDesc') }}
-    </p>
-  </div>
+  <UEmpty
+    v-if="items.length === 0"
+    variant="naked"
+    icon="i-lucide-map-pin-off"
+    :title="$t('activity.timelineList.emptyTitle')"
+    :description="$t('activity.timelineList.emptyDesc')"
+  />
 
   <!-- 사이드바 위치 스크롤 목록 (플랫 구분선 리스트) -->
   <div v-else class="flex-1 min-h-0 overflow-y-auto pr-1 divide-y divide-default/80 custom-scrollbar">
@@ -124,21 +122,12 @@
               {{ item.journal_date }}
             </span>
 
-            <GIconText
-              v-if="item.isIncludedInJournal"
-              icon="i-lucide-check-circle-2"
-              icon-class="size-[11px]"
-              :truncate="false"
-              class="gap-0.5 text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-primary/10 text-primary-strong border border-primary/30 ml-auto"
-            >
-              {{ $t('activity.timelineList.reflected') }}
-            </GIconText>
-            <span
-              v-else
-              class="inline-flex items-center text-[10px] font-medium px-1.5 py-0.5 rounded-full bg-elevated text-muted border border-default ml-auto"
-            >
-              {{ $t('activity.timelineList.unreflected') }}
-            </span>
+            <GBadge
+              :value="item.isIncludedInJournal ? 'reflected' : 'unreflected'"
+              :map="journalReflectBadges"
+              size="xs"
+              class="ml-auto"
+            />
           </div>
 
           <div class="mt-1">
@@ -193,9 +182,9 @@
             </UButton>
           </div>
 
-          <!-- 카드 하단 버튼들 -->
-          <div class="flex items-center justify-between gap-1.5 mt-2.5 pt-2 border-t border-muted">
-            <div class="flex items-center gap-1">
+          <!-- 카드 하단 버튼들: 좁은 폭에서도 버튼 글자가 쪼개지지 않고 줄 단위로 넘어가게 -->
+          <div class="flex flex-wrap items-center justify-between gap-1.5 mt-2.5 pt-2 border-t border-muted [&_button]:shrink-0 [&_button]:whitespace-nowrap">
+            <div class="flex flex-wrap items-center gap-1">
               <UButton
                 v-if="!item.isIncludedInJournal"
                 size="xs"

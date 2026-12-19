@@ -6,10 +6,11 @@ import type { FamilyMember } from '#shared/types/domain'
 import { attachDeviceMetaToEvents } from '../../utils/deviceMatcher'
 import { attachPhotosToEvents } from '../../utils/photoStorage'
 import { attachNodeLinks } from '../../utils/nodeLinks'
+import { MESSAGE_SOURCES_SQL, aiEventCondition } from '../../utils/aiEvents'
 
 export default defineEventHandler(async (event) => {
   const query = getQuery(event)
-  const type = (query.type as string) || 'all' // 'all' | 'timeline' | 'messages' | 'browse'
+  const type = (query.type as string) || 'all' // 'all' | 'timeline' | 'messages' | 'browse' | 'ai'
   const dateFilter = query.date as string // 'YYYY-MM-DD' or undefined
   // 조회 구간 시작일 (date 가 구간의 마지막 날) — 목록 조회 전용, 최대 31일
   const fromRaw = typeof query.from === 'string' ? query.from : ''
@@ -36,21 +37,27 @@ export default defineEventHandler(async (event) => {
   const rowScope = eventScopeCondition('e', scope)
 
   // 1. 전체 존재하는 날짜 목록 쿼리 준비
+  // 날짜마다 원본 기록 개수도 함께 (활동 > AI 날짜 목록용 — 장소는 정교화 전 개수라 화면 개수와 다를 수 있음)
   let dateQuerySql = `
-    SELECT DISTINCT journal_date 
+    SELECT journal_date, COUNT(*) AS cnt
     FROM timeline_events 
     WHERE journal_date IS NOT NULL
       AND ${dateScope.sql}
   `
   const dateParams: SqlArg[] = [...dateScope.args]
 
-  if (type === 'timeline') {
-    dateQuerySql += ` AND source IN ('timeline', 'owntracks')`
-  } else if (type === 'messages') {
-    dateQuerySql += ` AND source IN ('whatsapp', 'telegram', 'card', 'manual')`
-  } else if (type === 'browse') {
-    dateQuerySql += ` AND (source = 'chrome' OR category = 'browse')`
+  // 메시지 · 웹 기록 중 AI 서비스 기록은 AI 화면(type=ai)으로 따로 모음
+  const typeCondition = (alias: string) => {
+    const p = alias ? `${alias}.` : ''
+    const ai = aiEventCondition(alias)
+    if (type === 'timeline') return ` AND ${p}source IN ('timeline', 'owntracks')`
+    if (type === 'messages') return ` AND ${p}source IN ${MESSAGE_SOURCES_SQL} AND NOT ${ai}`
+    if (type === 'browse') return ` AND (${p}source = 'chrome' OR ${p}category = 'browse') AND NOT ${ai}`
+    if (type === 'ai') return ` AND (${p}source IN ${MESSAGE_SOURCES_SQL} OR ${p}source IN ('chrome', 'ai') OR ${p}category = 'browse') AND ${ai}`
+    return ''
   }
+
+  dateQuerySql += typeCondition('')
   if (userFilter && userFilter !== 'all') {
     if (userFilter === 'unassigned') {
       dateQuerySql += ` AND user_id IS NULL`
@@ -59,7 +66,7 @@ export default defineEventHandler(async (event) => {
       dateParams.push(userFilter)
     }
   }
-  dateQuerySql += ` ORDER BY journal_date DESC`
+  dateQuerySql += ` GROUP BY journal_date ORDER BY journal_date DESC`
 
   // 2. 해당 조건의 이벤트 조회 헬퍼
   const fetchEvents = (targetDate?: string) => {
@@ -78,13 +85,7 @@ export default defineEventHandler(async (event) => {
     `
     const params: SqlArg[] = [...journalJoin.args, ...rowScope.args]
 
-    if (type === 'timeline') {
-      sql += ` AND e.source IN ('timeline', 'owntracks')`
-    } else if (type === 'messages') {
-      sql += ` AND e.source IN ('whatsapp', 'telegram', 'card', 'manual')`
-    } else if (type === 'browse') {
-      sql += ` AND (e.source = 'chrome' OR e.category = 'browse')`
-    }
+    sql += typeCondition('e')
 
     if (targetDate && rangeFrom) {
       sql += ` AND e.journal_date BETWEEN ? AND ?`
@@ -118,7 +119,7 @@ export default defineEventHandler(async (event) => {
           u.email, 
           u.image,
           m.role,
-          d.color,
+          ${PERSONAL_COLOR_SQL} as color,
           d.device_name
         FROM member m
         JOIN user u ON m.userId = u.id
@@ -141,7 +142,7 @@ export default defineEventHandler(async (event) => {
         u.email, 
         u.image,
         'owner' as role,
-        d.color,
+        ${PERSONAL_COLOR_SQL} as color,
         d.device_name
       FROM user u
       LEFT JOIN user_devices d ON u.id = d.user_id
@@ -153,24 +154,27 @@ export default defineEventHandler(async (event) => {
   // 날짜가 명시된 경우 3개 쿼리를 모두 1회 왕복으로 병렬 실행
   const clientToday = (query.today as string) || getTodayKst()
   let allDates: string[]
+  let dateRows: { journal_date: string, cnt: number }[]
   let resolvedDate = dateFilter
   let rows: RawTimelineRow[]
   let familyMembers: FamilyMember[]
 
   if (dateFilter !== 'auto') {
     const [allDateRows, fetchedRows, fetchedMembers] = await Promise.all([
-      db.all<{ journal_date: string }>(dateQuerySql, dateParams),
+      db.all<{ journal_date: string, cnt: number }>(dateQuerySql, dateParams),
       fetchEvents(dateFilter),
       fetchFamilyMembers()
     ])
+    dateRows = allDateRows
     allDates = allDateRows.map(r => r.journal_date)
     rows = fetchedRows
     familyMembers = fetchedMembers
   } else {
     const [allDateRows, fetchedMembers] = await Promise.all([
-      db.all<{ journal_date: string }>(dateQuerySql, dateParams),
+      db.all<{ journal_date: string, cnt: number }>(dateQuerySql, dateParams),
       fetchFamilyMembers()
     ])
+    dateRows = allDateRows
     allDates = allDateRows.map(r => r.journal_date)
     familyMembers = fetchedMembers
 
@@ -210,6 +214,7 @@ export default defineEventHandler(async (event) => {
     filteredCount: filtered.length,
     activities: filtered,
     allDates,
+    dateCounts: Object.fromEntries(dateRows.map(r => [r.journal_date, Number(r.cnt)])),
     selectedDate: resolvedDate || '',
     rangeFrom: rangeFrom || null,
     familyMembers,

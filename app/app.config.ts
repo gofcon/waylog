@@ -1,3 +1,5 @@
+import { PUBLIC_API_ROUTES } from '../shared/utils/publicApiRoutes'
+
 export default defineAppConfig({
   ui: {
     // colors: {
@@ -42,7 +44,18 @@ export default defineAppConfig({
 
   auth: {
     loginPath: '/login',
-    home: '/'
+    home: '/',
+    // layer 기본값 ['google'] 에 이어 붙음 → Google + 이메일
+    providers: ['email'],
+    // /api/** 는 로그인 필수, 세션 없는 웹훅만 예외
+    protectApi: true,
+    publicApiRoutes: PUBLIC_API_ROUTES,
+    organization: {
+      enabled: true,
+      limit: 3,
+      autoPersonalOrg: true,
+      personalOrgName: '{name}의 공간'
+    }
   },
 
   sidebar: {

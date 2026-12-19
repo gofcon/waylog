@@ -1,4 +1,4 @@
-import { requireAuthSession, normalizeRelayUrl, SECRET_MASK_PLACEHOLDER } from '../../utils/security'
+import { normalizeRelayUrl, SECRET_MASK_PLACEHOLDER } from '../../utils/security'
 import { createHash } from 'node:crypto'
 import { getDb } from '../../utils/db'
 import { apiError } from '../../utils/apiError'
@@ -236,7 +236,7 @@ export default defineEventHandler(async (event) => {
       d.device_id,
       d.tracker_id,
       d.device_name,
-      d.color,
+      ${PERSONAL_COLOR_SQL} as color,
       u.name as user_name,
       u.image as user_image
     FROM user_devices d
@@ -312,7 +312,7 @@ export default defineEventHandler(async (event) => {
     const assignedUserId: string | null = group.userId
     const assignedDeviceId = matchedDevice?.device_id || group.identity.deviceId || null
     const userDisplayName = matchedDevice?.user_name || matchedDevice?.device_name || group.identity.username || '가족'
-    const userColor = matchedDevice?.color || '#4f46e5'
+    const userColor = matchedDevice?.color || DEFAULT_PERSONAL_COLOR
 
     // 방문/이동 세그먼트 분할
     const segments = clusterGpsSegments(pts)

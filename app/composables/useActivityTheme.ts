@@ -1,83 +1,21 @@
-/** 사용자가 고르는 개인 활동 색 (화면에는 style 바인딩으로 HEX 를 그대로 사용) */
-export interface ActivityColorOption {
-  id: string
-  color: string
-}
-
-const DEFAULT_ACTIVITY_COLOR: ActivityColorOption = {
-  id: 'indigo',
-  color: '#4f46e5'
-}
-
-export const ACTIVITY_COLOR_PRESETS: ActivityColorOption[] = [
-  DEFAULT_ACTIVITY_COLOR,
-  { id: 'orange', color: '#c2410c' },
-  { id: 'emerald', color: '#059669' },
-  { id: 'sky', color: '#0284c7' },
-  { id: 'violet', color: '#7c3aed' },
-  { id: 'rose', color: '#e11d48' },
-  { id: 'amber', color: '#b45309' }
-]
-
-const LEGACY_HEX_TO_PRESET_ID: Record<string, string> = {
-  '#10b981': 'emerald',
-  '#f43f5e': 'rose',
-  '#f59e0b': 'amber',
-  '#9333ea': 'violet',
-  '#6366f1': 'indigo'
-}
-
-export function resolveActivityColorPreset(idOrHex?: string | null): ActivityColorOption | null {
-  const raw = String(idOrHex || '').trim().toLowerCase()
-  if (!raw) return null
-  const aliased = LEGACY_HEX_TO_PRESET_ID[raw] || raw
-  return ACTIVITY_COLOR_PRESETS.find(p => p.id === aliased || p.color.toLowerCase() === aliased) || null
-}
-
+/**
+ * 지도 · 목록에서 쓰는 내 개인 색 (nuxtbase useUserColor, 서버 user.color)
+ * - 기록은 서버가 붙여 보내는 주인 색(device_color)을 쓰고, 이 값은 대체 색 · 설정 화면용
+ */
 export function useActivityTheme() {
-  const selectedColorId = useState<string>('activity_color_id', () => 'indigo')
+  const { color } = useUserColor()
+  const { user } = useAuth()
+  // useUserColor 의 "저장 전 미리 보이는 색" 상태. 개인 색을 고른 적 없는 사용자에게 예전 기기 색을 보여 주는 데 씀
+  // (서버도 같은 순서로 정함: user.color → 최근 기기 색 → 기본 색). 색을 고르면 layer 가 비움
+  const pendingColor = useState<string | null>('nuxtbase-user-color', () => null)
 
-  // 클라이언트 로컬스토리지에서 이전 설정 복구
-  if (import.meta.client) {
-    try {
-      const saved = localStorage.getItem('activity_color_id')
-      if (saved && ACTIVITY_COLOR_PRESETS.some(p => p.id === saved)) {
-        selectedColorId.value = saved
-      }
-    } catch { /* ignore */ }
+  const currentColor = computed(() => ({ color: color.value }))
+
+  /** 세션에 개인 색이 없을 때 쓸 예전 기기 색 (설정 > 기기 목록에서 알려 줌) */
+  const setLegacyColor = (hex?: string | null) => {
+    if (user.value?.color || !isHexColor(hex)) return
+    pendingColor.value = hex.trim().toLowerCase()
   }
 
-  const currentColor = computed<ActivityColorOption>(() => {
-    return ACTIVITY_COLOR_PRESETS.find(p => p.id === selectedColorId.value) ?? DEFAULT_ACTIVITY_COLOR
-  })
-
-  const setColor = async (idOrHex: string, saveToDb = true) => {
-    const matched = resolveActivityColorPreset(idOrHex)
-    if (!matched) return
-    selectedColorId.value = matched.id
-    if (import.meta.client) {
-      try {
-        localStorage.setItem('activity_color_id', matched.id)
-      } catch { /* ignore */ }
-    }
-
-    if (saveToDb) {
-      try {
-        await $fetch('/api/settings', {
-          method: 'POST',
-          body: {
-            activity_color: matched.id,
-            device_color: matched.color
-          }
-        })
-      } catch { /* ignore */ }
-    }
-  }
-
-  return {
-    selectedColorId,
-    currentColor,
-    setColor,
-    presets: ACTIVITY_COLOR_PRESETS
-  }
+  return { currentColor, setLegacyColor }
 }

@@ -18,7 +18,7 @@ export default defineEventHandler(async (event) => {
 
   // 카카오 API 키 가져오기 (.env 우선, DB fallback) 및 현재 로그인 사용자 확인
   const kakaoApiKey = await getKakaoApiKey()
-  const session = await getOptionalSession(event)
+  const session = await getAuthSession(event)
   const currentUserId = session?.user?.id || null
 
   // 위치 좌표가 있는 타임라인 및 OwnTracks 이벤트 조회

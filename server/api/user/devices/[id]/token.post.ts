@@ -2,7 +2,7 @@ import { z } from 'zod'
 import { getDb } from '../../../../utils/db'
 import { ensureDeviceIngestToken } from '../../../../utils/deviceToken'
 import { apiError } from '../../../../utils/apiError'
-import { isOrgAdminOrOwner, requireAuthSession } from '../../../../utils/security'
+import { isOrgAdminOrOwner } from '../../../../utils/security'
 import { readBodyWith } from '../../../../utils/validation'
 
 const bodySchema = z.object({ regenerate: z.boolean().optional().default(false) })

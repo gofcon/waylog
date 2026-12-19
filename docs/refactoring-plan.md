@@ -124,7 +124,7 @@
 
 PR 5·7은 서버 작업(1~4)과 파일이 겹치지 않아 병렬 진행 가능.
 
-## 진행 현황 (브랜치 `refactor/nuxtbase-cleanup`)
+## 진행 현황 (브랜치 `refactor/nuxtbase-cleanup` → 이후 작업 브랜치 `refactor/followups`)
 
 - [x] PR 5: `IntegrationsSection.vue` 2,169줄 → 부모 56줄 + `settings/integrations/{PlacesImport,Photos,Chrome,Expense,Memo}.vue`. 미사용 prop(`secretStatus`, `envStatus`) 제거
 - [x] PR 7 (일부): `nodeColor.ts`(→ `activity.node.*`), `useActivitySync`/`usePhotoUpload` 오류 문구 i18n, `useActivityTheme`의 미사용 하드코딩 `name` 제거, 미사용 `CalendarNav.vue`·`formattedKorean` 삭제
@@ -210,9 +210,57 @@ PR 5·7은 서버 작업(1~4)과 파일이 겹치지 않아 병렬 진행 가능
 - [x] 공용 OwnTracks 토큰 끄기: `owntracks_shared_token_enabled`(관리자 설정, 기본 켜짐). 끄면 기기별 토큰만 수신
 - [x] 활동 테마의 미사용 원시 팔레트 클래스(`badgeBg`/`badgeBorder`, `bg-indigo-600` 등) 제거 — 색은 HEX + style 바인딩만 사용
 - [x] 메시지·카드내역·메모 → 방문 노드 연결: `timeline_events.node_event_id`·`node_link_source` 컬럼, `nodeLinkMatcher`(장소 이름 → 체류 시간대 ±30분), 수집 시 자동 연결, `POST /api/activities/link-nodes` 일괄 연결, `POST /api/events/:id/node-link` 수동 연결·해제(수동은 자동이 덮어쓰지 않음)
+  - 장소 표시(`shared/utils/placeTag.ts`): 메시지 맨 앞 `[장소] 메모`, 또는 본문 어디든 `@장소`. `/`·`#`은 표시가 아님. Telegram·WhatsApp 수집 시 `metadata.placeHint`로 저장하고 매칭에서 가장 먼저 씀
+  - 병합된 노드: `timelineRefiner`가 합친 원본 노드 ID를 `merged_node_ids`로 남기고, 연결이 합쳐진 노드를 가리키면 화면에 보이는 노드로 바꿔 표시(`buildNodeAliasMap`)
+  - 일기: 연결된 기록은 장소 카드 안에 묶어 표시(`journal_node_id`), 본문 마크다운에서도 장소 줄 아래 들여쓰기(`nestLinkedEventLines`). 장소 줄이 빠지면 하위 줄은 내어쓰기
+  - 수정 모달 "연결된 장소": `1번 · 02:11 우리집 (10분 체류)` 형식
+- [x] 헤더 날짜 구간 선택(`UCalendar range`, 최대 31일, URL `?from=&date=`)
+  - 구간은 조회·목록용, 날짜가 하나 필요한 곳(일기 등)은 구간의 마지막 날. 개별 기록 설정은 날짜 기준 그대로
+  - 활동 API `from` + `date` → `BETWEEN`. 여러 날 지도 노드 겹침은 날짜별 출발·도착으로 구분되므로 따로 처리하지 않음
+  - 활동 > 장소 지도 위 날짜 선택(`USelect`) 제거
+- [x] 카드 표시 정리
+  - 장소 카드 배지: `노드 #n ·` 제거, 출발·도착·체류시간만 (번호는 왼쪽 원)
+  - 메시지 카드: Telegram·WhatsApp 배지와 사용자 이름 배지 제거(왼쪽 브랜드 로고로 구분), 제목·내용은 한 줄 말줄임 + 툴팁
+  - 일기 카드: 사용자 이름 배지, `#n`, 장소 기록의 "장소" 분류 배지·상세 주소, 연결된 기록의 시각 제거. 연결된 기록은 제목 한 줄
+  - Telegram·WhatsApp 아이콘은 `i-simple-icons-*` 브랜드 로고 (`app/utils/messageSourceIcons.ts`)
+- [x] 일기 본문의 장소 줄에서 상세 주소 제거(`formatJournalEventLine`). 예전 줄의 주소는 일기 반영 시 `stripLocationAddresses`가 정리
+- [x] 휴대폰 공유 목록으로 AI 대화·메모 저장
+  - nuxtbase `v1.6.1`의 `site.manifest.shareTarget` 사용 (`app/app.config.ts`) → `/site.webmanifest`에 `share_target` (`/share?title=&text=&url=`, GET)
+  - `/share` 페이지: 공유 내용 합치기, 링크로 Claude·ChatGPT·Gemini 판별(`shared/utils/sharedText.ts`), 클립보드 붙여넣기, 장소 칸 또는 `[장소]`·`@장소`로 방문 노드 연결, 읽은 뒤 주소창의 공유 내용 삭제
+  - 저장: `source: 'manual'`, `category: ai-claude | ai-chatgpt | ai-gemini | memo`, `metadata.via = 'share'`. 메시지·일기에 서비스 로고 배지
+  - 기록 설명 최대 길이 5,000 → 20,000자
+- [x] 활동 화면 UI 일관성 (1단계: 공용 조각 · 화면별 정리)
+  - 왼쪽 패널 공용 컴포넌트: `ActivityFilterList`(필터 목록, `items` 배열), `ActivitySidebarHeader`(아이콘·제목·건수·도움말)
+  - 상태 배지 `GBadge` + `app/utils/badges.ts`: 장소·메시지·웹은 `journalReflectBadges`(일기 반영됨 / 미반영), 사진은 `placeLinkBadges`(장소 연결 / 미연결). 미반영·미연결은 회색
+  - 사진: 헤더 날짜(구간, `?date=all`)를 따름, 큰 제목 헤더 제거 → 일괄 작업 바부터 시작, 본문 폭 `max-w-5xl`, 미리보기는 `PhotoLightboxModal`(`readonly` + `#actions` 슬롯)
+  - 빈 상태는 `UEmpty`(nuxtbase에 G 컴포넌트 없음), 로딩은 `GLoading`
+  - 왼쪽 요약: 필터와 겹치는 개수·헤더와 겹치는 조회 날짜 제거, 메시지는 총 지출만
+- [x] 활동 화면 2·3단계: 공용 틀(`ActivityWorkspace`·`WorkspaceLeft`·`provide/inject` 컨텍스트) 제거, 페이지가 직접 조립
+  - 컴포저블: `useActivityFeed`(조회·날짜·정렬·구성원), `useMessageSourceFilter`·`useBrowseDomainFilter`(`app/composables/useActivityFilters.ts`, 필터 항목 포함), `useTimelineRoute`(경로 배지·장시간 체류 기본 선택·지도 포커스), `useActivityActions`(선택·반영·삭제·수정·사진)
+  - 컴포넌트: `ActivitySidebar`(왼쪽 패널 틀·헤더), `ActivityActionDialogs`(수정 모달·사진 뷰어·숨긴 파일 입력), `ActivityFilterList`, `ActivityBulkActionBar`
+  - 페이지(`pages/activity/location|messages|browse|photos.vue`)가 `AppPanelTeleport` 내용과 본문을 직접 가짐. 타입은 `app/utils/activityTypes.ts`
+  - 선택 정리: 필터 변경뿐 아니라 목록을 새로 받을 때도 화면에 없는 항목을 선택에서 뺌
+- [x] 활동 > AI 사용 내역 (`/activity/ai`): 메시지 · 웹 기록 중 AI 대화(category `ai-*` 또는 본문에 Claude · ChatGPT · Gemini 주소)를 `type=ai` 로 따로 조회하고 메시지 · 웹 목록에서는 뺌 (`server/utils/aiEvents.ts` SQL 조건 ↔ `shared/utils/aiService.ts` 화면 판별, 같은 기준 유지). left = 반영 상태 · 서비스 · 가져온 곳 필터(`useAiFilter`), main = 목록, right(640px) = 질문 · 답변(`shared/utils/aiConversation.ts`, 답변은 MDC 마크다운). 공유 저장한 AI 대화는 저장 뒤 이 화면으로 이동
+- [x] AI 대화 내보내기 가져오기 (활동 > AI 왼쪽 "내보내기 파일 가져오기"): Claude `conversations-000.zip`(메일 링크는 manifest json → 그 안의 주소로 받음) · ChatGPT 내보내기 zip 을 브라우저에서 풀어(`shared/utils/zipReader.ts`, DecompressionStream) 대화 × KST 날짜 기록으로 바꾸고(`shared/utils/aiExport.ts`, 본문은 `[Q]`/`[A]` 줄 표시) 900k 글자 · 200건 묶음으로 `POST /api/ai/import` 전송. `source='ai'`, id = md5(사용자 + 서비스 + 대화 + 날짜) → 다시 가져오면 제목 · 본문만 갱신. AI 기록은 일기에 본문 대신 `🤖 [제목](원본 주소)` 한 줄로 반영. Claude 답변은 마지막 도구 호출 뒤 글(최종 답)만, 그림 블록 자리 안내문("This block is not supported…")은 지움. 가져온 대화는 지난 날짜에 흩어지므로 AI 화면 왼쪽에 "기록 있는 날짜"(API `dateCounts`) 목록. Gemini(Google Takeout) 는 아직 없음
+- [x] 개인 색 사용자마다 하나로 통합: `user.color`(추가 열, NULL 이면 최근 기기 색 → 기본 색, nuxtbase `resolvePersonalColor`). 서버가 기록 · 구성원 · 기기에 붙이는 색은 모두 사용자 색(`PERSONAL_COLOR_SQL`, `attachDeviceMetaToEvents`), 앱 전체 `settings` 의 `activity_color`/`device_color` 와 브라우저 localStorage 는 더 이상 쓰지 않음. 내 색은 세션(better-auth additionalFields `color`)으로 받고 layer 의 `PUT /api/nuxtbase/user/color` 로 저장. `user_devices.color` 열은 읽지 않지만 지우지 않음(나중에 직접 삭제). better-auth 는 스키마 검사 실패를 프로세스 동안 기억하므로 세션 조회 전 항상 `getDb()`(스키마 초기화) 먼저 (`server/plugins/auth.ts` 의 `ready`)
+- [x] 기록 주인 배지 복구(`ActivityOwnerBadge`): 메시지 · 웹 · AI 목록과 AI 상세, 구성원 둘 이상일 때만. 데스크톱 = 이름, 모바일 = 첫 글자 `UAvatar`, 배경 = 주인의 개인 색
+- [x] nuxtbase `v1.9.0` 적용 (2026-12-19): 앱의 인증 · 조직 · 화면 설정 중복 코드를 layer 것으로 교체 (자세한 구분은 `docs/nuxtbase-layer-plan.md` "적용 결과")
 - [ ] 남음: 외부 웹훅(OwnTracks·Telegram·WhatsApp·Chrome·지출 중계)과 설정 저장 API 스키마, 한글 `statusMessage` → 오류 코드(약 120곳), `LocationSyncSection` 분해, `photos.vue` 분해, OCI 중계기 기기별 토큰, 사진 뷰어 어두운 배경 색
 
 결정 사항 (2026-12-17): 비로그인 요청은 모든 환경에서 차단 · 입력 검증은 zod · journals 마이그레이션은 코드/로컬 테스트까지만, 운영 적용은 사용자가 백업 후 진행
+
+## 현재 상태와 남은 확인 사항 (2026-12-18)
+
+- `main`과 `refactor/followups`가 같은 커밋(`b328e65`). 다음 작업은 `refactor/followups`에서 이어 가고, 요청 없이 새 브랜치를 만들지 않음
+- 운영 DB: 새 컬럼 `node_event_id`·`node_link_source`는 스키마 초기화에서 자동 추가(추가만, 기존 데이터 변경 없음)
+- 공유 목록: 배포 후 휴대폰에서 기존 GLog 앱을 설치 삭제하고 Chrome에서 "앱 설치"를 다시 해야 목록에 나옴 (manifest 캐시 1시간). **아직 실기기 확인 안 함.** 공유 페이지 저장도 실제로 눌러 확인하지 않음
+- iPhone은 웹 앱 공유 대상 미지원 → 필요하면 단축어로 `/share?text=` 호출
+- 과거 데이터
+  - 장소 표시 기능 배포 전 운영 웹훅으로 받은 메시지(`@우리집 메모 테스트 3`, `/우리집 ...`)는 제목에 표시가 그대로 남아 있음
+  - 이미 주소가 들어간 일기 본문(예: 12-18)은 그날 기록을 다시 "일기 반영"할 때 주소가 빠짐
+  - 예전 기록 연결은 활동 화면 메뉴의 "메시지·카드 장소 자동 연결"로 날짜·구간 단위 실행
+- 모바일 패널 폭: nuxtbase `mobileSize` 로 지정 (`pages/activity/location.vue` left · `ai.vue` right = `md`). 예전 임시 CSS(`data-mobile-panel`)는 삭제함
+- 아이디어(미착수): PC Chrome 웹기록에서 `claude.ai/chat`·`chatgpt.com/c`·`gemini.google.com/app` 주소를 AI 대화로 분류, 휴대폰 AI 앱 사용 시간(MacroDroid 앱 열림·닫힘 → 전송), 공식 내보내기(`conversations.json`, Takeout) 가져오기
 
 ## 결정이 필요한 사항
 

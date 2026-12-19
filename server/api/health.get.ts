@@ -3,7 +3,7 @@ import { isS3Configured } from '../utils/s3Client'
 
 export default defineEventHandler(async (event) => {
   // Tauri 기동 확인용 공개 엔드포인트: 비로그인 요청에는 상태만, 환경·DB 세부 정보는 로그인 사용자에게만 반환
-  const session = await getOptionalSession(event)
+  const session = await getAuthSession(event).catch(() => null)
   const rawTursoUrl = (process.env.TURSO_DATABASE_URL || process.env.LIBSQL_URL || '').trim()
   const rawTursoToken = (process.env.TURSO_AUTH_TOKEN || process.env.LIBSQL_AUTH_TOKEN || '').trim()
   const tursoScheme = rawTursoUrl.includes('://') ? rawTursoUrl.split('://')[0] : ''

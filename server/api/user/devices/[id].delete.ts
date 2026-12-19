@@ -1,5 +1,5 @@
 import { getDb } from '../../../utils/db'
-import { isOrgAdminOrOwner, requireAuthSession } from '../../../utils/security'
+import { isOrgAdminOrOwner } from '../../../utils/security'
 
 export default defineEventHandler(async (event) => {
   const session = await requireAuthSession(event)

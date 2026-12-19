@@ -80,7 +80,7 @@ export default defineEventHandler(async (event) => {
   const [db, kakaoApiKey, session] = await Promise.all([
     getDb(),
     skipGeocode ? Promise.resolve(undefined) : getKakaoApiKey(),
-    getOptionalSession(event)
+    getAuthSession(event)
   ])
 
   const { importedCount, skippedCount } = await ingestTimelineEntries(db, parsedEntries, {

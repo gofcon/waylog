@@ -28,7 +28,10 @@
           </div>
 
           <div class="flex items-center gap-1.5 shrink-0">
+            <!-- 화면별 추가 동작 (예: 활동 > 사진의 선택 토글) -->
+            <slot name="actions" :photo="currentPhoto" :index="currentIndex" />
             <UButton
+              v-if="!readonly"
               size="xs"
               color="error"
               variant="ghost"
@@ -100,7 +103,7 @@
             </span>
           </div>
 
-          <div class="flex items-center gap-2">
+          <div v-if="!readonly" class="flex items-center gap-2">
             <UInput
               v-model="captionInput"
               type="text"
@@ -124,7 +127,7 @@
 
           <!-- 본인 사진만 조직 공유 여부 변경 (기본: 공유) -->
           <USwitch
-            v-if="canEditCurrent"
+            v-if="!readonly && canEditCurrent"
             :model-value="isCurrentShared"
             size="xs"
             :loading="isSavingShare"
@@ -147,6 +150,8 @@ const props = defineProps<{
   photos: EventPhoto[]
   initialIndex?: number
   placeTitle?: string
+  /** 보기 전용 (캡션 · 공유 · 삭제 숨김) — 아직 장소에 연결되지 않은 클라우드 사진 등 */
+  readonly?: boolean
 }>()
 
 const emit = defineEmits<{

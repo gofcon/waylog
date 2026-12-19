@@ -1,5 +1,4 @@
 import { getDb } from '../../utils/db'
-import { requireAuthSession } from '../../utils/security'
 import { normalizeWhatsAppPhone } from '../../utils/whatsappParser'
 import { readBodyWith } from '../../utils/validation'
 import { whatsappLinkSchema } from '#shared/schemas/settings'

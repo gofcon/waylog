@@ -1,11 +1,4 @@
-import {
-  ADMIN_ONLY_SETTING_KEYS,
-  ALLOWED_SETTING_KEYS,
-  MASKED_SETTING_KEYS,
-  SECRET_MASK_PLACEHOLDER,
-  normalizeRelayUrl,
-  resolveLocationActor
-} from '../../utils/security'
+import { ADMIN_ONLY_SETTING_KEYS, ALLOWED_SETTING_KEYS, MASKED_SETTING_KEYS, SECRET_MASK_PLACEHOLDER, normalizeRelayUrl, resolveLocationActor } from '../../utils/security'
 
 export default defineEventHandler(async (event) => {
   const body = (await readBody(event).catch(() => ({}))) || {}
@@ -58,14 +51,6 @@ export default defineEventHandler(async (event) => {
     sql: `INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value`,
     args: [k, v]
   }))
-
-  const savedDeviceColor = entriesToSave.find(([k]) => k === 'device_color')?.[1]
-  if (savedDeviceColor && actor.userId) {
-    batchQueries.push({
-      sql: 'UPDATE user_devices SET color = ? WHERE user_id = ?',
-      args: [savedDeviceColor, actor.userId]
-    })
-  }
 
   if (batchQueries.length > 0) {
     await db.batch(batchQueries)

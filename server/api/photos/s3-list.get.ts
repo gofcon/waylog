@@ -1,7 +1,6 @@
 import { getDb } from '../../utils/db'
 import { resolveUserS3PhotoPrefix } from '../../utils/photoStorage'
 import { getS3Config, getS3ObjectReadUrl, listS3Objects } from '../../utils/s3Client'
-import { requireAuthSession } from '../../utils/security'
 
 const IMAGE_EXT_RE = /\.(?:jpe?g|png|webp|gif)$/i
 

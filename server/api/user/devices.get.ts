@@ -1,7 +1,5 @@
-import { requireAuthSession } from '../../utils/security'
 import type { FamilyMember, OrganizationSummary, UserDevice } from '#shared/types/domain'
 import { getDb } from '../../utils/db'
-import { ensureUserDefaultOrganization } from '../../utils/organization'
 
 export default defineEventHandler(async (event) => {
   const db = await getDb()
@@ -9,7 +7,7 @@ export default defineEventHandler(async (event) => {
 
   let activeOrgId = session?.session?.activeOrganizationId || null
   if (!activeOrgId && session?.user) {
-    activeOrgId = await ensureUserDefaultOrganization(session.user, session.session?.id).catch(() => null)
+    activeOrgId = await ensurePersonalOrganization(session.user).catch(() => null)
   }
 
   // 1. 기기 목록 조회 (사용자 및 조직 정보 JOIN)
@@ -22,7 +20,7 @@ export default defineEventHandler(async (event) => {
       d.device_id,
       d.tracker_id,
       d.device_name,
-      d.color,
+      ${PERSONAL_COLOR_SQL} as color,
       d.ingest_token,
       d.created_at,
       u.name as user_name,

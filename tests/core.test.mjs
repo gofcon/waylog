@@ -45,7 +45,12 @@ import { createHmac } from 'node:crypto'
 import { readdirSync, readFileSync } from 'node:fs'
 import { join, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { isPublicApiRoute } from '../server/utils/apiAccess.ts'
+import { detectAiOrigin, detectAiService } from '../shared/utils/aiService.ts'
+import { aiPreviewText, parseAiConversation } from '../shared/utils/aiConversation.ts'
+import { aiEventCondition } from '../server/utils/aiEvents.ts'
+import { chunkAiExportRecords, parseAiExportJson, toAiExportRecords } from '../shared/utils/aiExport.ts'
+import { readZipTextEntries } from '../shared/utils/zipReader.ts'
+import { PUBLIC_API_ROUTES } from '../shared/utils/publicApiRoutes.ts'
 import { canModifyEvent, canModifyPhoto, eventScopeCondition } from '../server/utils/dataScopeRules.ts'
 import { DatabaseSync } from 'node:sqlite'
 import { isEventVisibleInJournal } from '../server/utils/journalVisibility.ts'
@@ -1314,25 +1319,6 @@ test('telegramParser extracts /start link codes, text, photos, locations, and ve
   assert.equal(locMsg?.location?.lng, 126.978)
 })
 
-test('apiAccess: only auth/health/internal and self-verifying webhooks skip the session check', () => {
-  assert.equal(isPublicApiRoute('/api/auth/get-session', 'GET'), true)
-  assert.equal(isPublicApiRoute('/api/auth/sign-in/email', 'POST'), true)
-  assert.equal(isPublicApiRoute('/api/_nuxt_icon/lucide.json', 'GET'), true)
-  assert.equal(isPublicApiRoute('/api/health', 'GET'), true)
-  assert.equal(isPublicApiRoute('/api/health/', 'GET'), true)
-  assert.equal(isPublicApiRoute('/api/sync/photo', 'POST'), true)
-  assert.equal(isPublicApiRoute('/api/sync/whatsapp', 'GET'), true)
-
-  // 웹훅도 허용된 메서드만 공개
-  assert.equal(isPublicApiRoute('/api/sync/photo', 'GET'), false)
-  assert.equal(isPublicApiRoute('/api/health', 'POST'), false)
-  // 일반 API·경로 조작은 차단
-  assert.equal(isPublicApiRoute('/api/events', 'POST'), false)
-  assert.equal(isPublicApiRoute('/api/events/abc', 'DELETE'), false)
-  assert.equal(isPublicApiRoute('/api/sync/photo/../../events', 'POST'), false)
-  assert.equal(isPublicApiRoute('/api/authx', 'GET'), false)
-})
-
 test('apiAccess: every server/api handler outside the public list requires a session', () => {
   const apiRoot = fileURLToPath(new URL('../server/api/', import.meta.url))
   const routes = []
@@ -1353,14 +1339,14 @@ test('apiAccess: every server/api handler outside the public list requires a ses
   }
   walk(apiRoot)
 
-  const publicRoutes = routes.filter(r => isPublicApiRoute(r.split(' ')[1], r.split(' ')[0])).sort()
+  // 경로 검사 자체는 nuxtbase(isPublicApiRoute). 여기서는 공개 목록이 실제 핸들러와 맞고, 뜻밖의 공개 API 가 없는지 확인
+  const publicRoutes = PUBLIC_API_ROUTES.flatMap(r => r.methods.map(m => `${m} ${r.path}`)).sort()
+  assert.ok(publicRoutes.every(r => routes.includes(r)), 'public routes must match existing handlers')
+  assert.ok(!routes.some(r => r.includes('/api/auth/') || r.includes('/api/_')), 'app must not add always-public routes')
   assert.deepEqual(publicRoutes, [
-    'GET /api/auth/status',
-    'GET /api/auth/x/y',
     'GET /api/health',
     'GET /api/sync/timeline-storage-presign',
     'GET /api/sync/whatsapp',
-    'POST /api/auth/x/y',
     'POST /api/owntracks/push',
     'POST /api/sync/expense',
     'POST /api/sync/photo',
@@ -1737,4 +1723,133 @@ test('shared text: detects AI service and merges title/text/url without duplicat
   assert.equal(composeSharedText('Claude', '본문'), '본문')
   assert.equal(sharedTitleFrom('https://a.b\n  첫 줄 내용\n둘째'), '첫 줄 내용')
   assert.equal(sharedTitleFrom('가'.repeat(100), 10).length, 10)
+})
+
+test('AI 기록: 서비스 · 가져온 곳 판별', async () => {
+  const { detectShareKind } = await import('../shared/utils/sharedText.ts')
+  assert.equal(detectAiService({ category: 'ai-claude' }), 'claude')
+  assert.equal(detectAiService({ category: 'browse', description: 'https://chatgpt.com/c/123' }), 'chatgpt')
+  assert.equal(detectAiService({ category: 'memo', description: '링크 https://share.gemini.google/abc' }), 'gemini')
+  assert.equal(detectAiService({ category: 'memo', description: '그냥 메모' }), null)
+  assert.equal(detectAiOrigin({ source: 'chrome', category: 'browse' }), 'web')
+  assert.equal(detectAiOrigin({ source: 'telegram' }), 'message')
+  assert.equal(detectAiOrigin({ source: 'manual', category: 'ai-gemini' }), 'share')
+  assert.equal(detectShareKind('', 'https://share.gemini.google/abc'), 'gemini')
+  // NULL 컬럼에서도 NOT 조건이 행을 빼지 않도록 COALESCE
+  assert.match(aiEventCondition('e'), /COALESCE\(e\.category, ''\) LIKE 'ai-%'/)
+})
+
+test('AI 기록: 질문 · 답변 나누기', () => {
+  // 앱 공유: 본문 첫 줄로 만든 제목은 질문이 아님
+  const shared = parseAiConversation({
+    title: '네, 자동화는 가능합니다. 다만…',
+    description: 'https://share.gemini.google/abc\n\n네, 자동화는 가능합니다. 다만 방식이 다릅니다.'
+  })
+  assert.equal(shared.hasQuestion, false)
+  assert.deepEqual(shared.links, ['https://share.gemini.google/abc'])
+  assert.deepEqual(shared.turns, [{ role: 'answer', text: '네, 자동화는 가능합니다. 다만 방식이 다릅니다.' }])
+
+  // 사용자가 적은 제목(수정한 표시명 포함)은 질문
+  const titled = parseAiConversation({ title: '자동', customTitle: '내보내기 되나?', description: '됩니다' })
+  assert.deepEqual(titled.turns.map(turn => turn.role), ['question', 'answer'])
+  assert.equal(titled.turns[0].text, '내보내기 되나?')
+
+  // 대화 통째 복사: 줄 맨 앞 표시로 나눔
+  const copied = parseAiConversation({ description: 'You said:\n질문1\nChatGPT said:\n답1\n둘째 줄\n나의 말: 질문2\n답변: 답2' })
+  assert.deepEqual(copied.turns, [
+    { role: 'question', text: '질문1' },
+    { role: 'answer', text: '답1\n둘째 줄' },
+    { role: 'question', text: '질문2' },
+    { role: 'answer', text: '답2' }
+  ])
+})
+
+test('AI 내보내기: zip 읽기 (deflate · UTF-8 이름 · 거르기)', async () => {
+  const zip = buildZipBuffer([
+    { filename: 'conversations.json', content: '[{"name":"한글 대화"}]' },
+    { filename: 'users.json', content: '{}' }
+  ])
+  const entries = await readZipTextEntries(zip, name => name.startsWith('conv'))
+  assert.deepEqual(entries, [{ name: 'conversations.json', text: '[{"name":"한글 대화"}]' }])
+  await assert.rejects(readZipTextEntries(new Uint8Array([1, 2, 3])), /zip_invalid/)
+})
+
+test('AI 내보내기: Claude · ChatGPT 대화 → 날짜별 기록', () => {
+  const claude = [{
+    uuid: 'c-1',
+    name: 'Nuxt 질문',
+    created_at: '2026-12-17T14:00:00Z',
+    chat_messages: [
+      { sender: 'human', created_at: '2026-12-17T14:00:00Z', text: '', content: [{ type: 'text', text: '질문 하나' }], attachments: [{ file_name: 'a.txt' }] },
+      { sender: 'assistant', created_at: '2026-12-17T14:01:00Z', content: [{ type: 'thinking', thinking: '...' }, { type: 'text', text: 'A: 답변 하나\nhttps://nuxt.com' }] },
+      // KST 로는 다음 날(12-18 09:30) → 다른 기록
+      // 검색한 답변: 도구 사이 글은 빼고 마지막 도구 뒤 글만
+      { sender: 'human', created_at: '2026-12-17T14:02:00Z', text: '찾아줘' },
+      { sender: 'assistant', created_at: '2026-12-17T14:03:00Z', content: [{ type: 'text', text: '찾아보겠습니다.' }, { type: 'tool_use', name: 'web_search' }, { type: 'tool_result', content: [] }, { type: 'text', text: '더 찾아봅니다.' }, { type: 'tool_use', name: 'web_search' }, { type: 'tool_result', content: [] }, { type: 'text', text: '찾은 결과입니다.' }] },
+      { sender: 'human', created_at: '2026-12-18T00:30:00Z', text: '질문 둘' },
+      // 그림 블록 자리 안내문은 지움
+      { sender: 'assistant', created_at: '2026-12-18T00:31:00Z', text: '\n```\nThis block is not supported on your current device yet.\n```\n\n답변 둘' }
+    ]
+  }]
+  const chatgpt = [{
+    id: 'g-1',
+    title: 'GPT 대화',
+    create_time: 1797500000,
+    current_node: 'n3',
+    mapping: {
+      root: { id: 'root', parent: null, message: null },
+      n1: { id: 'n1', parent: 'root', message: { author: { role: 'user' }, create_time: 1797500000, content: { content_type: 'text', parts: ['물어봄'] } } },
+      // 다시 생성해서 버려진 답변 갈래
+      old: { id: 'old', parent: 'n1', message: { author: { role: 'assistant' }, create_time: 1797500001, content: { content_type: 'text', parts: ['버린 답'] } } },
+      n2: { id: 'n2', parent: 'n1', message: { author: { role: 'tool' }, create_time: 1797500002, content: { content_type: 'code', text: 'x' } } },
+      n3: { id: 'n3', parent: 'n2', message: { author: { role: 'assistant' }, create_time: 1797500003, content: { content_type: 'text', parts: ['최종 답'] } } }
+    }
+  }]
+
+  const records = toAiExportRecords([...parseAiExportJson(claude), ...parseAiExportJson({ conversations: chatgpt })])
+  assert.deepEqual(records.map(r => [r.service, r.date, r.questionCount, r.answerCount]), [
+    ['chatgpt', '2026-12-17', 1, 1],
+    ['claude', '2026-12-17', 2, 2],
+    ['claude', '2026-12-18', 1, 1]
+  ])
+
+  const first = records.find(r => r.key === 'claude:c-1:2026-12-17')
+  assert.equal(first.timestamp, '2026-12-17T23:00:00')
+  assert.equal(first.title, 'Nuxt 질문')
+  assert.ok(first.description.startsWith('https://claude.ai/chat/c-1\n\n[Q]\n질문 하나\n\n📎 a.txt'))
+  assert.ok(!first.description.includes('...'))
+
+  // 본문 안의 "A:" 줄 · 주소는 그대로, 원본 주소만 링크로
+  const parsed = parseAiConversation({ title: first.title, description: first.description })
+  assert.deepEqual(parsed.links, ['https://claude.ai/chat/c-1'])
+  assert.deepEqual(parsed.turns.map(t => t.role), ['question', 'answer', 'question', 'answer'])
+  assert.equal(parsed.turns[3].text, '찾은 결과입니다.')
+  assert.equal(parsed.turns[1].text, 'A: 답변 하나\nhttps://nuxt.com')
+
+  const gpt = records.find(r => r.service === 'chatgpt')
+  assert.ok(gpt.description.includes('최종 답') && !gpt.description.includes('버린 답') && !gpt.description.includes('[A]\nx'))
+
+  assert.ok(records.find(r => r.date === '2026-12-18').description.endsWith('[A]\n답변 둘'))
+
+  // 모르는 형식은 무시
+  assert.deepEqual(parseAiExportJson({ hello: 1 }), [])
+
+  // 목록 미리보기: 주소 · 표시 없이 첫 질문
+  assert.equal(aiPreviewText(first.description), '질문 하나 📎 a.txt')
+  assert.equal(aiPreviewText('https://share.gemini.google/x\n\n답만 옴'), '답만 옴')
+
+  const chunks = chunkAiExportRecords(records, 10, 200)
+  assert.equal(chunks.length, 3)
+})
+
+test('AI 기록 일기 반영 줄: 본문 대신 제목 + 원본 주소', () => {
+  const line = formatJournalEventLine({
+    id: 'e1',
+    timestamp: '2026-12-18T09:30:00',
+    source: 'ai',
+    category: 'ai-claude',
+    title: 'Nuxt 질문',
+    description: 'https://claude.ai/chat/c-1\n\n[Q]\n긴 대화...'
+  })
+  assert.equal(line, '- **[09:30]** 🤖 [Nuxt 질문](https://claude.ai/chat/c-1) <!-- id:e1 -->\n')
 })

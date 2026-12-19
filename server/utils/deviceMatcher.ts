@@ -20,27 +20,32 @@ export async function attachDeviceMetaToEvents<
 >(db: WaylogDb, rows: T[]): Promise<T[]> {
   if (!rows || rows.length === 0) return rows
 
-  const devices = await db.all<DeviceRow>(
-    'SELECT id, user_id, device_id, tracker_id, device_name, color, created_at FROM user_devices ORDER BY created_at DESC'
-  )
-  if (devices.length === 0) return rows
+  const userIds = Array.from(new Set(rows.map(row => row.user_id).filter((id): id is string => Boolean(id))))
+  const [devices, users] = await Promise.all([
+    db.all<DeviceRow>(
+      'SELECT id, user_id, device_id, tracker_id, device_name, color, created_at FROM user_devices ORDER BY created_at DESC'
+    ),
+    userIds.length
+      ? db.all<{ id: string, color: string | null }>(
+          `SELECT id, color FROM user WHERE id IN (${userIds.map(() => '?').join(',')})`,
+          userIds
+        )
+      : Promise.resolve([])
+  ])
 
-  // 사용자별 대표 기기 색상 맵 (device_id가 없는 Google Timeline·수동·메신저 이벤트에도 동일 개인 색상 적용)
-  const primaryColorByUserId = new Map<string, string>()
+  // 개인 색은 사용자마다 하나: 사용자 색 → (없으면) 그 사람의 최근 기기 색 → 기본 색
+  const latestDeviceColor = new Map<string, string>()
   for (const d of devices) {
-    if (d.user_id && d.color && !primaryColorByUserId.has(d.user_id)) {
-      primaryColorByUserId.set(d.user_id, d.color)
-    }
+    if (d.user_id && d.color && !latestDeviceColor.has(d.user_id)) latestDeviceColor.set(d.user_id, d.color)
   }
+  const userColor = new Map(users.map(u => [u.id, u.color]))
+  const personalColorOf = (userId: string) => resolvePersonalColor([userColor.get(userId), latestDeviceColor.get(userId)])
 
   for (const row of rows) {
-    // 개인 색상은 사용자 단위로 통일: 동기화 당시 metadata에 저장된 예전 기기 색상보다 현재 개인 색상을 우선 적용
-    const personalColor = row.user_id ? primaryColorByUserId.get(row.user_id) || null : null
+    // 기록의 색 = 주인의 개인 색 (동기화 당시 기기 색이 아니라 지금 색). 주인이 없으면 기본 색
+    row.device_color = row.user_id ? personalColorOf(row.user_id) : DEFAULT_PERSONAL_COLOR
     const rawDev = typeof row.device_id === 'string' ? row.device_id.trim().toLowerCase() : ''
-    if (!rawDev) {
-      if (personalColor) row.device_color = personalColor
-      continue
-    }
+    if (!rawDev) continue
 
     let best: DeviceRow | null = null
     let bestScore = Infinity
@@ -65,12 +70,7 @@ export async function attachDeviceMetaToEvents<
       }
     }
 
-    if (best) {
-      row.device_name = best.device_name
-      row.device_color = personalColor || best.color || null
-    } else if (personalColor) {
-      row.device_color = personalColor
-    }
+    if (best) row.device_name = best.device_name
   }
 
   return rows

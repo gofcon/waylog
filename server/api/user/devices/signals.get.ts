@@ -72,7 +72,7 @@ export default defineEventHandler(async (event) => {
       d.device_id,
       d.tracker_id,
       d.device_name,
-      d.color,
+      ${PERSONAL_COLOR_SQL} as color,
       u.name as user_name
     FROM user_devices d
     LEFT JOIN user u ON d.user_id = u.id

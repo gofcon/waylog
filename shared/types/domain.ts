@@ -154,6 +154,8 @@ export interface ActivitiesApiResponse {
   filteredCount: number
   activities: RefinedTimelineEvent[]
   allDates: string[]
+  /** 날짜별 원본 기록 개수 (정교화 전) */
+  dateCounts?: Record<string, number>
   selectedDate: string
   /** 구간 조회 시작일 (단일 날짜면 null) */
   rangeFrom?: string | null
@@ -224,30 +226,6 @@ export interface OrganizationSummary {
   slug: string
   role?: string
   logo?: string | null
-}
-
-export interface OrganizationInvitation {
-  id: string
-  email?: string
-  role?: string
-  organization_name?: string
-  organization_slug?: string
-  inviter_name?: string
-  inviter_email?: string
-}
-
-export interface OrganizationDetails {
-  isLoggedIn: boolean
-  currentUser: { id: string, name?: string, email?: string, image?: string | null } | null
-  activeOrgId: string | null
-  activeOrg: OrganizationSummary | null
-  myRole: 'owner' | 'admin' | 'member' | string | null
-  organizations: OrganizationSummary[]
-  createdCount: number
-  maxLimit: number
-  members: FamilyMember[]
-  sentInvitations: OrganizationInvitation[]
-  receivedInvitations: OrganizationInvitation[]
 }
 
 export interface LocationCacheItem {

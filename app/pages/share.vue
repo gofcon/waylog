@@ -177,8 +177,10 @@ const save = async () => {
         }
       }
     })
-    notify.success(t('share.savedTitle'), t('share.savedDesc'))
-    await navigateTo({ path: '/activity/messages', query: { date } })
+    // AI 대화는 활동 > AI, 메모는 활동 > 메시지
+    const isAi = kind.value !== 'memo'
+    notify.success(t('share.savedTitle'), isAi ? t('share.savedAiDesc') : t('share.savedDesc'))
+    await navigateTo({ path: isAi ? '/activity/ai' : '/activity/messages', query: { date } })
   } catch (err: unknown) {
     notify.error(t('share.saveFailTitle'), toErrorMessage(err, t('share.saveFailTitle')))
   } finally {
