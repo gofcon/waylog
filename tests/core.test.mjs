@@ -50,7 +50,7 @@ import { aiPreviewText, parseAiConversation } from '../shared/utils/aiConversati
 import { aiEventCondition } from '../server/utils/aiEvents.ts'
 import { chunkAiExportRecords, parseAiExportJson, toAiExportRecords } from '../shared/utils/aiExport.ts'
 import { readZipTextEntries } from '../shared/utils/zipReader.ts'
-import { parsePendingSources, resolveSyncWebhookSources } from '../server/utils/syncWebhookSources.ts'
+import { isTestNotification, parsePendingSources, resolveSyncWebhookSources } from '../server/utils/syncWebhookSources.ts'
 import { PUBLIC_API_ROUTES } from '../shared/utils/publicApiRoutes.ts'
 import { canModifyEvent, canModifyPhoto, eventScopeCondition } from '../server/utils/dataScopeRules.ts'
 import { DatabaseSync } from 'node:sqlite'
@@ -683,6 +683,12 @@ test('locationMatcher prioritizes per-user personal overrides over admin system 
   assert.equal(groupsForA[0].parent.id, 2)
   assert.equal(groupsForA[0].children.length, 1)
   assert.equal(groupsForA[0].children[0].id, 1)
+})
+
+test('expenseParser leaves amount 0 for non-payment text so ingest skips it', () => {
+  assert.equal(parseExpensePayload({ rawSms: '테스트]' }).amount, 0)
+  assert.equal(parseExpensePayload({ rawSms: '[Web발신] 인증번호 [482913]를 입력해 주세요' }).amount, 0)
+  assert.equal(parseExpensePayload({ rawSms: '교보문고 4,000원 승인' }).amount, 4000)
 })
 
 test('expenseParser parses Korean Pay and card push notifications accurately', () => {
@@ -1915,4 +1921,14 @@ test('sync webhook: decides what to sync from the query, then the file path, els
   assert.deepEqual(resolveSyncWebhookSources('gps', { key: 'a.jpg' }), ['gps'])
   assert.deepEqual(parsePendingSources('photos,gps,photos,x,'), ['gps', 'photos'])
   assert.deepEqual(parsePendingSources(null), [])
+
+  for (const body of [{ test: true }, { event: 'test' }, { type: 'webhook.test' }, { Event: 's3:TestEvent' }, { event_type: 'test_notification' }, { type: 'PING' }]) {
+    assert.equal(isTestNotification(undefined, undefined, body), true, JSON.stringify(body))
+  }
+  assert.equal(isTestNotification('1', undefined, null), true)
+  assert.equal(isTestNotification(undefined, 'ping', {}), true)
+  // 빈 본문·일반 이벤트는 실제 알림
+  for (const body of [null, 'test', {}, { event: 'file.created' }, { type: 'latest' }, { event: 'contest' }, { event: 'shipping' }, { test: false }, { event: { type: 'test' } }]) {
+    assert.equal(isTestNotification(undefined, undefined, body), false, JSON.stringify(body))
+  }
 })

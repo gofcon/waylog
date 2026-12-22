@@ -113,6 +113,7 @@ export default defineEventHandler(async (event) => {
     lng: typeof body.lng === 'number' ? body.lng : null
   })
 
+  // 결제가 아닌 문자도 '받음'으로 셉니다 (보낸 앱 연결 확인용)
   if (matchedPersonalUserId) {
     await db.run(
       `UPDATE user_expense_webhooks
@@ -124,6 +125,15 @@ export default defineEventHandler(async (event) => {
   }
 
   const { parsed, matchedLocation, duplicate } = result
+  // 결제가 아닌 문자는 저장하지 않지만 200으로 응답해 보낸 앱이 다시 보내지 않게 합니다
+  if (result.skipped) {
+    return {
+      success: true,
+      skipped: true,
+      reason: 'no_amount',
+      message: '금액을 찾지 못해 결제 내역으로 저장하지 않았습니다.'
+    }
+  }
   return {
     success: true,
     duplicate,

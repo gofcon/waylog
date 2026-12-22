@@ -110,6 +110,14 @@
             {{ $t('settings.integrations.syncWebhook.receivedCount', { count: f.number(webhook.receivedCount) }) }}
           </UBadge>
           <UBadge
+            v-if="webhook.running"
+            color="info"
+            variant="subtle"
+            size="sm"
+          >
+            {{ $t('settings.integrations.syncWebhook.running') }}
+          </UBadge>
+          <UBadge
             v-for="step in lastSteps"
             :key="step.source"
             :color="step.color"
@@ -132,11 +140,18 @@ const { t } = useI18n()
 const notify = useNotify()
 const confirm = useConfirm()
 const f = useFormat()
-const { notifySyncCompleted } = useActivitySync()
 
 const { data: webhook, pending, refresh } = useLazyFetch<SyncWebhookState>('/api/user/sync-webhook', {
   key: 'waylog-user-sync-webhook'
 })
+
+// 뒤에서 실행 중이면 끝날 때까지 결과를 다시 확인
+let refreshTimer: ReturnType<typeof setTimeout> | undefined
+watch(webhook, (state) => {
+  clearTimeout(refreshTimer)
+  if (state?.running) refreshTimer = setTimeout(() => refresh(), 3000)
+})
+onBeforeUnmount(() => clearTimeout(refreshTimer))
 
 const isSaving = ref(false)
 const isTesting = ref(false)
@@ -147,7 +162,7 @@ const webhookUrl = computed(() =>
 
 const STATUS_COLORS = { ok: 'success', skipped: 'neutral', waiting: 'info', failed: 'error' } as const
 const lastSteps = computed(() =>
-  (['gps', 'timeline', 'photos'] as const).flatMap((source) => {
+  (['test', 'gps', 'timeline', 'photos'] as const).flatMap((source) => {
     const step = webhook.value?.lastResult?.[source]
     if (!step) return []
     return [{
@@ -155,7 +170,7 @@ const lastSteps = computed(() =>
       color: STATUS_COLORS[step.status],
       label: t('settings.integrations.syncWebhook.stepLabel', {
         source: t(`settings.integrations.syncWebhook.sources.${source}`),
-        status: t(`settings.integrations.syncWebhook.status.${step.status}`, { count: f.number(step.count ?? 0) })
+        status: t(`settings.integrations.syncWebhook.status.${source === 'test' ? 'received' : step.status}`, { count: f.number(step.count ?? 0) })
       })
     }]
   })
@@ -214,9 +229,9 @@ const copyUrl = async () => {
 const runTest = async () => {
   isTesting.value = true
   try {
-    await $fetch(webhookUrl.value, { method: 'POST' })
+    // 시험 알림: 연결만 확인하고 동기화는 실행하지 않음
+    await $fetch(webhookUrl.value, { method: 'POST', body: { event: 'test' } })
     notify.success(t('settings.integrations.syncWebhook.toast.tested'))
-    notifySyncCompleted()
   } catch (err) {
     notify.fromError(err, t('settings.integrations.syncWebhook.toast.testFailed'))
   } finally {

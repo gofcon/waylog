@@ -126,7 +126,7 @@ export default defineEventHandler(async (event) => {
     })
 
     if (r.inserted) insertedCount++
-    else duplicateCount++
+    else if (r.duplicate) duplicateCount++
     if (r.matchedLocation) linkedLocationCount++
 
     const ts = item.created_at || item.timestamp

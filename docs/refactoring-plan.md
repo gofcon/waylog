@@ -192,6 +192,7 @@ PR 5·7은 서버 작업(1~4)과 파일이 겹치지 않아 병렬 진행 가능
   - 남은 것: 중계기 좌표는 늦게 도착하면 여전히 빠질 수 있음(중계 서버가 도착 순서를 알려 줘야 함)
 - [x] 동기화 알림 웹훅 `POST /api/hooks/sync?token=` (사용자별 토큰 `user_sync_webhooks`, 설정 > 외부 데이터 연동)
   - 다른 앱이 호출하면 GPS·타임라인(최근 7일)·R2 사진 동기화를 실행. `source=gps|timeline|photos`로 한정, 동시 호출은 하나로 모음, GPS는 10분 간격
+  - 바로 성공으로 응답하고 동기화는 뒤에서 실행(`runInBackground.ts`, Vercel `waitUntil`). 시험 알림(`test`·`ping`)은 동기화 없이 성공만 응답
   - 동기화 로직을 `gpsSync.ts`·`photoS3Scan.ts`·`timelineStorageSync.ts`로 분리해 버튼과 웹훅이 공용
 - [x] 보안 수정: 기기 등록 시 다른 사용자의 `device_id`를 본인 기기로 등록해 기록·향후 위치를 가로챌 수 있던 문제 → 기기 ID 전역 유일, 등록 조직 소속 검증, 관리자의 대리 등록은 같은 조직 구성원만
   - 참고: Tracker ID(2자)는 조직 단위 유일이라 다른 가족과 겹칠 수 있고, `device_id`가 TID인 레거시 기록은 같은 TID 사용자에게 매칭될 수 있음 → 마이그레이션으로 기록 소유자(`user_id`)를 채우면 영향 없음

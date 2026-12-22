@@ -1,11 +1,14 @@
 import { apiError } from '../../utils/apiError'
 import { getDb } from '../../utils/db'
-import { processSyncWebhook } from '../../utils/syncWebhook'
-import { resolveSyncWebhookSources } from '../../utils/syncWebhookSources'
+import { runInBackground } from '../../utils/runInBackground'
+import { drainSyncWebhook, enqueueSyncWebhook, recordSyncWebhookTest } from '../../utils/syncWebhook'
+import { isTestNotification, resolveSyncWebhookSources } from '../../utils/syncWebhookSources'
 
 /**
  * 동기화 알림 웹훅 (POST /api/hooks/sync?token=glog_sy_...)
  * - 다른 앱이 "새 데이터가 들어왔다"고 호출하면 그 사용자의 동기화를 실행 (데이터 자체는 받지 않음)
+ * - 바로 성공으로 응답하고 동기화는 뒤에서 실행 (결과는 설정 화면에서 확인)
+ * - 시험 알림(isTestNotification)은 동기화 없이 성공만 응답
  * - 토큰: ?token= · Authorization: Bearer · X-Webhook-Token
  * - ?source=gps|photos|timeline 으로 한정 (없으면 본문의 파일 경로로 판단, 그것도 없으면 전부)
  */
@@ -27,19 +30,16 @@ export default defineEventHandler(async (event) => {
     throw createError({ statusCode: 403, statusMessage: '사용자가 동기화 웹훅을 일시 중지했습니다.' })
   }
 
-  const sources = resolveSyncWebhookSources(query.source, await readBody(event).catch(() => null))
+  const body = await readBody(event).catch(() => null)
+  if (isTestNotification(query.test, getHeader(event, 'x-github-event'), body)) {
+    await recordSyncWebhookTest(db, webhook.user_id)
+    return { success: true, test: true }
+  }
+
+  const sources = resolveSyncWebhookSources(query.source, body)
   if (!sources) throw apiError(400, 'INVALID_INPUT', 'source 는 gps, photos, timeline 중에서 지정해 주세요.')
 
-  const results = await processSyncWebhook(db, webhook.user_id, sources)
-  if (!results) {
-    setResponseStatus(event, 202)
-    return { success: true, queued: true }
-  }
-  const steps = Object.values(results)
-  if (steps.length > 0 && steps.every(s => s.status === 'failed')) {
-    // 보낸 쪽이 재시도할 수 있게 실패로 응답
-    setResponseStatus(event, 502)
-    return { success: false, results }
-  }
-  return { success: true, results }
+  await enqueueSyncWebhook(db, webhook.user_id, sources)
+  await runInBackground('sync webhook', () => drainSyncWebhook(db, webhook.user_id))
+  return { success: true, accepted: sources }
 })

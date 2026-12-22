@@ -1138,23 +1138,26 @@
         "urlLabel": "Webhook URL (POST)",
         "urlHelp": "Anyone with this URL can start a sync, so do not post it publicly.",
         "sourceHint": "To run only one sync, add &source=gps, &source=timeline or &source=photos to the URL. GPS is processed at most every 10 minutes.",
-        "testButton": "Test",
+        "testButton": "Test connection",
         "regenerateButton": "Regenerate",
         "deleteButton": "Delete",
         "lastReceived": "Last call",
         "receivedCount": "{count} calls",
+        "running": "Sync running",
         "neverReceived": "Not called yet.",
         "stepLabel": "{source} · {status}",
         "sources": {
           "gps": "GPS",
           "timeline": "Timeline",
-          "photos": "Photos"
+          "photos": "Photos",
+          "test": "Test"
         },
         "status": {
           "ok": "{count} updated",
           "skipped": "not applicable",
           "waiting": "waiting",
-          "failed": "failed"
+          "failed": "failed",
+          "received": "received"
         },
         "toast": {
           "created": "Webhook URL created.",
@@ -1162,7 +1165,7 @@
           "paused": "Webhook turned off.",
           "regenerated": "New URL issued.",
           "deleted": "Webhook URL deleted.",
-          "tested": "Webhook called.",
+          "tested": "The test notification arrived.",
           "testFailed": "Webhook call failed",
           "saveFailed": "Could not save the webhook"
         },

@@ -5,6 +5,8 @@ import { tryAutoLinkNodes } from './nodeLinks'
 export interface IngestExpenseResult {
   inserted: boolean
   duplicate: boolean
+  /** 금액을 찾지 못해 결제로 저장하지 않음 (인증번호·광고 등 결제가 아닌 문자) */
+  skipped: boolean
   id: string
   parsed: ParsedExpenseResult
   matchedLocation?: {
@@ -113,6 +115,9 @@ export async function ingestExpenseEvent(
   input: ExpensePayloadInput
 ): Promise<IngestExpenseResult> {
   const parsed = parseExpensePayload(input)
+  if (parsed.amount <= 0) {
+    return { inserted: false, duplicate: false, skipped: true, id: parsed.dedupId, parsed, matchedLocation: null }
+  }
 
   const explicitLat = typeof input.lat === 'number' && Number.isFinite(input.lat) ? input.lat : null
   const explicitLng = typeof input.lng === 'number' && Number.isFinite(input.lng) ? input.lng : null
@@ -172,6 +177,7 @@ export async function ingestExpenseEvent(
   return {
     inserted,
     duplicate: !inserted,
+    skipped: false,
     id: parsed.dedupId,
     parsed,
     matchedLocation

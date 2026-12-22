@@ -44,6 +44,13 @@ export default defineEventHandler(async (event) => {
     userId: actor.userId
   })
 
+  if (result.skipped) {
+    throw createError({
+      statusCode: 400,
+      statusMessage: '금액을 찾지 못해 결제 내역으로 저장하지 않았습니다.'
+    })
+  }
+
   return {
     success: true,
     mode: 'save',
