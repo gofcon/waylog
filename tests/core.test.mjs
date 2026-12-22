@@ -685,6 +685,12 @@ test('locationMatcher prioritizes per-user personal overrides over admin system 
   assert.equal(groupsForA[0].children[0].id, 1)
 })
 
+test('expenseParser leaves amount 0 for non-payment text so ingest skips it', () => {
+  assert.equal(parseExpensePayload({ rawSms: '테스트]' }).amount, 0)
+  assert.equal(parseExpensePayload({ rawSms: '[Web발신] 인증번호 [482913]를 입력해 주세요' }).amount, 0)
+  assert.equal(parseExpensePayload({ rawSms: '교보문고 4,000원 승인' }).amount, 4000)
+})
+
 test('expenseParser parses Korean Pay and card push notifications accurately', () => {
   const samsung = parseExpensePayload({
     appName: 'Samsung Wallet',
