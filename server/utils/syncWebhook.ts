@@ -23,6 +23,7 @@ export interface SyncWebhookRow {
   last_received_at?: string | null
   received_count?: number | null
   last_result?: string | null
+  lease_until?: number | null
 }
 
 export function toSyncWebhookState(row?: SyncWebhookRow | null): SyncWebhookState {
@@ -36,6 +37,7 @@ export function toSyncWebhookState(row?: SyncWebhookRow | null): SyncWebhookStat
     enabled: Number(row?.enabled) === 1,
     lastReceivedAt: row?.last_received_at ? `${row.last_received_at.replace(' ', 'T')}Z` : null,
     receivedCount: Number(row?.received_count || 0),
+    running: Number(row?.lease_until || 0) > Date.now(),
     lastResult
   }
 }
@@ -78,66 +80,80 @@ async function runSourceSafely(db: WaylogDb, userId: string, source: SyncWebhook
   }
 }
 
-/**
- * 웹훅 요청 처리: 할 일을 대기 목록에 적고, 이미 실행 중이 아니면 바로 실행
- * - 사진 여러 장의 알림이 한꺼번에 와도 동시에 실행되지 않고(사진 중복 연결 방지), 실행 중인 쪽이 이어서 처리
- * @returns 이미 실행 중이면 null
- */
-export async function processSyncWebhook(
-  db: WaylogDb,
-  userId: string,
-  sources: SyncWebhookSource[]
-): Promise<SyncWebhookResults | null> {
+/** 시험 알림: 동기화 없이 받은 것만 기록 */
+export async function recordSyncWebhookTest(db: WaylogDb, userId: string): Promise<void> {
   await db.run(
     `UPDATE user_sync_webhooks
-     SET pending = pending || ?, last_received_at = CURRENT_TIMESTAMP, received_count = received_count + 1
+     SET last_received_at = CURRENT_TIMESTAMP, received_count = received_count + 1, last_result = ?
+     WHERE user_id = ?`,
+    [JSON.stringify({ test: { status: 'ok' } } satisfies SyncWebhookResults), userId]
+  )
+}
+
+/** 할 일을 대기 목록에 적음 (응답 전에 저장해 두어, 실행이 끊겨도 다음 알림 때 이어서 처리) */
+export async function enqueueSyncWebhook(db: WaylogDb, userId: string, sources: SyncWebhookSource[]): Promise<void> {
+  await db.run(
+    `UPDATE user_sync_webhooks
+     SET pending = pending || ?, last_received_at = CURRENT_TIMESTAMP, received_count = received_count + 1, last_result = NULL
      WHERE user_id = ?`,
     [`${sources.join(',')},`, userId]
   )
+}
 
-  let results: SyncWebhookResults | null = null
-  for (let round = 0; round < MAX_ROUNDS; round++) {
-    const now = Date.now()
-    const claimed = await db.run(
-      'UPDATE user_sync_webhooks SET lease_until = ? WHERE user_id = ? AND lease_until < ?',
-      [now + LEASE_MS, userId, now]
-    )
-    if (claimed.changes === 0) break
+/**
+ * 대기 목록을 실행. 이미 실행 중이면 바로 끝내고 실행 중인 쪽이 이어서 처리
+ * (사진 여러 장의 알림이 한꺼번에 와도 동시에 실행되지 않아 사진이 중복 연결되지 않음)
+ */
+export async function drainSyncWebhook(db: WaylogDb, userId: string): Promise<void> {
+  const claimedAt = Date.now()
+  const claimed = await db.run(
+    'UPDATE user_sync_webhooks SET lease_until = ? WHERE user_id = ? AND lease_until < ?',
+    [claimedAt + LEASE_MS, userId, claimedAt]
+  )
+  if (claimed.changes === 0) return
 
-    let hasWork: boolean
-    try {
+  const results: SyncWebhookResults = {}
+  try {
+    for (let round = 0; round < MAX_ROUNDS; round++) {
       const row = await db.get<{ pending: string, last_gps_at: number }>(
         'SELECT pending, last_gps_at FROM user_sync_webhooks WHERE user_id = ?',
         [userId]
       )
-      const pending = parsePendingSources(row?.pending)
-      const gpsTooSoon = now - Number(row?.last_gps_at || 0) < GPS_MIN_INTERVAL_MS
-      const runnable = pending.filter(s => s !== 'gps' || !gpsTooSoon)
-      const waitingGps = pending.includes('gps') && gpsTooSoon
-      hasWork = runnable.length > 0
-
-      results ||= {}
+      if (!row) return
+      const now = Date.now()
+      const pending = parsePendingSources(row.pending)
+      const waitingGps = pending.includes('gps') && now - Number(row.last_gps_at) < GPS_MIN_INTERVAL_MS
+      const runnable = pending.filter(s => s !== 'gps' || !waitingGps)
       if (waitingGps && !results.gps) results.gps = { status: 'waiting' }
-      if (hasWork) {
-        // 읽은 만큼만 지움: 그 사이 새로 들어온 알림은 뒤에 남아 다음 차례에 처리
-        await db.run(
-          `UPDATE user_sync_webhooks SET pending = ? || SUBSTR(pending, ?), last_gps_at = ? WHERE user_id = ?`,
-          [
-            waitingGps ? 'gps,' : '',
-            (row?.pending.length || 0) + 1,
-            runnable.includes('gps') ? now : Number(row?.last_gps_at || 0),
-            userId
-          ]
+
+      if (runnable.length === 0) {
+        // 읽은 뒤 새 알림이 들어왔으면 끝내지 않고 한 번 더 확인
+        const released = await db.run(
+          'UPDATE user_sync_webhooks SET lease_until = 0, last_result = ? WHERE user_id = ? AND pending = ?',
+          [JSON.stringify(results), userId, row.pending]
         )
-        for (const source of runnable) results[source] = await runSourceSafely(db, userId, source)
+        if (released.changes > 0) return
+        continue
       }
-    } finally {
+
+      // 읽은 만큼만 지움: 그 사이 새로 들어온 알림은 뒤에 남아 다음 차례에 처리
       await db.run(
-        'UPDATE user_sync_webhooks SET lease_until = 0, last_result = COALESCE(?, last_result) WHERE user_id = ?',
-        [results && Object.keys(results).length > 0 ? JSON.stringify(results) : null, userId]
+        'UPDATE user_sync_webhooks SET pending = ? || SUBSTR(pending, ?), last_gps_at = ?, lease_until = ? WHERE user_id = ?',
+        [
+          waitingGps ? 'gps,' : '',
+          row.pending.length + 1,
+          runnable.includes('gps') ? now : Number(row.last_gps_at),
+          now + LEASE_MS,
+          userId
+        ]
       )
+      for (const source of runnable) results[source] = await runSourceSafely(db, userId, source)
     }
-    if (!hasWork) break
+    await db.run('UPDATE user_sync_webhooks SET last_result = ? WHERE user_id = ?', [JSON.stringify(results), userId])
+  } finally {
+    await db.run(
+      'UPDATE user_sync_webhooks SET lease_until = 0 WHERE user_id = ? AND lease_until >= ?',
+      [userId, claimedAt]
+    )
   }
-  return results
 }

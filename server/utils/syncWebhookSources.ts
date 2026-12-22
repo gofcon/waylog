@@ -23,6 +23,24 @@ function extractObjectKeys(body: unknown): string[] {
   return [key, object?.key, ...records].filter((k): k is string => typeof k === 'string')
 }
 
+const TEST_EVENT_RE = /(?:^|[.:_-])(?:ping|test)$|(?:^|[.:_-])test[._-]?(?:event|notification|webhook|message)$/i
+
+/**
+ * 웹훅을 등록할 때 앱이 보내는 시험 알림인지
+ * - ?test=1, { test: true }, GitHub 의 X-GitHub-Event: ping
+ * - 이벤트 이름이 test·ping·webhook.test·s3:TestEvent·test_notification 같은 경우
+ */
+export function isTestNotification(queryTest: unknown, githubEvent: string | undefined, body: unknown): boolean {
+  if (queryTest === '' || queryTest === '1' || queryTest === 'true' || githubEvent === 'ping') return true
+  if (!body || typeof body !== 'object') return false
+  const data = body as Record<string, unknown>
+  if (data.test === true) return true
+  return ['event', 'Event', 'type', 'action', 'eventType', 'event_type'].some((key) => {
+    const value = data[key]
+    return typeof value === 'string' && TEST_EVENT_RE.test(value.trim())
+  })
+}
+
 /**
  * 웹훅 요청이 무엇을 동기화할지 결정
  * 1. ?source=gps|photos|timeline (쉼표로 여러 개, 모르는 값이면 null)

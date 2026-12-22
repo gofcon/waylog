@@ -1138,23 +1138,26 @@
         "urlLabel": "웹훅 URL (POST)",
         "urlHelp": "이 주소를 아는 사람은 동기화를 실행할 수 있으니 공개된 곳에 올리지 마세요.",
         "sourceHint": "하나만 실행하려면 주소 끝에 &source=gps, &source=timeline, &source=photos 중 하나를 붙이세요. GPS는 10분 간격으로 모아서 처리합니다.",
-        "testButton": "테스트",
+        "testButton": "연결 시험",
         "regenerateButton": "재발급",
         "deleteButton": "삭제",
         "lastReceived": "마지막 호출",
         "receivedCount": "총 {count}회",
+        "running": "동기화 실행 중",
         "neverReceived": "아직 호출된 적이 없습니다.",
         "stepLabel": "{source} · {status}",
         "sources": {
           "gps": "GPS",
           "timeline": "타임라인",
-          "photos": "사진"
+          "photos": "사진",
+          "test": "시험 알림"
         },
         "status": {
           "ok": "{count}건 반영",
           "skipped": "해당 없음",
           "waiting": "대기 중",
-          "failed": "실패"
+          "failed": "실패",
+          "received": "받음"
         },
         "toast": {
           "created": "웹훅 주소를 만들었습니다.",
@@ -1162,7 +1165,7 @@
           "paused": "웹훅을 껐습니다.",
           "regenerated": "새 주소를 발급했습니다.",
           "deleted": "웹훅 주소를 삭제했습니다.",
-          "tested": "웹훅을 호출했습니다.",
+          "tested": "시험 알림이 정상으로 도착했습니다.",
           "testFailed": "웹훅 호출 실패",
           "saveFailed": "웹훅 저장 실패"
         },

@@ -50,7 +50,7 @@ import { aiPreviewText, parseAiConversation } from '../shared/utils/aiConversati
 import { aiEventCondition } from '../server/utils/aiEvents.ts'
 import { chunkAiExportRecords, parseAiExportJson, toAiExportRecords } from '../shared/utils/aiExport.ts'
 import { readZipTextEntries } from '../shared/utils/zipReader.ts'
-import { parsePendingSources, resolveSyncWebhookSources } from '../server/utils/syncWebhookSources.ts'
+import { isTestNotification, parsePendingSources, resolveSyncWebhookSources } from '../server/utils/syncWebhookSources.ts'
 import { PUBLIC_API_ROUTES } from '../shared/utils/publicApiRoutes.ts'
 import { canModifyEvent, canModifyPhoto, eventScopeCondition } from '../server/utils/dataScopeRules.ts'
 import { DatabaseSync } from 'node:sqlite'
@@ -1915,4 +1915,14 @@ test('sync webhook: decides what to sync from the query, then the file path, els
   assert.deepEqual(resolveSyncWebhookSources('gps', { key: 'a.jpg' }), ['gps'])
   assert.deepEqual(parsePendingSources('photos,gps,photos,x,'), ['gps', 'photos'])
   assert.deepEqual(parsePendingSources(null), [])
+
+  for (const body of [{ test: true }, { event: 'test' }, { type: 'webhook.test' }, { Event: 's3:TestEvent' }, { event_type: 'test_notification' }, { type: 'PING' }]) {
+    assert.equal(isTestNotification(undefined, undefined, body), true, JSON.stringify(body))
+  }
+  assert.equal(isTestNotification('1', undefined, null), true)
+  assert.equal(isTestNotification(undefined, 'ping', {}), true)
+  // 빈 본문·일반 이벤트는 실제 알림
+  for (const body of [null, 'test', {}, { event: 'file.created' }, { type: 'latest' }, { event: 'contest' }, { event: 'shipping' }, { test: false }, { event: { type: 'test' } }]) {
+    assert.equal(isTestNotification(undefined, undefined, body), false, JSON.stringify(body))
+  }
 })

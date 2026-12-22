@@ -372,7 +372,7 @@ export interface SyncWebhookStepResult {
   count?: number
 }
 
-export type SyncWebhookResults = Partial<Record<'gps' | 'timeline' | 'photos', SyncWebhookStepResult>>
+export type SyncWebhookResults = Partial<Record<'gps' | 'timeline' | 'photos' | 'test', SyncWebhookStepResult>>
 
 export interface SyncWebhookState {
   configured: boolean
@@ -380,6 +380,8 @@ export interface SyncWebhookState {
   enabled: boolean
   lastReceivedAt: string | null
   receivedCount: number
+  /** 뒤에서 동기화 실행 중 */
+  running: boolean
   lastResult: SyncWebhookResults | null
 }
 
