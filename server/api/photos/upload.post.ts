@@ -3,22 +3,15 @@ import { randomUUID } from 'node:crypto'
 import { getDb, isVercelEnvironment } from '../../utils/db'
 import { detectImageMimeFromMagicBytes, extractExifFromJpeg } from '../../utils/exifParser'
 import { matchPhotoToEvent, type PhotoMatchEventCandidate } from '../../utils/photoMatcher'
-import { buildPhotoObjectKey, createPhotoCandidateLoader, resolvePhotoClientUrl, savePhotoBuffer } from '../../utils/photoStorage'
-import { getS3Config, putS3Object } from '../../utils/s3Client'
+import { buildUserPhotoKey, createPhotoCandidateLoader, resolvePhotoClientUrl, savePhotoBuffer } from '../../utils/photoStorage'
+import { putS3Object } from '../../utils/s3Client'
+import { assertWritableStorage, getUserStorage } from '../../utils/userStorage'
 import { toKstLocalIso } from '#shared/utils/date'
 
 const MAX_PHOTO_SIZE_BYTES = 15 * 1024 * 1024
 const MAX_FILES_PER_REQUEST = 30
 
 export default defineEventHandler(async (event) => {
-  const s3 = getS3Config()
-  if (isVercelEnvironment() && !s3) {
-    throw createError({
-      statusCode: 503,
-      statusMessage: 'Vercel 환경에서는 S3/R2 스토리지 환경변수(S3_ENDPOINT, S3_BUCKET, S3_ACCESS_KEY_ID, S3_SECRET_ACCESS_KEY) 설정이 필요합니다.'
-    })
-  }
-
   const parts = await readMultipartFormData(event)
   if (!parts || parts.length === 0) {
     throw createError({ statusCode: 400, statusMessage: '업로드할 사진 파일이 없습니다.' })
@@ -55,6 +48,15 @@ export default defineEventHandler(async (event) => {
   }
 
   const [db, scope] = await Promise.all([getDb(), resolveDataScope(event)])
+  // 내 개인 저장소가 있으면 그 사진 폴더에, 없으면 로컬 디스크에 (클라우드에서는 저장소 필수)
+  const storage = await getUserStorage(db, scope.userId)
+  if (storage) assertWritableStorage(storage)
+  if (isVercelEnvironment() && !storage) {
+    throw createError({
+      statusCode: 409,
+      statusMessage: '사진을 올리려면 설정 > 개인 저장소에서 저장소를 먼저 등록해 주세요.'
+    })
+  }
 
   interface DirectTargetEvent {
     id: string
@@ -80,9 +82,9 @@ export default defineEventHandler(async (event) => {
     mime: string,
     buf: Buffer
   ): Promise<{ storageType: 's3' | 'local_upload', filePath: string }> => {
-    if (s3) {
-      const key = buildPhotoObjectKey(photoId, dateStr, ext)
-      await putS3Object(s3, key, buf, mime)
+    if (storage) {
+      const key = buildUserPhotoKey(storage.folders.photos, photoId, dateStr, ext)
+      await putS3Object(storage.s3, key, buf, mime)
       return { storageType: 's3', filePath: key }
     }
     const relPath = savePhotoBuffer(photoId, dateStr, ext, buf)
@@ -156,7 +158,7 @@ export default defineEventHandler(async (event) => {
           id: photoId,
           event_id: directEvent.id,
           journal_date: directEvent.journal_date,
-          url: resolvePhotoClientUrl({ id: photoId, storage_type: stored.storageType, file_path: stored.filePath }),
+          url: resolvePhotoClientUrl({ id: photoId }),
           original_name: file.filename.slice(0, 255),
           mime_type: detected.mime,
           file_size: file.data.length,
@@ -247,7 +249,7 @@ export default defineEventHandler(async (event) => {
         id: photoId,
         event_id: match.event.id,
         journal_date: match.event.journal_date,
-        url: resolvePhotoClientUrl({ id: photoId, storage_type: stored.storageType, file_path: stored.filePath }),
+        url: resolvePhotoClientUrl({ id: photoId }),
         original_name: file.filename.slice(0, 255),
         mime_type: detected.mime,
         file_size: file.data.length,

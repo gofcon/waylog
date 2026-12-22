@@ -2,8 +2,9 @@ import { randomUUID } from 'node:crypto'
 import { getDb } from './db'
 import { detectImageMimeFromMagicBytes, extractExifFromJpeg } from './exifParser'
 import { matchPhotoToEvent, type PhotoMatchEventCandidate } from './photoMatcher'
-import { resolvePhotoClientUrl, resolveUserS3PhotoPrefix } from './photoStorage'
-import { getS3Config, getS3ObjectRangeWithMeta, listS3Objects, type S3ListedObject } from './s3Client'
+import { resolvePhotoClientUrl } from './photoStorage'
+import { getS3ObjectRangeWithMeta, listS3Objects, type S3ListedObject } from './s3Client'
+import { requireUserStorage } from './userStorage'
 import { toKstLocalIso } from '#shared/utils/date'
 import type { z } from 'zod'
 import type { scanS3PhotosSchema } from '#shared/schemas/photos'
@@ -13,25 +14,19 @@ const HEADER_RANGE_BYTES = 131072
 const FETCH_CONCURRENCY = 6
 
 /**
- * 시스템 공용 R2/S3 버킷 내 사용자 전용 Prefix(photos/u/{userId}/)를 스캔해
+ * 내 개인 저장소의 사진 폴더를 스캔해
  * 신규 이미지의 앞 128KB 헤더(EXIF GPS·촬영 시각)만 고속 추출 후 타임라인 방문 장소에 자동 매칭
  */
 export async function scanUserS3Photos(userId: string, body: z.output<typeof scanS3PhotosSchema>) {
-  const s3 = getS3Config()
-  if (!s3) {
-    throw createError({
-      statusCode: 503,
-      statusMessage: '시스템 공용 R2/S3 스토리지가 설정되지 않았습니다. 환경변수(S3_ENDPOINT, S3_BUCKET, S3_ACCESS_KEY_ID, S3_SECRET_ACCESS_KEY)를 먼저 등록해 주세요.'
-    })
-  }
-
   const targetDate = body.date
   const directEventId = body.eventId
   const selectedKeysRaw = body.keys
 
   const maxFiles = Math.max(10, Math.min(2000, Number(body.maxFiles) || 1000))
   const db = await getDb()
-  const userPrefix = await resolveUserS3PhotoPrefix(db, userId)
+  const storage = await requireUserStorage(db, userId)
+  const s3 = storage.s3
+  const userPrefix = storage.folders.photos
 
   // 직접 지정할 타임라인 이벤트 검증 (선택)
   let directEvent: {
@@ -97,8 +92,9 @@ export async function scanUserS3Photos(userId: string, body: z.output<typeof sca
     `SELECT file_path
      FROM event_photos
      WHERE COALESCE(storage_type, 'local_upload') IN ('s3', 's3_ref')
+       AND user_id = ?
        AND file_path LIKE ?`,
-    [`${userPrefix}%`]
+    [userId, `${userPrefix}%`]
   )
   const existingSet = new Set<string>(existingRows.map(r => r.file_path))
 
@@ -365,7 +361,7 @@ export async function scanUserS3Photos(userId: string, body: z.output<typeof sca
           journalDate: item.journalDate,
           matchReason: item.matchReason,
           distanceMeters: item.distanceMeters,
-          url: resolvePhotoClientUrl({ id: item.id, storage_type: 's3_ref', file_path: item.filePath })
+          url: resolvePhotoClientUrl({ id: item.id })
         })
       }
     }

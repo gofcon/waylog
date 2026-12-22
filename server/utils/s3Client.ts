@@ -9,35 +9,6 @@ export interface S3Config {
   publicBaseUrl?: string
 }
 
-export function getS3Config(): S3Config | null {
-  const endpoint = (process.env.S3_ENDPOINT || '').trim().replace(/\/+$/, '')
-  const bucket = (process.env.S3_BUCKET || '').trim()
-  const accessKeyId = (process.env.S3_ACCESS_KEY_ID || '').trim()
-  const secretAccessKey = (process.env.S3_SECRET_ACCESS_KEY || '').trim()
-
-  if (!endpoint || !bucket || !accessKeyId || !secretAccessKey) {
-    return null
-  }
-
-  const rawPublicBase = (process.env.S3_PUBLIC_BASE_URL || '').trim().replace(/\/+$/, '')
-  const publicBaseUrl = rawPublicBase && !/\/\/(?:[^/]+\.)?example\.com(?:\/|$)/i.test(rawPublicBase)
-    ? rawPublicBase
-    : undefined
-
-  return {
-    endpoint,
-    bucket,
-    region: (process.env.S3_REGION || 'auto').trim() || 'auto',
-    accessKeyId,
-    secretAccessKey,
-    publicBaseUrl
-  }
-}
-
-export function isS3Configured(): boolean {
-  return getS3Config() !== null
-}
-
 function sha256Hex(data: string | Buffer): string {
   return createHash('sha256').update(data).digest('hex')
 }
@@ -205,6 +176,8 @@ export interface S3ListedObject {
   key: string
   size: number
   lastModified: string | null
+  /** 내용이 바뀌었는지 비교용 (따옴표 없음) */
+  etag?: string
 }
 
 export interface S3ListObjectsResult {
@@ -240,11 +213,13 @@ export function parseS3ListObjectsXml(xml: string): {
     if (!keyMatch?.[1]) continue
     const sizeMatch = block.match(/<Size>(\d+)<\/Size>/)
     const modMatch = block.match(/<LastModified>([\s\S]*?)<\/LastModified>/)
+    const etagMatch = block.match(/<ETag>([\s\S]*?)<\/ETag>/)
 
     objects.push({
       key: decodeXmlEntities(keyMatch[1].trim()),
       size: sizeMatch ? Number(sizeMatch[1]) : 0,
-      lastModified: modMatch?.[1] ? decodeXmlEntities(modMatch[1].trim()) : null
+      lastModified: modMatch?.[1] ? decodeXmlEntities(modMatch[1].trim()) : null,
+      etag: etagMatch?.[1] ? decodeXmlEntities(etagMatch[1].trim()).replace(/"/g, '') : undefined
     })
   }
 

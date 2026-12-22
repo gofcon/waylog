@@ -1,5 +1,5 @@
 /** 동기화 웹훅이 실행할 수 있는 작업 (실행 순서: 장소가 먼저 있어야 사진이 연결됨) */
-export const SYNC_WEBHOOK_SOURCES = ['gps', 'timeline', 'photos'] as const
+export const SYNC_WEBHOOK_SOURCES = ['gps', 'timeline', 'photos', 'memos'] as const
 export type SyncWebhookSource = typeof SYNC_WEBHOOK_SOURCES[number]
 
 const isSource = (value: string): value is SyncWebhookSource =>
@@ -15,12 +15,13 @@ export function parsePendingSources(pending?: string | null): SyncWebhookSource[
   return inOrder((pending || '').split(',').filter(isSource))
 }
 
-/** S3 호환 알림({ Records: [{ s3: { object: { key } } }] }), R2 알림({ object: { key } }), { key } 의 파일 경로 */
+/** S3 호환 알림({ Records: [{ s3: { object: { key } } }] }), R2 알림({ object: { key } }), gsync 알림({ objects: [{ key }] }), { key } 의 파일 경로 */
 function extractObjectKeys(body: unknown): string[] {
   if (!body || typeof body !== 'object') return []
-  const { key, object, Records } = body as { key?: unknown, object?: { key?: unknown }, Records?: unknown }
+  const { key, object, objects, Records } = body as { key?: unknown, object?: { key?: unknown }, objects?: unknown, Records?: unknown }
   const records = Array.isArray(Records) ? Records.map(r => r?.s3?.object?.key) : []
-  return [key, object?.key, ...records].filter((k): k is string => typeof k === 'string')
+  const listed = Array.isArray(objects) ? objects.map(o => o?.key) : []
+  return [key, object?.key, ...records, ...listed].filter((k): k is string => typeof k === 'string')
 }
 
 const TEST_EVENT_RE = /(?:^|[.:_-])(?:ping|test)$|(?:^|[.:_-])test[._-]?(?:event|notification|webhook|message)$/i
@@ -43,8 +44,9 @@ export function isTestNotification(queryTest: unknown, githubEvent: string | und
 
 /**
  * 웹훅 요청이 무엇을 동기화할지 결정
- * 1. ?source=gps|photos|timeline (쉼표로 여러 개, 모르는 값이면 null)
- * 2. 본문에 파일 경로가 있으면 확장자로 판단
+ * 1. ?source=gps|photos|timeline|memos (쉼표로 여러 개, 모르는 값이면 null)
+ * 2. 본문에 파일 경로가 있으면 경로 · 확장자로 판단
+ *    (gsync 메모 형식: …/2026/12/22/131536-id.json, …/2026/12/2026-12-22.jsonl, …/files/… → 메모)
  * 3. 알 수 없으면 전부
  */
 export function resolveSyncWebhookSources(querySource: unknown, body: unknown): SyncWebhookSource[] | null {
@@ -55,7 +57,8 @@ export function resolveSyncWebhookSources(querySource: unknown, body: unknown): 
   }
   if (requested.length === 0) {
     const fromKeys = extractObjectKeys(body).flatMap((key): SyncWebhookSource[] => {
-      if (/\.(?:jpe?g|png|webp|gif)$/i.test(key)) return ['photos']
+      if (/\.jsonl$/i.test(key) || /\/\d{4}\/\d{2}\/\d{2}\/[^/]+\.json$/.test(key) || /(?:^|\/)files\//.test(key)) return ['memos']
+      if (/\.(?:jpe?g|png|webp|gif|heic|heif)$/i.test(key)) return ['photos']
       return /\.json$/i.test(key) ? ['timeline'] : []
     })
     if (fromKeys.length > 0) return inOrder(fromKeys)

@@ -104,12 +104,7 @@
 
       <SettingsLocationSyncSection
         v-else-if="activeSection === 'locationSync'"
-        :settings="settings"
         :runtime-info="runtimeInfo"
-        :current-user="currentUser"
-        :personal-sync-token="personalSyncToken"
-        :is-saving="isSavingSettings"
-        @save="saveSettings"
       />
 
       <SettingsRelaySection
@@ -121,25 +116,15 @@
         @save="saveSettings"
       />
 
-      <SettingsWhatsAppAdminSection
-        v-else-if="activeSection === 'whatsappAdmin' && isAdmin"
-        :settings="settings"
-        :secret-status="secretStatus"
-        :env-status="envStatus"
-        :is-saving="isSavingSettings"
-        @save="saveSettings"
-      />
+      <SettingsStorageSection v-else-if="activeSection === 'storage'" />
 
       <SettingsGeocodingSection v-else-if="activeSection === 'geocoding'" />
 
       <SettingsIntegrationsSection
         v-else-if="activeSection === 'integrations'"
         :settings="settings"
-        :runtime-info="runtimeInfo"
         :is-saving="isSavingSettings"
-        :is-admin="isAdmin"
         @save="saveSettings"
-        @go-to-whatsapp-admin="setSection('whatsappAdmin')"
       />
 
       <SettingsDatabaseSection
@@ -188,12 +173,6 @@ const { data: devicesData, refresh: refreshDevices } = useLazyFetch<DevicesApiRe
 })
 const myFamilyDevices = computed<UserDevice[]>(() => devicesData.value?.myDevices || [])
 const allFamilyDevices = computed<UserDevice[]>(() => devicesData.value?.allDevices || [])
-// 타임라인 자동 동기화 URL 용 토큰: 관리자는 공용 토큰, 일반 사용자는 본인 기기 토큰(소유자가 확정됨)
-const personalSyncToken = computed(() =>
-  (isAdmin.value ? settings.owntracks_ingest_token : '')
-  || myFamilyDevices.value.find(d => d.ingest_token)?.ingest_token
-  || ''
-)
 const deviceCountOf = (userId: string) => allFamilyDevices.value.filter(d => d.user_id === userId).length
 
 // 조직 구성원이 바뀌면(수락 · 내보내기) 기기 목록도 다시 읽음 (조직 전환은 AppOverlays 가 전체를 다시 읽음)
@@ -216,10 +195,10 @@ watch(
 )
 
 // 설정 섹션 상태 및 URL 쿼리 연동 (?tab= 호환 유지, legacy ?tab=export는 database로 안내)
-const validSections = ['family', 'appearance', 'devices', 'places', 'locationSync', 'integrations', 'relay', 'whatsappAdmin', 'geocoding', 'database'] as const
+const validSections = ['family', 'appearance', 'storage', 'devices', 'places', 'locationSync', 'integrations', 'relay', 'geocoding', 'database'] as const
 type SectionId = typeof validSections[number]
 
-const ADMIN_ONLY_SECTIONS = new Set<SectionId>(['relay', 'whatsappAdmin'])
+const ADMIN_ONLY_SECTIONS = new Set<SectionId>(['relay'])
 
 const resolveSectionId = (raw: unknown): SectionId | null => {
   if (raw === 'export') return 'database'
@@ -285,6 +264,11 @@ const rawNavGroups = computed<{ title: string, items: NavItem[] }[]>(() => [
     title: t('settings.nav.groups.sync'),
     items: [
       {
+        id: 'storage',
+        label: t('settings.nav.items.storage'),
+        icon: 'i-lucide-hard-drive'
+      },
+      {
         id: 'devices',
         label: t('settings.nav.items.devices'),
         icon: 'i-lucide-smartphone'
@@ -314,12 +298,6 @@ const rawNavGroups = computed<{ title: string, items: NavItem[] }[]>(() => [
         label: t('settings.nav.items.relay'),
         icon: 'i-lucide-satellite',
         tag: t('settings.nav.tags.alwaysOn'),
-        adminOnly: true
-      },
-      {
-        id: 'whatsappAdmin',
-        label: t('settings.nav.items.whatsappAdmin'),
-        icon: 'i-simple-icons-whatsapp',
         adminOnly: true
       },
       {
@@ -384,7 +362,6 @@ const settings = reactive<SettingsFormState>({
   relay_token: '',
   relay_last_synced_at: '',
   relay_last_sync_count: '',
-  timeline_storage_key: 'timeline/{userId}/latest.json',
   photo_library_paths: '',
   whatsapp_verify_token: '',
   whatsapp_app_secret: '',
@@ -473,7 +450,6 @@ watch(
       settings.relay_token = ''
       settings.relay_last_synced_at = s.relay_last_synced_at || ''
       settings.relay_last_sync_count = s.relay_last_sync_count || ''
-      settings.timeline_storage_key = s.timeline_storage_key || 'timeline/{userId}/latest.json'
       settings.photo_library_paths = s.photo_library_paths || ''
       settings.whatsapp_verify_token = s.whatsapp_verify_token || ''
       settings.whatsapp_app_secret = ''
@@ -527,7 +503,6 @@ const saveSettings = async () => {
         owntracks_shared_token_enabled: String(settings.owntracks_shared_token_enabled),
         relay_url: settings.relay_url,
         relay_token: settings.relay_token,
-        timeline_storage_key: settings.timeline_storage_key,
         photo_library_paths: settings.photo_library_paths,
         whatsapp_verify_token: settings.whatsapp_verify_token,
         whatsapp_app_secret: settings.whatsapp_app_secret,

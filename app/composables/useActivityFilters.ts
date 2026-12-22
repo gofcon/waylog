@@ -19,25 +19,27 @@ export function useMessageSourceFilter(list: Ref<RefinedTimelineEvent[]>) {
 
   const messageSummary = computed(() => {
     let totalExpense = 0
+    let memoCount = 0
     let telegramCount = 0
     let whatsappCount = 0
     let cardCount = 0
     let manualCount = 0
     for (const item of list.value) {
       if (item.amount) totalExpense += Number(item.amount) || 0
-      if (item.source === 'telegram') telegramCount++
+      if (item.source === 'memo') memoCount++
+      else if (item.source === 'telegram') telegramCount++
       else if (item.source === 'whatsapp') whatsappCount++
       else if (item.source === 'card') cardCount++
       else manualCount++
     }
-    return { totalExpense, telegramCount, whatsappCount, cardCount, manualCount }
+    return { totalExpense, memoCount, telegramCount, whatsappCount, cardCount, manualCount }
   })
 
   const displayedList = computed<RefinedTimelineEvent[]>(() => {
     const source = selectedMessageSource.value
     if (source === 'all') return list.value
     if (source === 'manual') {
-      return list.value.filter(item => item.source !== 'telegram' && item.source !== 'whatsapp' && item.source !== 'card')
+      return list.value.filter(item => !['memo', 'telegram', 'whatsapp', 'card'].includes(item.source || ''))
     }
     return list.value.filter(item => item.source === source)
   })
@@ -49,6 +51,13 @@ export function useMessageSourceFilter(list: Ref<RefinedTimelineEvent[]>) {
       label: t('activity.sidebar.sourceAll'),
       icon: 'i-lucide-layers',
       count: list.value.length
+    },
+    {
+      id: 'memo',
+      label: t('activity.sidebar.sourceMemo'),
+      icon: MESSAGE_SOURCE_ICONS.storageMemo,
+      iconClass: 'text-secondary',
+      count: messageSummary.value.memoCount
     },
     {
       id: 'telegram',

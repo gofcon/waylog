@@ -9,8 +9,6 @@ import { getPrimaryAdminUserId, timingSafeTokenEqual } from './security'
 import { findDeviceByIngestToken } from './deviceToken'
 import { tryAutoLinkNodes } from './nodeLinks'
 
-export const DEFAULT_TIMELINE_STORAGE_KEY = 'timeline/{userId}/latest.json'
-
 async function runWithConcurrency<T>(
   items: T[],
   limit: number,
@@ -158,52 +156,6 @@ export async function ingestTimelineEntries(
   }
 
   return { importedCount, skippedCount }
-}
-
-/**
- * S3 Object Key 내 사용자 식별자 세그먼트 정규화
- */
-function sanitizePathSegment(raw: string): string {
-  const cleaned = raw.trim().replace(/[^a-zA-Z0-9._@-]/g, '_').replace(/\.{2,}/g, '_')
-  return cleaned || 'shared'
-}
-
-/**
- * 저장소 경로 템플릿({userId}, {email})을 실제 사용자 경로로 치환합니다.
- * - 예: "timeline/{userId}/latest.json" -> "timeline/usr_123/latest.json"
- */
-export function resolveTimelineStoragePath(
-  rawTemplate: string,
-  actor: { userId: string | null, userEmail?: string | null }
-): string {
-  const trimmed = (rawTemplate || DEFAULT_TIMELINE_STORAGE_KEY).trim() || DEFAULT_TIMELINE_STORAGE_KEY
-  const userSeg = sanitizePathSegment(actor.userId || 'shared')
-  const emailSeg = sanitizePathSegment(actor.userEmail || actor.userId || 'shared')
-  return trimmed
-    .replace(/\{userId\}/gi, userSeg)
-    .replace(/\{email\}/gi, emailSeg)
-}
-
-/**
- * S3 Object Key 정규화 (경로 역참조 방지)
- */
-export function sanitizeS3ObjectKey(rawKey: string): string {
-  const cleaned = rawKey.trim().replace(/\\/g, '/').replace(/^\/+/, '')
-  if (!cleaned || cleaned.includes('..')) {
-    throw createError({
-      statusCode: 400,
-      statusMessage: '올바르지 않은 저장소 경로입니다. (예: timeline/{userId}/latest.json)'
-    })
-  }
-  return cleaned
-}
-
-/**
- * 로컬 파일 절대 경로 여부 판별 (Windows 드라이브 경로 C:\... 또는 POSIX /...)
- */
-export function isLocalFilePath(rawPath: string): boolean {
-  const trimmed = rawPath.trim()
-  return /^[a-zA-Z]:[\\/]/.test(trimmed) || trimmed.startsWith('/')
 }
 
 async function findUserByIdentifier(

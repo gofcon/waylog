@@ -3,6 +3,7 @@ import { getDb } from '../../utils/db'
 import { matchPhotoToEvent, type PhotoMatchEventCandidate } from '../../utils/photoMatcher'
 import { createPhotoCandidateLoader, resolvePhotoClientUrl } from '../../utils/photoStorage'
 import { requireViewableEvent, resolveDataScope } from '../../utils/dataScope'
+import { assertWritableStorage, getUserStorage } from '../../utils/userStorage'
 import { readBodyWith } from '../../utils/validation'
 import { completePhotosSchema } from '#shared/schemas/photos'
 
@@ -45,13 +46,20 @@ export default defineEventHandler(async (event) => {
   }
 
   const getCandidatesForDate = createPhotoCandidateLoader(db, scope.userId)
+  // presign 으로 내 저장소 사진 폴더에 올린 파일만 등록
+  const storage = await getUserStorage(db, scope.userId)
+  if (!storage) {
+    throw createError({ statusCode: 409, statusMessage: '개인 저장소가 등록되지 않았습니다.' })
+  }
+  assertWritableStorage(storage)
+  const photosFolder = storage.folders.photos
 
   const attached: Record<string, unknown>[] = []
   const unmatched: Record<string, unknown>[] = []
 
   for (const item of items) {
     const objectKey = String(item.objectKey || '').trim()
-    if (!objectKey || !objectKey.startsWith('photos/') || objectKey.includes('..')) {
+    if (!objectKey || !objectKey.startsWith(photosFolder) || objectKey.includes('..')) {
       continue
     }
 
@@ -103,7 +111,7 @@ export default defineEventHandler(async (event) => {
           id: photoId,
           event_id: directEvent.id,
           journal_date: directEvent.journal_date,
-          url: resolvePhotoClientUrl({ id: photoId, storage_type: 's3', file_path: objectKey }),
+          url: resolvePhotoClientUrl({ id: photoId }),
           original_name: fileName,
           mime_type: mimeType,
           file_size: fileSize,
@@ -189,7 +197,7 @@ export default defineEventHandler(async (event) => {
         id: photoId,
         event_id: match.event.id,
         journal_date: match.event.journal_date,
-        url: resolvePhotoClientUrl({ id: photoId, storage_type: 's3', file_path: objectKey }),
+        url: resolvePhotoClientUrl({ id: photoId }),
         original_name: fileName,
         mime_type: mimeType,
         file_size: fileSize,

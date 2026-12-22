@@ -9,11 +9,6 @@ export const PUBLIC_API_ROUTES: { path: string, methods: string[] }[] = [
   { path: '/api/health', methods: ['GET'] },
   { path: '/api/hooks/sync', methods: ['POST'] },
   { path: '/api/owntracks/push', methods: ['POST'] },
-  { path: '/api/sync/expense', methods: ['POST'] },
-  { path: '/api/sync/photo', methods: ['POST'] },
-  { path: '/api/sync/telegram', methods: ['POST'] },
   // Automate 등 외부 스크립트용 — resolveTimelineSyncActor 가 세션 또는 보안 토큰을 검증
-  { path: '/api/sync/timeline-storage', methods: ['POST'] },
-  { path: '/api/sync/timeline-storage-presign', methods: ['GET'] },
-  { path: '/api/sync/whatsapp', methods: ['GET', 'POST'] }
+  { path: '/api/sync/timeline-storage', methods: ['POST'] }
 ]

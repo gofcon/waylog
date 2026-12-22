@@ -1,19 +1,20 @@
 import { getDb } from '../../utils/db'
-import { resolveUserS3PhotoPrefix } from '../../utils/photoStorage'
-import { getS3Config, getS3ObjectReadUrl, listS3Objects } from '../../utils/s3Client'
+import { getS3ObjectReadUrl, listS3Objects } from '../../utils/s3Client'
+import { getUserStorage } from '../../utils/userStorage'
 
 const IMAGE_EXT_RE = /\.(?:jpe?g|png|webp|gif)$/i
 
 /**
- * 현재 로그인 사용자의 R2/S3 전용 Prefix 아래 사진 목록 및 타임라인 연결 상태 조회
+ * 현재 로그인 사용자의 개인 저장소 사진 폴더 아래 사진 목록 및 타임라인 연결 상태 조회
  * (첨부 전 썸네일 미리보기 · 선택 첨부용)
  */
 export default defineEventHandler(async (event) => {
   const session = await requireAuthSession(event)
   const userId = session.user.id
 
-  const s3 = getS3Config()
-  if (!s3) {
+  const db = await getDb()
+  const storage = await getUserStorage(db, userId)
+  if (!storage) {
     return {
       success: true,
       s3Configured: false,
@@ -30,8 +31,8 @@ export default defineEventHandler(async (event) => {
   const query = getQuery(event)
   const maxObjects = Math.max(20, Math.min(2000, Number(query.limit) || 1000))
 
-  const db = await getDb()
-  const userPrefix = await resolveUserS3PhotoPrefix(db, userId)
+  const s3 = storage.s3
+  const userPrefix = storage.folders.photos
 
   let listRes: Awaited<ReturnType<typeof listS3Objects>>
   try {
@@ -63,8 +64,9 @@ export default defineEventHandler(async (event) => {
     `SELECT id, event_id, journal_date, file_path, taken_at
      FROM event_photos
      WHERE COALESCE(storage_type, 'local_upload') IN ('s3', 's3_ref')
+       AND user_id = ?
        AND file_path LIKE ?`,
-    [`${userPrefix}%`]
+    [userId, `${userPrefix}%`]
   )
 
   const eventIds = Array.from(new Set(linkedRows.map(r => r.event_id).filter(Boolean)))

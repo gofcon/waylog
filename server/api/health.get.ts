@@ -1,5 +1,4 @@
 import { getDb, isVercelEnvironment } from '../utils/db'
-import { isS3Configured } from '../utils/s3Client'
 
 export default defineEventHandler(async (event) => {
   // Tauri 기동 확인용 공개 엔드포인트: 비로그인 요청에는 상태만, 환경·DB 세부 정보는 로그인 사용자에게만 반환
@@ -15,8 +14,7 @@ export default defineEventHandler(async (event) => {
     tursoScheme: tursoScheme || null,
     tursoHost: tursoHost || null,
     hasTursoToken: Boolean(rawTursoToken),
-    hasBetterAuthSecret: Boolean(process.env.BETTER_AUTH_SECRET && process.env.BETTER_AUTH_SECRET.trim().length >= 32),
-    s3Configured: isS3Configured()
+    hasBetterAuthSecret: Boolean(process.env.BETTER_AUTH_SECRET && process.env.BETTER_AUTH_SECRET.trim().length >= 32)
   }
 
   try {
@@ -35,7 +33,6 @@ export default defineEventHandler(async (event) => {
       runtime: isVercelEnvironment() ? 'vercel' : 'node',
       dbProvider: db.provider,
       dbTarget: db.dbTargetLabel,
-      s3Configured: envCheck.s3Configured,
       tablesCount: tables.length,
       tables: tables.map(t => t.name),
       envCheck,

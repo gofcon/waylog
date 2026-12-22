@@ -287,7 +287,6 @@ export interface SettingsFormState {
   relay_token: string
   relay_last_synced_at: string
   relay_last_sync_count: string
-  timeline_storage_key: string
   photo_library_paths: string
   whatsapp_verify_token: string
   whatsapp_app_secret: string
@@ -372,7 +371,7 @@ export interface SyncWebhookStepResult {
   count?: number
 }
 
-export type SyncWebhookResults = Partial<Record<'gps' | 'timeline' | 'photos' | 'test', SyncWebhookStepResult>>
+export type SyncWebhookResults = Partial<Record<'gps' | 'timeline' | 'photos' | 'memos' | 'test', SyncWebhookStepResult>>
 
 export interface SyncWebhookState {
   configured: boolean
@@ -383,6 +382,36 @@ export interface SyncWebhookState {
   /** 뒤에서 동기화 실행 중 */
   running: boolean
   lastResult: SyncWebhookResults | null
+}
+
+/** 개인 저장소 (설정 > 개인 저장소). 비밀 키는 내려주지 않음 */
+export interface UserStorageState {
+  configured: boolean
+  endpoint: string
+  bucket: string
+  region: string
+  accessKeyId: string
+  hasSecret: boolean
+  /** 비밀 키를 열 수 없음 (서버 비밀이 바뀜) → 다시 입력 필요 */
+  secretUnreadable: boolean
+  /** 읽기 전용 키 (gsync 에서 받음): 앱에서 사진을 올리지 못함 */
+  readOnly: boolean
+  /** gsync 연결 코드로 등록했으면 그 gsync 주소 */
+  gsync: { url: string, linkedAt: string | null } | null
+  /** 버킷 안의 루트 폴더 ('' = 버킷 맨 위). 아래 세 폴더는 이 아래 경로 */
+  rootFolder: string
+  timelineFolder: string
+  photosFolder: string
+  memosFolder: string
+  /** 루트 폴더까지 붙인 실제 경로 */
+  paths: { timeline: string, photos: string, memos: string }
+  lastCheckedAt: string | null
+  lastError: string | null
+}
+
+export interface UserStorageCheckResult {
+  ok: boolean
+  folders: { kind: 'timeline' | 'photos' | 'memos', folder: string, ok: boolean, count: number, truncated: boolean, error?: string }[]
 }
 
 export interface UserPhotoStorageState {

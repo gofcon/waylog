@@ -3,7 +3,8 @@ import fs from 'node:fs'
 import { getDb, isVercelEnvironment } from '../../utils/db'
 import { isPathInsideRoots } from '../../utils/photoFolderScanner'
 import { getConfiguredPhotoLibraryRoots, resolvePhotoAbsolutePath } from '../../utils/photoStorage'
-import { getS3Config, getS3ObjectReadUrl } from '../../utils/s3Client'
+import { getS3ObjectReadUrl } from '../../utils/s3Client'
+import { getUserStorage } from '../../utils/userStorage'
 
 export default defineEventHandler(async (event) => {
   const id = getRouterParam(event, 'id')
@@ -34,11 +35,12 @@ export default defineEventHandler(async (event) => {
   const row = await requirePhotoAccess(db, scope, photo, 'view')
 
   if (row.storage_type === 's3' || row.storage_type === 's3_ref') {
-    const s3 = getS3Config()
-    if (!s3 || !row.file_path) {
-      throw createError({ statusCode: 503, statusMessage: 'S3/R2 스토리지 환경변수가 설정되지 않았습니다.' })
+    // 사진을 올린 사람의 개인 저장소에서 읽음
+    const storage = await getUserStorage(db, row.user_id)
+    if (!storage || !row.file_path) {
+      throw createError({ statusCode: 404, statusMessage: '이 사진이 있는 개인 저장소가 연결되어 있지 않습니다.' })
     }
-    const signedUrl = getS3ObjectReadUrl(s3, row.file_path, 3600)
+    const signedUrl = getS3ObjectReadUrl(storage.s3, row.file_path, 3600)
     return sendRedirect(event, signedUrl, 302)
   }
 
