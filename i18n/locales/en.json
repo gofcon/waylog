@@ -4,7 +4,7 @@
     "location": "Places",
     "locationDesc": "Review GPS visited places and travel routes on the map",
     "messages": "Messages & Expenses",
-    "messagesDesc": "Review WhatsApp notes, photos, and card/Pay transactions",
+    "messagesDesc": "Review storage memos and earlier messages and payments",
     "photos": "Photos",
     "photosDesc": "Preview R2 cloud photos and selectively reflect into timeline & journal",
     "browse": "Web History",
@@ -36,12 +36,8 @@
     "sectionPhotos": "Photos (EXIF & Folders)",
     "photoR2ScanByDate": "Scan R2 Photos ({date})",
     "photoR2ScanAll": "Scan All R2 Photos",
-    "photoLocalFolderScanByDate": "Scan Local Photo Folders ({date})",
-    "photoLocalFolderScanAll": "Scan All Local Folders",
     "photoScanSuccess": "R2 Photo Scan Complete",
     "photoScanFailed": "R2 Photo Scan Failed",
-    "photoLocalFolderSuccess": "Local Photo Folder Scan Complete",
-    "photoLocalFolderFailed": "Local Photo Folder Scan Failed",
     "photoAutoAttach": "Upload Photos Directly (EXIF Auto-attach)",
     "sectionMessages": "Messages & Expenses",
     "sectionBrowse": "Web Browsing",
@@ -440,7 +436,7 @@
     },
     "messageList": {
       "emptyTitle": "No messages or expense records match the current filter.",
-      "emptyDesc": "WhatsApp messages, card/Pay transactions, and manual notes appear here first.",
+      "emptyDesc": "Storage memos and earlier messages and payments appear here.",
       "currencyAmount": "₩{amount}",
       "originalTitle": "(Original: {title})",
       "apply": "Reflect",
@@ -744,22 +740,25 @@
       "groups": {
         "organization": "Organization & Account",
         "preferences": "Preferences",
-        "location": "Location",
         "sync": "Sync & Integrations",
-        "system": "System"
+        "system": "System",
+        "gps": "GPS sync",
+        "map": "Map"
       },
       "items": {
         "family": "Organizations & Members",
         "appearance": "Appearance & Theme",
-        "geocoding": "Saved Places & Geofences",
+        "geocoding": "System places",
         "devices": "Device Registration",
-        "places": "Favorite Places",
+        "places": "My places",
         "locationSync": "Location Sync",
         "relay": "24h GPS Relay",
         "integrations": "External Integrations",
         "export": "Markdown Export",
         "database": "Database & Backup",
-        "storage": "Personal storage"
+        "storage": "Personal storage",
+        "gsync": "gsync server",
+        "syncWebhook": "Sync webhook"
       },
       "tags": {
         "alwaysOn": "24h"
@@ -883,7 +882,7 @@
         "otrcDownloadedDesc": "Tap {filename} on your smartphone to open with OwnTracks or import from Preferences.",
         "otrcDownloadedWithPlacesDesc": "Downloaded {filename} including {count} favorite places. Open it with OwnTracks on your smartphone.",
         "includeWaypointsLabel": "Include {count} favorite places (QR & .otrc)",
-        "managePlacesButton": "Manage Places",
+        "managePlacesButton": "Manage my places",
         "reapplyQrButton": "Re-apply to QR",
         "reapplyQrTooltip": "Reload latest favorite places (including org-shared & edited locations) and regenerate the QR code",
         "reapplyQrSuccessTitle": "Device QR Updated",
@@ -904,7 +903,7 @@
       }
     },
     "places": {
-      "title": "Favorite Places (OwnTracks Export)",
+      "title": "My places (OwnTracks export)",
       "description": "Select key custom places (home, office, frequent spots) to include in your OwnTracks (.otrc) geofences.",
       "selectedCountBadge": "Selected {count} / {max}",
       "totalCustomCount": "{count} custom places total",
@@ -929,8 +928,8 @@
       "listTitle": "Custom Places ({count})",
       "loading": "Loading custom places...",
       "emptyTitle": "No custom places yet",
-      "emptyDesc": "Add custom places such as Home or Office under System > Saved Places & Geofences first.",
-      "goToGeocodingButton": "Go to Saved Places",
+      "emptyDesc": "Add custom places such as Home or Office under Map > System places first.",
+      "goToGeocodingButton": "Go to System places",
       "noMatches": "No custom places match your filter.",
       "toggleAria": "Toggle OwnTracks export for {title}",
       "exportOtrcButton": "Export Places Only (.otrc)",
@@ -1036,18 +1035,18 @@
       }
     },
     "integrations": {
-      "title": "External Data Integrations (Webhooks, Maps, Photos, Chrome)",
-      "description": "Connect external map place imports (Naver/Google), photo folder scanning, Chrome history, card/Pay push webhooks, and Meta WhatsApp Cloud API.",
+      "title": "External data (maps, photos, Chrome)",
+      "description": "Connect map place imports (Naver/Google), photos (storage scan and upload) and Chrome history. Timeline, photo and memo folders are in Settings > Personal storage; automatic import notifications are in Settings > Sync webhook.",
       "save": "Save Settings",
       "copy": "Copy",
       "syncFromActivity": "Sync from Activity",
       "unknownError": "Unknown error",
       "syncWebhook": {
         "title": "Sync webhook",
-        "tooltip": "When another app calls this URL to say new data has arrived, GPS, timeline and photo sync run automatically.",
+        "tooltip": "When another app (such as gsync) calls this URL to say new data has arrived, GPS and personal-storage timeline, photo and memo sync run automatically.",
         "enabledLabel": "Enable webhook",
         "createLabel": "Create a webhook URL",
-        "createDesc": "Creates your own URL to register in another app's webhook settings.",
+        "createDesc": "Create your own address to register in your storage or another app. It is created automatically when you link gsync.",
         "createButton": "Create URL",
         "urlLabel": "Webhook URL (POST)",
         "urlHelp": "Anyone with this URL can start a sync, so do not post it publicly.",
@@ -1089,7 +1088,11 @@
           "regenerateMessage": "The current URL stops working immediately. Update it in every app where you registered it.",
           "deleteTitle": "Delete webhook URL",
           "deleteMessage": "Apps using this URL will no longer be able to start a sync."
-        }
+        },
+        "gsyncBadge": "Used by gsync",
+        "gsyncManaged": "This address was registered in gsync automatically when you linked it. When new files arrive from your phone, gsync calls it so they are imported at once. Nothing to set up; regenerate, delete and turning it off are blocked so notifications keep working.",
+        "manualHint": "Only needed when your own storage or another app notifies about new data. Without it, import from the sync menu or the buttons in Personal storage.",
+        "cardTitle": "Webhook address"
       },
       "places": {
         "title": "Import External Map Places",
@@ -1111,16 +1114,24 @@
       },
       "photos": {
         "localSectionTitle": "Photo Sync",
-        "localSectionDesc": "Manage direct photo uploads, local/Google Drive folder paths, and mobile auto-backup setup.",
-        "s3NotConfiguredBadge": "No personal storage",
+        "localSectionDesc": "Reads the photo folder in your storage and links photos to your timeline. With gsync, the gsync phone app uploads photos; with a storage you registered yourself, you can also upload here.",
         "s3NotConfiguredTitle": "No personal storage registered",
         "s3NotConfiguredDesc": "Register your R2 / S3 storage and photo folder in Settings > Personal storage.",
         "uploadNowButton": "Upload Photos Now",
         "goToActivityPhotos": "View in Activity",
         "localUploadLabel": "Direct Upload",
         "localUploadDesc": "Pick photos on this device, upload them to the photo folder of your personal storage and link them to the timeline.",
-        "storageFolderBadge": "Personal storage {folder}",
-        "readOnlyUpload": "The gsync key is read-only, so photos cannot be uploaded here. Upload them with gsync."
+        "readOnlyUpload": "A gsync-linked storage uses a read-only key, so photos cannot be uploaded here. The gsync phone app uploads them.",
+        "modeBadge": {
+          "none": "No storage",
+          "gsync": "GSync · read only",
+          "manual": "Own storage · read + upload"
+        },
+        "goToStorage": "Storage settings",
+        "folderLabel": "Scan storage photos",
+        "folderDescGsync": "Links photos uploaded by gsync to your timeline by the time taken. New photos are scanned automatically when gsync notifies.",
+        "folderDescManual": "Links photos in the photo folder to your timeline by the time taken. Use this button or the sync webhook if your storage does not notify.",
+        "scanButton": "Scan photos"
       },
       "chrome": {
         "title": "Chrome Browser History",
@@ -1140,7 +1151,7 @@
       }
     },
     "geocoding": {
-      "title": "Saved Places & Geofences",
+      "title": "System places (saved places & geofences)",
       "adminBadge": "Admin · Shared",
       "adminBadgeTitle": "Managing system shared locations as an admin account (user.admin_yn = 'Y')",
       "personalBadge": "Personal Custom First",
@@ -1428,16 +1439,18 @@
           "label": "Memos",
           "description": "Imports per-message json and daily jsonl files (gsync message format) as memos, with attached photos. Memos are private to you.",
           "syncButton": "Import memos"
-        }
+        },
+        "latestTitle": "Latest files",
+        "empty": "No files in this folder."
       },
       "saveButton": "Save",
-      "checkButton": "Check connection",
       "removeButton": "Disconnect",
       "lastChecked": "Last checked",
       "unsavedHint": "You have unsaved changes. Save before checking or importing.",
       "removeConfirm": {
         "title": "Disconnect personal storage?",
-        "description": "Files in the storage and imported records are kept. Photos in the storage are hidden until you connect again."
+        "description": "Files in the storage and imported records are kept. Photos in the storage are hidden until you connect again.",
+        "gsyncDescription": "The link in gsync is removed too. Files in the storage and imported records are kept."
       },
       "toast": {
         "saved": "Personal storage saved.",
@@ -1450,7 +1463,6 @@
       "gsync": {
         "title": "Connect with gsync",
         "tooltip": "Paste a link code made in gsync (register a notification). Storage details, a read-only key and new-file notifications are set up at once. A code works only once.",
-        "urlLabel": "gsync URL",
         "codeLabel": "Link code",
         "linkButton": "Connect",
         "relinkButton": "Reconnect",
@@ -1462,7 +1474,46 @@
           "linkedNoKey": "Linked with gsync, but no storage key was received.",
           "linkedTestFailed": "Linked, but the test notification failed. ({error})",
           "linkFailed": "Could not link with gsync."
+        },
+        "lockedHint": "This storage is linked with gsync, so its connection and folders cannot be changed here. Reconnect with a new code in GSync to change them.",
+        "notAvailable": "The administrator has not set a gsync address yet. You can register your storage directly in Advanced.",
+        "steps": "Make a link code in gsync (register a notification, allow sharing the read key) and paste it below. Storage, folders and new-file notifications are set up at once.",
+        "replacesManual": "You have a storage registered directly. Linking with gsync replaces it.",
+        "relinkTitle": "Reconnect with a new code",
+        "cancelButton": "Cancel",
+        "infoTitle": "Connection",
+        "info": {
+          "server": "gsync",
+          "key": "Storage key",
+          "keyReadOnly": "Read-only (…{id})",
+          "keyMissing": "Not received",
+          "linkedAt": "Linked at"
         }
+      },
+      "tabs": {
+        "gsync": "GSync",
+        "advanced": "Advanced"
+      },
+      "result": {
+        "title": "Storage contents",
+        "tooltip": "Shows the file count and latest files in each folder. Use the import buttons to import now.",
+        "refreshButton": "Refresh",
+        "notChecked": "Not checked yet."
+      }
+    },
+    "gsyncAdmin": {
+      "title": "gsync server",
+      "description": "Set the gsync address this GLog connects to, so users only paste a link code in Personal storage > GSync.",
+      "ready": "Ready",
+      "notSet": "Not set",
+      "urlTitle": "gsync address",
+      "urlLabel": "gsync site URL",
+      "urlHelp": "Site URL starting with https://. Save it empty to turn off GSync linking.",
+      "fromEnv": "Using the GSYNC_URL environment variable ({url}). A value here takes priority.",
+      "saveButton": "Save",
+      "toast": {
+        "saved": "gsync address saved.",
+        "saveFailed": "Could not save the gsync address."
       }
     }
   },

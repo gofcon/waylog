@@ -398,6 +398,8 @@ export interface UserStorageState {
   readOnly: boolean
   /** gsync 연결 코드로 등록했으면 그 gsync 주소 */
   gsync: { url: string, linkedAt: string | null } | null
+  /** 관리자가 gsync 주소를 등록했는지 (GET /api/user/storage 에서만) */
+  gsyncAvailable?: boolean
   /** 버킷 안의 루트 폴더 ('' = 버킷 맨 위). 아래 세 폴더는 이 아래 경로 */
   rootFolder: string
   timelineFolder: string
@@ -411,7 +413,16 @@ export interface UserStorageState {
 
 export interface UserStorageCheckResult {
   ok: boolean
-  folders: { kind: 'timeline' | 'photos' | 'memos', folder: string, ok: boolean, count: number, truncated: boolean, error?: string }[]
+  folders: {
+    kind: 'timeline' | 'photos' | 'memos'
+    folder: string
+    ok: boolean
+    count: number
+    truncated: boolean
+    /** 최근 파일 (폴더 아래 경로, 최근 것부터) */
+    latest: { key: string, size: number, lastModified: string | null }[]
+    error?: string
+  }[]
 }
 
 export interface UserPhotoStorageState {

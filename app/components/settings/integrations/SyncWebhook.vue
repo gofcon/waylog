@@ -2,16 +2,24 @@
   <GBlockSection
     variant="card"
     as="h3"
-    :title="$t('settings.integrations.syncWebhook.title')"
-    :tooltip="$t('settings.integrations.syncWebhook.tooltip')"
+    :title="$t('settings.integrations.syncWebhook.cardTitle')"
     icon="i-lucide-webhook"
     icon-class="text-primary"
     divided
     :ui="{ body: 'text-xs' }"
   >
     <template #actions>
+      <UBadge
+        v-if="isGsync && webhook?.configured"
+        color="success"
+        variant="subtle"
+        size="sm"
+        icon="i-lucide-link"
+      >
+        {{ $t('settings.integrations.syncWebhook.gsyncBadge') }}
+      </UBadge>
       <USwitch
-        v-if="webhook?.configured"
+        v-else-if="webhook?.configured"
         :model-value="webhook.enabled"
         size="sm"
         :disabled="isSaving"
@@ -41,6 +49,16 @@
     </GBlockSettingRow>
 
     <div v-else class="space-y-3 py-3">
+      <UAlert
+        v-if="isGsync"
+        color="neutral"
+        variant="subtle"
+        icon="i-lucide-link"
+        :description="$t('settings.integrations.syncWebhook.gsyncManaged')"
+      />
+      <p v-else class="text-[11px] text-muted">
+        {{ $t('settings.integrations.syncWebhook.manualHint') }}
+      </p>
       <UFormField
         :label="$t('settings.integrations.syncWebhook.urlLabel')"
         :help="$t('settings.integrations.syncWebhook.urlHelp')"
@@ -75,6 +93,7 @@
               {{ $t('settings.integrations.syncWebhook.testButton') }}
             </UButton>
             <UButton
+              v-if="!isGsync"
               size="xs"
               color="neutral"
               variant="outline"
@@ -85,6 +104,7 @@
               {{ $t('settings.integrations.syncWebhook.regenerateButton') }}
             </UButton>
             <UButton
+              v-if="!isGsync"
               size="xs"
               color="error"
               variant="soft"
@@ -98,7 +118,7 @@
         </div>
       </UFormField>
 
-      <p class="text-[11px] text-muted">
+      <p v-if="!isGsync" class="text-[11px] text-muted">
         {{ $t('settings.integrations.syncWebhook.sourceHint') }}
       </p>
 
@@ -140,6 +160,9 @@ const { t } = useI18n()
 const notify = useNotify()
 const confirm = useConfirm()
 const f = useFormat()
+// gsync 로 연결했으면 이 주소는 gsync 에 등록돼 있음: 재발급 · 삭제 · 끄기를 막음 (서버도 막음)
+const { mode } = useUserStorage()
+const isGsync = computed(() => mode.value === 'gsync')
 
 const { data: webhook, pending, refresh } = useLazyFetch<SyncWebhookState>('/api/user/sync-webhook', {
   key: 'waylog-user-sync-webhook'

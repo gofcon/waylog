@@ -15,9 +15,14 @@ export default defineEventHandler(async (event): Promise<UserStorageCheckResult>
     const folder = storage.folders[kind]
     try {
       const res = await listS3Objects(storage.s3, folder, { maxObjects: 1000 })
-      return { kind, folder, ok: true, count: res.objects.filter(o => !o.key.endsWith('/')).length, truncated: res.truncated }
+      const files = res.objects.filter(o => !o.key.endsWith('/'))
+      const latest = [...files]
+        .sort((a, b) => String(b.lastModified || '').localeCompare(String(a.lastModified || '')))
+        .slice(0, 3)
+        .map(o => ({ key: o.key.slice(folder.length), size: o.size, lastModified: o.lastModified }))
+      return { kind, folder, ok: true, count: files.length, truncated: res.truncated, latest }
     } catch (err: unknown) {
-      return { kind, folder, ok: false, count: 0, truncated: false, error: getErrorMessage(err).slice(0, 300) }
+      return { kind, folder, ok: false, count: 0, truncated: false, latest: [], error: getErrorMessage(err).slice(0, 300) }
     }
   }))
   const ok = folders.every(f => f.ok)

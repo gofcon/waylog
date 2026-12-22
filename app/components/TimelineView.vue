@@ -175,6 +175,7 @@
               <!-- 카드 우측 액션 버튼들 (사진 첨부 / 수정 / 삭제) -->
               <div class="flex items-center gap-0.5 opacity-0 group-hover:opacity-100 transition-opacity">
                 <UButton
+                  v-if="canUploadPhotos"
                   size="xs"
                   color="neutral"
                   variant="ghost"
@@ -457,6 +458,8 @@ const triggerPhotoAttach = (ev: TimelineEvent) => {
 }
 
 const { uploadPhotos } = usePhotoUpload()
+// gsync 연결(읽기 전용)이면 사진은 gsync 앱이 올리므로 첨부 버튼을 숨김
+const { canUpload: canUploadPhotos } = useUserStorage()
 
 const handlePhotoFilesSelected = async (event: Event) => {
   const input = event.target as HTMLInputElement

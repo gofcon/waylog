@@ -22,4 +22,6 @@
 <script setup lang="ts">
 const { isDesktop } = useAppPanels()
 const { allSyncMenuItems, isAnySyncing } = useActivitySync()
+// 저장소 방식(gsync · 직접 등록)에 따라 사진 올리기 메뉴를 보일지 정하므로 미리 읽어 둠
+useUserStorage()
 </script>

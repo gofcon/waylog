@@ -1,7 +1,7 @@
 import { gsyncLinkResponseSchema, gsyncLinkSchema } from '#shared/schemas/storage'
 import { DEFAULT_STORAGE_FOLDERS, normalizeStorageEndpoint, normalizeStorageFolder } from '#shared/utils/storageFolders'
 import { getDb } from '../../../utils/db'
-import { ensureSyncWebhookToken, gsyncErrorCode, gsyncErrorMessage } from '../../../utils/gsyncLink'
+import { ensureSyncWebhookToken, getGsyncServerUrl, gsyncErrorCode, gsyncErrorMessage } from '../../../utils/gsyncLink'
 import { openSecret, sealSecret } from '../../../utils/secretBox'
 import { getUserStorageRow } from '../../../utils/userStorage'
 import { toUserStorageState } from '../../../utils/userStorageState'
@@ -9,6 +9,7 @@ import { readBodyWith } from '../../../utils/validation'
 
 /**
  * gsync 연결 코드로 개인 저장소 등록
+ * - gsync 주소는 관리자가 정함 (설정 > gsync 서버). 사용자는 연결 코드만 넣음
  * 1. gsync 에 코드와 이 사용자의 동기화 웹훅 주소를 보냄 (POST {gsync}/api/app-link, 코드는 한 번만 쓸 수 있음)
  * 2. 받은 저장소 정보 · 읽기 전용 키 · 알림 서명 비밀 값 · 앱 토큰을 저장 (키 · 비밀 값 · 토큰은 암호화)
  *    - gsync 의 저장소 기본 경로(basePath)가 루트 폴더. 타임라인 · 사진 · 메모 폴더는 지금 값(기본 gsync 와 같음)
@@ -18,11 +19,11 @@ export default defineEventHandler(async (event) => {
   const session = await requireAuthSession(event)
   const userId = session.user.id
   const body = await readBodyWith(event, gsyncLinkSchema)
-  const gsyncUrl = normalizeStorageEndpoint(body.gsyncUrl)
-  if (!gsyncUrl) {
-    throw createError({ statusCode: 400, statusMessage: 'gsync 주소는 https:// 로 시작해야 합니다.' })
-  }
   const db = await getDb()
+  const gsyncUrl = await getGsyncServerUrl(db)
+  if (!gsyncUrl) {
+    throw createError({ statusCode: 409, statusMessage: '관리자가 아직 gsync 주소를 등록하지 않았습니다.' })
+  }
 
   const hookToken = await ensureSyncWebhookToken(db, userId)
   const hookUrl = `${getRequestURL(event).origin}/api/hooks/sync?token=${hookToken}`

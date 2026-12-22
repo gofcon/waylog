@@ -170,6 +170,7 @@
         </UButton>
 
         <UButton
+          v-if="canUploadPhotos"
           size="xs"
           color="neutral"
           variant="ghost"
@@ -296,4 +297,7 @@ const getSourceIconClass = (item: RefinedTimelineEvent) => {
   }
   return 'bg-elevated text-toned'
 }
+
+// gsync 연결(읽기 전용)이면 사진은 gsync 앱이 올리므로 첨부 버튼을 숨김
+const { canUpload: canUploadPhotos } = useUserStorage()
 </script>
