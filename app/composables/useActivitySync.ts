@@ -18,7 +18,7 @@ export const useActivitySync = () => {
   const confirm = useConfirm()
 
   const isSyncingRelay = useState<boolean>('activity-sync-relay', () => false)
-  const isSyncingExpenseRelay = useState<boolean>('activity-sync-expense-relay', () => false)
+  const isSyncingMemos = useState<boolean>('activity-sync-memos', () => false)
   const isSyncingChrome = useState<boolean>('activity-sync-chrome', () => false)
   const isSyncingPhotos = useState<boolean>('activity-sync-photos', () => false)
   const isPhotoUploadModalOpen = useState<boolean>('activity-sync-photo-modal', () => false)
@@ -26,7 +26,7 @@ export const useActivitySync = () => {
   const syncVersion = useState<number>('activity-sync-version', () => 0)
 
   const isAnySyncing = computed(() =>
-    isSyncingRelay.value || isSyncingExpenseRelay.value || isSyncingChrome.value || isSyncingPhotos.value
+    isSyncingRelay.value || isSyncingMemos.value || isSyncingChrome.value || isSyncingPhotos.value
   )
 
   const notifySyncCompleted = () => {
@@ -77,6 +77,8 @@ export const useActivitySync = () => {
       }>('/api/sync/timeline-storage', {
         method: 'POST',
         body: {
+          // 직접 고른 날짜 · 기간은 이미 읽은 파일도 다시 읽음
+          all: true,
           date: options?.date || undefined,
           days: options?.days || undefined,
           limit: 150
@@ -91,18 +93,22 @@ export const useActivitySync = () => {
     }
   }
 
-  const triggerExpenseRelaySync = async () => {
-    isSyncingExpenseRelay.value = true
+  const triggerMemoStorageSync = async () => {
+    isSyncingMemos.value = true
     try {
-      const res = await $fetch<{ success: boolean, message: string }>('/api/sync/expense-relay', {
+      const res = await $fetch<{ success: boolean, importedCount: number, message: string }>('/api/sync/memo-storage', {
         method: 'POST'
       })
-      notify.success(t('sync.expenseSuccess'), res.message)
-      notifySyncCompleted()
+      if (res.importedCount > 0) {
+        notify.success(t('sync.memoStorageSuccess'), res.message)
+        notifySyncCompleted()
+      } else {
+        notify.info(t('sync.memoStorageSuccess'), res.message)
+      }
     } catch (err) {
-      notify.error(t('sync.expenseFailed'), toErrorMessage(err, t('sync.errors.expenseRelayConnection')))
+      notify.fromError(err, t('sync.memoStorageFailed'))
     } finally {
-      isSyncingExpenseRelay.value = false
+      isSyncingMemos.value = false
     }
   }
 
@@ -146,34 +152,6 @@ export const useActivitySync = () => {
       }
     } catch (err) {
       notify.fromError(err, t('sync.photoScanFailed'))
-    } finally {
-      isSyncingPhotos.value = false
-    }
-  }
-
-  const triggerLocalPhotoFolderScan = async (options?: { date?: string, paths?: string }) => {
-    isSyncingPhotos.value = true
-    try {
-      const res = await $fetch<{
-        success: boolean
-        newlyLinkedCount?: number
-        message: string
-      }>('/api/photos/scan-folder', {
-        method: 'POST',
-        body: {
-          date: options?.date || undefined,
-          paths: options?.paths !== undefined ? options.paths : undefined,
-          savePaths: options?.paths !== undefined
-        }
-      })
-      if ((res.newlyLinkedCount ?? 1) > 0) {
-        notify.success(t('sync.photoLocalFolderSuccess'), res.message)
-        notifySyncCompleted()
-      } else {
-        notify.warning(t('sync.photoLocalFolderSuccess'), res.message)
-      }
-    } catch (err) {
-      notify.fromError(err, t('sync.photoLocalFolderFailed'))
     } finally {
       isSyncingPhotos.value = false
     }
@@ -237,16 +215,6 @@ export const useActivitySync = () => {
         onSelect: () => triggerS3PhotoScan()
       },
       {
-        label: t('sync.photoLocalFolderScanByDate', { date: selectedDate.value }),
-        icon: 'i-lucide-folder-search',
-        onSelect: () => triggerLocalPhotoFolderScan({ date: selectedDate.value })
-      },
-      {
-        label: t('sync.photoLocalFolderScanAll'),
-        icon: 'i-lucide-folder-sync',
-        onSelect: () => triggerLocalPhotoFolderScan()
-      },
-      {
         label: t('sync.photoAutoAttach'),
         icon: 'i-lucide-upload',
         onSelect: () => openPhotoUploadModal()
@@ -255,9 +223,9 @@ export const useActivitySync = () => {
     [
       { label: t('sync.sectionMessages'), type: 'label' },
       {
-        label: t('sync.expenseRelay'),
-        icon: 'i-lucide-credit-card',
-        onSelect: () => triggerExpenseRelaySync()
+        label: t('sync.memoStorage'),
+        icon: 'i-lucide-message-square-text',
+        onSelect: () => triggerMemoStorageSync()
       }
     ],
     [
@@ -272,7 +240,7 @@ export const useActivitySync = () => {
 
   return {
     isSyncingRelay,
-    isSyncingExpenseRelay,
+    isSyncingMemos,
     isSyncingChrome,
     isSyncingPhotos,
     isAnySyncing,
@@ -283,10 +251,9 @@ export const useActivitySync = () => {
     notifySyncCompleted,
     triggerRelaySync,
     triggerTimelineStorageSync,
-    triggerExpenseRelaySync,
+    triggerMemoStorageSync,
     triggerChromeSync,
     triggerS3PhotoScan,
-    triggerLocalPhotoFolderScan,
     openPhotoUploadModal
   }
 }

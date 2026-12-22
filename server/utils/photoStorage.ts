@@ -4,7 +4,8 @@ import type { EventPhoto } from '#shared/types/domain'
 import type { WaylogDb } from './db'
 import { parsePhotoLibraryPaths } from './photoFolderScanner'
 import type { PhotoMatchEventCandidate } from './photoMatcher'
-import { deleteS3Object, getS3Config, getS3ObjectReadUrl } from './s3Client'
+import { deleteS3Object } from './s3Client'
+import { getUserStorage } from './userStorage'
 
 export const PHOTOS_ROOT_DIR = path.resolve(process.cwd(), 'data', 'uploads', 'photos')
 
@@ -15,71 +16,14 @@ export async function getConfiguredPhotoLibraryRoots(db: WaylogDb): Promise<stri
   return parsePhotoLibraryPaths(row?.value || '')
 }
 
-export function extractEmailSlug(
-  email?: string | null,
-  fallbackName?: string | null,
-  fallbackId?: string | null
-): string {
-  const emailLocal = String(email || '').split('@')[0] || ''
-  const raw = emailLocal || String(fallbackName || '') || String(fallbackId || '')
-  const cleaned = raw
-    .toLowerCase()
-    .replace(/[^a-z0-9_-]/g, '')
-    .replace(/^[-_]+|[-_]+$/g, '')
-    .slice(0, 24)
-  if (cleaned) return cleaned
-  const idPart = String(fallbackId || '').replace(/[^a-zA-Z0-9]/g, '').toLowerCase().slice(0, 8)
-  return idPart || 'user'
-}
-
-export function buildUserS3PhotoPrefix(slugOrUserId: string): string {
-  const safe = String(slugOrUserId || '').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 64)
-  if (!safe) return 'photos/'
-  return `photos/u/${safe}/`
-}
-
 /**
- * 스마트폰(FolderSync 등)에서도 쉽게 입력할 수 있도록
- * 이메일 아이디(@ 앞부분) 기반의 짧은 사용자 전용 Prefix(예: photos/u/hong/)를 결정적으로 생성
- * (동일 앞부분 충돌 시에만 가입순 -2, -3 접미사 부여)
+ * 개인 저장소 사진 폴더 안의 새 사진 경로: {사진 폴더}{yyyy}/{MM}/{id}.{ext} (gsync 사진 폴더와 같은 정리)
  */
-export async function resolveUserS3PhotoPrefix(db: WaylogDb, userId: string): Promise<string> {
-  const target = await db.get<{ id: string, email?: string | null, name?: string | null }>(
-    'SELECT id, email, name FROM user WHERE id = ?',
-    [userId]
-  )
-  if (!target) {
-    return buildUserS3PhotoPrefix(userId)
-  }
-
-  const baseSlug = extractEmailSlug(target.email, target.name, target.id)
-  const allUsers = await db.all<{ id: string, email?: string | null, name?: string | null }>(
-    'SELECT id, email, name FROM user ORDER BY createdAt ASC, id ASC'
-  )
-
-  let dupIndex = 0
-  for (const u of allUsers) {
-    if (extractEmailSlug(u.email, u.name, u.id) === baseSlug) {
-      dupIndex++
-      if (u.id === target.id) break
-    }
-  }
-
-  const finalSlug = dupIndex > 1 ? `${baseSlug}-${dupIndex}` : baseSlug
-  return buildUserS3PhotoPrefix(finalSlug)
-}
-
-export function buildPhotoObjectKey(id: string, dateStr: string, ext: string, prefixOrUserId?: string | null): string {
-  const monthDir = /^\d{4}-\d{2}/.test(dateStr) ? dateStr.slice(0, 7) : 'misc'
+export function buildUserPhotoKey(photosFolder: string, id: string, dateStr: string, ext: string): string {
+  const yyyy = /^\d{4}/.test(dateStr) ? dateStr.slice(0, 4) : 'misc'
+  const mm = /^\d{4}-\d{2}/.test(dateStr) ? dateStr.slice(5, 7) : '00'
   const safeExt = ext.replace(/[^a-z0-9]/gi, '').toLowerCase() || 'jpg'
-  if (prefixOrUserId && prefixOrUserId.trim()) {
-    const trimmed = prefixOrUserId.trim()
-    const prefix = trimmed.startsWith('photos/')
-      ? (trimmed.endsWith('/') ? trimmed : `${trimmed}/`)
-      : buildUserS3PhotoPrefix(trimmed)
-    return `${prefix}${monthDir}/${id}.${safeExt}`
-  }
-  return `photos/${monthDir}/${id}.${safeExt}`
+  return `${photosFolder}${yyyy}/${mm}/${id}.${safeExt}`
 }
 
 export function savePhotoBuffer(id: string, dateStr: string, ext: string, buffer: Buffer): string {
@@ -118,18 +62,20 @@ export function deletePhotoFileQuietly(relPath: string) {
   }
 }
 
-export async function deleteStoredPhotoBacking(storageType: string, filePath: string) {
+export async function deleteStoredPhotoBacking(db: WaylogDb, storageType: string, filePath: string, ownerUserId: string | null) {
   if (storageType === 'external_ref' || storageType === 's3_ref' || !filePath) {
-    // 외부 폴더 / S3(R2) 참조 사진은 원본 백업 파일을 절대 삭제하지 않음
+    // 외부 폴더 / 저장소에서 가져온 사진(참조)은 원본 파일을 절대 삭제하지 않음
     return
   }
   if (storageType === 's3') {
-    const s3 = getS3Config()
-    if (s3) {
+    // 앱에서 올린 사진: 올린 사람의 개인 저장소에서 지움
+    const storage = await getUserStorage(db, ownerUserId)
+    // 읽기 전용 키면 저장소 파일은 남김
+    if (storage && !storage.readOnly) {
       try {
-        await deleteS3Object(s3, filePath)
+        await deleteS3Object(storage.s3, filePath)
       } catch (err: unknown) {
-        console.warn('[PhotoStorage] S3 객체 삭제 실패:', getErrorMessage(err))
+        console.warn('[PhotoStorage] 저장소 객체 삭제 실패:', getErrorMessage(err))
       }
     }
     return
@@ -140,26 +86,21 @@ export async function deleteStoredPhotoBacking(storageType: string, filePath: st
 export async function deletePhotosForEventIds(db: WaylogDb, eventIds: string[]) {
   if (!eventIds || eventIds.length === 0) return
   const placeholders = eventIds.map(() => '?').join(',')
-  const rows = await db.all<{ file_path: string, storage_type: string }>(
+  const rows = await db.all<{ file_path: string, storage_type: string, user_id: string | null }>(
     `
-    SELECT file_path, COALESCE(storage_type, 'local_upload') as storage_type
+    SELECT file_path, COALESCE(storage_type, 'local_upload') as storage_type, user_id
     FROM event_photos
     WHERE event_id IN (${placeholders})
   `,
     eventIds
   )
   for (const r of rows) {
-    await deleteStoredPhotoBacking(r.storage_type, r.file_path)
+    await deleteStoredPhotoBacking(db, r.storage_type, r.file_path, r.user_id)
   }
 }
 
-export function resolvePhotoClientUrl(row: { id: string, storage_type?: string | null, file_path?: string | null }): string {
-  if ((row.storage_type === 's3' || row.storage_type === 's3_ref') && row.file_path) {
-    const s3 = getS3Config()
-    if (s3) {
-      return getS3ObjectReadUrl(s3, row.file_path, 3600)
-    }
-  }
+/** 사진 주소: 항상 앱 경로. 저장소 사진은 이 경로가 올린 사람의 저장소 임시 주소로 넘겨 줌 */
+export function resolvePhotoClientUrl(row: { id: string }): string {
   return `/api/photos/${row.id}`
 }
 
@@ -201,7 +142,7 @@ export async function attachPhotosToEvents<T extends { id: string, photos?: Even
       const list = photoMap.get(row.event_id) || []
       list.push({
         ...rest,
-        url: resolvePhotoClientUrl({ id: row.id, storage_type: row.storage_type, file_path })
+        url: resolvePhotoClientUrl({ id: row.id })
       })
       photoMap.set(row.event_id, list)
     }

@@ -22,18 +22,10 @@ import {
   normalizeLocationRadius,
   selectBestSavedLocation
 } from '../server/utils/locationMatcher.ts'
-import { parseExpensePayload } from '../server/utils/expenseParser.ts'
 import { detectImageMimeFromMagicBytes, extractExifFromJpeg } from '../server/utils/exifParser.ts'
 import { matchPhotoToEvent } from '../server/utils/photoMatcher.ts'
 import { isPathInsideRoots, parsePhotoLibraryPaths } from '../server/utils/photoFolderScanner.ts'
 import { getS3ObjectReadUrl, presignS3Url } from '../server/utils/s3Client.ts'
-import {
-  classifyWhatsAppText,
-  extractWhatsAppMessages,
-  parseWhatsAppAllowedNumbers,
-  parseWhatsAppUserMap,
-  verifyWhatsAppSignature
-} from '../server/utils/whatsappParser.ts'
 import {
   buildOwnTracksConfigPayload,
   buildOwnTracksDeepLink,
@@ -41,7 +33,6 @@ import {
   generateAutoDeviceCredentials,
   MAX_OWNTRACKS_WAYPOINTS
 } from '../shared/utils/owntracksConfig.ts'
-import { createHmac } from 'node:crypto'
 import { readdirSync, readFileSync } from 'node:fs'
 import { join, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -52,6 +43,9 @@ import { chunkAiExportRecords, parseAiExportJson, toAiExportRecords } from '../s
 import { readZipTextEntries } from '../shared/utils/zipReader.ts'
 import { isTestNotification, parsePendingSources, resolveSyncWebhookSources } from '../server/utils/syncWebhookSources.ts'
 import { PUBLIC_API_ROUTES } from '../shared/utils/publicApiRoutes.ts'
+import { classifyMemoObjectKey, joinStorageFolder, normalizeStorageEndpoint, normalizeStorageFolder, parseMemoJsonl, toKstLocal, toStoredMemo } from '../shared/utils/storageFolders.ts'
+import { openSecret, sealSecret } from '../server/utils/secretBox.ts'
+import { signGsyncWebhook, verifyGsyncSignature } from '../server/utils/gsyncSignature.ts'
 import { canModifyEvent, canModifyPhoto, eventScopeCondition } from '../server/utils/dataScopeRules.ts'
 import { DatabaseSync } from 'node:sqlite'
 import { isEventVisibleInJournal } from '../server/utils/journalVisibility.ts'
@@ -685,67 +679,6 @@ test('locationMatcher prioritizes per-user personal overrides over admin system 
   assert.equal(groupsForA[0].children[0].id, 1)
 })
 
-test('expenseParser leaves amount 0 for non-payment text so ingest skips it', () => {
-  assert.equal(parseExpensePayload({ rawSms: '테스트]' }).amount, 0)
-  assert.equal(parseExpensePayload({ rawSms: '[Web발신] 인증번호 [482913]를 입력해 주세요' }).amount, 0)
-  assert.equal(parseExpensePayload({ rawSms: '교보문고 4,000원 승인' }).amount, 4000)
-})
-
-test('expenseParser parses Korean Pay and card push notifications accurately', () => {
-  const samsung = parseExpensePayload({
-    appName: 'Samsung Wallet',
-    rawText: '[삼성페이] 신한카드 5,500원 결제 완료 스타벅스 강남역점',
-    timestamp: '2026-12-07T09:15:00'
-  })
-  assert.equal(samsung.merchant, '스타벅스 강남역점')
-  assert.equal(samsung.amount, 5500)
-  assert.equal(samsung.payMethod, '삼성페이 · 신한카드')
-  assert.equal(samsung.category, 'cafe')
-  assert.equal(samsung.isCancel, false)
-
-  const naver = parseExpensePayload({
-    appName: '네이버페이',
-    rawText: '[네이버페이] 15,000원 현장결제(을지면옥 평양냉면)',
-    timestamp: '2026-12-07T12:30:00'
-  })
-  assert.equal(naver.merchant, '을지면옥 평양냉면')
-  assert.equal(naver.amount, 15000)
-  assert.equal(naver.payMethod, '네이버페이')
-  assert.equal(naver.category, 'meal')
-
-  const toss = parseExpensePayload({
-    appName: '토스',
-    rawText: '토스뱅크 체크카드 8,900원 결제 | GS25 강남역점',
-    timestamp: '2026-12-07T15:00:00'
-  })
-  assert.equal(toss.merchant, 'GS25 강남역점')
-  assert.equal(toss.amount, 8900)
-  assert.equal(toss.category, 'shopping')
-
-  const cancel = parseExpensePayload({
-    rawText: '신한카드 승인취소 5,500원 스타벅스 강남역점',
-    timestamp: '2026-12-07T09:20:00'
-  })
-  assert.equal(cancel.isCancel, true)
-  assert.ok(cancel.title.startsWith('[취소] '))
-
-  // Deterministic dedupId for identical Apple Pay payload
-  const apple1 = parseExpensePayload({
-    merchant: '교보문고 강남점',
-    amount: 28000,
-    payMethod: '애플페이 · 현대카드',
-    timestamp: '2026-12-07T16:10:00'
-  })
-  const apple2 = parseExpensePayload({
-    merchant: '교보문고 강남점',
-    amount: 28000,
-    payMethod: '애플페이 · 현대카드',
-    timestamp: '2026-12-07T16:10:42'
-  })
-  assert.equal(apple1.category, 'shopping')
-  assert.equal(apple1.dedupId, apple2.dedupId)
-})
-
 test('exifParser extracts GPS coordinates and DateTimeOriginal from JPEG APP1', () => {
   // Build minimal valid Little-Endian JPEG + EXIF APP1 buffer
   const tiff = Buffer.alloc(256, 0)
@@ -927,89 +860,6 @@ test('shared Uint8Array exifParser runs identically without Node Buffer', () => 
   assert.deepEqual(empty, { lat: null, lng: null, takenAt: null })
 })
 
-test('whatsappParser verifies HMAC signatures, extracts messages, and classifies memos vs expenses', () => {
-  const secret = 'my-meta-app-secret'
-  const rawBody = JSON.stringify({
-    object: 'whatsapp_business_account',
-    entry: [
-      {
-        changes: [
-          {
-            field: 'messages',
-            value: {
-              contacts: [{ wa_id: '821012345678', profile: { name: '홍길동' } }],
-              messages: [
-                {
-                  id: 'wamid.test.1',
-                  from: '821012345678',
-                  timestamp: '1765063800', // 2025-12-06T23:30:00Z -> 2025-12-07T08:30:00 KST
-                  type: 'text',
-                  text: { body: '오늘 아침 산책 완료\n날씨가 아주 맑았다.' }
-                },
-                {
-                  id: 'wamid.test.2',
-                  from: '821012345678',
-                  timestamp: '1765067400',
-                  type: 'text',
-                  text: { body: '#지출 스타벅스 아이스아메리카노 4,500원' }
-                },
-                {
-                  id: 'wamid.test.3',
-                  from: '821012345678',
-                  timestamp: '1765071000',
-                  type: 'location',
-                  location: { latitude: 37.5665, longitude: 126.978, name: '서울시청', address: '서울 중구 세종대로 110' }
-                },
-                {
-                  id: 'wamid.test.4',
-                  from: '821012345678',
-                  timestamp: '1765074600',
-                  type: 'image',
-                  image: { id: 'media-999', mime_type: 'image/jpeg', caption: '점심 라멘' }
-                }
-              ]
-            }
-          }
-        ]
-      }
-    ]
-  })
-
-  const validSig = `sha256=${createHmac('sha256', secret).update(rawBody).digest('hex')}`
-  assert.equal(verifyWhatsAppSignature(rawBody, validSig, secret), true)
-  assert.equal(verifyWhatsAppSignature(rawBody, 'sha256=deadbeef', secret), false)
-
-  const allowed = parseWhatsAppAllowedNumbers('+82 10-1234-5678, 821099998888')
-  assert.equal(allowed.has('821012345678'), true)
-  assert.equal(allowed.has('821000000000'), false)
-
-  const userMap = parseWhatsAppUserMap('8210-1234-5678:hong@gmail.com')
-  assert.equal(userMap.get('821012345678'), 'hong@gmail.com')
-
-  const extracted = extractWhatsAppMessages(JSON.parse(rawBody))
-  assert.equal(extracted.length, 4)
-  assert.equal(extracted[0].type, 'text')
-  assert.equal(extracted[0].senderName, '홍길동')
-  assert.equal(extracted[0].dateStr, '2025-12-07')
-  assert.equal(extracted[0].timestamp, '2025-12-07T08:30:00')
-  assert.equal(extracted[2].type, 'location')
-  assert.equal(extracted[2].location?.name, '서울시청')
-  assert.equal(extracted[3].type, 'image')
-  assert.equal(extracted[3].image?.mediaId, 'media-999')
-
-  const memoCls = classifyWhatsAppText(extracted[0].text)
-  assert.equal(memoCls.kind, 'memo')
-  assert.equal(memoCls.title, '오늘 아침 산책 완료')
-  assert.equal(memoCls.description, '날씨가 아주 맑았다.')
-
-  const expCls = classifyWhatsAppText(extracted[1].text)
-  assert.equal(expCls.kind, 'expense')
-  assert.equal(expCls.cleanText, '스타벅스 아이스아메리카노 4,500원')
-
-  const forcedMemo = classifyWhatsAppText('#메모 오늘 15,000원짜리 책 읽음')
-  assert.equal(forcedMemo.kind, 'memo')
-})
-
 test('owntracksConfig generates unique device credentials and valid .otrc deep link', () => {
   const first = generateAutoDeviceCredentials(
     { id: 'u1', name: '홍길동', email: 'hong.gildong@example.com' },
@@ -1125,38 +975,6 @@ test('locationMatcher prioritizes personal > org-shared > system and isolates ot
   assert.equal(forOutsider?.title, '시스템 공용 아파트')
 })
 
-test('macrodroidTemplate builds valid .macro JSON and parseFlexibleWebhookBody recovers multiline JSON', async () => {
-  const { buildMacroDroidExpenseTemplate, KOREAN_PAY_APPS } = await import('../shared/utils/macrodroidTemplate.ts')
-  const { parseFlexibleWebhookBody } = await import('../server/utils/expenseParser.ts')
-
-  const url = 'https://diary.gactuary.com/api/sync/expense?token=glog_exp_testtoken1234567890'
-  const tpl = buildMacroDroidExpenseTemplate({ webhookUrl: url })
-  assert.equal(tpl.macroExportVersion, 1)
-  assert.equal(typeof tpl.macro.m_GUID, 'number')
-  assert.equal(tpl.macro.m_triggerList.length, 1)
-  assert.equal(tpl.macro.m_triggerList[0].m_classType, 'NotificationTrigger')
-  assert.equal(tpl.macro.m_triggerList[0].m_packageNameList.length, KOREAN_PAY_APPS.length)
-  assert.equal(tpl.macro.m_actionList.length, 1)
-  assert.equal(tpl.macro.m_actionList[0].m_classType, 'HttpRequestAction')
-  assert.equal(tpl.macro.m_actionList[0].requestConfig.urlToOpen, url)
-  assert.equal(tpl.macro.m_actionList[0].requestConfig.requestType, 1)
-
-  // MacroDroid multi-line notification inside JSON string
-  const brokenMultilineJson = '{"appName":"삼성월렛","notificationTitle":"결제 완료","notificationBody":"신한카드 5,500원\n스타벅스 강남역점"}'
-  const recovered = parseFlexibleWebhookBody(brokenMultilineJson, 'application/json')
-  assert.equal(recovered.appName, '삼성월렛')
-  assert.equal(recovered.notificationBody, '신한카드 5,500원\n스타벅스 강남역점')
-
-  // Form-urlencoded body
-  const formParsed = parseFlexibleWebhookBody('appName=Toss&rawText=8900%EC%9B%90', 'application/x-www-form-urlencoded')
-  assert.equal(formParsed.appName, 'Toss')
-  assert.equal(formParsed.rawText, '8900원')
-
-  // Plain text fallback
-  const plainParsed = parseFlexibleWebhookBody('[현대카드] 승인 28,000원 교보문고', 'text/plain')
-  assert.equal(plainParsed.rawText, '[현대카드] 승인 28,000원 교보문고')
-})
-
 test('s3Client signs ListObjectsV2 URL and parses XML response with XML entity decoding', async () => {
   const { presignS3ListUrl, parseS3ListObjectsXml } = await import('../server/utils/s3Client.ts')
 
@@ -1255,78 +1073,6 @@ test('photoMatcher infers open-ended stay windows for OwnTracks visits without e
   assert.equal(farAway, null)
 })
 
-test('telegramParser extracts /start link codes, text, photos, locations, and verifies secret token', async () => {
-  const { extractTelegramMessage, verifyTelegramSecretToken } = await import('../server/utils/telegramParser.ts')
-
-  assert.equal(verifyTelegramSecretToken('my-secret', 'my-secret'), true)
-  assert.equal(verifyTelegramSecretToken('wrong', 'my-secret'), false)
-  assert.equal(verifyTelegramSecretToken('', ''), true)
-
-  // /start <linkCode>
-  const startMsg = extractTelegramMessage({
-    update_id: 101,
-    message: {
-      message_id: 10,
-      date: 1797336000,
-      chat: { id: 987654321, type: 'private' },
-      from: { id: 987654321, is_bot: false, first_name: 'Hong', username: 'hong_dev' },
-      text: '/start tg_abc123def456'
-    }
-  })
-  assert.equal(startMsg?.kind, 'start')
-  assert.equal(startMsg?.linkCode, 'tg_abc123def456')
-  assert.equal(startMsg?.chatId, '987654321')
-  assert.equal(startMsg?.senderUsername, 'hong_dev')
-
-  // Text memo
-  const textMsg = extractTelegramMessage({
-    update_id: 102,
-    message: {
-      message_id: 11,
-      date: 1797336100,
-      chat: { id: 987654321, type: 'private' },
-      from: { id: 987654321, is_bot: false, first_name: 'Hong' },
-      text: '스타벅스 아메리카노 4500원'
-    }
-  })
-  assert.equal(textMsg?.kind, 'text')
-  assert.equal(textMsg?.text, '스타벅스 아메리카노 4500원')
-
-  // Photo selects largest photo size
-  const photoMsg = extractTelegramMessage({
-    update_id: 103,
-    message: {
-      message_id: 12,
-      date: 1797336200,
-      chat: { id: 987654321, type: 'private' },
-      from: { id: 987654321, is_bot: false, first_name: 'Hong' },
-      photo: [
-        { file_id: 'small_id', width: 90, height: 90 },
-        { file_id: 'large_id', width: 1280, height: 960 }
-      ],
-      caption: '저녁 산책'
-    }
-  })
-  assert.equal(photoMsg?.kind, 'photo')
-  assert.equal(photoMsg?.photoFileId, 'large_id')
-  assert.equal(photoMsg?.text, '저녁 산책')
-
-  // Location
-  const locMsg = extractTelegramMessage({
-    update_id: 104,
-    message: {
-      message_id: 13,
-      date: 1797336300,
-      chat: { id: 987654321, type: 'private' },
-      from: { id: 987654321, is_bot: false, first_name: 'Hong' },
-      location: { latitude: 37.5665, longitude: 126.978 }
-    }
-  })
-  assert.equal(locMsg?.kind, 'location')
-  assert.equal(locMsg?.location?.lat, 37.5665)
-  assert.equal(locMsg?.location?.lng, 126.978)
-})
-
 test('apiAccess: every server/api handler outside the public list requires a session', () => {
   const apiRoot = fileURLToPath(new URL('../server/api/', import.meta.url))
   const routes = []
@@ -1353,17 +1099,11 @@ test('apiAccess: every server/api handler outside the public list requires a ses
   assert.ok(!routes.some(r => r.includes('/api/auth/') || r.includes('/api/_')), 'app must not add always-public routes')
   assert.deepEqual(publicRoutes, [
     'GET /api/health',
-    'GET /api/sync/timeline-storage-presign',
-    'GET /api/sync/whatsapp',
     'POST /api/hooks/sync',
     'POST /api/owntracks/push',
-    'POST /api/sync/expense',
-    'POST /api/sync/photo',
-    'POST /api/sync/telegram',
-    'POST /api/sync/timeline-storage',
-    'POST /api/sync/whatsapp'
+    'POST /api/sync/timeline-storage'
   ])
-  assert.ok(routes.length > 60, `expected to scan all API routes, got ${routes.length}`)
+  assert.ok(routes.length > 50, `expected to scan all API routes, got ${routes.length}`)
 })
 
 test('dataScope: event visibility follows sharing rules', () => {
@@ -1910,13 +1650,17 @@ test('gps: late points fix existing visits/trips instead of duplicating them', (
 })
 
 test('sync webhook: decides what to sync from the query, then the file path, else everything', () => {
-  const all = ['gps', 'timeline', 'photos']
+  const all = ['gps', 'timeline', 'photos', 'memos']
   assert.deepEqual(resolveSyncWebhookSources(undefined, null), all)
   assert.deepEqual(resolveSyncWebhookSources('all', null), all)
   assert.deepEqual(resolveSyncWebhookSources('photos, GPS', null), ['gps', 'photos'])
   assert.equal(resolveSyncWebhookSources('photos,nope', null), null)
   assert.deepEqual(resolveSyncWebhookSources(undefined, { object: { key: 'photos/u/1/a.JPG' } }), ['photos'])
   assert.deepEqual(resolveSyncWebhookSources(undefined, { Records: [{ s3: { object: { key: 'timeline/1/latest.json' } } }] }), ['timeline'])
+  assert.deepEqual(resolveSyncWebhookSources(undefined, { key: 'messages/2026/12/22/131536-abc.json' }), ['memos'])
+  assert.deepEqual(resolveSyncWebhookSources(undefined, { key: 'messages/2026/12/2026-12-22.jsonl' }), ['memos'])
+  assert.deepEqual(resolveSyncWebhookSources(undefined, { key: 'messages/files/20261222-131536-123-a.jpg' }), ['memos'])
+  assert.deepEqual(resolveSyncWebhookSources('memos', null), ['memos'])
   assert.deepEqual(resolveSyncWebhookSources(undefined, { source: 'someapp', hello: 1 }), all)
   assert.deepEqual(resolveSyncWebhookSources('gps', { key: 'a.jpg' }), ['gps'])
   assert.deepEqual(parsePendingSources('photos,gps,photos,x,'), ['gps', 'photos'])
@@ -1931,4 +1675,58 @@ test('sync webhook: decides what to sync from the query, then the file path, els
   for (const body of [null, 'test', {}, { event: 'file.created' }, { type: 'latest' }, { event: 'contest' }, { event: 'shipping' }, { test: false }, { event: { type: 'test' } }]) {
     assert.equal(isTestNotification(undefined, undefined, body), false, JSON.stringify(body))
   }
+})
+
+test('personal storage: folders, endpoint and sealed secrets', () => {
+  assert.equal(normalizeStorageFolder(' /timeline//2026 '), 'timeline/2026/')
+  assert.equal(normalizeStorageFolder(''), '')
+  assert.equal(normalizeStorageFolder('a/../b'), null)
+  assert.equal(joinStorageFolder(normalizeStorageFolder('/waylog'), 'timeline/'), 'waylog/timeline/')
+  assert.equal(joinStorageFolder('', 'photos/'), 'photos/')
+  assert.equal(joinStorageFolder('waylog/', ''), 'waylog/')
+  assert.equal(normalizeStorageEndpoint('https://abc.r2.cloudflarestorage.com/'), 'https://abc.r2.cloudflarestorage.com')
+  assert.equal(normalizeStorageEndpoint('http://abc.example.com'), null)
+
+  const sealed = sealSecret('my-secret-key', 'server-secret')
+  assert.notEqual(sealed, 'my-secret-key')
+  assert.equal(openSecret(sealed, 'server-secret'), 'my-secret-key')
+  assert.equal(openSecret(sealed, 'other-secret'), null)
+  assert.equal(openSecret('garbage', 'server-secret'), null)
+})
+
+test('personal storage: gsync memo folder format', () => {
+  const folder = 'messages/'
+  assert.equal(classifyMemoObjectKey('messages/2026/12/22/131536-abc.json', folder), 'item')
+  assert.equal(classifyMemoObjectKey('messages/2026/12/2026-12-22.jsonl', folder), 'daily')
+  assert.equal(classifyMemoObjectKey('messages/files/20261222-131536-123-a.jpg', folder), null)
+  assert.equal(classifyMemoObjectKey('other/2026/12/2026-12-22.jsonl', folder), null)
+
+  const line = {
+    id: 'abc-1', channel: 'sms', app: null, sender: '1588', title: null, text: '교보문고 4,000원 승인',
+    sentAt: null, receivedAt: '2026-12-22T04:15:36.000Z', source: 'phone',
+    location: { latitude: 37.5, longitude: 127 },
+    attachments: [{ type: 'photo', key: 'messages/files/20261222-131536-123-a.jpg', size: 10 }, { type: 'file', key: '../x', size: 1 }]
+  }
+  const memos = parseMemoJsonl(`${JSON.stringify(line)}\n{broken\n${JSON.stringify({ id: 'x' })}\n`)
+  assert.equal(memos.length, 1)
+  assert.equal(memos[0].attachments.length, 1)
+  assert.deepEqual(memos[0].location, { latitude: 37.5, longitude: 127 })
+  assert.equal(toStoredMemo({ ...line, text: '', attachments: [] }), null)
+  assert.equal(toKstLocal('2026-12-22T04:15:36.000Z'), '2026-12-22T13:15:36')
+})
+
+test('gsync link: notification signature and file paths', () => {
+  const body = JSON.stringify({ event: 'sync.completed', objects: [{ key: 'waylog/messages/2026/12/22/131536-a.json' }, { key: 'waylog/photos/2026/12/IMG_1.jpg' }] })
+  const now = 1_800_000_000
+  const sig = signGsyncWebhook('whsec_x', String(now), body)
+  assert.equal(verifyGsyncSignature('whsec_x', String(now), body, sig, now), true)
+  assert.equal(verifyGsyncSignature('whsec_x', String(now), body, sig.toUpperCase(), now + 10), true)
+  assert.equal(verifyGsyncSignature('other', String(now), body, sig, now), false)
+  assert.equal(verifyGsyncSignature('whsec_x', String(now), `${body} `, sig, now), false)
+  assert.equal(verifyGsyncSignature('whsec_x', String(now - 600), body, signGsyncWebhook('whsec_x', String(now - 600), body), now), false)
+  assert.equal(verifyGsyncSignature('whsec_x', undefined, body, sig, now), false)
+
+  assert.deepEqual(resolveSyncWebhookSources(undefined, JSON.parse(body)), ['photos', 'memos'])
+  assert.equal(isTestNotification(undefined, undefined, { event: 'webhook.test' }), true)
+  assert.equal(isTestNotification(undefined, undefined, { event: 'sync.completed' }), false)
 })

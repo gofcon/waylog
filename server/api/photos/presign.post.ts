@@ -1,8 +1,9 @@
 import { randomUUID } from 'node:crypto'
 import { getDb } from '../../utils/db'
-import { getS3Config, presignS3Url } from '../../utils/s3Client'
-import { buildPhotoObjectKey, resolveUserS3PhotoPrefix } from '../../utils/photoStorage'
+import { presignS3Url } from '../../utils/s3Client'
+import { buildUserPhotoKey } from '../../utils/photoStorage'
 import { resolveLocationActor } from '../../utils/security'
+import { assertWritableStorage, getUserStorage } from '../../utils/userStorage'
 import { getTodayKst } from '#shared/utils/date'
 
 const ALLOWED_MIMES: Record<string, string> = {
@@ -15,8 +16,14 @@ const ALLOWED_MIMES: Record<string, string> = {
 const MAX_PRESIGN_SIZE = 25 * 1024 * 1024 // 25MB
 
 export default defineEventHandler(async (event) => {
-  const s3 = getS3Config()
-  if (!s3) {
+  const [body, actor, db] = await Promise.all([
+    readBody(event).catch(() => ({})),
+    resolveLocationActor(event),
+    getDb()
+  ])
+  // 내 개인 저장소가 없으면 기존 multipart(로컬 저장) 방식으로
+  const storage = await getUserStorage(db, actor.userId)
+  if (!storage) {
     return {
       success: true,
       mode: 'multipart' as const,
@@ -24,11 +31,8 @@ export default defineEventHandler(async (event) => {
       items: []
     }
   }
-
-  const [body, actor] = await Promise.all([
-    readBody(event).catch(() => ({})),
-    resolveLocationActor(event)
-  ])
+  assertWritableStorage(storage)
+  const s3 = storage.s3
   const safeBody = body || {}
   const files = Array.isArray(safeBody.files) ? safeBody.files : []
   if (files.length === 0) {
@@ -41,11 +45,6 @@ export default defineEventHandler(async (event) => {
   const defaultDate = typeof safeBody.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(safeBody.date)
     ? safeBody.date
     : getTodayKst()
-  let userPrefix: string | null = null
-  if (actor.userId) {
-    const db = await getDb()
-    userPrefix = await resolveUserS3PhotoPrefix(db, actor.userId)
-  }
 
   const items: {
     photoId: string
@@ -80,7 +79,7 @@ export default defineEventHandler(async (event) => {
         : defaultDate
 
     const photoId = randomUUID()
-    const objectKey = buildPhotoObjectKey(photoId, takenDate, ext, userPrefix)
+    const objectKey = buildUserPhotoKey(storage.folders.photos, photoId, takenDate, ext)
     const uploadUrl = presignS3Url(s3, 'PUT', objectKey, { expiresIn: 600 })
 
     items.push({

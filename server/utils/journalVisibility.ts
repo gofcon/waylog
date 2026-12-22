@@ -24,6 +24,7 @@ export function isEventVisibleInJournal(ev: JournalVisibilityEvent, journalConte
     && ev.source !== 'owntracks'
     && ev.source !== 'chrome'
     && ev.source !== 'whatsapp'
+    && ev.source !== 'memo'
   ) {
     return ev.can_modify !== false || ev.is_applied === 1
   }

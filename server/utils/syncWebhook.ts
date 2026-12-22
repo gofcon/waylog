@@ -4,9 +4,10 @@ import type { SyncWebhookResults, SyncWebhookState, SyncWebhookStepResult } from
 import type { WaylogDb } from './db'
 import { syncGpsPoints } from './gpsSync'
 import { scanUserS3Photos } from './photoS3Scan'
-import { getS3Config } from './s3Client'
+import { syncMemosFromStorage } from './memoStorageSync'
 import { parsePendingSources, type SyncWebhookSource } from './syncWebhookSources'
 import { syncTimelineFromStorage } from './timelineStorageSync'
+import { getUserStorageRow } from './userStorage'
 
 /** 실행 중 표시가 이 시간을 넘기면 중단된 것으로 보고 다음 요청이 이어받음 */
 const LEASE_MS = 5 * 60 * 1000
@@ -47,7 +48,13 @@ async function runSource(db: WaylogDb, userId: string, source: SyncWebhookSource
     const res = await syncGpsPoints(relaySyncSchema.parse({}), { userId })
     return { status: 'ok', count: (res.eventsCreated || 0) + (res.eventsUpdated || 0) }
   }
-  if (!getS3Config()) return { status: 'skipped' }
+  // 개인 저장소가 없으면 건너뜀
+  if (!(await getUserStorageRow(db, userId))) return { status: 'skipped' }
+
+  if (source === 'memos') {
+    const res = await syncMemosFromStorage(db, userId)
+    return { status: 'ok', count: res.importedCount }
+  }
 
   if (source === 'photos') {
     const res = await scanUserS3Photos(userId, scanS3PhotosSchema.parse({}))
@@ -73,8 +80,6 @@ async function runSourceSafely(db: WaylogDb, userId: string, source: SyncWebhook
   try {
     return await runSource(db, userId, source)
   } catch (err: unknown) {
-    // 타임라인 파일을 올리지 않는 사용자는 파일이 없는 것이 정상
-    if (source === 'timeline' && (err as { statusCode?: number })?.statusCode === 404) return { status: 'skipped' }
     console.warn(`[sync webhook] ${source} 실패:`, getErrorMessage(err))
     return { status: 'failed' }
   }

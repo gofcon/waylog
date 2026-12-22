@@ -86,7 +86,6 @@ export const ALLOWED_SETTING_KEYS = new Set<string>([
   'chrome_path',
   'chrome_enabled',
   'timeline_enabled',
-  'timeline_storage_key',
   'kakao_api_key',
   'expense_webhook_token',
   'owntracks_ingest_token',

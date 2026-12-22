@@ -180,7 +180,7 @@ export async function getDb(): Promise<WaylogDb> {
 }
 
 // 테이블/컬럼/인덱스 추가 시 반드시 버전을 올려야 기존 DB(Turso 포함)가 fast-path를 통과하지 않고 DDL을 적용함
-const SCHEMA_FAST_VERSION = '20261219_user_sync_webhooks_v1'
+const SCHEMA_FAST_VERSION = '20261223_user_storage_gsync_v1'
 
 async function initializeSchema(db: WaylogDb) {
   // Fast-path: 최신 스키마 버전이 이미 적용된 DB(특히 Turso Cloud 콜드 스타트)는
@@ -477,6 +477,42 @@ async function initializeSchema(db: WaylogDb) {
       FOREIGN KEY (user_id) REFERENCES user(id) ON DELETE CASCADE
     );
 
+    -- 개인 저장소 (S3 호환 · R2). 비밀 키는 암호화해 저장 (server/utils/userStorage.ts)
+    CREATE TABLE IF NOT EXISTS user_storages (
+      user_id TEXT PRIMARY KEY NOT NULL,
+      endpoint TEXT NOT NULL,
+      bucket TEXT NOT NULL,
+      region TEXT NOT NULL DEFAULT 'auto',
+      access_key_id TEXT NOT NULL,
+      secret_enc TEXT NOT NULL,
+      root_folder TEXT NOT NULL DEFAULT '',
+      read_only INTEGER NOT NULL DEFAULT 0,
+      gsync_url TEXT DEFAULT NULL,
+      gsync_link_id TEXT DEFAULT NULL,
+      gsync_token_enc TEXT DEFAULT NULL,
+      gsync_secret_enc TEXT DEFAULT NULL,
+      gsync_linked_at DATETIME DEFAULT NULL,
+      timeline_folder TEXT NOT NULL DEFAULT '',
+      photos_folder TEXT NOT NULL DEFAULT '',
+      memos_folder TEXT NOT NULL DEFAULT '',
+      last_checked_at DATETIME DEFAULT NULL,
+      last_error TEXT DEFAULT NULL,
+      created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+      updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+      FOREIGN KEY (user_id) REFERENCES user(id) ON DELETE CASCADE
+    );
+
+    -- 개인 저장소에서 이미 가져온 파일 (바뀐 파일만 다시 읽기)
+    CREATE TABLE IF NOT EXISTS user_storage_files (
+      user_id TEXT NOT NULL,
+      kind TEXT NOT NULL,
+      object_key TEXT NOT NULL,
+      etag TEXT NOT NULL DEFAULT '',
+      size INTEGER NOT NULL DEFAULT 0,
+      processed_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+      PRIMARY KEY (user_id, kind, object_key)
+    );
+
     CREATE TABLE IF NOT EXISTS schema_migrations (
       id TEXT PRIMARY KEY,
       applied_at DATETIME DEFAULT CURRENT_TIMESTAMP
@@ -556,7 +592,16 @@ async function initializeSchema(db: WaylogDb) {
     { table: 'timeline_events', column: 'node_event_id', definition: 'TEXT DEFAULT NULL' },
     { table: 'timeline_events', column: 'node_link_source', definition: 'TEXT DEFAULT NULL' },
     // 개인 색 (사용자마다 하나, NULL = 예전 기기 색 → 기본 색)
-    { table: 'user', column: 'color', definition: 'TEXT DEFAULT NULL' }
+    { table: 'user', column: 'color', definition: 'TEXT DEFAULT NULL' },
+    // 개인 저장소 루트 폴더 (타임라인 · 사진 · 메모 폴더는 이 아래)
+    { table: 'user_storages', column: 'root_folder', definition: 'TEXT NOT NULL DEFAULT \'\'' },
+    // gsync 연결 코드로 등록 (읽기 전용 키 · 알림 서명 비밀 값 · 앱 토큰은 암호화)
+    { table: 'user_storages', column: 'read_only', definition: 'INTEGER NOT NULL DEFAULT 0' },
+    { table: 'user_storages', column: 'gsync_url', definition: 'TEXT DEFAULT NULL' },
+    { table: 'user_storages', column: 'gsync_link_id', definition: 'TEXT DEFAULT NULL' },
+    { table: 'user_storages', column: 'gsync_token_enc', definition: 'TEXT DEFAULT NULL' },
+    { table: 'user_storages', column: 'gsync_secret_enc', definition: 'TEXT DEFAULT NULL' },
+    { table: 'user_storages', column: 'gsync_linked_at', definition: 'DATETIME DEFAULT NULL' }
   ]
 
   const uniqueTables = Array.from(new Set(requiredColumns.map(c => c.table)))

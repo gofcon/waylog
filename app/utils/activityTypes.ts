@@ -1,6 +1,6 @@
 /** 활동 목록 조회 종류 (/api/activities?type=) */
 export type ActivityFeedType = 'timeline' | 'messages' | 'browse' | 'ai'
-export type ActivityMessageSourceFilter = 'all' | 'telegram' | 'whatsapp' | 'card' | 'manual'
+export type ActivityMessageSourceFilter = 'all' | 'memo' | 'telegram' | 'whatsapp' | 'card' | 'manual'
 
 /** 활동 화면 왼쪽 패널 필터 항목 (ActivityFilterList) */
 export interface ActivityFilterItem {

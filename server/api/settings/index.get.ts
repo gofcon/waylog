@@ -1,5 +1,5 @@
 import { ADMIN_ONLY_READ_SETTING_KEYS, INTERNAL_ONLY_SETTING_KEYS, MASKED_SETTING_KEYS, resolveLocationActor } from '../../utils/security'
-import { getS3Config } from '../../utils/s3Client'
+import { getUserStorageRow } from '../../utils/userStorage'
 
 export default defineEventHandler(async (event) => {
   const [db, actor] = await Promise.all([
@@ -45,7 +45,8 @@ export default defineEventHandler(async (event) => {
     settings.telegram_bot_username = process.env.TELEGRAM_BOT_USERNAME.replace(/^@/, '')
   }
 
-  const s3Cfg = getS3Config()
+  // 저장소: 내 개인 저장소 (시스템 공용 저장소 없음)
+  const storageRow = actor.userId ? await getUserStorageRow(db, actor.userId) : undefined
 
   return {
     settings,
@@ -70,8 +71,8 @@ export default defineEventHandler(async (event) => {
       isCloudDb: db.isCloud,
       dbProvider: db.provider,
       dbTargetLabel: db.dbTargetLabel,
-      s3Configured: Boolean(s3Cfg),
-      s3Bucket: s3Cfg?.bucket || ''
+      s3Configured: Boolean(storageRow),
+      s3Bucket: storageRow?.bucket || ''
     }
   }
 })

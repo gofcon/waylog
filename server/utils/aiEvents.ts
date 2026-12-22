@@ -20,4 +20,4 @@ export function aiEventCondition(alias = ''): string {
 }
 
 /** 메시지 화면이 다루는 출처 (AI 화면은 여기에 웹 기록 · 'ai'(내보내기 가져오기)를 더함) */
-export const MESSAGE_SOURCES_SQL = `('whatsapp', 'telegram', 'card', 'manual')`
+export const MESSAGE_SOURCES_SQL = `('memo', 'whatsapp', 'telegram', 'card', 'manual')`

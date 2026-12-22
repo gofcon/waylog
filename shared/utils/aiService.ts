@@ -30,6 +30,6 @@ export type AiOrigin = 'share' | 'web' | 'message' | 'export'
 export function detectAiOrigin(item: { source?: string | null, category?: string | null }): AiOrigin {
   if (item.source === 'ai') return 'export'
   if (item.source === 'chrome' || item.category === 'browse') return 'web'
-  if (item.source === 'telegram' || item.source === 'whatsapp') return 'message'
+  if (item.source === 'telegram' || item.source === 'whatsapp' || item.source === 'memo') return 'message'
   return 'share'
 }

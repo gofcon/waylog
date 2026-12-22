@@ -221,7 +221,7 @@ const categories = computed(() => [
 
 // USelect 는 빈 값을 고를 수 없어 '연결 안 함'을 별도 값으로 표시
 const NO_NODE = '__none__'
-const NODE_LINKABLE_SOURCES = ['whatsapp', 'telegram', 'card', 'manual']
+const NODE_LINKABLE_SOURCES = ['memo', 'whatsapp', 'telegram', 'card', 'manual']
 
 const form = reactive({
   custom_title: '',

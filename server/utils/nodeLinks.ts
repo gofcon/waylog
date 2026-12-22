@@ -3,7 +3,7 @@ import { matchItemToNode, type LinkableItem, type NodeCandidate } from './nodeLi
 import { refineTimelineEvents, type RawTimelineRow } from './timelineRefiner'
 
 /** 방문 노드에 연결할 수 있는 기록 출처 (메시지 · 카드내역 · 직접 입력 메모) */
-export const NODE_LINKABLE_SOURCES = ['whatsapp', 'telegram', 'card', 'manual'] as const
+export const NODE_LINKABLE_SOURCES = ['memo', 'whatsapp', 'telegram', 'card', 'manual'] as const
 const NODE_SOURCES = ['owntracks', 'timeline'] as const
 
 type Executor = Pick<WaylogDb, 'all' | 'run' | 'batch'>

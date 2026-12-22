@@ -20,7 +20,7 @@ export default defineEventHandler(async (event) => {
   )
 
   await db.run('DELETE FROM event_photos WHERE id = ?', [id])
-  await deleteStoredPhotoBacking(row.storage_type, row.file_path)
+  await deleteStoredPhotoBacking(db, row.storage_type, row.file_path, row.user_id)
 
   return {
     success: true,

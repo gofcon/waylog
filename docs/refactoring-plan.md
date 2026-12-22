@@ -257,6 +257,25 @@ PR 5·7은 서버 작업(1~4)과 파일이 겹치지 않아 병렬 진행 가능
 
 결정 사항 (2026-12-17): 비로그인 요청은 모든 환경에서 차단 · 입력 검증은 zod · journals 마이그레이션은 코드/로컬 테스트까지만, 운영 적용은 사용자가 백업 후 진행
 
+### 개인 저장소 (브랜치 `feat_r2`, 2026-12-22)
+
+- 시스템 공용 R2(환경변수 `S3_*`)를 쓰지 않음. 사용자마다 설정 > 개인 저장소에서 자기 R2 · S3 호환 저장소를 등록
+  - 표 `user_storages` (비밀 키는 `BETTER_AUTH_SECRET` 에서 만든 키로 AES-256-GCM 암호화, `server/utils/secretBox.ts`). 서버 비밀을 바꾸면 비밀 키를 다시 입력해야 함
+  - 표 `user_storage_files`: 이미 가져온 파일과 etag (바뀐 파일만 다시 읽음)
+- 루트 폴더(`root_folder`, 기본 '' = 버킷 맨 위) 아래에 폴더 세 개. 실제 경로는 루트 + 폴더 (`joinStorageFolder`)
+- 폴더 세 개 (기본값은 gsync 폴더와 같음: `timeline/`, `photos/`, `messages/`)
+  - 타임라인: 폴더의 JSON 을 모두 읽음. 동기화 버튼 · 메뉴는 고른 기간을 다시 읽고(`all`), 웹훅은 바뀐 파일만
+  - 사진: 폴더 스캔으로 방문 장소에 연결. 앱에서 올린 사진은 `{사진 폴더}{yyyy}/{MM}/{id}.{ext}`
+  - 메모: gsync 메시지 형식(`{폴더}/yyyy/MM/dd/HHmmss-id.json`, `{폴더}/yyyy/MM/yyyy-MM-dd.jsonl`, `{폴더}/files/…`)을 출처 `memo` 로 가져옴. 본인만 보임, 첨부 사진은 `s3_ref`
+- gsync 연결 코드로 등록 (`POST /api/user/storage/gsync`): GLog 서버가 `{gsync}/api/app-link` 에 코드와 내 동기화 웹훅 주소를 보내고, 받은 저장소 정보 · 읽기 전용 키 · 알림 서명 비밀 값 · 앱 토큰을 암호화해 저장. gsync 의 basePath 가 루트 폴더
+  - 웹훅은 `X-Gsync-Signature` 가 오면 서명 확인(틀리면 401), gsync 알림의 `objects[].key` 로 동기화 대상 판단
+  - 읽기 전용 키(`read_only`)면 앱에서 사진 올리기 409, 사진 삭제 시 저장소 파일은 남김. 연결 해제 시 gsync 쪽 연결도 끊음
+- 사진 주소는 항상 `/api/photos/{id}` 이고, 올린 사람의 저장소 임시 주소로 넘겨 줌
+- 동기화 웹훅에 `memos` 추가 (`?source=memos`, 또는 알림의 파일 경로로 판단)
+- 제거: 메신저 API 설정(Telegram · WhatsApp), 카드 결제 · Pay 연동 전체(푸시 웹훅 · 중계 · 수동 입력 · 파일 가져오기), 사진 자동 백업 웹훅, 사진 로컬 폴더 스캔, 위치 동기화의 타임라인 JSON 가져오기(저장소 · 파일 업로드), 타임라인 presign
+  - 예전에 로컬 폴더에서 연결한 사진은 계속 열림 (`photo_library_paths` 설정은 읽기만)
+- 시스템 R2 의 기존 사진은 더 이상 열리지 않음 (개인 저장소로 옮기면 다시 연결 필요)
+
 ## 현재 상태와 남은 확인 사항 (2026-12-18)
 
 - `main`과 `refactor/followups`가 같은 커밋(`b328e65`). 다음 작업은 `refactor/followups`에서 이어 가고, 요청 없이 새 브랜치를 만들지 않음

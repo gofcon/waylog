@@ -52,49 +52,6 @@
           />
 
           <template v-else>
-            <!-- 로컬 / Google Drive 지정 폴더 스캔 바 -->
-            <div class="flex flex-wrap items-center justify-between gap-2.5 p-3 rounded-xl bg-primary/10 border border-primary/30">
-              <div class="min-w-0">
-                <GIconText
-                  as="p"
-                  icon="i-lucide-folder-search"
-                  :truncate="false"
-                  class="font-bold text-primary-800 dark:text-primary-200"
-                >
-                  {{ $t('activity.photoModal.folderTitle') }}
-                </GIconText>
-                <p class="text-[11px] text-primary-700/80 dark:text-primary-300/80 mt-0.5">
-                  {{ $t('activity.photoModal.folderDesc', { date: currentDate || $t('activity.photoModal.allDates') }) }}
-                </p>
-              </div>
-              <div class="flex items-center gap-1.5 shrink-0">
-                <UButton
-                  size="xs"
-                  color="primary"
-                  variant="solid"
-                  icon="i-lucide-scan-search"
-                  :loading="isScanningFolder"
-                  @click="scanConfiguredPhotoFolder"
-                >
-                  {{ $t('activity.photoModal.scanFolder') }}
-                </UButton>
-                <NuxtLink
-                  to="/settings?tab=integrations"
-                  class="text-[11px] px-2 py-1 rounded-lg border border-primary-300 dark:border-primary-800 text-primary-strong hover:bg-primary-100/70 dark:hover:bg-primary-900/50 transition-colors"
-                  @click="closeModal"
-                >
-                  {{ $t('activity.photoModal.folderSettings') }}
-                </NuxtLink>
-              </div>
-            </div>
-
-            <div
-              v-if="folderScanMessage"
-              class="px-3 py-2 rounded-xl bg-elevated text-default text-[11px] font-medium"
-            >
-              {{ folderScanMessage }}
-            </div>
-
             <!-- 드래그 앤 드롭 업로드 존 -->
             <div
               :class="[
@@ -322,71 +279,9 @@ const modalTabItems = computed<{ value: 'upload' | 'cloud', label: string, icon:
 ])
 const isDragging = ref(false)
 const isUploading = ref(false)
-const isScanningFolder = ref(false)
-const folderScanMessage = ref('')
 const attachedItems = ref<AttachedResult[]>([])
 const unmatchedItems = ref<UnmatchedResult[]>([])
 const uploadErrors = ref<{ fileName: string, message: string }[]>([])
-
-const scanConfiguredPhotoFolder = async () => {
-  isScanningFolder.value = true
-  folderScanMessage.value = ''
-  try {
-    const res = await $fetch<{
-      success: boolean
-      newlyLinkedCount: number
-      linkedSamples?: {
-        id: string
-        fileName: string
-        eventId: string
-        eventTitle: string
-        journalDate: string
-        matchReason: string
-        distanceMeters: number | null
-        url: string
-      }[]
-      message: string
-    }>('/api/photos/scan-folder', {
-      method: 'POST',
-      body: {
-        date: props.currentDate || undefined
-      }
-    })
-
-    folderScanMessage.value = res.message
-    if (res.linkedSamples && res.linkedSamples.length > 0) {
-      const mapped: AttachedResult[] = res.linkedSamples.map(s => ({
-        fileName: s.fileName,
-        eventId: s.eventId,
-        eventTitle: s.eventTitle,
-        journalDate: s.journalDate,
-        matchReason: s.matchReason,
-        distanceMeters: s.distanceMeters,
-        photo: {
-          id: s.id,
-          event_id: s.eventId,
-          journal_date: s.journalDate,
-          url: s.url,
-          original_name: s.fileName,
-          mime_type: 'image/jpeg',
-          storage_type: 'external_ref'
-        }
-      }))
-      attachedItems.value = [...mapped, ...attachedItems.value]
-      emit('uploaded')
-      notify.success(t('activity.photoModal.folderLinkSuccessTitle'), res.message)
-    } else {
-      notify.success(t('activity.photoModal.folderScanSuccessTitle'), res.message)
-    }
-  } catch (err: unknown) {
-    notify.error(
-      t('activity.photoModal.folderScanFailTitle'),
-      toErrorMessage(err, t('activity.photoModal.folderScanFailFallback'))
-    )
-  } finally {
-    isScanningFolder.value = false
-  }
-}
 
 const selectablePlaces = computed(() =>
   props.events.filter(e => !e.is_activity)
@@ -551,7 +446,6 @@ const closeModal = () => {
   attachedItems.value = []
   unmatchedItems.value = []
   uploadErrors.value = []
-  folderScanMessage.value = ''
   emit('close')
 }
 </script>

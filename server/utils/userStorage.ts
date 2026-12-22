@@ -1,0 +1,124 @@
+import type { WaylogDb } from './db'
+import type { S3Config } from './s3Client'
+import { openSecret } from './secretBox'
+import { joinStorageFolder, type StorageFolderKind } from '#shared/utils/storageFolders'
+
+/**
+ * 개인 저장소 (사용자마다 자기 S3 호환 버킷 · R2). 시스템 공용 저장소는 없음
+ * - 타임라인 · 사진 · 메모는 각자 등록한 폴더에서 읽는다
+ */
+export interface UserStorageRow {
+  user_id: string
+  endpoint: string
+  bucket: string
+  region: string
+  access_key_id: string
+  secret_enc: string
+  /** 버킷 안의 루트 폴더. 세 폴더는 이 아래 경로 */
+  root_folder: string
+  /** 1 = 읽기 전용 키 (앱에서 올리기 · 저장소 파일 삭제 안 함) */
+  read_only: number
+  gsync_url: string | null
+  gsync_link_id: string | null
+  gsync_token_enc: string | null
+  gsync_secret_enc: string | null
+  gsync_linked_at: string | null
+  timeline_folder: string
+  photos_folder: string
+  memos_folder: string
+  last_checked_at: string | null
+  last_error: string | null
+  updated_at: string | null
+}
+
+export interface UserStorage {
+  s3: S3Config
+  /** 루트 폴더까지 붙인 실제 경로 */
+  folders: Record<StorageFolderKind, string>
+  readOnly: boolean
+}
+
+export async function getUserStorageRow(db: WaylogDb, userId: string): Promise<UserStorageRow | undefined> {
+  return db.get<UserStorageRow>('SELECT * FROM user_storages WHERE user_id = ?', [userId])
+}
+
+export function toUserStorage(row: UserStorageRow): UserStorage | null {
+  const secretAccessKey = row.secret_enc ? openSecret(row.secret_enc) : null
+  if (!secretAccessKey) return null
+  return {
+    s3: {
+      endpoint: row.endpoint,
+      bucket: row.bucket,
+      region: row.region || 'auto',
+      accessKeyId: row.access_key_id,
+      secretAccessKey
+    },
+    folders: {
+      timeline: joinStorageFolder(row.root_folder, row.timeline_folder),
+      photos: joinStorageFolder(row.root_folder, row.photos_folder),
+      memos: joinStorageFolder(row.root_folder, row.memos_folder)
+    },
+    readOnly: Number(row.read_only) === 1
+  }
+}
+
+/** 앱에서 저장소에 쓰려는 곳 (사진 올리기). 읽기 전용 키면 409 */
+export function assertWritableStorage(storage: UserStorage): void {
+  if (storage.readOnly) {
+    throw createError({ statusCode: 409, statusMessage: 'gsync 에서 받은 읽기 전용 키라 앱에서 저장소에 올릴 수 없습니다. 사진은 gsync 로 올려 주세요.' })
+  }
+}
+
+/** 등록 안 됐거나 비밀 키를 열 수 없으면 null */
+export async function getUserStorage(db: WaylogDb, userId: string | null | undefined): Promise<UserStorage | null> {
+  if (!userId) return null
+  const row = await getUserStorageRow(db, userId)
+  return row ? toUserStorage(row) : null
+}
+
+/** 쓰려는 곳의 저장소. 없으면 409 로 안내 */
+export async function requireUserStorage(db: WaylogDb, userId: string | null | undefined): Promise<UserStorage> {
+  if (!userId) {
+    throw createError({ statusCode: 401, statusMessage: '로그인이 필요합니다.' })
+  }
+  const row = await getUserStorageRow(db, userId)
+  if (!row) {
+    throw createError({ statusCode: 409, statusMessage: '개인 저장소가 등록되지 않았습니다. 설정 > 개인 저장소에서 먼저 등록해 주세요.' })
+  }
+  const storage = toUserStorage(row)
+  if (!storage) {
+    throw createError({ statusCode: 409, statusMessage: '개인 저장소의 비밀 키를 읽을 수 없습니다. 설정 > 개인 저장소에서 비밀 키를 다시 입력해 주세요.' })
+  }
+  return storage
+}
+
+// ── 이미 가져온 파일 (바뀐 파일만 다시 읽기) ─────────────────
+
+export async function getProcessedFiles(db: WaylogDb, userId: string, kind: StorageFolderKind): Promise<Map<string, string>> {
+  const rows = await db.all<{ object_key: string, etag: string }>(
+    'SELECT object_key, etag FROM user_storage_files WHERE user_id = ? AND kind = ?',
+    [userId, kind]
+  )
+  return new Map(rows.map(r => [r.object_key, r.etag]))
+}
+
+export async function markFilesProcessed(
+  db: WaylogDb,
+  userId: string,
+  kind: StorageFolderKind,
+  files: { key: string, etag: string, size: number }[]
+): Promise<void> {
+  if (!files.length) return
+  await db.batch(files.map(f => ({
+    sql: `INSERT INTO user_storage_files (user_id, kind, object_key, etag, size, processed_at)
+          VALUES (?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
+          ON CONFLICT(user_id, kind, object_key) DO UPDATE SET
+            etag = excluded.etag, size = excluded.size, processed_at = CURRENT_TIMESTAMP`,
+    args: [userId, kind, f.key, f.etag, f.size]
+  })))
+}
+
+/** 목록의 파일이 지난번과 같은지 (etag, 없으면 크기 · 수정 시각) */
+export function fileFingerprint(obj: { etag?: string, size: number, lastModified: string | null }): string {
+  return obj.etag || `${obj.size}:${obj.lastModified || ''}`
+}

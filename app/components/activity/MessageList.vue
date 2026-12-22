@@ -291,6 +291,9 @@ const getSourceIconClass = (item: RefinedTimelineEvent) => {
   if (item.source === 'telegram') {
     return 'bg-info-50 dark:bg-info-950/60 text-info-700 dark:text-info-400'
   }
+  if (item.source === 'memo') {
+    return 'bg-secondary/10 text-secondary'
+  }
   return 'bg-elevated text-toned'
 }
 </script>
