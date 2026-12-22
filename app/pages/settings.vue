@@ -124,12 +124,9 @@
 
       <SettingsGeocodingSection v-else-if="activeSection === 'geocoding'" />
 
-      <SettingsIntegrationsSection
-        v-else-if="activeSection === 'integrations'"
-        :settings="settings"
-        :is-saving="isSavingSettings"
-        @save="saveSettings"
-      />
+      <SettingsPhotosSection v-else-if="activeSection === 'photos'" />
+
+      <SettingsPlacesImportSection v-else-if="activeSection === 'placesImport'" />
 
       <SettingsDatabaseSection
         v-else-if="activeSection === 'database'"
@@ -199,13 +196,15 @@ watch(
 )
 
 // 설정 섹션 상태 및 URL 쿼리 연동 (?tab= 호환 유지, legacy ?tab=export는 database로 안내)
-const validSections = ['family', 'appearance', 'storage', 'syncWebhook', 'integrations', 'devices', 'locationSync', 'geocoding', 'places', 'relay', 'gsync', 'database'] as const
+const validSections = ['family', 'appearance', 'storage', 'syncWebhook', 'photos', 'devices', 'locationSync', 'geocoding', 'places', 'placesImport', 'relay', 'gsync', 'database'] as const
 type SectionId = typeof validSections[number]
 
 const ADMIN_ONLY_SECTIONS = new Set<SectionId>(['relay', 'gsync'])
 
 const resolveSectionId = (raw: unknown): SectionId | null => {
   if (raw === 'export') return 'database'
+  // 예전 주소: 외부 데이터 연동 → 사진 연동
+  if (raw === 'integrations') return 'photos'
   return validSections.includes(raw as SectionId) ? (raw as SectionId) : null
 }
 
@@ -238,6 +237,8 @@ interface NavItem {
   badge?: string
   tag?: string
   adminOnly?: boolean
+  /** 개인 저장소를 등록해야 보임 (사진 연동) */
+  requiresStorage?: boolean
 }
 
 const rawNavGroups = computed<{ title: string, items: NavItem[] }[]>(() => [
@@ -278,9 +279,10 @@ const rawNavGroups = computed<{ title: string, items: NavItem[] }[]>(() => [
         icon: 'i-lucide-webhook'
       },
       {
-        id: 'integrations',
-        label: t('settings.nav.items.integrations'),
-        icon: 'i-lucide-plug'
+        id: 'photos',
+        label: t('settings.nav.items.photos'),
+        icon: 'i-lucide-images',
+        requiresStorage: true
       }
     ]
   },
@@ -311,6 +313,11 @@ const rawNavGroups = computed<{ title: string, items: NavItem[] }[]>(() => [
         id: 'places',
         label: t('settings.nav.items.places'),
         icon: 'i-lucide-map-pin'
+      },
+      {
+        id: 'placesImport',
+        label: t('settings.nav.items.placesImport'),
+        icon: 'i-lucide-map-pin-plus'
       }
     ]
   },
@@ -339,11 +346,16 @@ const rawNavGroups = computed<{ title: string, items: NavItem[] }[]>(() => [
   }
 ])
 
+// 개인 저장소 방식 (없음 · gsync · 직접 등록): 저장소가 없으면 사진 연동 메뉴를 숨김
+const { mode: storageMode } = useUserStorage()
+
 const navGroups = computed(() =>
   rawNavGroups.value
     .map(group => ({
       ...group,
-      items: group.items.filter(item => !item.adminOnly || isAdmin.value)
+      items: group.items.filter(item =>
+        (!item.adminOnly || isAdmin.value)
+        && (!item.requiresStorage || storageMode.value !== 'none' || activeSection.value === item.id))
     }))
     .filter(group => group.items.length > 0)
 )

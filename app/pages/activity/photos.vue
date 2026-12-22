@@ -29,7 +29,7 @@
         <!-- 하단: 클라우드 연동 설정 바로가기 -->
         <div class="shrink-0 pt-2 border-t border-default">
           <UButton
-            to="/settings?tab=integrations"
+            to="/settings?tab=photos"
             size="xs"
             color="neutral"
             variant="ghost"
@@ -144,7 +144,7 @@
       >
         <template #actions>
           <UButton
-            to="/settings?tab=integrations"
+            to="/settings?tab=photos"
             size="xs"
             color="primary"
             variant="soft"
