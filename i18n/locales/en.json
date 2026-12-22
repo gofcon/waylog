@@ -753,12 +753,13 @@
         "places": "My places",
         "locationSync": "Location Sync",
         "relay": "24h GPS Relay",
-        "integrations": "External Integrations",
         "export": "Markdown Export",
         "database": "Database & Backup",
         "storage": "Personal storage",
         "gsync": "gsync server",
-        "syncWebhook": "Sync webhook"
+        "syncWebhook": "Sync webhook",
+        "photos": "Photos",
+        "placesImport": "Import map places"
       },
       "tags": {
         "alwaysOn": "24h"
@@ -1035,9 +1036,8 @@
       }
     },
     "integrations": {
-      "title": "External data (maps, photos, Chrome)",
-      "description": "Connect map place imports (Naver/Google), photos (storage scan and upload) and Chrome history. Timeline, photo and memo folders are in Settings > Personal storage; automatic import notifications are in Settings > Sync webhook.",
-      "save": "Save Settings",
+      "title": "Photos",
+      "description": "Reads the photo folder in your storage and links photos to your timeline. With gsync it only reads (the gsync phone app uploads); with your own storage you can also upload here. This menu appears once a personal storage is registered.",
       "copy": "Copy",
       "syncFromActivity": "Sync from Activity",
       "unknownError": "Unknown error",
@@ -1110,10 +1110,11 @@
         "tipLabel": "Naver Map Tip:",
         "tipMyPlacePath": "[MY Place > Saved]",
         "tipSharePath": "[Share] ➡️ [Copy Link]",
-        "tipGeocodingLink": "Saved Places & Geofences"
+        "tipGeocodingLink": "System places",
+        "cardTitle": "Import from a file or link"
       },
       "photos": {
-        "localSectionTitle": "Photo Sync",
+        "localSectionTitle": "Storage photos",
         "localSectionDesc": "Reads the photo folder in your storage and links photos to your timeline. With gsync, the gsync phone app uploads photos; with a storage you registered yourself, you can also upload here.",
         "s3NotConfiguredTitle": "No personal storage registered",
         "s3NotConfiguredDesc": "Register your R2 / S3 storage and photo folder in Settings > Personal storage.",

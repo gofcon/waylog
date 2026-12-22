@@ -2,7 +2,7 @@
   <GBlockSection
     variant="card"
     as="h3"
-    :title="$t('settings.integrations.places.title')"
+    :title="$t('settings.integrations.places.cardTitle')"
     :tooltip="$t('settings.integrations.places.description')"
     icon="i-lucide-map-pin-plus"
     icon-class="text-primary-strong"
