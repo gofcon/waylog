@@ -19,8 +19,12 @@ export type UserStorageInput = z.output<typeof userStorageSchema>
 
 /** gsync 연결 코드로 개인 저장소 등록 */
 export const gsyncLinkSchema = z.object({
-  gsyncUrl: z.string().trim().min(1, 'gsync 주소를 입력해 주세요.').max(300),
   code: z.string().trim().regex(/^gsc_[\w-]{10,200}$/, '연결 코드는 gsc_ 로 시작합니다.')
+})
+
+/** 관리자: gsync 주소 (빈 값 = 지움) */
+export const gsyncServerSchema = z.object({
+  url: z.string().trim().max(300)
 })
 
 /** gsync 가 돌려주는 연결 정보 (POST /api/app-link) */

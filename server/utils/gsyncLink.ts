@@ -41,3 +41,16 @@ export async function unlinkGsync(row: { gsync_url: string | null, gsync_token_e
     console.warn('[gsync] 연결 끊기 실패:', gsyncErrorCode(err))
   }
 }
+
+/** 관리자가 정한 gsync 주소 (설정 gsync_url, 없으면 환경변수 GSYNC_URL). 없으면 null */
+export async function getGsyncServerUrl(db: WaylogDb): Promise<string | null> {
+  const row = await db.get<{ value: string }>('SELECT value FROM settings WHERE key = \'gsync_url\'')
+  const raw = (row?.value || process.env.GSYNC_URL || '').trim().replace(/\/+$/, '')
+  return /^https:\/\/[^\s/]+$/i.test(raw) || (process.env.NODE_ENV !== 'production' && /^http:\/\/[^\s/]+$/i.test(raw)) ? raw : null
+}
+
+/** gsync 로 연결한 저장소인지 (동기화 웹훅 주소가 gsync 에 등록돼 있음) */
+export async function isGsyncLinked(db: WaylogDb, userId: string): Promise<boolean> {
+  const row = await db.get<{ gsync_url: string | null }>('SELECT gsync_url FROM user_storages WHERE user_id = ?', [userId])
+  return Boolean(row?.gsync_url)
+}

@@ -118,6 +118,10 @@
 
       <SettingsStorageSection v-else-if="activeSection === 'storage'" />
 
+      <SettingsSyncWebhookSection v-else-if="activeSection === 'syncWebhook'" />
+
+      <SettingsGsyncAdminSection v-else-if="activeSection === 'gsync' && isAdmin" />
+
       <SettingsGeocodingSection v-else-if="activeSection === 'geocoding'" />
 
       <SettingsIntegrationsSection
@@ -195,10 +199,10 @@ watch(
 )
 
 // 설정 섹션 상태 및 URL 쿼리 연동 (?tab= 호환 유지, legacy ?tab=export는 database로 안내)
-const validSections = ['family', 'appearance', 'storage', 'devices', 'places', 'locationSync', 'integrations', 'relay', 'geocoding', 'database'] as const
+const validSections = ['family', 'appearance', 'storage', 'syncWebhook', 'integrations', 'devices', 'locationSync', 'geocoding', 'places', 'relay', 'gsync', 'database'] as const
 type SectionId = typeof validSections[number]
 
-const ADMIN_ONLY_SECTIONS = new Set<SectionId>(['relay'])
+const ADMIN_ONLY_SECTIONS = new Set<SectionId>(['relay', 'gsync'])
 
 const resolveSectionId = (raw: unknown): SectionId | null => {
   if (raw === 'export') return 'database'
@@ -269,24 +273,44 @@ const rawNavGroups = computed<{ title: string, items: NavItem[] }[]>(() => [
         icon: 'i-lucide-hard-drive'
       },
       {
-        id: 'devices',
-        label: t('settings.nav.items.devices'),
-        icon: 'i-lucide-smartphone'
-      },
-      {
-        id: 'places',
-        label: t('settings.nav.items.places'),
-        icon: 'i-lucide-map-pin'
-      },
-      {
-        id: 'locationSync',
-        label: t('settings.nav.items.locationSync'),
-        icon: 'i-lucide-refresh-cw'
+        id: 'syncWebhook',
+        label: t('settings.nav.items.syncWebhook'),
+        icon: 'i-lucide-webhook'
       },
       {
         id: 'integrations',
         label: t('settings.nav.items.integrations'),
         icon: 'i-lucide-plug'
+      }
+    ]
+  },
+  {
+    title: t('settings.nav.groups.gps'),
+    items: [
+      {
+        id: 'devices',
+        label: t('settings.nav.items.devices'),
+        icon: 'i-lucide-smartphone'
+      },
+      {
+        id: 'locationSync',
+        label: t('settings.nav.items.locationSync'),
+        icon: 'i-lucide-refresh-cw'
+      }
+    ]
+  },
+  {
+    title: t('settings.nav.groups.map'),
+    items: [
+      {
+        id: 'geocoding',
+        label: t('settings.nav.items.geocoding'),
+        icon: 'i-lucide-navigation'
+      },
+      {
+        id: 'places',
+        label: t('settings.nav.items.places'),
+        icon: 'i-lucide-map-pin'
       }
     ]
   },
@@ -301,9 +325,10 @@ const rawNavGroups = computed<{ title: string, items: NavItem[] }[]>(() => [
         adminOnly: true
       },
       {
-        id: 'geocoding',
-        label: t('settings.nav.items.geocoding'),
-        icon: 'i-lucide-navigation'
+        id: 'gsync',
+        label: t('settings.nav.items.gsync'),
+        icon: 'i-lucide-link',
+        adminOnly: true
       },
       {
         id: 'database',

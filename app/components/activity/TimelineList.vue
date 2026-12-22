@@ -212,6 +212,7 @@
               </UButton>
 
               <UButton
+                v-if="canUploadPhotos"
                 size="xs"
                 color="neutral"
                 variant="ghost"
@@ -313,4 +314,7 @@ const formatTime = (ts: string) => {
   if (!ts) return ''
   return dayjs(ts).format('HH:mm')
 }
+
+// gsync 연결(읽기 전용)이면 사진은 gsync 앱이 올리므로 첨부 버튼을 숨김
+const { canUpload: canUploadPhotos } = useUserStorage()
 </script>

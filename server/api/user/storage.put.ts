@@ -28,6 +28,9 @@ export default defineEventHandler(async (event) => {
   }
 
   const existing = await getUserStorageRow(db, userId)
+  if (existing?.gsync_url) {
+    throw createError({ statusCode: 409, statusMessage: 'gsync 로 연결한 저장소는 여기서 바꿀 수 없습니다. gsync 에서 새 연결 코드로 다시 연결해 주세요.' })
+  }
   const secret = body.secretAccessKey?.trim()
   if (!secret && !existing?.secret_enc) {
     throw createError({ statusCode: 400, statusMessage: 'Secret Access Key 를 입력해 주세요.' })

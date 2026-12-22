@@ -3,7 +3,8 @@ import type { DropdownMenuItem } from '@nuxt/ui'
 import type {
   ActivitiesApiResponse,
   RefinedTimelineEvent,
-  RelaySyncResponse
+  RelaySyncResponse,
+  UserStorageState
 } from '#shared/types/domain'
 
 /**
@@ -24,6 +25,9 @@ export const useActivitySync = () => {
   const isPhotoUploadModalOpen = useState<boolean>('activity-sync-photo-modal', () => false)
   const photoModalEvents = useState<RefinedTimelineEvent[]>('activity-sync-photo-events', () => [])
   const syncVersion = useState<number>('activity-sync-version', () => 0)
+  // 개인 저장소 상태 (읽기만. 불러오기는 useUserStorage 가 함). gsync 연결은 읽기 전용이라 앱에서 사진을 올리지 않음
+  const { data: storage } = useNuxtData<UserStorageState>('waylog-user-storage')
+  const canUploadPhotos = computed(() => Boolean(storage.value?.configured && !storage.value.gsync && !storage.value.readOnly && storage.value.hasSecret))
 
   const isAnySyncing = computed(() =>
     isSyncingRelay.value || isSyncingMemos.value || isSyncingChrome.value || isSyncingPhotos.value
@@ -214,11 +218,13 @@ export const useActivitySync = () => {
         icon: 'i-lucide-scan-search',
         onSelect: () => triggerS3PhotoScan()
       },
-      {
-        label: t('sync.photoAutoAttach'),
-        icon: 'i-lucide-upload',
-        onSelect: () => openPhotoUploadModal()
-      }
+      ...(canUploadPhotos.value
+        ? [{
+            label: t('sync.photoAutoAttach'),
+            icon: 'i-lucide-upload',
+            onSelect: () => openPhotoUploadModal()
+          }]
+        : [])
     ],
     [
       { label: t('sync.sectionMessages'), type: 'label' },

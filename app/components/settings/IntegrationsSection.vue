@@ -21,9 +21,6 @@
 
     <USeparator />
 
-    <!-- 동기화 알림 웹훅 (다른 앱이 호출하면 GPS · 개인 저장소의 타임라인 · 사진 · 메모 동기화 실행) -->
-    <SettingsIntegrationsSyncWebhook />
-
     <!-- 외부 지도 장소 가져오기 (1. 파일 업로드 · 2. URL 경로 입력) -->
     <SettingsIntegrationsPlacesImport />
 
