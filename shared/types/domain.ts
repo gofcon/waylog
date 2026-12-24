@@ -423,3 +423,79 @@ export interface RouteNodeBadgeInfo {
   shape?: 'square' | 'diamond' | 'circle'
   icon?: string
 }
+
+export interface HerePlaceInfo {
+  title: string
+  address: string
+  source: string
+  radius?: number
+  distanceMeters: number
+  fromCache: boolean
+}
+
+export interface HereLinkedItem {
+  id: string
+  journal_date: string
+  source: string
+  category: string
+  timestamp: string
+  title: string
+  description: string
+  amount: number | null
+  metadata_json?: string | null
+  node_link_source?: string | null
+  visit_id?: string | null
+  visit_title?: string | null
+  distance_meters?: number | null
+}
+
+export interface HerePhotoRecord extends EventPhoto {
+  visit_id?: string | null
+  visit_title?: string | null
+  distance_meters?: number | null
+}
+
+export interface HereVisitRecord {
+  id: string
+  journal_date: string
+  timestamp: string
+  end_time: string | null
+  source: string
+  display_title: string
+  description: string
+  duration_minutes: number | null
+  distance_meters: number
+  lat: number
+  lng: number
+  user_id?: string | null
+  user_name?: string | null
+  user_image?: string | null
+  device_name?: string | null
+  device_color?: string | null
+  photos: EventPhoto[]
+  linked_items: HereLinkedItem[]
+}
+
+export interface HereSummaryStats {
+  totalVisits: number
+  uniqueDays: number
+  totalDurationMinutes: number
+  totalPhotos: number
+  totalLinkedItems: number
+  totalAmount: number
+  firstVisitAt: string | null
+  lastVisitAt: string | null
+}
+
+export interface HereHistoryResponse {
+  query: {
+    lat: number
+    lng: number
+    radius: number
+  }
+  place: HerePlaceInfo | null
+  stats: HereSummaryStats
+  visits: HereVisitRecord[]
+  photos: HerePhotoRecord[]
+  nearbyItems: HereLinkedItem[]
+}

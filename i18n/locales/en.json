@@ -12,6 +12,7 @@
     "ai": "AI usage",
     "aiDesc": "Claude · ChatGPT · Gemini conversations",
     "diary": "Diary",
+    "here": "Here",
     "calendar": "Calendar",
     "doc": "Docs",
     "settings": "Settings"
@@ -346,6 +347,7 @@
       "empty": "No subsections in this document."
     },
     "categories": {
+      "userGuide": "0. User Guide",
       "overview": "1. Overview & Architecture",
       "pipeline": "2. Location & Sync Pipeline",
       "journalCore": "3. Diary · Calendar · Activity",
@@ -1570,5 +1572,58 @@
     "clipboardEmpty": "The clipboard is empty.",
     "clipboardDenied": "Can't read the clipboard. Long-press the content box to paste.",
     "savedAiDesc": "Saved to AI usage."
+  },
+  "here": {
+    "title": "Here & Before",
+    "subtitle": "See past visits, photos, and notes from where you are right now.",
+    "quickButtonTooltip": "View past records at your current location",
+    "savedPlaceBadge": "Saved Place",
+    "accuracy": "Accuracy ±{meters}m",
+    "radiusLabel": "Search radius",
+    "refreshGps": "Refresh GPS",
+    "retryGps": "Try again",
+    "locating": "Detecting your current location...",
+    "loadingHistory": "Loading past records for this place...",
+    "gpsErrorTitle": "Unable to get current location",
+    "loadErrorTitle": "Could not load past records",
+    "mapHint": "Blue dot is your current location; green circle is the search radius ({radius}). Tap a marker to jump to that visit.",
+    "openJournal": "Diary",
+    "expandRadius": "Expand radius to {radius}",
+    "emptyVisitsTitle": "No past visits within this radius",
+    "emptyVisitsDesc": "No matching visits were found within {radius}. Try expanding the search radius.",
+    "emptyPhotosTitle": "No photos taken at this place",
+    "emptyPhotosDesc": "No linked or geotagged photos were found within this radius.",
+    "emptyMemosTitle": "No memos or expenses here",
+    "emptyMemosDesc": "No memos, messages, or card expenses are linked to visits at this place.",
+    "durationMinutes": "{m}m",
+    "durationHours": "{h}h",
+    "durationHoursMinutes": "{h}h {m}m",
+    "currencyUnit": " KRW",
+    "stats": {
+      "visits": "Visits",
+      "visitsValue": "{count}",
+      "uniqueDays": "{days} days",
+      "firstLast": "Last / First Visit",
+      "firstVisit": "First {date}",
+      "noRecord": "No records",
+      "photos": "Photos",
+      "photosValue": "{count}",
+      "radiusHint": "Within {radius}",
+      "memos": "Memos & Spend",
+      "memosValue": "{count}",
+      "memosSub": "Linked records"
+    },
+    "tabs": {
+      "visits": "Visits",
+      "photos": "Photos",
+      "memos": "Memos & Spend"
+    },
+    "errors": {
+      "unsupported": "Geolocation is not supported by this browser.",
+      "permissionDenied": "Location permission was denied. Please allow location access in your browser settings.",
+      "unavailable": "Current location is unavailable. Check your GPS or network connection.",
+      "timeout": "Location request timed out. Please try again.",
+      "unknown": "An error occurred while detecting your location."
+    }
   }
 }
