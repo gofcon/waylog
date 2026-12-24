@@ -28,11 +28,28 @@
               {{ coords.lat.toFixed(5) }}, {{ coords.lng.toFixed(5) }}
             </span>
             <UBadge
-              v-if="coords?.accuracy"
+              v-if="isManualLocation"
+              size="xs"
+              color="info"
+              variant="subtle"
+              icon="i-lucide-move"
+              :label="$t('here.manualLocationBadge')"
+            />
+            <UBadge
+              v-else-if="coords?.accuracy"
               size="xs"
               color="neutral"
               variant="subtle"
               :label="$t('here.accuracy', { meters: Math.round(coords.accuracy) })"
+            />
+            <UBadge
+              v-if="pending && historyData"
+              size="xs"
+              color="primary"
+              variant="subtle"
+              icon="i-lucide-loader-circle"
+              :label="$t('here.updating')"
+              :ui="{ leadingIcon: 'animate-spin' }"
             />
             <span v-else-if="!gpsError" class="text-toned">
               {{ $t('here.subtitle') }}
@@ -202,7 +219,9 @@
                   :radius="radius"
                   :visits="visits"
                   :focused-visit-id="focusedVisitId"
+                  :fit-trigger="mapFitTrigger"
                   @select-visit="focusVisit"
+                  @move-location="handleMapMoveLocation"
                 />
                 <template #fallback>
                   <GLoading class="h-full" :label="$t('activity.workspace.loadingMap')" />
@@ -543,6 +562,8 @@ const RADIUS_OPTIONS = [
 ] as const
 
 const coords = ref<{ lat: number, lng: number, accuracy?: number } | null>(null)
+const isManualLocation = ref(false)
+const mapFitTrigger = ref(0)
 const radius = ref<number>(150)
 const locating = ref(false)
 const gpsError = ref<string | null>(null)
@@ -596,6 +617,8 @@ const detectCurrentLocation = () => {
         lng: pos.coords.longitude,
         accuracy: pos.coords.accuracy
       }
+      isManualLocation.value = false
+      mapFitTrigger.value += 1
       locating.value = false
     },
     (err) => {
@@ -620,6 +643,12 @@ const detectCurrentLocation = () => {
       maximumAge: 30000
     }
   )
+}
+
+const handleMapMoveLocation = (next: { lat: number, lng: number }) => {
+  coords.value = { lat: next.lat, lng: next.lng }
+  isManualLocation.value = true
+  focusedVisitId.value = null
 }
 
 onMounted(() => {
