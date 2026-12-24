@@ -24,6 +24,11 @@
     ]
   },
   {
+    "label": "menu.here",
+    "icon": "i-lucide-locate-fixed",
+    "to": "/here"
+  },
+  {
     "label": "menu.diary",
     "icon": "i-lucide-book-open",
     "to": "/"

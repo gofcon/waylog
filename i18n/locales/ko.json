@@ -12,6 +12,7 @@
     "ai": "AI 사용",
     "aiDesc": "Claude · ChatGPT · Gemini 대화 기록",
     "diary": "일기",
+    "here": "여기 기록",
     "calendar": "캘린더",
     "doc": "문서",
     "settings": "설정"
@@ -346,6 +347,7 @@
       "empty": "문서에 하위 섹션이 없습니다."
     },
     "categories": {
+      "userGuide": "0. 사용자 설명서",
       "overview": "1. 개요 & 아키텍처",
       "pipeline": "2. 위치 & 동기화 파이프라인",
       "journalCore": "3. 일기 · 캘린더 · 활동",
@@ -1570,5 +1572,58 @@
     "clipboardEmpty": "클립보드가 비어 있습니다.",
     "clipboardDenied": "클립보드를 읽을 수 없습니다. 내용 칸을 길게 눌러 붙여넣으세요.",
     "savedAiDesc": "AI 사용 내역에 저장했습니다."
+  },
+  "here": {
+    "title": "현재 위치 기록",
+    "subtitle": "지금 있는 장소의 과거 방문·사진·메모를 찾아봅니다.",
+    "quickButtonTooltip": "지금 있는 장소의 과거 기록 보기",
+    "savedPlaceBadge": "저장된 장소",
+    "accuracy": "정확도 ±{meters}m",
+    "radiusLabel": "검색 반경",
+    "refreshGps": "위치 새로고침",
+    "retryGps": "다시 시도",
+    "locating": "현재 위치를 확인하는 중...",
+    "loadingHistory": "이 장소의 과거 기록을 불러오는 중...",
+    "gpsErrorTitle": "현재 위치를 가져올 수 없습니다",
+    "loadErrorTitle": "과거 기록을 불러오지 못했습니다",
+    "mapHint": "파란 점이 현재 위치, 초록 원이 검색 반경({radius})입니다. 마커를 누르면 해당 방문으로 이동합니다.",
+    "openJournal": "일기",
+    "expandRadius": "반경 {radius}로 넓혀서 찾기",
+    "emptyVisitsTitle": "이 반경 안에 과거 방문 기록이 없습니다",
+    "emptyVisitsDesc": "반경 {radius} 안에서 일치하는 방문 기록을 찾지 못했습니다. 검색 반경을 넓혀보세요.",
+    "emptyPhotosTitle": "이 장소에서 찍은 사진이 없습니다",
+    "emptyPhotosDesc": "반경 안에 연결되었거나 위치 정보가 있는 사진이 없습니다.",
+    "emptyMemosTitle": "이 장소에 남긴 메모·지출이 없습니다",
+    "emptyMemosDesc": "방문 기록에 연결된 메모·메시지·결제 내역이 없습니다.",
+    "durationMinutes": "{m}분",
+    "durationHours": "{h}시간",
+    "durationHoursMinutes": "{h}시간 {m}분",
+    "currencyUnit": "원",
+    "stats": {
+      "visits": "총 방문",
+      "visitsValue": "{count}회",
+      "uniqueDays": "{days}일 방문",
+      "firstLast": "최근 / 최초 방문",
+      "firstVisit": "최초 {date}",
+      "noRecord": "기록 없음",
+      "photos": "사진",
+      "photosValue": "{count}장",
+      "radiusHint": "반경 {radius} 기준",
+      "memos": "메모 · 지출",
+      "memosValue": "{count}건",
+      "memosSub": "연결된 기록"
+    },
+    "tabs": {
+      "visits": "방문 이력",
+      "photos": "사진",
+      "memos": "메모 · 지출"
+    },
+    "errors": {
+      "unsupported": "이 브라우저에서는 위치 정보(GPS)를 지원하지 않습니다.",
+      "permissionDenied": "위치 접근 권한이 거부되었습니다. 브라우저 설정에서 이 사이트의 위치 권한을 허용해 주세요.",
+      "unavailable": "현재 위치 정보를 확인할 수 없습니다. GPS 또는 네트워크 상태를 확인해 주세요.",
+      "timeout": "위치 확인 시간이 초과되었습니다. 잠시 후 다시 시도해 주세요.",
+      "unknown": "현재 위치를 가져오는 중 오류가 발생했습니다."
+    }
   }
 }

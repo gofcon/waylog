@@ -2,6 +2,7 @@
   [
     { "label": "기록", "type": "label" },
     { "label": "일기 & 타임라인", "icon": "i-lucide-book-open", "to": "/" },
+    { "label": "여기 기록", "icon": "i-lucide-locate-fixed", "to": "/here" },
     { "label": "캘린더", "icon": "i-lucide-calendar-days", "to": "/calendar" }
   ],
   [
