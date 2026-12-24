@@ -24,7 +24,6 @@ import {
 } from '../server/utils/locationMatcher.ts'
 import { detectImageMimeFromMagicBytes, extractExifFromJpeg } from '../server/utils/exifParser.ts'
 import { matchPhotoToEvent } from '../server/utils/photoMatcher.ts'
-import { isPathInsideRoots, parsePhotoLibraryPaths } from '../server/utils/photoFolderScanner.ts'
 import { getS3ObjectReadUrl, presignS3Url } from '../server/utils/s3Client.ts'
 import {
   buildOwnTracksConfigPayload,
@@ -43,7 +42,8 @@ import { chunkAiExportRecords, parseAiExportJson, toAiExportRecords } from '../s
 import { readZipTextEntries } from '../shared/utils/zipReader.ts'
 import { isTestNotification, parsePendingSources, resolveSyncWebhookSources } from '../server/utils/syncWebhookSources.ts'
 import { PUBLIC_API_ROUTES } from '../shared/utils/publicApiRoutes.ts'
-import { classifyMemoObjectKey, joinStorageFolder, normalizeStorageEndpoint, normalizeStorageFolder, parseMemoJsonl, toKstLocal, toStoredMemo } from '../shared/utils/storageFolders.ts'
+import { classifyMemoObjectKey, joinStorageFolder, normalizeStorageEndpoint, normalizeStorageFolder, parseMemoJsonl, resolveFoldersFromGsync, resolveMemoAttachmentKey, toKstLocal, toStoredMemo } from '../shared/utils/storageFolders.ts'
+import { parseExpenseFromStoredMemo } from '../shared/utils/memoExpenseParser.ts'
 import { openSecret, sealSecret } from '../server/utils/secretBox.ts'
 import { signGsyncWebhook, verifyGsyncSignature } from '../server/utils/gsyncSignature.ts'
 import { canModifyEvent, canModifyPhoto, eventScopeCondition } from '../server/utils/dataScopeRules.ts'
@@ -812,18 +812,6 @@ test('photoMatcher matches photos to timeline visit locations by GPS and time', 
     takenAt: '2026-12-07T08:00:00'
   })
   assert.equal(m3, null)
-})
-
-test('photoFolderScanner parses paths cleanly and guards root boundaries', () => {
-  const roots = parsePhotoLibraryPaths('"D:\\Photos"\n  D:\\Photos  \nG:\\My Drive\\Waylog\n')
-  assert.equal(roots.length, 2)
-
-  assert.equal(isPathInsideRoots('D:\\Photos\\2026\\img1.jpg', roots), true)
-  assert.equal(isPathInsideRoots('d:\\photos\\sub\\img2.jpg', roots), true)
-  // Must NOT match sibling directory sharing prefix ("Photos2")
-  assert.equal(isPathInsideRoots('D:\\Photos2\\secret.jpg', roots), false)
-  // Must NOT allow path traversal outside root
-  assert.equal(isPathInsideRoots('D:\\Photos\\..\\secret.txt', roots), false)
 })
 
 test('s3Client generates valid AWS SigV4 pre-signed URLs for R2 and OCI S3', () => {
@@ -1697,8 +1685,11 @@ test('personal storage: folders, endpoint and sealed secrets', () => {
 test('personal storage: gsync memo folder format', () => {
   const folder = 'messages/'
   assert.equal(classifyMemoObjectKey('messages/2026/12/22/131536-abc.json', folder), 'item')
+  assert.equal(classifyMemoObjectKey('messages/2026-12-22/abc.json', folder), 'item')
+  assert.equal(classifyMemoObjectKey('messages/sub/abc.json', folder), 'item')
   assert.equal(classifyMemoObjectKey('messages/2026/12/2026-12-22.jsonl', folder), 'daily')
   assert.equal(classifyMemoObjectKey('messages/files/20261222-131536-123-a.jpg', folder), null)
+  assert.equal(classifyMemoObjectKey('messages/2026/12/files/20261222-a.json', folder), null)
   assert.equal(classifyMemoObjectKey('other/2026/12/2026-12-22.jsonl', folder), null)
 
   const line = {
@@ -1729,4 +1720,47 @@ test('gsync link: notification signature and file paths', () => {
   assert.deepEqual(resolveSyncWebhookSources(undefined, JSON.parse(body)), ['photos', 'memos'])
   assert.equal(isTestNotification(undefined, undefined, { event: 'webhook.test' }), true)
   assert.equal(isTestNotification(undefined, undefined, { event: 'sync.completed' }), false)
+
+  // gsync folders 메타 기반 폴더 자동 식별 (일반폴더는 무시)
+  assert.deepEqual(
+    resolveFoldersFromGsync([
+      { name: 'cam', kind: 'photos' },
+      { name: 'gps-timeline', kind: 'timeline' },
+      { name: 'inbox', kind: 'messages' },
+      { name: 'docs', kind: 'files' }
+    ]),
+    { timeline: 'gps-timeline/', photos: 'cam/', memos: 'inbox/' }
+  )
+
+  // 사용자 폴더 prefix 기반 웹훅 소스 식별 및 일반폴더 무시
+  const userFolders = { timeline: 'waylog/gps-timeline/', photos: 'waylog/cam/', memos: 'waylog/inbox/' }
+  assert.deepEqual(resolveSyncWebhookSources(undefined, { objects: [{ key: 'waylog/cam/2026/12/a.jpg' }] }, userFolders), ['photos'])
+  assert.deepEqual(resolveSyncWebhookSources(undefined, { objects: [{ key: 'waylog/inbox/files/doc.pdf' }] }, userFolders), ['memos'])
+  assert.deepEqual(resolveSyncWebhookSources(undefined, { objects: [{ key: 'waylog/docs/manual.pdf' }] }, userFolders), [])
+
+  // 메모 첨부 파일 key 정규화 (서브폴더 files/ 포함)
+  assert.equal(resolveMemoAttachmentKey('files/20261222-a.pdf', 'waylog/', 'waylog/messages/'), 'waylog/messages/files/20261222-a.pdf')
+  assert.equal(resolveMemoAttachmentKey('messages/files/20261222-a.pdf', 'waylog/', 'waylog/messages/'), 'waylog/messages/files/20261222-a.pdf')
+  assert.equal(resolveMemoAttachmentKey('waylog/messages/files/20261222-a.pdf', 'waylog/', 'waylog/messages/'), 'waylog/messages/files/20261222-a.pdf')
+
+  // 메모/지출 자동 판별
+  const baseMemo = {
+    id: 'm1', channel: 'sms', app: null, sender: '1588', title: null, text: '',
+    sentAt: null, receivedAt: '2026-12-22T04:15:36.000Z', source: 'phone', location: null, attachments: []
+  }
+  const exp1 = parseExpenseFromStoredMemo({ ...baseMemo, text: '[신한카드] 스타벅스 5,500원 일시불 승인' })
+  assert.ok(exp1)
+  assert.equal(exp1.amount, 5500)
+  assert.equal(exp1.category, 'cafe')
+  assert.equal(exp1.payMethod, '신한카드')
+
+  const exp2 = parseExpenseFromStoredMemo({ ...baseMemo, text: '교보문고 4,000원 승인 취소' })
+  assert.ok(exp2)
+  assert.equal(exp2.amount, 4000)
+  assert.equal(exp2.isCancel, true)
+  assert.match(exp2.title, /^\[취소\]/)
+
+  // 결제 신호 없는 일반 메모는 지출로 오분류하지 않음
+  assert.equal(parseExpenseFromStoredMemo({ ...baseMemo, channel: 'memo', text: '내일 3,000원 챙겨가기' }), null)
+  assert.equal(parseExpenseFromStoredMemo({ ...baseMemo, text: '[Web발신] 인증번호 123456' }), null)
 })

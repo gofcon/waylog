@@ -16,7 +16,7 @@
               class="font-bold gap-2"
             />
             <span
-              v-if="currentPhoto.storage_type === 'external_ref'"
+              v-if="currentPhoto.storage_type === 's3_ref'"
               class="px-1.5 py-0.5 rounded bg-primary-950/80 text-primary-300 border border-primary-800 text-[10px] font-semibold shrink-0"
               :title="currentPhoto.external_path || $t('diary.photoModal.externalRefTooltip')"
             >
@@ -254,7 +254,7 @@ const saveCaption = async () => {
 
 const handleDelete = async () => {
   if (!currentPhoto.value) return
-  const isExternalRef = currentPhoto.value.storage_type === 'external_ref'
+  const isExternalRef = currentPhoto.value.storage_type === 's3_ref'
   const ok = await confirm({
     title: isExternalRef ? t('diary.photoModal.confirm.unlinkTitle') : t('diary.photoModal.confirm.deleteTitle'),
     description: isExternalRef

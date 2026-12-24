@@ -393,22 +393,11 @@ const settings = reactive<SettingsFormState>({
   owntracks_shared_token_enabled: true,
   chrome_path: '',
   kakao_api_key: '',
-  expense_webhook_token: '',
   owntracks_ingest_token: '',
   relay_url: '',
   relay_token: '',
   relay_last_synced_at: '',
-  relay_last_sync_count: '',
-  photo_library_paths: '',
-  whatsapp_verify_token: '',
-  whatsapp_app_secret: '',
-  whatsapp_access_token: '',
-  whatsapp_allowed_numbers: '',
-  whatsapp_user_map: '',
-  whatsapp_business_number: '',
-  telegram_bot_token: '',
-  telegram_bot_username: '',
-  telegram_webhook_secret: ''
+  relay_last_sync_count: ''
 })
 
 const runtimeInfo = reactive<RuntimeInfoState>({
@@ -422,25 +411,13 @@ const runtimeInfo = reactive<RuntimeInfoState>({
 
 const secretStatus = reactive<SecretStatusState>({
   kakao_api_key: false,
-  relay_token: false,
-  whatsapp_app_secret: false,
-  whatsapp_access_token: false,
-  telegram_bot_token: false
+  relay_token: false
 })
 
 const envStatus = reactive<EnvStatusState>({
   kakao_api_key: false,
   relay_url: false,
-  relay_token: false,
-  whatsapp_verify_token: false,
-  whatsapp_app_secret: false,
-  whatsapp_access_token: false,
-  whatsapp_allowed_numbers: false,
-  whatsapp_user_map: false,
-  whatsapp_business_number: false,
-  telegram_bot_token: false,
-  telegram_bot_username: false,
-  telegram_webhook_secret: false
+  relay_token: false
 })
 
 const { data: initialSettings } = useLazyFetch<{
@@ -481,22 +458,11 @@ watch(
       settings.chrome_enabled = s.chrome_enabled !== 'false'
       settings.owntracks_shared_token_enabled = s.owntracks_shared_token_enabled !== 'false'
       settings.kakao_api_key = ''
-      settings.expense_webhook_token = s.expense_webhook_token || ''
       settings.owntracks_ingest_token = s.owntracks_ingest_token || ''
       settings.relay_url = s.relay_url || ''
       settings.relay_token = ''
       settings.relay_last_synced_at = s.relay_last_synced_at || ''
       settings.relay_last_sync_count = s.relay_last_sync_count || ''
-      settings.photo_library_paths = s.photo_library_paths || ''
-      settings.whatsapp_verify_token = s.whatsapp_verify_token || ''
-      settings.whatsapp_app_secret = ''
-      settings.whatsapp_access_token = ''
-      settings.whatsapp_allowed_numbers = s.whatsapp_allowed_numbers || ''
-      settings.whatsapp_user_map = s.whatsapp_user_map || ''
-      settings.whatsapp_business_number = s.whatsapp_business_number || ''
-      settings.telegram_bot_token = ''
-      settings.telegram_bot_username = s.telegram_bot_username || ''
-      settings.telegram_webhook_secret = s.telegram_webhook_secret || ''
     }
     if (val.runtimeInfo) {
       Object.assign(runtimeInfo, val.runtimeInfo)
@@ -504,23 +470,11 @@ watch(
     if (val.secretStatus) {
       secretStatus.kakao_api_key = Boolean(val.secretStatus.kakao_api_key)
       secretStatus.relay_token = Boolean(val.secretStatus.relay_token)
-      secretStatus.whatsapp_app_secret = Boolean(val.secretStatus.whatsapp_app_secret)
-      secretStatus.whatsapp_access_token = Boolean(val.secretStatus.whatsapp_access_token)
-      secretStatus.telegram_bot_token = Boolean(val.secretStatus.telegram_bot_token)
     }
     if (val.envStatus) {
       envStatus.kakao_api_key = Boolean(val.envStatus.kakao_api_key)
       envStatus.relay_url = Boolean(val.envStatus.relay_url)
       envStatus.relay_token = Boolean(val.envStatus.relay_token)
-      envStatus.whatsapp_verify_token = Boolean(val.envStatus.whatsapp_verify_token)
-      envStatus.whatsapp_app_secret = Boolean(val.envStatus.whatsapp_app_secret)
-      envStatus.whatsapp_access_token = Boolean(val.envStatus.whatsapp_access_token)
-      envStatus.whatsapp_allowed_numbers = Boolean(val.envStatus.whatsapp_allowed_numbers)
-      envStatus.whatsapp_user_map = Boolean(val.envStatus.whatsapp_user_map)
-      envStatus.whatsapp_business_number = Boolean(val.envStatus.whatsapp_business_number)
-      envStatus.telegram_bot_token = Boolean(val.envStatus.telegram_bot_token)
-      envStatus.telegram_bot_username = Boolean(val.envStatus.telegram_bot_username)
-      envStatus.telegram_webhook_secret = Boolean(val.envStatus.telegram_webhook_secret)
     }
   },
   { immediate: true }
@@ -535,21 +489,10 @@ const saveSettings = async () => {
         chrome_path: settings.chrome_path,
         chrome_enabled: String(settings.chrome_enabled),
         kakao_api_key: settings.kakao_api_key,
-        expense_webhook_token: settings.expense_webhook_token,
         owntracks_ingest_token: settings.owntracks_ingest_token,
         owntracks_shared_token_enabled: String(settings.owntracks_shared_token_enabled),
         relay_url: settings.relay_url,
-        relay_token: settings.relay_token,
-        photo_library_paths: settings.photo_library_paths,
-        whatsapp_verify_token: settings.whatsapp_verify_token,
-        whatsapp_app_secret: settings.whatsapp_app_secret,
-        whatsapp_access_token: settings.whatsapp_access_token,
-        whatsapp_allowed_numbers: settings.whatsapp_allowed_numbers,
-        whatsapp_user_map: settings.whatsapp_user_map,
-        whatsapp_business_number: settings.whatsapp_business_number,
-        telegram_bot_token: settings.telegram_bot_token,
-        telegram_bot_username: settings.telegram_bot_username,
-        telegram_webhook_secret: settings.telegram_webhook_secret
+        relay_token: settings.relay_token
       }
     })
     if (settings.relay_token.trim()) {
@@ -560,19 +503,7 @@ const saveSettings = async () => {
       secretStatus.kakao_api_key = true
       settings.kakao_api_key = ''
     }
-    if (settings.whatsapp_app_secret.trim()) {
-      secretStatus.whatsapp_app_secret = true
-      settings.whatsapp_app_secret = ''
-    }
-    if (settings.telegram_bot_token.trim()) {
-      secretStatus.telegram_bot_token = true
-      settings.telegram_bot_token = ''
-    }
-    if (settings.whatsapp_access_token.trim()) {
-      secretStatus.whatsapp_access_token = true
-      settings.whatsapp_access_token = ''
-    }
-    await Promise.all([refreshDevices(), refreshNuxtData('waylog-user-whatsapp')])
+    await refreshDevices()
     notify.success(t('settings.page.saveSuccessTitle'), t('settings.page.saveSuccessDesc'))
   } catch (err: unknown) {
     notify.fromError(err, t('settings.page.saveFailedTitle'))

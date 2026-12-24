@@ -1,5 +1,5 @@
 import { gsyncLinkResponseSchema, gsyncLinkSchema } from '#shared/schemas/storage'
-import { DEFAULT_STORAGE_FOLDERS, normalizeStorageEndpoint, normalizeStorageFolder } from '#shared/utils/storageFolders'
+import { normalizeStorageEndpoint, normalizeStorageFolder, resolveFoldersFromGsync } from '#shared/utils/storageFolders'
 import { getDb } from '../../../utils/db'
 import { ensureSyncWebhookToken, getGsyncServerUrl, gsyncErrorCode, gsyncErrorMessage } from '../../../utils/gsyncLink'
 import { openSecret, sealSecret } from '../../../utils/secretBox'
@@ -54,6 +54,12 @@ export default defineEventHandler(async (event) => {
   // 키를 못 받았으면 비워 둠 → 설정 화면에서 직접 입력
   const secretEnc = key ? sealSecret(key.secretAccessKey) : ''
   const rootFolder = normalizeStorageFolder(link.storage.basePath ?? '') ?? ''
+  // gsync 가 내려준 folders([{ name, kind }])로 타임라인 · 사진 · 메모 폴더를 자동 식별 (일반 폴더 등은 무시)
+  const resolvedFolders = resolveFoldersFromGsync(link.folders, {
+    timeline: existing?.timeline_folder,
+    photos: existing?.photos_folder,
+    memos: existing?.memos_folder
+  })
   await db.run(
     `INSERT INTO user_storages (user_id, endpoint, bucket, region, access_key_id, secret_enc, read_only, root_folder,
        timeline_folder, photos_folder, memos_folder, gsync_url, gsync_link_id, gsync_token_enc, gsync_secret_enc, gsync_linked_at)
@@ -61,14 +67,16 @@ export default defineEventHandler(async (event) => {
      ON CONFLICT(user_id) DO UPDATE SET
        endpoint = excluded.endpoint, bucket = excluded.bucket, region = excluded.region,
        access_key_id = excluded.access_key_id, secret_enc = excluded.secret_enc, read_only = excluded.read_only,
-       root_folder = excluded.root_folder, gsync_url = excluded.gsync_url, gsync_link_id = excluded.gsync_link_id,
+       root_folder = excluded.root_folder,
+       timeline_folder = excluded.timeline_folder, photos_folder = excluded.photos_folder, memos_folder = excluded.memos_folder,
+       gsync_url = excluded.gsync_url, gsync_link_id = excluded.gsync_link_id,
        gsync_token_enc = excluded.gsync_token_enc, gsync_secret_enc = excluded.gsync_secret_enc,
        gsync_linked_at = CURRENT_TIMESTAMP, last_error = NULL, updated_at = CURRENT_TIMESTAMP`,
     [
       userId, endpoint, link.storage.bucket, link.storage.region || 'auto', key?.accessKeyId ?? '', secretEnc, key ? 1 : 0, rootFolder,
-      existing?.timeline_folder ?? DEFAULT_STORAGE_FOLDERS.timeline,
-      existing?.photos_folder ?? DEFAULT_STORAGE_FOLDERS.photos,
-      existing?.memos_folder ?? DEFAULT_STORAGE_FOLDERS.memos,
+      resolvedFolders.timeline,
+      resolvedFolders.photos,
+      resolvedFolders.memos,
       gsyncUrl, link.id, sealSecret(link.token), sealSecret(link.secret)
     ]
   )

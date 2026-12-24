@@ -217,11 +217,10 @@ export async function resolveTimelineSyncActor(
     }
 
     const settingRows = await db.all<{ key: string, value: string }>(
-      'SELECT key, value FROM settings WHERE key IN (\'owntracks_ingest_token\', \'expense_webhook_token\')'
+      'SELECT key, value FROM settings WHERE key = \'owntracks_ingest_token\''
     )
     const validTokens = [
       process.env.OWNTRACKS_INGEST_TOKEN?.trim(),
-      process.env.EXPENSE_WEBHOOK_TOKEN?.trim(),
       ...settingRows.map(r => r.value?.trim())
     ].filter((t): t is string => Boolean(t))
 

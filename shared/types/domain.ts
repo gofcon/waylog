@@ -23,7 +23,7 @@ export interface EventPhoto {
   lng?: number | null
   taken_at?: string | null
   caption?: string
-  storage_type?: 'local_upload' | 'external_ref' | string
+  storage_type?: 's3' | 's3_ref' | string
   external_path?: string | null
   created_at?: string
   /** 사진 소유자 (NULL = 레거시) */
@@ -279,7 +279,6 @@ export interface SettingsFormState {
   chrome_enabled: boolean
   chrome_path: string
   kakao_api_key: string
-  expense_webhook_token: string
   owntracks_ingest_token: string
   /** 공용 OwnTracks 토큰 수신 허용 (끄면 기기별 토큰만) */
   owntracks_shared_token_enabled: boolean
@@ -287,16 +286,6 @@ export interface SettingsFormState {
   relay_token: string
   relay_last_synced_at: string
   relay_last_sync_count: string
-  photo_library_paths: string
-  whatsapp_verify_token: string
-  whatsapp_app_secret: string
-  whatsapp_access_token: string
-  whatsapp_allowed_numbers: string
-  whatsapp_user_map: string
-  whatsapp_business_number: string
-  telegram_bot_token: string
-  telegram_bot_username: string
-  telegram_webhook_secret: string
 }
 
 export interface RuntimeInfoState {
@@ -311,58 +300,12 @@ export interface RuntimeInfoState {
 export interface SecretStatusState {
   kakao_api_key: boolean
   relay_token: boolean
-  whatsapp_app_secret?: boolean
-  whatsapp_access_token?: boolean
-  telegram_bot_token?: boolean
 }
 
 export interface EnvStatusState {
   kakao_api_key: boolean
   relay_url: boolean
   relay_token: boolean
-  whatsapp_verify_token?: boolean
-  whatsapp_app_secret?: boolean
-  whatsapp_access_token?: boolean
-  whatsapp_allowed_numbers?: boolean
-  whatsapp_user_map?: boolean
-  whatsapp_business_number?: boolean
-  telegram_bot_token?: boolean
-  telegram_bot_username?: boolean
-  telegram_webhook_secret?: boolean
-}
-
-export interface UserWhatsAppLinkState {
-  isAuthenticated: boolean
-  systemConfigured: boolean
-  businessNumber: string
-  linked: boolean
-  phoneNumber: string
-  enabled: boolean
-  updatedAt: string | null
-  linkedUserCount?: number
-}
-
-export interface UserTelegramLinkState {
-  isAuthenticated: boolean
-  systemConfigured: boolean
-  botUsername: string
-  linked: boolean
-  chatId: string
-  telegramUsername: string
-  telegramFirstName: string
-  linkCode: string
-  enabled: boolean
-  updatedAt: string | null
-  linkedUserCount?: number
-}
-
-export interface UserExpenseWebhookState {
-  isAuthenticated: boolean
-  configured: boolean
-  token: string
-  enabled: boolean
-  lastReceivedAt: string | null
-  receivedCount: number
 }
 
 export interface SyncWebhookStepResult {
@@ -423,21 +366,6 @@ export interface UserStorageCheckResult {
     latest: { key: string, size: number, lastModified: string | null }[]
     error?: string
   }[]
-}
-
-export interface UserPhotoStorageState {
-  isAuthenticated: boolean
-  s3Configured: boolean
-  bucket: string
-  endpointHost: string
-  region: string
-  userPrefix: string
-  linkedS3PhotoCount: number
-  webhookConfigured: boolean
-  webhookToken: string
-  webhookEnabled: boolean
-  webhookLastReceivedAt: string | null
-  webhookReceivedCount: number
 }
 
 export interface S3CloudPhotoItem {

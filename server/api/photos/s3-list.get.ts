@@ -29,7 +29,7 @@ export default defineEventHandler(async (event) => {
   }
 
   const query = getQuery(event)
-  const maxObjects = Math.max(20, Math.min(2000, Number(query.limit) || 1000))
+  const maxObjects = Math.max(20, Math.min(5000, Number(query.limit) || 2000))
 
   const s3 = storage.s3
   const userPrefix = storage.folders.photos

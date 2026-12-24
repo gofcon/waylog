@@ -3,7 +3,7 @@ import { getDb } from '../../utils/db'
 import { presignS3Url } from '../../utils/s3Client'
 import { buildUserPhotoKey } from '../../utils/photoStorage'
 import { resolveLocationActor } from '../../utils/security'
-import { assertWritableStorage, getUserStorage } from '../../utils/userStorage'
+import { assertWritableStorage, requireUserStorage } from '../../utils/userStorage'
 import { getTodayKst } from '#shared/utils/date'
 
 const ALLOWED_MIMES: Record<string, string> = {
@@ -21,16 +21,8 @@ export default defineEventHandler(async (event) => {
     resolveLocationActor(event),
     getDb()
   ])
-  // 내 개인 저장소가 없으면 기존 multipart(로컬 저장) 방식으로
-  const storage = await getUserStorage(db, actor.userId)
-  if (!storage) {
-    return {
-      success: true,
-      mode: 'multipart' as const,
-      s3Configured: false,
-      items: []
-    }
-  }
+  // 개인 저장소(쓰기 가능)에만 업로드
+  const storage = await requireUserStorage(db, actor.userId)
   assertWritableStorage(storage)
   const s3 = storage.s3
   const safeBody = body || {}

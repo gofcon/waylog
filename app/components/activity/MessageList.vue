@@ -104,6 +104,29 @@
             {{ previewOf(item) }}
           </p>
 
+          <!-- 첨부 일반 파일 (메모 서브폴더 files/ 등, 본인 개인 저장소에서 바로 열기) -->
+          <div
+            v-if="item.can_modify !== false && attachmentsOf(item).length > 0"
+            class="flex items-center gap-1.5 flex-wrap mt-2"
+            @click.stop
+          >
+            <UButton
+              v-for="att in attachmentsOf(item)"
+              :key="att.key"
+              :to="`/api/user/storage/file?key=${encodeURIComponent(att.key)}`"
+              target="_blank"
+              external
+              size="xs"
+              color="neutral"
+              variant="subtle"
+              icon="i-lucide-paperclip"
+              class="max-w-full"
+            >
+              <span class="truncate max-w-48">{{ att.name }}</span>
+              <span v-if="att.size > 0" class="text-[10px] text-muted shrink-0">{{ f.bytes(att.size) }}</span>
+            </UButton>
+          </div>
+
           <!-- 첨부 사진 썸네일 -->
           <div
             v-if="item.photos && item.photos.length > 0"
@@ -281,6 +304,32 @@ const getSourceIcon = (item: RefinedTimelineEvent) => getMessageSourceIcon(item)
 
 // AI 대화는 주소 · [Q]/[A] 표시 대신 첫 질문을 미리보기로
 const previewOf = (item: RefinedTimelineEvent) => (detectAiService(item) ? aiPreviewText(item.description) : (item.description || ''))
+
+interface MessageFileAttachment {
+  key: string
+  name: string
+  size: number
+}
+
+const attachmentsOf = (item: RefinedTimelineEvent): MessageFileAttachment[] => {
+  if (!item.metadata_json) return []
+  try {
+    const parsed = JSON.parse(item.metadata_json) as { attachments?: unknown }
+    if (!Array.isArray(parsed?.attachments)) return []
+    return parsed.attachments.flatMap((raw) => {
+      if (!raw || typeof raw !== 'object') return []
+      const att = raw as { key?: unknown, name?: unknown, size?: unknown }
+      if (typeof att.key !== 'string' || !att.key.trim()) return []
+      const key = att.key.trim()
+      const name = typeof att.name === 'string' && att.name.trim()
+        ? att.name.trim()
+        : (key.split('/').pop() || 'file')
+      return [{ key, name, size: Number(att.size) || 0 }]
+    })
+  } catch {
+    return []
+  }
+}
 
 const getSourceIconClass = (item: RefinedTimelineEvent) => {
   if (item.source === 'card' || item.amount) {

@@ -40,7 +40,7 @@ export async function syncTimelineFromStorage(
   // 1. 폴더의 JSON 파일 중 바뀐 것
   let listed: Awaited<ReturnType<typeof listS3Objects>>
   try {
-    listed = await listS3Objects(storage.s3, folder, { maxObjects: 2000 })
+    listed = await listS3Objects(storage.s3, folder, { maxObjects: 5000 })
   } catch (err: unknown) {
     throw createError({ statusCode: 502, statusMessage: `타임라인 폴더 목록을 읽지 못했습니다: ${getErrorMessage(err)}` })
   }
@@ -139,7 +139,9 @@ export async function syncTimelineFromStorage(
   })
 
   // 끝까지 처리했으면 읽은 파일을 '가져옴'으로 (깨진 파일은 다음에 다시)
-  if (!hasMore) {
+  // 특정 날짜(date / fromDate / toDate)만 부분 조회한 경우에는 파일 전체 완료로 덮어쓰지 않음
+  const isExplicitDateSlice = Boolean(targetDate || body.fromDate || query.fromDate || body.toDate || query.toDate)
+  if (!hasMore && !isExplicitDateSlice) {
     await markFilesProcessed(db, userId, 'timeline', changed
       .filter(f => !badFiles.includes(f.key))
       .map(f => ({ key: f.key, etag: fileFingerprint(f), size: f.size })))

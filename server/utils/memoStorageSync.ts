@@ -1,4 +1,12 @@
-import { classifyMemoObjectKey, parseMemoJsonl, toKstLocal, toStoredMemo, type StoredMemo } from '#shared/utils/storageFolders'
+import {
+  classifyMemoObjectKey,
+  parseMemoJsonl,
+  resolveMemoAttachmentKey,
+  toKstLocal,
+  toStoredMemo,
+  type StoredMemo
+} from '#shared/utils/storageFolders'
+import { parseExpenseFromStoredMemo } from '#shared/utils/memoExpenseParser'
 import type { WaylogDb } from './db'
 import { tryAutoLinkNodes } from './nodeLinks'
 import { getS3ObjectText, inferImageContentTypeFromKey, listS3Objects, type S3ListedObject } from './s3Client'
@@ -14,6 +22,7 @@ export interface MemoSyncResult {
   changedFiles: number
   remainingFiles: number
   importedCount: number
+  expenseCount: number
   skippedCount: number
   photoCount: number
   badFiles: string[]
@@ -30,7 +39,7 @@ function memoTitle(memo: StoredMemo): { title: string, description: string } {
 }
 
 /**
- * 개인 저장소 메모 폴더(gsync 메시지 형식)의 건별 json · 하루치 jsonl 을 읽어 메모로 가져온다
+ * 개인 저장소 메모 폴더(gsync 메시지 형식)의 건별 json · 하루치 jsonl 을 읽어 메모/지출로 가져온다
  * - 같은 건이 건별 파일과 jsonl 에 모두 있어도 id 가 같아 한 번만 들어감
  * - 첨부 사진은 저장소 사진 참조(s3_ref)로 메모에 붙임
  * - 메모는 본인만 보임 (공유 안 함이 기본)
@@ -41,7 +50,7 @@ export async function syncMemosFromStorage(db: WaylogDb, userId: string, options
 
   let listed: S3ListedObject[]
   try {
-    listed = (await listS3Objects(storage.s3, folder, { maxObjects: 2000 })).objects
+    listed = (await listS3Objects(storage.s3, folder, { maxObjects: 10000 })).objects
   } catch (err: unknown) {
     throw createError({ statusCode: 502, statusMessage: `메모 폴더 목록을 읽지 못했습니다: ${getErrorMessage(err)}` })
   }
@@ -59,9 +68,14 @@ export async function syncMemosFromStorage(db: WaylogDb, userId: string, options
     await Promise.all(changed.slice(i, i + READ_CONCURRENCY).map(async (obj) => {
       try {
         const { text } = await getS3ObjectText(storage.s3, obj.key)
-        const list = classifyMemoObjectKey(obj.key, folder) === 'daily'
-          ? parseMemoJsonl(text)
-          : [toStoredMemo(JSON.parse(text))].filter((m): m is StoredMemo => m !== null)
+        let list: StoredMemo[]
+        if (classifyMemoObjectKey(obj.key, folder) === 'daily') {
+          list = parseMemoJsonl(text)
+        } else {
+          const parsed = JSON.parse(text) as unknown
+          const rawItems = Array.isArray(parsed) ? parsed : [parsed]
+          list = rawItems.map(toStoredMemo).filter((m): m is StoredMemo => m !== null)
+        }
         for (const memo of list) memos.set(memo.id, memo)
       } catch (err: unknown) {
         // 합치는 중에 지워진 건별 파일 등은 다음에 jsonl 로 들어옴
@@ -72,6 +86,7 @@ export async function syncMemosFromStorage(db: WaylogDb, userId: string, options
   }
 
   let importedCount = 0
+  let expenseCount = 0
   let photoCount = 0
   const dates = new Set<string>()
   const statements: { sql: string, args: (string | number | null)[] }[] = []
@@ -91,16 +106,37 @@ export async function syncMemosFromStorage(db: WaylogDb, userId: string, options
     if (existing.has(eventId)) continue
     const timestamp = toKstLocal(memo.sentAt && !Number.isNaN(Date.parse(memo.sentAt)) ? memo.sentAt : memo.receivedAt)
     const journalDate = timestamp.slice(0, 10)
-    const { title, description } = memoTitle(memo)
+    const expense = parseExpenseFromStoredMemo(memo)
+    const { title, description } = expense
+      ? { title: expense.title, description: expense.description }
+      : memoTitle(memo)
+    const source = expense ? 'card' : 'memo'
+    const category = expense ? expense.category : 'memo'
+    const amount = expense ? expense.amount : null
     const lat = memo.location?.latitude ?? null
     const lng = memo.location?.longitude ?? null
-    const metadata = {
+    const fileAttachments = memo.attachments
+      .filter(a => a.type === 'file')
+      .map(a => ({
+        key: resolveMemoAttachmentKey(a.key, storage.rootFolder, folder),
+        name: (a.key.split('/').pop() || 'file').slice(0, 255),
+        size: a.size
+      }))
+      .filter(a => Boolean(a.key))
+    const metadata: Record<string, unknown> = {
       channel: memo.channel,
       app: memo.app,
       sender: memo.sender,
       source: memo.source,
       receivedAt: memo.receivedAt,
-      attachments: memo.attachments.filter(a => a.type === 'file').map(a => ({ key: a.key, size: a.size }))
+      attachments: fileAttachments
+    }
+    if (expense) {
+      metadata.merchant = expense.merchant
+      metadata.payMethod = expense.payMethod
+      metadata.isCancel = expense.isCancel
+      metadata.rawSms = memo.text.slice(0, 1000)
+      expenseCount++
     }
     dates.add(journalDate)
     importedCount++
@@ -108,12 +144,14 @@ export async function syncMemosFromStorage(db: WaylogDb, userId: string, options
       { sql: 'INSERT OR IGNORE INTO journals (date, title, content) VALUES (?, \'\', \'\')', args: [journalDate] },
       {
         sql: `INSERT OR IGNORE INTO timeline_events (
-                id, journal_date, timestamp, source, category, title, description, lat, lng, metadata_json, is_applied, user_id
-              ) VALUES (?, ?, ?, 'memo', 'memo', ?, ?, ?, ?, ?, 0, ?)`,
-        args: [eventId, journalDate, timestamp, title, description, lat, lng, JSON.stringify(metadata), userId]
+                id, journal_date, timestamp, source, category, title, description, amount, lat, lng, metadata_json, is_applied, user_id
+              ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?)`,
+        args: [eventId, journalDate, timestamp, source, category, title, description, amount, lat, lng, JSON.stringify(metadata), userId]
       }
     )
     memo.attachments.filter(a => a.type === 'photo').forEach((photo, index) => {
+      const resolvedKey = resolveMemoAttachmentKey(photo.key, storage.rootFolder, folder)
+      if (!resolvedKey) return
       photoCount++
       statements.push({
         sql: `INSERT OR IGNORE INTO event_photos (
@@ -124,14 +162,14 @@ export async function syncMemosFromStorage(db: WaylogDb, userId: string, options
           `${eventId}_${index}`.slice(0, 64),
           eventId,
           journalDate,
-          photo.key,
-          (photo.key.split('/').pop() || 'photo.jpg').slice(0, 255),
-          inferImageContentTypeFromKey(photo.key) || 'image/jpeg',
+          resolvedKey,
+          (resolvedKey.split('/').pop() || 'photo.jpg').slice(0, 255),
+          inferImageContentTypeFromKey(resolvedKey) || 'image/jpeg',
           photo.size,
           lat,
           lng,
           timestamp,
-          `s3://${storage.s3.bucket}/${photo.key}`,
+          `s3://${storage.s3.bucket}/${resolvedKey}`,
           userId
         ]
       })
@@ -147,17 +185,20 @@ export async function syncMemosFromStorage(db: WaylogDb, userId: string, options
     .map(o => ({ key: o.key, etag: fileFingerprint(o), size: o.size })))
 
   const remainingFiles = candidates.length - changed.length
+  const memoCount = importedCount - expenseCount
   return {
     success: true,
     folder,
     changedFiles: changed.length,
     remainingFiles,
     importedCount,
+    expenseCount,
     skippedCount: memos.size - importedCount,
     photoCount,
     badFiles,
     message: changed.length
-      ? `메모 폴더(${folder || '/'}) 파일 ${changed.length}개: 새 메모 ${importedCount}건`
+      ? `메모 폴더(${folder || '/'}) 파일 ${changed.length}개: `
+      + (expenseCount && memoCount ? `메모 ${memoCount}건 · 지출 ${expenseCount}건` : expenseCount ? `새 지출 ${expenseCount}건` : `새 메모 ${importedCount}건`)
       + (photoCount ? ` · 사진 ${photoCount}장` : '')
       + (remainingFiles ? ` · 남은 파일 ${remainingFiles}개는 다음에` : '')
       + (badFiles.length ? ` · 읽지 못한 파일 ${badFiles.length}개` : '')

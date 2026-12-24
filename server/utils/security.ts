@@ -87,20 +87,9 @@ export const ALLOWED_SETTING_KEYS = new Set<string>([
   'chrome_enabled',
   'timeline_enabled',
   'kakao_api_key',
-  'expense_webhook_token',
   'owntracks_ingest_token',
   'relay_url',
-  'relay_token',
-  'photo_library_paths',
-  'whatsapp_verify_token',
-  'whatsapp_app_secret',
-  'whatsapp_access_token',
-  'whatsapp_allowed_numbers',
-  'whatsapp_user_map',
-  'whatsapp_business_number',
-  'telegram_bot_token',
-  'telegram_bot_username',
-  'telegram_webhook_secret'
+  'relay_token'
 ])
 
 /**
@@ -108,32 +97,17 @@ export const ALLOWED_SETTING_KEYS = new Set<string>([
  */
 export const ADMIN_ONLY_SETTING_KEYS = new Set<string>([
   'owntracks_shared_token_enabled',
-  'expense_webhook_token',
   'owntracks_ingest_token',
   'relay_url',
-  'relay_token',
-  'whatsapp_verify_token',
-  'whatsapp_app_secret',
-  'whatsapp_access_token',
-  'whatsapp_allowed_numbers',
-  'whatsapp_user_map',
-  'whatsapp_business_number',
-  'telegram_bot_token',
-  'telegram_bot_username',
-  'telegram_webhook_secret'
+  'relay_token'
 ])
 
 /**
  * 일반 사용자에게 평문 조회를 차단해야 하는 관리자 전용 설정 키
  */
 export const ADMIN_ONLY_READ_SETTING_KEYS = new Set<string>([
-  'expense_webhook_token',
   // 공용 OwnTracks 수신 토큰: 아는 사람은 누구로든 좌표를 보낼 수 있어 관리자만 조회 (일반 사용자는 기기별 토큰 사용)
-  'owntracks_ingest_token',
-  'whatsapp_verify_token',
-  'whatsapp_allowed_numbers',
-  'whatsapp_user_map',
-  'telegram_webhook_secret'
+  'owntracks_ingest_token'
 ])
 
 /**
@@ -148,10 +122,7 @@ export const INTERNAL_ONLY_SETTING_KEYS = new Set<string>([
  */
 export const MASKED_SETTING_KEYS = new Set<string>([
   'kakao_api_key',
-  'relay_token',
-  'whatsapp_app_secret',
-  'whatsapp_access_token',
-  'telegram_bot_token'
+  'relay_token'
 ])
 
 export const SECRET_MASK_PLACEHOLDER = '••••••••'

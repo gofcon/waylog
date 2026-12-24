@@ -37,10 +37,10 @@ export default defineEventHandler(async (event) => {
       continue
     }
 
-    if ((key === 'expense_webhook_token' || key === 'owntracks_ingest_token') && val.length > 0 && val.length < 16) {
+    if (key === 'owntracks_ingest_token' && val.length > 0 && val.length < 16) {
       throw createError({
         statusCode: 400,
-        statusMessage: '웹훅 보안 토큰은 최소 16자 이상이어야 합니다.'
+        statusMessage: '수신 보안 토큰은 최소 16자 이상이어야 합니다.'
       })
     }
 
