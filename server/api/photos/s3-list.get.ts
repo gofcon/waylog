@@ -1,6 +1,7 @@
 import { getDb } from '../../utils/db'
-import { getS3ObjectReadUrl, listS3Objects } from '../../utils/s3Client'
+import { getS3ObjectReadUrl, listS3Objects, type S3ListedObject } from '../../utils/s3Client'
 import { getUserStorage } from '../../utils/userStorage'
+import { isOwnedByFolderKind } from '#shared/utils/storageFolders'
 
 const IMAGE_EXT_RE = /\.(?:jpe?g|png|webp|gif)$/i
 
@@ -32,11 +33,21 @@ export default defineEventHandler(async (event) => {
   const maxObjects = Math.max(20, Math.min(5000, Number(query.limit) || 2000))
 
   const s3 = storage.s3
-  const userPrefix = storage.folders.photos
+  const photoFolders = storage.folderLists.photos
+  const userPrefix = photoFolders.join(', ')
 
-  let listRes: Awaited<ReturnType<typeof listS3Objects>>
+  const foundMap = new Map<string, { obj: S3ListedObject, baseDir: string }>()
+  let truncated = false
   try {
-    listRes = await listS3Objects(s3, userPrefix, { maxObjects })
+    for (const dir of photoFolders) {
+      const listRes = await listS3Objects(s3, dir, { maxObjects })
+      if (listRes.truncated) truncated = true
+      for (const obj of listRes.objects) {
+        if (obj.key && !obj.key.endsWith('/') && IMAGE_EXT_RE.test(obj.key) && isOwnedByFolderKind(obj.key, 'photos', storage.folderLists)) {
+          foundMap.set(obj.key, { obj, baseDir: dir })
+        }
+      }
+    }
   } catch (err: unknown) {
     throw createError({
       statusCode: 502,
@@ -44,13 +55,12 @@ export default defineEventHandler(async (event) => {
     })
   }
 
-  const imageObjects = listRes.objects
-    .filter(obj => obj.key && !obj.key.endsWith('/') && IMAGE_EXT_RE.test(obj.key))
+  const imageObjects = Array.from(foundMap.values())
     .sort((a, b) => {
-      const ta = a.lastModified ? Date.parse(a.lastModified) : 0
-      const tb = b.lastModified ? Date.parse(b.lastModified) : 0
+      const ta = a.obj.lastModified ? Date.parse(a.obj.lastModified) : 0
+      const tb = b.obj.lastModified ? Date.parse(b.obj.lastModified) : 0
       if (tb !== ta) return tb - ta
-      return b.key.localeCompare(a.key)
+      return b.obj.key.localeCompare(a.obj.key)
     })
 
   // 연결된 사진 조회 및 타임라인 이벤트 제목 별도 매칭 (Turso 상관 서브쿼리 회피)
@@ -64,9 +74,8 @@ export default defineEventHandler(async (event) => {
     `SELECT id, event_id, journal_date, file_path, taken_at
      FROM event_photos
      WHERE COALESCE(storage_type, 'local_upload') IN ('s3', 's3_ref')
-       AND user_id = ?
-       AND file_path LIKE ?`,
-    [userId, `${userPrefix}%`]
+       AND user_id = ?`,
+    [userId]
   )
 
   const eventIds = Array.from(new Set(linkedRows.map(r => r.event_id).filter(Boolean)))
@@ -100,12 +109,12 @@ export default defineEventHandler(async (event) => {
   }
 
   let linkedCount = 0
-  const items = imageObjects.map((obj) => {
+  const items = imageObjects.map(({ obj, baseDir }) => {
     const link = linkedByPath.get(obj.key)
     const linked = Boolean(link)
     if (linked) linkedCount++
     const fileName = obj.key.split('/').pop() || obj.key
-    const relPath = obj.key.startsWith(userPrefix) ? obj.key.slice(userPrefix.length) : obj.key
+    const relPath = obj.key.startsWith(baseDir) ? obj.key.slice(baseDir.length) : obj.key
     return {
       key: obj.key,
       relPath,
@@ -130,7 +139,7 @@ export default defineEventHandler(async (event) => {
     totalCount: items.length,
     linkedCount,
     unlinkedCount: items.length - linkedCount,
-    truncated: listRes.truncated,
+    truncated,
     items
   }
 })

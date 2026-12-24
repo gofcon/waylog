@@ -127,23 +127,27 @@ function inferCategory(merchant: string, rawText: string, amount: number): MemoE
 
 /**
  * 저장소 메모/메시지(StoredMemo)가 결제/지출 내역인지 판별하고 파싱
- * - 결제 신호(카드/페이 브랜드 또는 승인·결제·출금 키워드, 또는 expense/card 채널)와 금액이 모두 있을 때만 지출로 분류
- * - 그 외 일반 메모·인증번호·광고 문자는 null 반환 → 일반 'memo' 로 저장
+ * - options.forcePay 가 true (pay/ 서브폴더)이면 결제 키워드 없이도 금액이 있으면 지출로 파싱
+ * - 그 외에는 결제 신호(카드/페이 브랜드 또는 승인·결제·출금 키워드, 또는 expense/card 채널)와 금액이 모두 있을 때만 지출로 분류
  */
-export function parseExpenseFromStoredMemo(memo: StoredMemo): ParsedMemoExpense | null {
+export function parseExpenseFromStoredMemo(
+  memo: StoredMemo,
+  options?: { forcePay?: boolean }
+): ParsedMemoExpense | null {
   const combined = [memo.title || '', memo.text].filter(Boolean).join('\n').trim()
   if (!combined) return null
 
   const amount = extractAmount(combined)
   if (amount <= 0) return null
 
-  const channel = (memo.channel || '').toLowerCase()
-  const isExpenseChannel = channel === 'expense' || channel === 'card' || channel === 'payment'
-  const hasBrand = PAY_BRANDS.some(b => b.pattern.test(`${memo.app || ''} ${combined}`))
-    || CARD_BRANDS.some(b => b.pattern.test(`${memo.app || ''} ${combined}`))
-  const hasSignal = PAYMENT_SIGNAL_RE.test(combined)
-
-  if (!isExpenseChannel && !hasBrand && !hasSignal) return null
+  if (!options?.forcePay) {
+    const channel = (memo.channel || '').toLowerCase()
+    const isExpenseChannel = channel === 'expense' || channel === 'card' || channel === 'payment'
+    const hasBrand = PAY_BRANDS.some(b => b.pattern.test(`${memo.app || ''} ${combined}`))
+      || CARD_BRANDS.some(b => b.pattern.test(`${memo.app || ''} ${combined}`))
+    const hasSignal = PAYMENT_SIGNAL_RE.test(combined)
+    if (!isExpenseChannel && !hasBrand && !hasSignal) return null
+  }
 
   const isCancel = CANCEL_RE.test(combined)
   const payMethod = detectPayMethod(memo.app, combined)

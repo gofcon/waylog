@@ -3,9 +3,10 @@ import {
   summarizeTimelineEntries
 } from '#shared/utils/timelineParser.mjs'
 import { getTodayKst, isValidDateStr } from '#shared/utils/date'
+import { isOwnedByFolderKind } from '#shared/utils/storageFolders'
 import { getDb } from './db'
 import { getKakaoApiKey } from './geocoding'
-import { getS3ObjectText, listS3Objects } from './s3Client'
+import { getS3ObjectText, listS3Objects, type S3ListedObject } from './s3Client'
 import { ingestTimelineEntries } from './timelineIngest'
 import { fileFingerprint, getProcessedFiles, markFilesProcessed, requireUserStorage } from './userStorage'
 
@@ -35,16 +36,24 @@ export async function syncTimelineFromStorage(
   const db = await getDb()
   const storage = await requireUserStorage(db, actor.userId)
   const userId = actor.userId!
-  const folder = storage.folders.timeline
+  const timelineFolders = storage.folderLists.timeline
+  const folder = timelineFolders.join(', ')
 
-  // 1. 폴더의 JSON 파일 중 바뀐 것
-  let listed: Awaited<ReturnType<typeof listS3Objects>>
+  // 1. 모든 timeline 폴더의 JSON 파일 중 바뀐 것 (중첩된 다른 카테고리 서브폴더는 최장 경로 우선으로 제외)
+  const listedMap = new Map<string, S3ListedObject>()
   try {
-    listed = await listS3Objects(storage.s3, folder, { maxObjects: 5000 })
+    for (const dir of timelineFolders) {
+      const res = await listS3Objects(storage.s3, dir, { maxObjects: 5000 })
+      for (const obj of res.objects) {
+        if (/\.json$/i.test(obj.key) && isOwnedByFolderKind(obj.key, 'timeline', storage.folderLists)) {
+          listedMap.set(obj.key, obj)
+        }
+      }
+    }
   } catch (err: unknown) {
     throw createError({ statusCode: 502, statusMessage: `타임라인 폴더 목록을 읽지 못했습니다: ${getErrorMessage(err)}` })
   }
-  const jsonFiles = listed.objects.filter(o => /\.json$/i.test(o.key)).sort((a, b) => a.key.localeCompare(b.key))
+  const jsonFiles = Array.from(listedMap.values()).sort((a, b) => a.key.localeCompare(b.key))
   const force = body.all === true || body.all === 'true' || query.all === 'true'
   const processed = force ? new Map<string, string>() : await getProcessedFiles(db, userId, 'timeline')
   const changed = jsonFiles.filter(o => processed.get(o.key) !== fileFingerprint(o)).slice(0, MAX_TIMELINE_FILES)

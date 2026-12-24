@@ -90,6 +90,7 @@ export function getLocationSourceBadgeKey(row: {
 
 export const messageSourceBadges = defineBadgeMap({
   'memo': { label: 'activity.messageList.sourceMemo', color: 'secondary', icon: 'i-lucide-message-square-text' },
+  'others': { label: 'activity.messageList.sourceOthers', color: 'neutral', icon: 'i-lucide-inbox' },
   'whatsapp-media': { label: 'activity.messageList.sourceWhatsappPhoto', color: 'primary' },
   'whatsapp-location': { label: 'activity.messageList.sourceWhatsappLocation', color: 'primary' },
   'whatsapp': { label: 'activity.messageList.sourceWhatsapp', color: 'primary', icon: 'i-simple-icons-whatsapp' },
@@ -113,7 +114,7 @@ export function getMessageSourceBadgeKey(item: {
   // AI 대화(공유 · 웹 기록 · 메신저 링크)는 서비스 배지
   const ai = item.source === 'card' ? null : detectAiService(item)
   if (ai) return `ai-${ai}`
-  if (item.source === 'memo') return 'memo'
+  if (item.source === 'memo') return item.category === 'others' ? 'others' : 'memo'
   if (item.source === 'whatsapp') {
     if (item.category === 'media') return 'whatsapp-media'
     if (item.category === 'location') return 'whatsapp-location'

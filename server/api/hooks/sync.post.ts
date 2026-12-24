@@ -6,7 +6,7 @@ import { runInBackground } from '../../utils/runInBackground'
 import { drainSyncWebhook, enqueueSyncWebhook, recordSyncWebhookTest } from '../../utils/syncWebhook'
 import { isTestNotification, resolveSyncWebhookSources } from '../../utils/syncWebhookSources'
 import { getUserStorageRow } from '../../utils/userStorage'
-import { joinStorageFolder } from '#shared/utils/storageFolders'
+import { joinStorageFolderList } from '#shared/utils/storageFolders'
 
 /**
  * 동기화 알림 웹훅 (POST /api/hooks/sync?token=glog_sy_...)
@@ -52,9 +52,9 @@ export default defineEventHandler(async (event) => {
 
   const folders = storageRow
     ? {
-        timeline: joinStorageFolder(storageRow.root_folder, storageRow.timeline_folder),
-        photos: joinStorageFolder(storageRow.root_folder, storageRow.photos_folder),
-        memos: joinStorageFolder(storageRow.root_folder, storageRow.memos_folder)
+        timeline: joinStorageFolderList(storageRow.root_folder, storageRow.timeline_folder),
+        photos: joinStorageFolderList(storageRow.root_folder, storageRow.photos_folder),
+        memos: joinStorageFolderList(storageRow.root_folder, storageRow.memos_folder)
       }
     : undefined
   const sources = resolveSyncWebhookSources(query.source, body, folders)

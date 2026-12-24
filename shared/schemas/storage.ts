@@ -2,6 +2,12 @@ import { z } from 'zod'
 
 const folder = z.string().trim().max(300).optional()
 
+/** 연결된 개인 저장소의 읽기/쓰기 Access Key 등록 · 수정 */
+export const userStorageKeySchema = z.object({
+  accessKeyId: z.string().trim().min(1, 'Access Key ID 를 입력해 주세요.').max(200),
+  secretAccessKey: z.string().trim().min(1, 'Secret Access Key 를 입력해 주세요.').max(300)
+})
+
 /** 개인 저장소 등록 · 수정. 비밀 키는 비우면 이전 값 유지 */
 export const userStorageSchema = z.object({
   endpoint: z.string().trim().min(1, '저장소 주소(endpoint)를 입력해 주세요.').max(300),
@@ -36,7 +42,13 @@ export const gsyncLinkResponseSchema = z.object({
     region: z.string().nullish(),
     basePath: z.string().nullish()
   }),
-  folders: z.array(z.object({ name: z.string(), kind: z.string() })).nullish(),
+  folders: z.array(z.object({
+    id: z.string().nullish(),
+    name: z.string(),
+    kind: z.string(),
+    category: z.string().nullish(),
+    path: z.string().nullish()
+  })).nullish(),
   secret: z.string().min(1),
   token: z.string().min(1),
   storageKey: z.object({ accessKeyId: z.string().min(1), secretAccessKey: z.string().min(1) }).nullish()

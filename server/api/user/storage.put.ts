@@ -1,4 +1,4 @@
-import { userStorageSchema } from '#shared/schemas/storage'
+import { userStorageKeySchema, userStorageSchema } from '#shared/schemas/storage'
 import { DEFAULT_STORAGE_FOLDERS, normalizeStorageEndpoint, normalizeStorageFolder } from '#shared/utils/storageFolders'
 import { getDb } from '../../utils/db'
 import { sealSecret } from '../../utils/secretBox'
@@ -6,12 +6,26 @@ import { getUserStorageRow } from '../../utils/userStorage'
 import { toUserStorageState } from '../../utils/userStorageState'
 import { readBodyWith } from '../../utils/validation'
 
-/** 내 개인 저장소 등록 · 수정. 비밀 키는 암호화해 저장하고, 비우면 이전 값을 유지 */
+/** 내 개인 저장소 등록 · 수정 (연결된 저장소의 Access Key 만 교체해 쓰기 권한 열기 지원) */
 export default defineEventHandler(async (event) => {
   const session = await requireAuthSession(event)
   const userId = session.user.id
-  const body = await readBodyWith(event, userStorageSchema)
   const db = await getDb()
+  const existing = await getUserStorageRow(db, userId)
+
+  // 이미 저장소가 연결된 상태에서 Access Key 만 교체하는 요청
+  if (existing) {
+    const keyBody = await readBodyWith(event, userStorageKeySchema)
+    await db.run(
+      `UPDATE user_storages
+       SET access_key_id = ?, secret_enc = ?, read_only = 0, last_error = NULL, updated_at = CURRENT_TIMESTAMP
+       WHERE user_id = ?`,
+      [keyBody.accessKeyId, sealSecret(keyBody.secretAccessKey), userId]
+    )
+    return toUserStorageState(await getUserStorageRow(db, userId))
+  }
+
+  const body = await readBodyWith(event, userStorageSchema)
 
   const endpoint = normalizeStorageEndpoint(body.endpoint)
   if (!endpoint) {
@@ -27,10 +41,6 @@ export default defineEventHandler(async (event) => {
     throw createError({ statusCode: 400, statusMessage: '폴더 경로에 . 이나 .. 은 쓸 수 없습니다.' })
   }
 
-  const existing = await getUserStorageRow(db, userId)
-  if (existing?.gsync_url) {
-    throw createError({ statusCode: 409, statusMessage: 'gsync 로 연결한 저장소는 여기서 바꿀 수 없습니다. gsync 에서 새 연결 코드로 다시 연결해 주세요.' })
-  }
   const secret = body.secretAccessKey?.trim()
   if (!secret && !existing?.secret_enc) {
     throw createError({ statusCode: 400, statusMessage: 'Secret Access Key 를 입력해 주세요.' })

@@ -42,7 +42,7 @@ import { chunkAiExportRecords, parseAiExportJson, toAiExportRecords } from '../s
 import { readZipTextEntries } from '../shared/utils/zipReader.ts'
 import { isTestNotification, parsePendingSources, resolveSyncWebhookSources } from '../server/utils/syncWebhookSources.ts'
 import { PUBLIC_API_ROUTES } from '../shared/utils/publicApiRoutes.ts'
-import { classifyMemoObjectKey, joinStorageFolder, normalizeStorageEndpoint, normalizeStorageFolder, parseMemoJsonl, resolveFoldersFromGsync, resolveMemoAttachmentKey, toKstLocal, toStoredMemo } from '../shared/utils/storageFolders.ts'
+import { classifyMemoObjectKey, collapseNestedFolders, extractMemoSubfolder, isOwnedByFolderKind, joinStorageFolder, matchStorageFolderKind, normalizeStorageEndpoint, normalizeStorageFolder, parseMemoJsonl, resolveFolderListsFromGsync, resolveFoldersFromGsync, resolveMemoAttachmentKey, toKstLocal, toStoredMemo } from '../shared/utils/storageFolders.ts'
 import { parseExpenseFromStoredMemo } from '../shared/utils/memoExpenseParser.ts'
 import { openSecret, sealSecret } from '../server/utils/secretBox.ts'
 import { signGsyncWebhook, verifyGsyncSignature } from '../server/utils/gsyncSignature.ts'
@@ -1721,15 +1721,81 @@ test('gsync link: notification signature and file paths', () => {
   assert.equal(isTestNotification(undefined, undefined, { event: 'webhook.test' }), true)
   assert.equal(isTestNotification(undefined, undefined, { event: 'sync.completed' }), false)
 
-  // gsync folders 메타 기반 폴더 자동 식별 (일반폴더는 무시)
+  // gsync folders 메타 기반 폴더 자동 식별 (path 가 있을 때만 S3 경로로 반영, name 은 표시명이므로 덮어쓰지 않음)
   assert.deepEqual(
     resolveFoldersFromGsync([
-      { name: 'cam', kind: 'photos' },
-      { name: 'gps-timeline', kind: 'timeline' },
-      { name: 'inbox', kind: 'messages' },
-      { name: 'docs', kind: 'files' }
+      { id: 'f1', name: '사진', kind: 'photos', category: '', path: 'cam' },
+      { id: 'f2', name: '타임라인', kind: 'files', category: 'timeline', path: 'files/timeline' },
+      { id: 'f3', name: '메시지', kind: 'messages', category: null },
+      { id: 'f4', name: '가계부', kind: 'files', category: 'account', path: 'files/account' }
     ]),
-    { timeline: 'gps-timeline/', photos: 'cam/', memos: 'inbox/' }
+    { timeline: 'files/timeline/', photos: 'cam/', memos: 'messages/' }
+  )
+
+  // path 에 basePath(ui/)가 이미 포함된 경우 중복 결합되지 않고 상대 경로로 정규화
+  assert.deepEqual(
+    resolveFolderListsFromGsync([
+      { id: 'f1', name: '사진', kind: 'photos', category: '', path: 'ui/photos/' },
+      { id: 'f2', name: '타임라인', kind: 'files', category: 'timeline', path: 'ui/files/timeline/' }
+    ], undefined, 'ui/'),
+    { timeline: ['files/timeline/'], photos: ['photos/'], memos: ['messages/'] }
+  )
+  assert.equal(joinStorageFolder('ui/', 'ui/files/timeline/'), 'ui/files/timeline/')
+
+  // 다중 폴더 수집 + 같은 분류 중첩 합치기 + 다른 분류 중첩 시 최장 경로 우선(Longest Prefix Match)
+  assert.deepEqual(
+    resolveFolderListsFromGsync([
+      { name: '로그', kind: 'messages', category: null, path: 'logs' },
+      { name: '타임라인1', kind: 'files', category: 'timeline', path: 'logs/timeline' },
+      { name: '타임라인2', kind: 'files', category: 'timeline', path: 'timeline-backup' },
+      { name: '타임라인2-2026', kind: 'files', category: 'timeline', path: 'timeline-backup/2026' },
+      { name: '사진', kind: 'photos', category: null, path: 'cam' }
+    ]),
+    {
+      timeline: ['logs/timeline/', 'timeline-backup/'],
+      photos: ['cam/'],
+      memos: ['logs/']
+    }
+  )
+  assert.deepEqual(collapseNestedFolders(['a/b/', 'a/', 'c/']), ['a/', 'c/'])
+  const nestedFolders = {
+    timeline: ['waylog/logs/timeline/', 'waylog/timeline-backup/'],
+    photos: ['waylog/cam/'],
+    memos: ['waylog/logs/']
+  }
+  assert.equal(matchStorageFolderKind('waylog/logs/timeline/2026.json', nestedFolders), 'timeline')
+  assert.equal(isOwnedByFolderKind('waylog/logs/timeline/2026.json', 'memos', nestedFolders), false)
+  assert.equal(isOwnedByFolderKind('waylog/logs/memo/2026.json', 'memos', nestedFolders), true)
+  assert.equal(matchStorageFolderKind('waylog/timeline-backup/old.json', nestedFolders), 'timeline')
+  assert.deepEqual(
+    resolveSyncWebhookSources(undefined, { objects: [{ key: 'waylog/logs/timeline/2026.json' }] }, nestedFolders),
+    ['timeline']
+  )
+
+  // gsync sync.success 알림의 folder({ kind, category, path }) 기반 최우선 라우팅
+  assert.deepEqual(
+    resolveSyncWebhookSources(undefined, {
+      event: 'sync.success',
+      folder: { id: 'f45', kind: 'files', name: '가계부', category: 'account', path: 'ui/files/account/' },
+      objects: [{ key: 'ui/files/account/2026/가계부.xlsx', size: 40100 }]
+    }),
+    []
+  )
+  assert.deepEqual(
+    resolveSyncWebhookSources(undefined, {
+      event: 'sync.success',
+      folder: { id: 'f46', kind: 'files', name: '타임라인', category: 'timeline', path: 'ui/files/timeline/' },
+      objects: [{ key: 'ui/files/timeline/2026.json', size: 1200 }]
+    }),
+    ['timeline']
+  )
+  assert.deepEqual(
+    resolveSyncWebhookSources(undefined, {
+      event: 'sync.success',
+      folder: { id: 'f47', kind: 'photos', name: '사진', category: '', path: 'ui/photos/' },
+      objects: [{ key: 'ui/photos/2026/12/a.jpg', size: 1200 }]
+    }),
+    ['photos']
   )
 
   // 사용자 폴더 prefix 기반 웹훅 소스 식별 및 일반폴더 무시
@@ -1760,6 +1826,18 @@ test('gsync link: notification signature and file paths', () => {
   assert.equal(exp2.isCancel, true)
   assert.match(exp2.title, /^\[취소\]/)
 
+  // 서브폴더 경로별 동적 분류 (pay / memo / others / 커스텀 폴더 / files·연도 제외)
+  assert.equal(extractMemoSubfolder('messages/pay/2026/12/24/a.json', 'messages/'), 'pay')
+  assert.equal(extractMemoSubfolder('messages/memo/2026/12/24/b.json', 'messages/'), 'memo')
+  assert.equal(extractMemoSubfolder('messages/others/2026/12/24/c.json', 'messages/'), 'others')
+  assert.equal(extractMemoSubfolder('messages/work/2026/12/24/w.json', 'messages/'), 'work')
+  assert.equal(extractMemoSubfolder('messages/files/20261224-a.jpg', 'messages/'), null)
+  assert.equal(extractMemoSubfolder('messages/2026/12/24/d.json', 'messages/'), null)
+
+  // pay/ 서브폴더(forcePay)에서는 결제 키워드 없이도 금액이 있으면 지출로 파싱
+  const expForce = parseExpenseFromStoredMemo({ ...baseMemo, channel: 'memo', text: '점심 김치찌개 9,500원' }, { forcePay: true })
+  assert.ok(expForce)
+  assert.equal(expForce.amount, 9500)
   // 결제 신호 없는 일반 메모는 지출로 오분류하지 않음
   assert.equal(parseExpenseFromStoredMemo({ ...baseMemo, channel: 'memo', text: '내일 3,000원 챙겨가기' }), null)
   assert.equal(parseExpenseFromStoredMemo({ ...baseMemo, text: '[Web발신] 인증번호 123456' }), null)

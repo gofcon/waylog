@@ -6,6 +6,7 @@ import { resolvePhotoClientUrl } from './photoStorage'
 import { getS3ObjectRangeWithMeta, listS3Objects, type S3ListedObject } from './s3Client'
 import { requireUserStorage } from './userStorage'
 import { toKstLocalIso } from '#shared/utils/date'
+import { isOwnedByFolderKind } from '#shared/utils/storageFolders'
 import type { z } from 'zod'
 import type { scanS3PhotosSchema } from '#shared/schemas/photos'
 
@@ -26,7 +27,8 @@ export async function scanUserS3Photos(userId: string, body: z.output<typeof sca
   const db = await getDb()
   const storage = await requireUserStorage(db, userId)
   const s3 = storage.s3
-  const userPrefix = storage.folders.photos
+  const photoFolders = storage.folderLists.photos
+  const userPrefix = photoFolders.join(', ')
 
   // 직접 지정할 타임라인 이벤트 검증 (선택)
   let directEvent: {
@@ -63,7 +65,11 @@ export async function scanUserS3Photos(userId: string, body: z.output<typeof sca
     const deduped = Array.from(
       new Set(
         selectedKeysRaw.filter(
-          k => k.startsWith(userPrefix) && !k.includes('..') && !k.endsWith('/') && IMAGE_EXT_RE.test(k)
+          k => photoFolders.some(p => k.startsWith(p))
+            && isOwnedByFolderKind(k, 'photos', storage.folderLists)
+            && !k.includes('..')
+            && !k.endsWith('/')
+            && IMAGE_EXT_RE.test(k)
         )
       )
     )
@@ -73,22 +79,30 @@ export async function scanUserS3Photos(userId: string, body: z.output<typeof sca
       lastModified: null
     }))
   } else {
-    let listRes: Awaited<ReturnType<typeof listS3Objects>>
-    // 특정 날짜 스캔 시 {photos}/{yyyy}/{mm}/ 월별 폴더를 먼저 조회해 대용량 저장소에서도 누락을 방지
-    const monthPrefix = targetDate && /^\d{4}-\d{2}-\d{2}$/.test(targetDate)
-      ? `${userPrefix}${targetDate.slice(0, 4)}/${targetDate.slice(5, 7)}/`
+    const foundMap = new Map<string, S3ListedObject>()
+    const monthSuffix = targetDate && /^\d{4}-\d{2}-\d{2}$/.test(targetDate)
+      ? `${targetDate.slice(0, 4)}/${targetDate.slice(5, 7)}/`
       : ''
     try {
-      if (monthPrefix) {
-        const monthRes = await listS3Objects(s3, monthPrefix, { maxObjects: maxFiles })
-        const monthImages = monthRes.objects.filter(
-          obj => Boolean(obj.key) && !obj.key.endsWith('/') && IMAGE_EXT_RE.test(obj.key)
-        )
-        listRes = monthImages.length > 0
-          ? monthRes
-          : await listS3Objects(s3, userPrefix, { maxObjects: maxFiles })
-      } else {
-        listRes = await listS3Objects(s3, userPrefix, { maxObjects: maxFiles })
+      for (const dir of photoFolders) {
+        let listRes: Awaited<ReturnType<typeof listS3Objects>>
+        if (monthSuffix) {
+          const monthRes = await listS3Objects(s3, `${dir}${monthSuffix}`, { maxObjects: maxFiles })
+          const monthImages = monthRes.objects.filter(
+            obj => Boolean(obj.key) && !obj.key.endsWith('/') && IMAGE_EXT_RE.test(obj.key) && isOwnedByFolderKind(obj.key, 'photos', storage.folderLists)
+          )
+          listRes = monthImages.length > 0
+            ? monthRes
+            : await listS3Objects(s3, dir, { maxObjects: maxFiles })
+        } else {
+          listRes = await listS3Objects(s3, dir, { maxObjects: maxFiles })
+        }
+        if (listRes.truncated) truncated = true
+        for (const obj of listRes.objects) {
+          if (obj.key && !obj.key.endsWith('/') && IMAGE_EXT_RE.test(obj.key) && isOwnedByFolderKind(obj.key, 'photos', storage.folderLists)) {
+            foundMap.set(obj.key, obj)
+          }
+        }
       }
     } catch (err: unknown) {
       throw createError({
@@ -96,19 +110,15 @@ export async function scanUserS3Photos(userId: string, body: z.output<typeof sca
         statusMessage: `R2/S3 버킷 목록 조회 실패: ${getErrorMessage(err)}`
       })
     }
-    truncated = listRes.truncated
-    imageObjects = listRes.objects.filter(
-      obj => Boolean(obj.key) && !obj.key.endsWith('/') && IMAGE_EXT_RE.test(obj.key)
-    )
+    imageObjects = Array.from(foundMap.values())
   }
 
   const existingRows = await db.all<{ file_path: string }>(
     `SELECT file_path
      FROM event_photos
      WHERE COALESCE(storage_type, 'local_upload') IN ('s3', 's3_ref')
-       AND user_id = ?
-       AND file_path LIKE ?`,
-    [userId, `${userPrefix}%`]
+       AND user_id = ?`,
+    [userId]
   )
   const existingSet = new Set<string>(existingRows.map(r => r.file_path))
 

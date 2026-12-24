@@ -416,7 +416,8 @@
       "siteCount": "{count} sites",
       "allDomains": "All Domains",
       "emptyDomains": "No visited domain records found.",
-      "sourceMemo": "Storage memos"
+      "sourceMemo": "Storage memos",
+      "sourceOthers": "Other messages"
     },
     "timelineList": {
       "emptyTitle": "No location records match the current filter.",
@@ -462,7 +463,8 @@
       "sourceAiClaude": "Claude",
       "sourceAiChatgpt": "ChatGPT",
       "sourceAiGemini": "Gemini",
-      "sourceMemo": "Memo"
+      "sourceMemo": "Memo",
+      "sourceOthers": "Other"
     },
     "browseList": {
       "emptyTitle": "No web browsing records match the current filter.",
@@ -738,8 +740,7 @@
       "mobileSelectAria": "Select settings section",
       "orgCountBadge": "{count} orgs",
       "groups": {
-        "organization": "Organization & Account",
-        "preferences": "Preferences",
+        "general": "General",
         "sync": "Sync & Integrations",
         "system": "System",
         "gps": "GPS sync",
@@ -950,10 +951,10 @@
       "gpsLatestDesc": "Sync newly received OwnTracks GPS points into your timeline.",
       "gpsByDateDesc": "Re-sync and refine GPS records for the selected date.",
       "gpsFullDesc": "Re-sync all historical GPS data from scratch.",
-      "cloudPhotoScanLabel": "R2 Cloud Photo Scan",
-      "photoAttachDesc": "Match cloud (R2) photos to visited timeline places using EXIF GPS and capture time.",
-      "scanS3ByDate": "Scan R2 (Date)",
-      "scanS3Full": "Scan All R2",
+      "cloudPhotoScanLabel": "Match Photos to Places",
+      "photoAttachDesc": "Match photos in your personal storage to visited timeline places using EXIF GPS and capture time.",
+      "scanS3ByDate": "Match Date",
+      "scanS3Full": "Match All",
       "viewPhotosButton": "View Photos",
       "runButton": "Sync Now"
     },
@@ -1469,6 +1470,8 @@
         "relinkButton": "Reconnect",
         "linked": "Linked to {url}",
         "readOnly": "Read-only",
+        "readWrite": "Read / Write",
+        "saveKeyButton": "Save read/write key",
         "keyMissing": "gsync did not send a storage key. Reconnect with a new code that allows sharing the key, or enter a read key below.",
         "toast": {
           "linked": "Linked with gsync. New files will be imported automatically.",
@@ -1476,7 +1479,7 @@
           "linkedTestFailed": "Linked, but the test notification failed. ({error})",
           "linkFailed": "Could not link with gsync."
         },
-        "lockedHint": "This storage is linked with gsync, so its connection and folders cannot be changed here. Reconnect with a new code in GSync to change them.",
+        "lockedHint": "This storage is linked with gsync, so its endpoint and folders follow gsync. If you need upload or edit permissions, enter a read/write Access Key ID and Secret Access Key below.",
         "notAvailable": "The administrator has not set a gsync address yet. You can register your storage directly in Advanced.",
         "steps": "Make a link code in gsync (register a notification, allow sharing the read key) and paste it below. Storage, folders and new-file notifications are set up at once.",
         "replacesManual": "You have a storage registered directly. Linking with gsync replaces it.",
@@ -1487,6 +1490,7 @@
           "server": "gsync",
           "key": "Storage key",
           "keyReadOnly": "Read-only (…{id})",
+          "keyReadWrite": "Read / Write (custom · …{id})",
           "keyMissing": "Not received",
           "linkedAt": "Linked at"
         }

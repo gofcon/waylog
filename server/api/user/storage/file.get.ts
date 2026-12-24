@@ -18,9 +18,9 @@ export default defineEventHandler(async (event) => {
   const storage = await requireUserStorage(db, session.user.id)
   const allowedPrefixes = [
     storage.rootFolder,
-    storage.folders.memos,
-    storage.folders.photos,
-    storage.folders.timeline
+    ...storage.folderLists.memos,
+    ...storage.folderLists.photos,
+    ...storage.folderLists.timeline
   ].filter(Boolean)
 
   if (allowedPrefixes.length > 0 && !allowedPrefixes.some(prefix => rawKey.startsWith(prefix))) {

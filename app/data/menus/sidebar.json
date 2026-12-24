@@ -13,9 +13,7 @@
       "children": [
         { "label": "장소", "icon": "i-lucide-map-pin", "to": "/activity/location" },
         { "label": "메시지 · 지출", "icon": "i-lucide-message-circle", "to": "/activity/messages" },
-        { "label": "사진", "icon": "i-lucide-images", "to": "/activity/photos" },
-        { "label": "웹 브라우징 기록", "icon": "i-lucide-globe", "to": "/activity/browse" },
-        { "label": "AI 사용 내역", "icon": "i-lucide-sparkles", "to": "/activity/ai" }
+        { "label": "사진", "icon": "i-lucide-images", "to": "/activity/photos" }
       ]
     }
   ],
@@ -29,13 +27,12 @@
         { "label": "조직 & 멤버 관리", "icon": "i-lucide-building-2", "to": "/settings?tab=family" },
         { "label": "화면 및 테마", "icon": "i-lucide-palette", "to": "/settings?tab=appearance" },
         { "label": "개인 저장소", "icon": "i-lucide-hard-drive", "to": "/settings?tab=storage" },
-        { "label": "동기화 웹훅", "icon": "i-lucide-webhook", "to": "/settings?tab=syncWebhook" },
         { "label": "사진 연동", "icon": "i-lucide-images", "to": "/settings?tab=photos" },
         { "label": "기기 등록", "icon": "i-lucide-smartphone", "to": "/settings?tab=devices" },
         { "label": "위치 동기화", "icon": "i-lucide-refresh-cw", "to": "/settings?tab=locationSync" },
         { "label": "시스템 장소", "icon": "i-lucide-navigation", "to": "/settings?tab=geocoding" },
         { "label": "개인 장소", "icon": "i-lucide-map-pin", "to": "/settings?tab=places" },
-        { "label": "외부 지도 장소 가져오기", "icon": "i-lucide-map-pin-plus", "to": "/settings?tab=placesImport" },
+        { "label": "장소 가져오기", "icon": "i-lucide-map-pin-plus", "to": "/settings?tab=placesImport" },
         { "label": "데이터베이스 및 백업", "icon": "i-lucide-database", "to": "/settings?tab=database" }
       ]
     }
