@@ -33,6 +33,8 @@ export interface UserStorageRow {
 
 export interface UserStorage {
   s3: S3Config
+  /** 버킷 안의 루트 폴더 (정규화된 'a/b/' 또는 '') */
+  rootFolder: string
   /** 루트 폴더까지 붙인 실제 경로 */
   folders: Record<StorageFolderKind, string>
   readOnly: boolean
@@ -53,6 +55,7 @@ export function toUserStorage(row: UserStorageRow): UserStorage | null {
       accessKeyId: row.access_key_id,
       secretAccessKey
     },
+    rootFolder: row.root_folder || '',
     folders: {
       timeline: joinStorageFolder(row.root_folder, row.timeline_folder),
       photos: joinStorageFolder(row.root_folder, row.photos_folder),

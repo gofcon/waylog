@@ -1,11 +1,11 @@
 import { requireViewableEvent, resolveDataScope } from '../../utils/dataScope'
 import { randomUUID } from 'node:crypto'
-import { getDb, isVercelEnvironment } from '../../utils/db'
+import { getDb } from '../../utils/db'
 import { detectImageMimeFromMagicBytes, extractExifFromJpeg } from '../../utils/exifParser'
 import { matchPhotoToEvent, type PhotoMatchEventCandidate } from '../../utils/photoMatcher'
-import { buildUserPhotoKey, createPhotoCandidateLoader, resolvePhotoClientUrl, savePhotoBuffer } from '../../utils/photoStorage'
+import { buildUserPhotoKey, createPhotoCandidateLoader, resolvePhotoClientUrl } from '../../utils/photoStorage'
 import { putS3Object } from '../../utils/s3Client'
-import { assertWritableStorage, getUserStorage } from '../../utils/userStorage'
+import { assertWritableStorage, requireUserStorage } from '../../utils/userStorage'
 import { toKstLocalIso } from '#shared/utils/date'
 
 const MAX_PHOTO_SIZE_BYTES = 15 * 1024 * 1024
@@ -48,15 +48,9 @@ export default defineEventHandler(async (event) => {
   }
 
   const [db, scope] = await Promise.all([getDb(), resolveDataScope(event)])
-  // 내 개인 저장소가 있으면 그 사진 폴더에, 없으면 로컬 디스크에 (클라우드에서는 저장소 필수)
-  const storage = await getUserStorage(db, scope.userId)
-  if (storage) assertWritableStorage(storage)
-  if (isVercelEnvironment() && !storage) {
-    throw createError({
-      statusCode: 409,
-      statusMessage: '사진을 올리려면 설정 > 개인 저장소에서 저장소를 먼저 등록해 주세요.'
-    })
-  }
+  // 내 개인 저장소(쓰기 가능) 사진 폴더에 업로드
+  const storage = await requireUserStorage(db, scope.userId)
+  assertWritableStorage(storage)
 
   interface DirectTargetEvent {
     id: string
@@ -81,14 +75,10 @@ export default defineEventHandler(async (event) => {
     ext: string,
     mime: string,
     buf: Buffer
-  ): Promise<{ storageType: 's3' | 'local_upload', filePath: string }> => {
-    if (storage) {
-      const key = buildUserPhotoKey(storage.folders.photos, photoId, dateStr, ext)
-      await putS3Object(storage.s3, key, buf, mime)
-      return { storageType: 's3', filePath: key }
-    }
-    const relPath = savePhotoBuffer(photoId, dateStr, ext, buf)
-    return { storageType: 'local_upload', filePath: relPath }
+  ): Promise<{ storageType: 's3', filePath: string }> => {
+    const key = buildUserPhotoKey(storage.folders.photos, photoId, dateStr, ext)
+    await putS3Object(storage.s3, key, buf, mime)
+    return { storageType: 's3', filePath: key }
   }
 
   const attached: Record<string, unknown>[] = []

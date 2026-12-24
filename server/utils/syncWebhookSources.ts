@@ -1,3 +1,5 @@
+import type { StorageFolderKind } from '#shared/utils/storageFolders'
+
 /** 동기화 웹훅이 실행할 수 있는 작업 (실행 순서: 장소가 먼저 있어야 사진이 연결됨) */
 export const SYNC_WEBHOOK_SOURCES = ['gps', 'timeline', 'photos', 'memos'] as const
 export type SyncWebhookSource = typeof SYNC_WEBHOOK_SOURCES[number]
@@ -42,26 +44,55 @@ export function isTestNotification(queryTest: unknown, githubEvent: string | und
   })
 }
 
+function matchFolderByPrefix(key: string, folders: Partial<Record<StorageFolderKind, string>>): SyncWebhookSource | null {
+  const normalizedKey = key.replace(/^\/+/, '')
+  // 가장 구체적인(긴) prefix 우선 매칭
+  const entries = (['timeline', 'photos', 'memos'] as const)
+    .map(kind => ({ kind, prefix: (folders[kind] || '').replace(/^\/+/, '') }))
+    .filter(e => Boolean(e.prefix))
+    .sort((a, b) => b.prefix.length - a.prefix.length)
+  for (const entry of entries) {
+    if (normalizedKey.startsWith(entry.prefix)) return entry.kind
+  }
+  return null
+}
+
 /**
  * 웹훅 요청이 무엇을 동기화할지 결정
  * 1. ?source=gps|photos|timeline|memos (쉼표로 여러 개, 모르는 값이면 null)
- * 2. 본문에 파일 경로가 있으면 경로 · 확장자로 판단
- *    (gsync 메모 형식: …/2026/12/22/131536-id.json, …/2026/12/2026-12-22.jsonl, …/files/… → 메모)
+ * 2. 본문에 파일 경로가 있으면:
+ *    - 사용자 저장소 폴더(folders)가 주어지면 실제 폴더 경로 prefix 로 우선 식별 (일반폴더 등 미지원 폴더 파일만 있으면 [])
+ *    - 폴더 정보가 없으면 경로 · 확장자로 판단
+ *      (gsync 메모 형식: …/2026/12/22/131536-id.json, …/2026/12/2026-12-22.jsonl, …/files/… → 메모)
  * 3. 알 수 없으면 전부
  */
-export function resolveSyncWebhookSources(querySource: unknown, body: unknown): SyncWebhookSource[] | null {
+export function resolveSyncWebhookSources(
+  querySource: unknown,
+  body: unknown,
+  folders?: Partial<Record<StorageFolderKind, string>>
+): SyncWebhookSource[] | null {
   const requested = (typeof querySource === 'string' ? querySource : '')
     .split(',').map(s => s.trim().toLowerCase()).filter(Boolean)
   if (requested.length > 0 && !requested.includes('all')) {
     return requested.every(isSource) ? inOrder(requested as SyncWebhookSource[]) : null
   }
   if (requested.length === 0) {
-    const fromKeys = extractObjectKeys(body).flatMap((key): SyncWebhookSource[] => {
-      if (/\.jsonl$/i.test(key) || /\/\d{4}\/\d{2}\/\d{2}\/[^/]+\.json$/.test(key) || /(?:^|\/)files\//.test(key)) return ['memos']
-      if (/\.(?:jpe?g|png|webp|gif|heic|heif)$/i.test(key)) return ['photos']
-      return /\.json$/i.test(key) ? ['timeline'] : []
-    })
-    if (fromKeys.length > 0) return inOrder(fromKeys)
+    const keys = extractObjectKeys(body)
+    if (keys.length > 0) {
+      const hasFolderConfig = Boolean(folders && (folders.timeline || folders.photos || folders.memos))
+      const fromKeys = keys.flatMap((key): SyncWebhookSource[] => {
+        if (hasFolderConfig && folders) {
+          const matched = matchFolderByPrefix(key, folders)
+          return matched ? [matched] : []
+        }
+        if (/\.jsonl$/i.test(key) || /\/\d{4}\/\d{2}\/\d{2}\/[^/]+\.json$/.test(key) || /(?:^|\/)files\//.test(key)) return ['memos']
+        if (/\.(?:jpe?g|png|webp|gif|heic|heif)$/i.test(key)) return ['photos']
+        return /\.json$/i.test(key) ? ['timeline'] : []
+      })
+      if (fromKeys.length > 0) return inOrder(fromKeys)
+      // 사용자 폴더 설정이 있는데 알림된 키가 모두 다른 폴더(예: 일반폴더)면 무시
+      if (hasFolderConfig) return []
+    }
   }
   return [...SYNC_WEBHOOK_SOURCES]
 }

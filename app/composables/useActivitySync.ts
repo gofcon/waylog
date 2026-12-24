@@ -73,22 +73,39 @@ export const useActivitySync = () => {
   const triggerTimelineStorageSync = async (options?: { date?: string, days?: number }) => {
     isSyncingRelay.value = true
     try {
-      const res = await $fetch<{
-        success: boolean
-        importedCount: number
-        skippedCount: number
-        message: string
-      }>('/api/sync/timeline-storage', {
-        method: 'POST',
-        body: {
-          // 직접 고른 날짜 · 기간은 이미 읽은 파일도 다시 읽음
-          all: true,
-          date: options?.date || undefined,
-          days: options?.days || undefined,
-          limit: 150
-        }
-      })
-      notify.success(t('sync.storageSuccess'), res.message)
+      let offset = 0
+      let totalImported = 0
+      let totalSkipped = 0
+      let lastMessage = ''
+      for (let round = 0; round < 30; round++) {
+        const res = await $fetch<{
+          success: boolean
+          importedCount: number
+          skippedCount: number
+          nextOffset?: number
+          hasMore?: boolean
+          message: string
+        }>('/api/sync/timeline-storage', {
+          method: 'POST',
+          body: {
+            // 직접 고른 날짜 · 기간은 이미 읽은 파일도 다시 읽음
+            all: true,
+            date: options?.date || undefined,
+            days: options?.days || undefined,
+            offset,
+            limit: 150
+          }
+        })
+        totalImported += res.importedCount || 0
+        totalSkipped += res.skippedCount || 0
+        lastMessage = res.message
+        if (!res.hasMore || !res.nextOffset || res.nextOffset <= offset) break
+        offset = res.nextOffset
+      }
+      const summary = offset > 0
+        ? `${lastMessage} (누적 신규 ${totalImported}건 · 중복 ${totalSkipped}건)`
+        : lastMessage
+      notify.success(t('sync.storageSuccess'), summary)
       notifySyncCompleted()
     } catch (err) {
       notify.error(t('sync.storageFailed'), toErrorMessage(err, t('sync.errors.storageConnection')))

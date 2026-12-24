@@ -30,6 +30,67 @@ export function joinStorageFolder(root: string | null | undefined, folder: strin
   return `${root || ''}${folder || ''}`
 }
 
+export interface GsyncFolderInfo {
+  name: string
+  kind: string
+}
+
+function classifyGsyncFolderKind(folder: GsyncFolderInfo): StorageFolderKind | null {
+  const kind = String(folder.kind || '').trim().toLowerCase()
+  const name = String(folder.name || '').trim().toLowerCase().replace(/^\/+|\/+$/g, '')
+  if (kind === 'timeline' || kind === 'location' || kind === 'gps') return 'timeline'
+  if (kind === 'photo' || kind === 'photos' || kind === 'image' || kind === 'images' || kind === 'media') return 'photos'
+  if (kind === 'message' || kind === 'messages' || kind === 'memo' || kind === 'memos' || kind === 'sms' || kind === 'expense' || kind === 'expenses') return 'memos'
+  if (name === 'timeline' || name.endsWith('/timeline')) return 'timeline'
+  if (name === 'photos' || name === 'photo' || name.endsWith('/photos')) return 'photos'
+  if (name === 'messages' || name === 'message' || name === 'memos' || name === 'memo'
+    || name.endsWith('/messages') || name.endsWith('/message') || name.endsWith('/memos')) return 'memos'
+  return null
+}
+
+/**
+ * gsync 연결 응답의 folders([{ name, kind }])에서 타임라인 · 사진 · 메모 폴더를 자동 식별
+ * - 일반 폴더 등 사용하지 않는 kind 는 무시하고, 식별된 폴더만 반영 (없으면 fallback → 기본값)
+ */
+export function resolveFoldersFromGsync(
+  folders: GsyncFolderInfo[] | null | undefined,
+  fallback?: Partial<Record<StorageFolderKind, string>>
+): Record<StorageFolderKind, string> {
+  const result: Record<StorageFolderKind, string> = {
+    timeline: fallback?.timeline ?? DEFAULT_STORAGE_FOLDERS.timeline,
+    photos: fallback?.photos ?? DEFAULT_STORAGE_FOLDERS.photos,
+    memos: fallback?.memos ?? DEFAULT_STORAGE_FOLDERS.memos
+  }
+  if (!Array.isArray(folders)) return result
+  const matched = new Set<StorageFolderKind>()
+  for (const item of folders) {
+    if (!item || typeof item.name !== 'string') continue
+    const target = classifyGsyncFolderKind(item)
+    if (!target || matched.has(target)) continue
+    const normalized = normalizeStorageFolder(item.name)
+    if (normalized !== null) {
+      result[target] = normalized
+      matched.add(target)
+    }
+  }
+  return result
+}
+
+/**
+ * 메모 JSON 안의 첨부 파일 key 를 버킷 전체 경로로 정규화
+ * - 이미 rootFolder 또는 memosFolder 로 시작하면 그대로 사용
+ * - 'files/...' 같은 메모 폴더 상대 경로면 memosFolder 를 앞에 붙임
+ * - 그 외 rootFolder 가 있고 rootFolder 로 시작하지 않으면 rootFolder 를 앞에 붙임
+ */
+export function resolveMemoAttachmentKey(rawKey: string, rootFolder: string, memosFolder: string): string {
+  const key = rawKey.trim().replace(/^\/+/, '')
+  if (!key) return ''
+  if (memosFolder && key.startsWith(memosFolder)) return key
+  if (rootFolder && key.startsWith(rootFolder)) return key
+  if (key.startsWith('files/')) return `${memosFolder}${key}`
+  return rootFolder ? `${rootFolder}${key}` : key
+}
+
 /** https 주소만 (끝 / 제거). 잘못되면 null */
 export function normalizeStorageEndpoint(raw: unknown): string | null {
   const value = String(raw ?? '').trim().replace(/\/+$/, '')
@@ -39,12 +100,14 @@ export function normalizeStorageEndpoint(raw: unknown): string | null {
 
 export type MemoObjectKind = 'item' | 'daily'
 
-/** 메모 폴더 안의 객체가 한 건(json)인지 하루치(jsonl)인지. 둘 다 아니면 null (files/ 등) */
+/** 메모 폴더 안의 객체가 건별(json)인지 목록(jsonl)인지. 첨부 서브폴더(files/) · 사진 등은 null */
 export function classifyMemoObjectKey(key: string, folder: string): MemoObjectKind | null {
   if (!key.startsWith(folder)) return null
-  const rest = key.slice(folder.length)
-  if (/^\d{4}\/\d{2}\/\d{2}\/[^/]+\.json$/.test(rest)) return 'item'
-  if (/^\d{4}\/\d{2}\/\d{4}-\d{2}-\d{2}\.jsonl$/.test(rest)) return 'daily'
+  const rest = key.slice(folder.length).replace(/^\/+/, '')
+  if (!rest || rest.endsWith('/')) return null
+  if (/^(?:.*\/)?files\//i.test(rest)) return null
+  if (/\.jsonl$/i.test(rest)) return 'daily'
+  if (/\.json$/i.test(rest)) return 'item'
   return null
 }
 
@@ -73,13 +136,13 @@ function str(v: unknown, max = 200): string | null {
   return typeof v === 'string' && v.trim() ? v.trim().slice(0, max) : null
 }
 
-/** 한 건 JSON 객체 → StoredMemo. 필수 값(id · receivedAt · text 또는 첨부)이 없으면 null */
+/** 한 건 JSON 객체 → StoredMemo. 필수 값(id · 시각 · text 또는 첨부)이 없으면 null */
 export function toStoredMemo(raw: unknown): StoredMemo | null {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null
   const o = raw as Record<string, unknown>
   const id = str(o.id, 100)
-  const receivedAt = str(o.receivedAt, 40)
-  if (!id || !/^[\w-]+$/.test(id) || !receivedAt || Number.isNaN(Date.parse(receivedAt))) return null
+  const receivedAt = str(o.receivedAt, 40) || str(o.createdAt, 40) || str(o.sentAt, 40) || str(o.timestamp, 40)
+  if (!id || id.includes('..') || !/^[\w.-]+$/.test(id) || !receivedAt || Number.isNaN(Date.parse(receivedAt))) return null
   const attachments: StoredMemoAttachment[] = Array.isArray(o.attachments)
     ? o.attachments.flatMap((a) => {
         if (!a || typeof a !== 'object') return []

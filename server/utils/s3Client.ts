@@ -307,13 +307,14 @@ export async function listS3Objects(
   prefix: string,
   options?: { maxObjects?: number }
 ): Promise<S3ListObjectsResult> {
-  const maxObjects = Math.max(1, Math.min(2000, Math.round(options?.maxObjects ?? 500)))
+  const maxObjects = Math.max(1, Math.min(10000, Math.round(options?.maxObjects ?? 500)))
+  const maxPages = Math.min(20, Math.ceil(maxObjects / 1000) + 1)
   const normalizedPrefix = prefix.replace(/^\/+/, '')
   const objects: S3ListedObject[] = []
   let continuationToken: string | null = null
   let truncated = false
 
-  for (let page = 0; page < 5; page++) {
+  for (let page = 0; page < maxPages; page++) {
     const remaining = maxObjects - objects.length
     if (remaining <= 0) {
       truncated = true

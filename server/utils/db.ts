@@ -180,7 +180,7 @@ export async function getDb(): Promise<WaylogDb> {
 }
 
 // 테이블/컬럼/인덱스 추가 시 반드시 버전을 올려야 기존 DB(Turso 포함)가 fast-path를 통과하지 않고 DDL을 적용함
-const SCHEMA_FAST_VERSION = '20261223_user_storage_gsync_v1'
+const SCHEMA_FAST_VERSION = '20261224_drop_legacy_tables_v1'
 
 async function initializeSchema(db: WaylogDb) {
   // Fast-path: 최신 스키마 버전이 이미 적용된 DB(특히 Turso Cloud 콜드 스타트)는
@@ -408,58 +408,6 @@ async function initializeSchema(db: WaylogDb) {
     );
 
     CREATE INDEX IF NOT EXISTS idx_user_owntracks_places_user ON user_owntracks_places(user_id);
-
-    CREATE TABLE IF NOT EXISTS user_whatsapp_links (
-      user_id TEXT PRIMARY KEY NOT NULL,
-      phone_number TEXT NOT NULL UNIQUE,
-      enabled INTEGER NOT NULL DEFAULT 1,
-      created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
-      updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
-      FOREIGN KEY (user_id) REFERENCES user(id) ON DELETE CASCADE
-    );
-
-    CREATE INDEX IF NOT EXISTS idx_user_whatsapp_links_phone ON user_whatsapp_links(phone_number);
-
-    CREATE TABLE IF NOT EXISTS user_telegram_links (
-      user_id TEXT PRIMARY KEY NOT NULL,
-      link_code TEXT NOT NULL UNIQUE,
-      chat_id TEXT UNIQUE DEFAULT NULL,
-      telegram_username TEXT DEFAULT NULL,
-      telegram_first_name TEXT DEFAULT NULL,
-      enabled INTEGER NOT NULL DEFAULT 1,
-      created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
-      updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
-      FOREIGN KEY (user_id) REFERENCES user(id) ON DELETE CASCADE
-    );
-
-    CREATE INDEX IF NOT EXISTS idx_user_telegram_links_chat ON user_telegram_links(chat_id);
-    CREATE INDEX IF NOT EXISTS idx_user_telegram_links_code ON user_telegram_links(link_code);
-
-    CREATE TABLE IF NOT EXISTS user_expense_webhooks (
-      user_id TEXT PRIMARY KEY NOT NULL,
-      token TEXT NOT NULL UNIQUE,
-      enabled INTEGER NOT NULL DEFAULT 1,
-      last_received_at DATETIME DEFAULT NULL,
-      received_count INTEGER NOT NULL DEFAULT 0,
-      created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
-      updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
-      FOREIGN KEY (user_id) REFERENCES user(id) ON DELETE CASCADE
-    );
-
-    CREATE INDEX IF NOT EXISTS idx_user_expense_webhooks_token ON user_expense_webhooks(token);
-
-    CREATE TABLE IF NOT EXISTS user_photo_webhooks (
-      user_id TEXT PRIMARY KEY NOT NULL,
-      token TEXT NOT NULL UNIQUE,
-      enabled INTEGER NOT NULL DEFAULT 1,
-      last_received_at DATETIME DEFAULT NULL,
-      received_count INTEGER NOT NULL DEFAULT 0,
-      created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
-      updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
-      FOREIGN KEY (user_id) REFERENCES user(id) ON DELETE CASCADE
-    );
-
-    CREATE INDEX IF NOT EXISTS idx_user_photo_webhooks_token ON user_photo_webhooks(token);
 
     -- 동기화 알림 웹훅 (POST /api/hooks/sync): pending 은 대기 중인 작업, lease_until(ms) 은 실행 중 표시
     CREATE TABLE IF NOT EXISTS user_sync_webhooks (
@@ -774,6 +722,24 @@ async function initializeSchema(db: WaylogDb) {
     }
   })
 
+  // 개인 저장소 단일화 이후 사용하지 않는 레거시 연동 테이블 및 설정 키 정리
+  await runMigrationOnce('20261224_drop_legacy_tables_v1', async () => {
+    await db.batch([
+      { sql: 'DROP TABLE IF EXISTS user_whatsapp_links' },
+      { sql: 'DROP TABLE IF EXISTS user_telegram_links' },
+      { sql: 'DROP TABLE IF EXISTS user_expense_webhooks' },
+      { sql: 'DROP TABLE IF EXISTS user_photo_webhooks' },
+      {
+        sql: `DELETE FROM settings WHERE key IN (
+          'photo_library_paths', 'expense_webhook_token',
+          'whatsapp_verify_token', 'whatsapp_app_secret', 'whatsapp_access_token',
+          'whatsapp_allowed_numbers', 'whatsapp_user_map', 'whatsapp_business_number',
+          'telegram_bot_token', 'telegram_bot_username', 'telegram_webhook_secret'
+        )`
+      }
+    ])
+  })
+
   const defaultChromePath = !db.isVercel && process.env.LOCALAPPDATA
     ? path.join(process.env.LOCALAPPDATA, 'Google', 'Chrome', 'User Data', 'Default', 'History')
     : ''
@@ -782,7 +748,6 @@ async function initializeSchema(db: WaylogDb) {
     { sql: 'INSERT OR IGNORE INTO settings (key, value) VALUES (?, ?)', args: ['chrome_path', defaultChromePath] },
     { sql: 'INSERT OR IGNORE INTO settings (key, value) VALUES (?, ?)', args: ['chrome_enabled', db.isVercel ? 'false' : 'true'] },
     { sql: 'INSERT OR IGNORE INTO settings (key, value) VALUES (?, ?)', args: ['timeline_enabled', 'true'] },
-    { sql: 'INSERT OR IGNORE INTO settings (key, value) VALUES (?, ?)', args: ['expense_webhook_token', randomBytes(24).toString('hex')] },
     { sql: 'INSERT OR IGNORE INTO settings (key, value) VALUES (?, ?)', args: ['owntracks_ingest_token', randomBytes(24).toString('hex')] }
   ])
 

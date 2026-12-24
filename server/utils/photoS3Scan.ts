@@ -22,7 +22,7 @@ export async function scanUserS3Photos(userId: string, body: z.output<typeof sca
   const directEventId = body.eventId
   const selectedKeysRaw = body.keys
 
-  const maxFiles = Math.max(10, Math.min(2000, Number(body.maxFiles) || 1000))
+  const maxFiles = Math.max(10, Math.min(5000, Number(body.maxFiles) || 2000))
   const db = await getDb()
   const storage = await requireUserStorage(db, userId)
   const s3 = storage.s3
@@ -74,8 +74,22 @@ export async function scanUserS3Photos(userId: string, body: z.output<typeof sca
     }))
   } else {
     let listRes: Awaited<ReturnType<typeof listS3Objects>>
+    // 특정 날짜 스캔 시 {photos}/{yyyy}/{mm}/ 월별 폴더를 먼저 조회해 대용량 저장소에서도 누락을 방지
+    const monthPrefix = targetDate && /^\d{4}-\d{2}-\d{2}$/.test(targetDate)
+      ? `${userPrefix}${targetDate.slice(0, 4)}/${targetDate.slice(5, 7)}/`
+      : ''
     try {
-      listRes = await listS3Objects(s3, userPrefix, { maxObjects: maxFiles })
+      if (monthPrefix) {
+        const monthRes = await listS3Objects(s3, monthPrefix, { maxObjects: maxFiles })
+        const monthImages = monthRes.objects.filter(
+          obj => Boolean(obj.key) && !obj.key.endsWith('/') && IMAGE_EXT_RE.test(obj.key)
+        )
+        listRes = monthImages.length > 0
+          ? monthRes
+          : await listS3Objects(s3, userPrefix, { maxObjects: maxFiles })
+      } else {
+        listRes = await listS3Objects(s3, userPrefix, { maxObjects: maxFiles })
+      }
     } catch (err: unknown) {
       throw createError({
         statusCode: 502,

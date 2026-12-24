@@ -1,20 +1,8 @@
-import fs from 'node:fs'
-import path from 'node:path'
 import type { EventPhoto } from '#shared/types/domain'
 import type { WaylogDb } from './db'
-import { parsePhotoLibraryPaths } from './photoFolderScanner'
 import type { PhotoMatchEventCandidate } from './photoMatcher'
 import { deleteS3Object } from './s3Client'
 import { getUserStorage } from './userStorage'
-
-export const PHOTOS_ROOT_DIR = path.resolve(process.cwd(), 'data', 'uploads', 'photos')
-
-export async function getConfiguredPhotoLibraryRoots(db: WaylogDb): Promise<string[]> {
-  const row = await db.get<{ value?: string }>(
-    'SELECT value FROM settings WHERE key = \'photo_library_paths\''
-  )
-  return parsePhotoLibraryPaths(row?.value || '')
-}
 
 /**
  * 개인 저장소 사진 폴더 안의 새 사진 경로: {사진 폴더}{yyyy}/{MM}/{id}.{ext} (gsync 사진 폴더와 같은 정리)
@@ -26,45 +14,9 @@ export function buildUserPhotoKey(photosFolder: string, id: string, dateStr: str
   return `${photosFolder}${yyyy}/${mm}/${id}.${safeExt}`
 }
 
-export function savePhotoBuffer(id: string, dateStr: string, ext: string, buffer: Buffer): string {
-  const monthDir = /^\d{4}-\d{2}/.test(dateStr) ? dateStr.slice(0, 7) : 'misc'
-  const targetDir = path.join(PHOTOS_ROOT_DIR, monthDir)
-  if (!fs.existsSync(targetDir)) {
-    fs.mkdirSync(targetDir, { recursive: true })
-  }
-  const safeExt = ext.replace(/[^a-z0-9]/gi, '').toLowerCase() || 'jpg'
-  const fileName = `${id}.${safeExt}`
-  const fullPath = path.join(targetDir, fileName)
-  fs.writeFileSync(fullPath, buffer)
-  return `${monthDir}/${fileName}`
-}
-
-export function resolvePhotoAbsolutePath(relPath: string): string | null {
-  if (!relPath || relPath.includes('..') || path.isAbsolute(relPath)) {
-    return null
-  }
-  const resolved = path.resolve(PHOTOS_ROOT_DIR, relPath)
-  const rootWithSep = PHOTOS_ROOT_DIR.endsWith(path.sep) ? PHOTOS_ROOT_DIR : PHOTOS_ROOT_DIR + path.sep
-  if (!resolved.startsWith(rootWithSep)) {
-    return null
-  }
-  return resolved
-}
-
-export function deletePhotoFileQuietly(relPath: string) {
-  try {
-    const abs = resolvePhotoAbsolutePath(relPath)
-    if (abs && fs.existsSync(abs)) {
-      fs.unlinkSync(abs)
-    }
-  } catch (err: unknown) {
-    console.warn('[PhotoStorage] 파일 삭제 실패:', getErrorMessage(err))
-  }
-}
-
 export async function deleteStoredPhotoBacking(db: WaylogDb, storageType: string, filePath: string, ownerUserId: string | null) {
-  if (storageType === 'external_ref' || storageType === 's3_ref' || !filePath) {
-    // 외부 폴더 / 저장소에서 가져온 사진(참조)은 원본 파일을 절대 삭제하지 않음
+  if (storageType === 's3_ref' || !filePath) {
+    // 저장소에서 스캔·참조한 사진은 원본 파일을 절대 삭제하지 않음
     return
   }
   if (storageType === 's3') {
@@ -78,9 +30,7 @@ export async function deleteStoredPhotoBacking(db: WaylogDb, storageType: string
         console.warn('[PhotoStorage] 저장소 객체 삭제 실패:', getErrorMessage(err))
       }
     }
-    return
   }
-  deletePhotoFileQuietly(filePath)
 }
 
 export async function deletePhotosForEventIds(db: WaylogDb, eventIds: string[]) {

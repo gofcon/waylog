@@ -5,6 +5,8 @@ import { openSecret } from '../../utils/secretBox'
 import { runInBackground } from '../../utils/runInBackground'
 import { drainSyncWebhook, enqueueSyncWebhook, recordSyncWebhookTest } from '../../utils/syncWebhook'
 import { isTestNotification, resolveSyncWebhookSources } from '../../utils/syncWebhookSources'
+import { getUserStorageRow } from '../../utils/userStorage'
+import { joinStorageFolder } from '#shared/utils/storageFolders'
 
 /**
  * 동기화 알림 웹훅 (POST /api/hooks/sync?token=glog_sy_...)
@@ -33,14 +35,11 @@ export default defineEventHandler(async (event) => {
     throw createError({ statusCode: 403, statusMessage: '사용자가 동기화 웹훅을 일시 중지했습니다.' })
   }
 
+  const storageRow = await getUserStorageRow(db, webhook.user_id)
   const raw = (await readRawBody(event, 'utf8').catch(() => undefined)) || ''
   const signature = getHeader(event, 'x-gsync-signature')
   if (signature) {
-    const link = await db.get<{ gsync_secret_enc: string | null }>(
-      'SELECT gsync_secret_enc FROM user_storages WHERE user_id = ?',
-      [webhook.user_id]
-    )
-    const secret = link?.gsync_secret_enc ? openSecret(link.gsync_secret_enc) : null
+    const secret = storageRow?.gsync_secret_enc ? openSecret(storageRow.gsync_secret_enc) : null
     if (secret && !verifyGsyncSignature(secret, getHeader(event, 'x-gsync-timestamp'), raw, signature)) {
       throw apiError(401, 'UNAUTHORIZED', 'gsync 서명이 맞지 않습니다.')
     }
@@ -51,8 +50,16 @@ export default defineEventHandler(async (event) => {
     return { success: true, test: true }
   }
 
-  const sources = resolveSyncWebhookSources(query.source, body)
-  if (!sources) throw apiError(400, 'INVALID_INPUT', 'source 는 gps, photos, timeline 중에서 지정해 주세요.')
+  const folders = storageRow
+    ? {
+        timeline: joinStorageFolder(storageRow.root_folder, storageRow.timeline_folder),
+        photos: joinStorageFolder(storageRow.root_folder, storageRow.photos_folder),
+        memos: joinStorageFolder(storageRow.root_folder, storageRow.memos_folder)
+      }
+    : undefined
+  const sources = resolveSyncWebhookSources(query.source, body, folders)
+  if (!sources) throw apiError(400, 'INVALID_INPUT', 'source 는 gps, photos, timeline, memos 중에서 지정해 주세요.')
+  if (sources.length === 0) return { success: true, accepted: [] }
 
   await enqueueSyncWebhook(db, webhook.user_id, sources)
   await runInBackground('sync webhook', () => drainSyncWebhook(db, webhook.user_id))
