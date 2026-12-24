@@ -53,9 +53,17 @@
             <!-- 구성원이 둘 이상일 때 누구 기록인지 (개인 색) -->
             <ActivityOwnerBadge v-if="showOwner" :item="item" />
 
-            <!-- Telegram · WhatsApp 글은 왼쪽 로고로 구분되므로 배지 생략 (사진·위치·결제 등은 유지) -->
+            <!-- 커스텀 저장소 서브폴더(pay/memo/others 외)는 폴더명 배지, 그 외는 출처 배지 -->
+            <UBadge
+              v-if="customFolderOf(item)"
+              color="neutral"
+              variant="subtle"
+              size="xs"
+              icon="i-lucide-folder"
+              :label="customFolderOf(item)!"
+            />
             <GBadge
-              v-if="!['telegram', 'whatsapp'].includes(getMessageSourceBadgeKey(item))"
+              v-else-if="!['telegram', 'whatsapp'].includes(getMessageSourceBadgeKey(item))"
               :value="getMessageSourceBadgeKey(item)"
               :map="messageSourceBadges"
               size="xs"
@@ -302,6 +310,12 @@ const formatTime = (ts: string) => {
 
 const getSourceIcon = (item: RefinedTimelineEvent) => getMessageSourceIcon(item)
 
+const customFolderOf = (item: RefinedTimelineEvent): string | null => {
+  if (item.source !== 'memo') return null
+  const key = getMessageFolderKey(item)
+  return key === 'memo' || key === 'others' || key === 'pay' ? null : key
+}
+
 // AI 대화는 주소 · [Q]/[A] 표시 대신 첫 질문을 미리보기로
 const previewOf = (item: RefinedTimelineEvent) => (detectAiService(item) ? aiPreviewText(item.description) : (item.description || ''))
 
@@ -341,7 +355,7 @@ const getSourceIconClass = (item: RefinedTimelineEvent) => {
   if (item.source === 'telegram') {
     return 'bg-info-50 dark:bg-info-950/60 text-info-700 dark:text-info-400'
   }
-  if (item.source === 'memo') {
+  if (item.source === 'memo' && item.category !== 'others') {
     return 'bg-secondary/10 text-secondary'
   }
   return 'bg-elevated text-toned'

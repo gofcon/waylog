@@ -25,22 +25,83 @@ export function normalizeStorageFolder(raw: unknown): string | null {
   return joined.length > 300 ? null : joined
 }
 
-/** 루트 폴더 + 하위 폴더 (둘 다 정규화된 'a/b/' 또는 '') */
+/** 루트 폴더 + 하위 폴더 (둘 다 정규화된 'a/b/' 또는 ''). folder 가 이미 root 로 시작하면 중복 결합하지 않음 */
 export function joinStorageFolder(root: string | null | undefined, folder: string | null | undefined): string {
-  return `${root || ''}${folder || ''}`
+  const r = root || ''
+  const f = folder || ''
+  if (r && f && f.startsWith(r)) return f
+  return `${r}${f}`
+}
+
+/**
+ * 같은 kind 내 중복·중첩 폴더 정리 (예: ['logs/', 'logs/2026/'] → ['logs/'])
+ * - 빈 문자열('')은 버킷 전체이므로 다른 모든 경로를 포함함
+ */
+export function collapseNestedFolders(folders: string[]): string[] {
+  const unique = Array.from(new Set(folders)).sort((a, b) => a.length - b.length || a.localeCompare(b))
+  const out: string[] = []
+  for (const dir of unique) {
+    if (out.some(parent => parent === '' || dir.startsWith(parent))) continue
+    out.push(dir)
+  }
+  return out
+}
+
+/** 줄바꿈 구분 문자열('a/\nb/') → 정규화된 폴더 목록 (중복·같은 kind 내 중첩 제거) */
+export function parseStorageFolderList(raw: string | null | undefined): string[] {
+  if (raw == null) return []
+  const lines = String(raw).split(/\r?\n/)
+  const out: string[] = []
+  for (const line of lines) {
+    const trimmed = line.trim()
+    if (!trimmed) continue
+    const norm = normalizeStorageFolder(trimmed)
+    if (norm !== null) out.push(norm)
+  }
+  return collapseNestedFolders(out)
+}
+
+/** 폴더 목록 → DB 저장용 줄바꿈 문자열 */
+export function formatStorageFolderList(folders: string[]): string {
+  return collapseNestedFolders(folders).join('\n')
+}
+
+/** 루트 폴더 + 하위 폴더 목록 결합 */
+export function joinStorageFolderList(root: string | null | undefined, rawList: string | null | undefined): string[] {
+  const list = parseStorageFolderList(rawList)
+  if (list.length === 0) return [joinStorageFolder(root, '')]
+  return collapseNestedFolders(list.map(f => joinStorageFolder(root, f)))
 }
 
 export interface GsyncFolderInfo {
+  id?: string | null
   name: string
   kind: string
+  category?: string | null
+  /** 실제 저장소 상대 경로 (예: 'files/ai/asus', 'photos'). 없으면 name 을 경로로 쓰지 않음 */
+  path?: string | null
 }
 
-function classifyGsyncFolderKind(folder: GsyncFolderInfo): StorageFolderKind | null {
+export function classifyGsyncFolderKind(folder: GsyncFolderInfo): StorageFolderKind | null {
+  const category = String(folder.category || '').trim().toLowerCase()
   const kind = String(folder.kind || '').trim().toLowerCase()
   const name = String(folder.name || '').trim().toLowerCase().replace(/^\/+|\/+$/g, '')
+
+  // 1순위: category (일반파일 폴더 아래 지정된 카테고리 등)
+  if (category) {
+    if (category === 'timeline' || category === 'location' || category === 'gps') return 'timeline'
+    if (category === 'photo' || category === 'photos' || category === 'image' || category === 'images' || category === 'media') return 'photos'
+    if (category === 'message' || category === 'messages' || category === 'memo' || category === 'memos' || category === 'sms' || category === 'expense' || category === 'expenses') return 'memos'
+    return null
+  }
+
+  // 2순위: kind (카테고리가 없는 일반파일 kind=file/files 는 무시)
+  if (kind === 'file' || kind === 'files') return null
   if (kind === 'timeline' || kind === 'location' || kind === 'gps') return 'timeline'
   if (kind === 'photo' || kind === 'photos' || kind === 'image' || kind === 'images' || kind === 'media') return 'photos'
   if (kind === 'message' || kind === 'messages' || kind === 'memo' || kind === 'memos' || kind === 'sms' || kind === 'expense' || kind === 'expenses') return 'memos'
+
+  // 3순위: 폴더명 폴백
   if (name === 'timeline' || name.endsWith('/timeline')) return 'timeline'
   if (name === 'photos' || name === 'photo' || name.endsWith('/photos')) return 'photos'
   if (name === 'messages' || name === 'message' || name === 'memos' || name === 'memo'
@@ -49,31 +110,106 @@ function classifyGsyncFolderKind(folder: GsyncFolderInfo): StorageFolderKind | n
 }
 
 /**
- * gsync 연결 응답의 folders([{ name, kind }])에서 타임라인 · 사진 · 메모 폴더를 자동 식별
- * - 일반 폴더 등 사용하지 않는 kind 는 무시하고, 식별된 폴더만 반영 (없으면 fallback → 기본값)
+ * gsync 연결 응답의 folders([{ name, kind, category }])에서 타임라인 · 사진 · 메모 폴더 목록을 자동 식별
+ * - 같은 분류에 여러 폴더가 지정되면 모두 수집하고, 같은 분류 내 중첩 폴더는 상위로 합침
+ * - 식별된 폴더가 없는 분류는 fallback → 기본값 유지
  */
+export function resolveFolderListsFromGsync(
+  folders: GsyncFolderInfo[] | null | undefined,
+  fallback?: Partial<Record<StorageFolderKind, string | string[]>>,
+  rootFolder?: string | null
+): Record<StorageFolderKind, string[]> {
+  const fallbackList = (kind: StorageFolderKind): string[] => {
+    const fb = fallback?.[kind]
+    if (Array.isArray(fb) && fb.length > 0) return collapseNestedFolders(fb)
+    if (typeof fb === 'string' && fb.trim()) {
+      const parsed = parseStorageFolderList(fb)
+      if (parsed.length > 0) return parsed
+    }
+    return [DEFAULT_STORAGE_FOLDERS[kind]]
+  }
+
+  const normalizedRoot = rootFolder ? (normalizeStorageFolder(rootFolder) ?? '') : ''
+  const collected: Record<StorageFolderKind, string[]> = {
+    timeline: [],
+    photos: [],
+    memos: []
+  }
+  if (Array.isArray(folders)) {
+    for (const item of folders) {
+      if (!item || typeof item.name !== 'string') continue
+      const target = classifyGsyncFolderKind(item)
+      if (!target) continue
+      // name 은 표시 이름("사진", "가계부" 등)이므로 실제 경로(path)가 내려온 경우에만 S3 경로로 반영
+      const rawPath = typeof item.path === 'string' && item.path.trim() ? item.path : null
+      if (!rawPath) continue
+      const normalized = normalizeStorageFolder(rawPath)
+      if (normalized !== null) {
+        // gsync 의 path 가 이미 basePath(rootFolder)를 포함하면 상대 경로로 정리 (예: 'ui/files/timeline/' → 'files/timeline/')
+        const relative = normalizedRoot && normalized.startsWith(normalizedRoot)
+          ? normalized.slice(normalizedRoot.length)
+          : normalized
+        collected[target].push(relative)
+      }
+    }
+  }
+
+  return {
+    timeline: collected.timeline.length ? collapseNestedFolders(collected.timeline) : fallbackList('timeline'),
+    photos: collected.photos.length ? collapseNestedFolders(collected.photos) : fallbackList('photos'),
+    memos: collected.memos.length ? collapseNestedFolders(collected.memos) : fallbackList('memos')
+  }
+}
+
+/** 하위 호환: 대표 단일 폴더 반환 */
 export function resolveFoldersFromGsync(
   folders: GsyncFolderInfo[] | null | undefined,
   fallback?: Partial<Record<StorageFolderKind, string>>
 ): Record<StorageFolderKind, string> {
-  const result: Record<StorageFolderKind, string> = {
-    timeline: fallback?.timeline ?? DEFAULT_STORAGE_FOLDERS.timeline,
-    photos: fallback?.photos ?? DEFAULT_STORAGE_FOLDERS.photos,
-    memos: fallback?.memos ?? DEFAULT_STORAGE_FOLDERS.memos
+  const lists = resolveFolderListsFromGsync(folders, fallback)
+  return {
+    timeline: lists.timeline[0] ?? DEFAULT_STORAGE_FOLDERS.timeline,
+    photos: lists.photos[0] ?? DEFAULT_STORAGE_FOLDERS.photos,
+    memos: lists.memos[0] ?? DEFAULT_STORAGE_FOLDERS.memos
   }
-  if (!Array.isArray(folders)) return result
-  const matched = new Set<StorageFolderKind>()
-  for (const item of folders) {
-    if (!item || typeof item.name !== 'string') continue
-    const target = classifyGsyncFolderKind(item)
-    if (!target || matched.has(target)) continue
-    const normalized = normalizeStorageFolder(item.name)
-    if (normalized !== null) {
-      result[target] = normalized
-      matched.add(target)
+}
+
+/**
+ * 최장 경로 우선(Longest Prefix Match)으로 객체 키가 속한 폴더 분류를 판별
+ * - 상위 폴더(예: logs/ = memos) 아래 다른 카테고리 서브폴더(logs/timeline/ = timeline)가 중첩돼도
+ *   더 구체적인(긴) 경로가 우선함
+ */
+export function matchStorageFolderKind(
+  key: string,
+  folderLists: Partial<Record<StorageFolderKind, string | string[]>>
+): StorageFolderKind | null {
+  const normalizedKey = key.replace(/^\/+/, '')
+  const entries: { kind: StorageFolderKind, prefix: string }[] = []
+  for (const kind of ['timeline', 'photos', 'memos'] as const) {
+    const raw = folderLists[kind]
+    const list = Array.isArray(raw) ? raw : (raw ? [raw] : [])
+    for (const item of list) {
+      const prefix = item.replace(/^\/+/, '')
+      entries.push({ kind, prefix })
     }
   }
-  return result
+  // 경로가 긴 것(구체적인 서브폴더)부터 매칭
+  entries.sort((a, b) => b.prefix.length - a.prefix.length)
+  for (const entry of entries) {
+    if (!entry.prefix || normalizedKey.startsWith(entry.prefix)) {
+      return entry.kind
+    }
+  }
+  return null
+}
+
+/** 객체 키가 targetKind 의 소유인지 확인 (중첩된 다른 카테고리 서브폴더 파일 제외용) */
+export function isOwnedByFolderKind(
+  key: string,
+  targetKind: StorageFolderKind,
+  folderLists: Partial<Record<StorageFolderKind, string | string[]>>
+): boolean {
+  return matchStorageFolderKind(key, folderLists) === targetKind
 }
 
 /**
@@ -99,6 +235,20 @@ export function normalizeStorageEndpoint(raw: unknown): string | null {
 }
 
 export type MemoObjectKind = 'item' | 'daily'
+
+/**
+ * 메모 객체 키의 첫 번째 서브폴더 이름 추출 (예: pay, memo, others, work 등)
+ * - 첨부 전용 폴더(files/)와 연도 폴더(2026/)는 서브폴더 분류 대상이 아니므로 null
+ */
+export function extractMemoSubfolder(key: string, folder: string): string | null {
+  if (!key.startsWith(folder)) return null
+  const rest = key.slice(folder.length).replace(/^\/+/, '')
+  const slashIdx = rest.indexOf('/')
+  if (slashIdx <= 0) return null
+  const first = rest.slice(0, slashIdx).trim().toLowerCase()
+  if (!first || first === 'files' || /^\d{4}$/.test(first)) return null
+  return first.slice(0, 40)
+}
 
 /** 메모 폴더 안의 객체가 건별(json)인지 목록(jsonl)인지. 첨부 서브폴더(files/) · 사진 등은 null */
 export function classifyMemoObjectKey(key: string, folder: string): MemoObjectKind | null {

@@ -20,18 +20,6 @@
         "description": "menu.photosDesc",
         "icon": "i-lucide-images",
         "to": "/activity/photos"
-      },
-      {
-        "label": "menu.browse",
-        "description": "menu.browseDesc",
-        "icon": "i-lucide-globe",
-        "to": "/activity/browse"
-      },
-      {
-        "label": "menu.ai",
-        "description": "menu.aiDesc",
-        "icon": "i-lucide-sparkles",
-        "to": "/activity/ai"
       }
     ]
   },

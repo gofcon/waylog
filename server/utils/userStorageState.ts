@@ -1,5 +1,5 @@
 import type { UserStorageState } from '#shared/types/domain'
-import { DEFAULT_STORAGE_FOLDERS, joinStorageFolder } from '#shared/utils/storageFolders'
+import { DEFAULT_STORAGE_FOLDERS, joinStorageFolderList } from '#shared/utils/storageFolders'
 import { openSecret } from './secretBox'
 import type { UserStorageRow } from './userStorage'
 
@@ -41,9 +41,9 @@ export function toUserStorageState(row: UserStorageRow | undefined): UserStorage
     photosFolder: row.photos_folder,
     memosFolder: row.memos_folder,
     paths: {
-      timeline: joinStorageFolder(row.root_folder, row.timeline_folder),
-      photos: joinStorageFolder(row.root_folder, row.photos_folder),
-      memos: joinStorageFolder(row.root_folder, row.memos_folder)
+      timeline: joinStorageFolderList(row.root_folder, row.timeline_folder).join(', '),
+      photos: joinStorageFolderList(row.root_folder, row.photos_folder).join(', '),
+      memos: joinStorageFolderList(row.root_folder, row.memos_folder).join(', ')
     },
     lastCheckedAt: row.last_checked_at,
     lastError: row.last_error

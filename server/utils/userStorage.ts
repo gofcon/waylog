@@ -1,7 +1,7 @@
 import type { WaylogDb } from './db'
 import type { S3Config } from './s3Client'
 import { openSecret } from './secretBox'
-import { joinStorageFolder, type StorageFolderKind } from '#shared/utils/storageFolders'
+import { joinStorageFolderList, type StorageFolderKind } from '#shared/utils/storageFolders'
 
 /**
  * 개인 저장소 (사용자마다 자기 S3 호환 버킷 · R2). 시스템 공용 저장소는 없음
@@ -35,8 +35,10 @@ export interface UserStorage {
   s3: S3Config
   /** 버킷 안의 루트 폴더 (정규화된 'a/b/' 또는 '') */
   rootFolder: string
-  /** 루트 폴더까지 붙인 실제 경로 */
+  /** 루트 폴더까지 붙인 대표 경로 (업로드 등 단일 경로용) */
   folders: Record<StorageFolderKind, string>
+  /** 루트 폴더까지 붙인 전체 경로 목록 (다중 폴더 스캔 · 최장 경로 우선 매칭용) */
+  folderLists: Record<StorageFolderKind, string[]>
   readOnly: boolean
 }
 
@@ -47,6 +49,11 @@ export async function getUserStorageRow(db: WaylogDb, userId: string): Promise<U
 export function toUserStorage(row: UserStorageRow): UserStorage | null {
   const secretAccessKey = row.secret_enc ? openSecret(row.secret_enc) : null
   if (!secretAccessKey) return null
+  const folderLists: Record<StorageFolderKind, string[]> = {
+    timeline: joinStorageFolderList(row.root_folder, row.timeline_folder),
+    photos: joinStorageFolderList(row.root_folder, row.photos_folder),
+    memos: joinStorageFolderList(row.root_folder, row.memos_folder)
+  }
   return {
     s3: {
       endpoint: row.endpoint,
@@ -57,10 +64,11 @@ export function toUserStorage(row: UserStorageRow): UserStorage | null {
     },
     rootFolder: row.root_folder || '',
     folders: {
-      timeline: joinStorageFolder(row.root_folder, row.timeline_folder),
-      photos: joinStorageFolder(row.root_folder, row.photos_folder),
-      memos: joinStorageFolder(row.root_folder, row.memos_folder)
+      timeline: folderLists.timeline[0] || '',
+      photos: folderLists.photos[0] || '',
+      memos: folderLists.memos[0] || ''
     },
+    folderLists,
     readOnly: Number(row.read_only) === 1
   }
 }
@@ -124,4 +132,32 @@ export async function markFilesProcessed(
 /** 목록의 파일이 지난번과 같은지 (etag, 없으면 크기 · 수정 시각) */
 export function fileFingerprint(obj: { etag?: string, size: number, lastModified: string | null }): string {
   return obj.etag || `${obj.size}:${obj.lastModified || ''}`
+}
+
+// ── 사용자가 삭제한 메모 이벤트 (다음 날 일별 머지 파일에서 되살아나지 않도록 기록) ──
+
+const DELETED_MEMO_KIND = 'memos_deleted'
+
+export async function recordDeletedMemoEventIds(
+  runner: Pick<WaylogDb, 'run'>,
+  userId: string | null | undefined,
+  eventIds: string[]
+): Promise<void> {
+  if (!userId) return
+  const memoIds = Array.from(new Set(eventIds.filter(id => id.startsWith('memo_'))))
+  for (const id of memoIds) {
+    await runner.run(
+      `INSERT OR IGNORE INTO user_storage_files (user_id, kind, object_key, etag, size, processed_at)
+       VALUES (?, ?, ?, 'deleted', 0, CURRENT_TIMESTAMP)`,
+      [userId, DELETED_MEMO_KIND, id]
+    )
+  }
+}
+
+export async function getDeletedMemoEventIds(db: WaylogDb, userId: string): Promise<Set<string>> {
+  const rows = await db.all<{ object_key: string }>(
+    'SELECT object_key FROM user_storage_files WHERE user_id = ? AND kind = ?',
+    [userId, DELETED_MEMO_KIND]
+  )
+  return new Set(rows.map(r => r.object_key))
 }

@@ -77,9 +77,9 @@
         </div>
       </GBlockSettingRow>
 
-      <!-- 직접 업로드: 직접 등록한 저장소만. gsync 는 읽기 전용 키라 휴대폰의 gsync 앱이 올림 -->
+      <!-- 직접 업로드: 읽기/쓰기 키가 등록된 저장소만. gsync 읽기 전용 키면 휴대폰의 gsync 앱이 올림 -->
       <GBlockSettingRow
-        v-if="mode === 'manual'"
+        v-if="canUpload"
         :label="$t('settings.integrations.photos.localUploadLabel')"
         :description="$t('settings.integrations.photos.localUploadDesc')"
         icon="i-lucide-upload"

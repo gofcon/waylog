@@ -118,8 +118,6 @@
 
       <SettingsStorageSection v-else-if="activeSection === 'storage'" />
 
-      <SettingsSyncWebhookSection v-else-if="activeSection === 'syncWebhook'" />
-
       <SettingsGsyncAdminSection v-else-if="activeSection === 'gsync' && isAdmin" />
 
       <SettingsGeocodingSection v-else-if="activeSection === 'geocoding'" />
@@ -196,15 +194,16 @@ watch(
 )
 
 // 설정 섹션 상태 및 URL 쿼리 연동 (?tab= 호환 유지, legacy ?tab=export는 database로 안내)
-const validSections = ['family', 'appearance', 'storage', 'syncWebhook', 'photos', 'devices', 'locationSync', 'geocoding', 'places', 'placesImport', 'relay', 'gsync', 'database'] as const
+const validSections = ['family', 'appearance', 'storage', 'photos', 'devices', 'locationSync', 'geocoding', 'places', 'placesImport', 'relay', 'gsync', 'database'] as const
 type SectionId = typeof validSections[number]
 
 const ADMIN_ONLY_SECTIONS = new Set<SectionId>(['relay', 'gsync'])
 
 const resolveSectionId = (raw: unknown): SectionId | null => {
   if (raw === 'export') return 'database'
-  // 예전 주소: 외부 데이터 연동 → 사진 연동
+  // 예전 주소: 외부 데이터 연동 → 사진 연동, 동기화 웹훅 → 개인 저장소
   if (raw === 'integrations') return 'photos'
+  if (raw === 'syncWebhook') return 'storage'
   return validSections.includes(raw as SectionId) ? (raw as SectionId) : null
 }
 
@@ -226,6 +225,11 @@ const setSection = (sectionId: SectionId) => {
     router.replace({ query: { ...route.query, tab: 'locationSync' } })
     return
   }
+  if (sectionId === 'photos' && !canUpload.value) {
+    activeSection.value = 'storage'
+    router.replace({ query: { ...route.query, tab: 'storage' } })
+    return
+  }
   activeSection.value = sectionId
   router.replace({ query: { ...route.query, tab: sectionId } })
 }
@@ -237,13 +241,15 @@ interface NavItem {
   badge?: string
   tag?: string
   adminOnly?: boolean
-  /** 개인 저장소를 등록해야 보임 (사진 연동) */
+  /** 개인 저장소를 등록해야 보임 (읽기 전용이면 비활성화) */
   requiresStorage?: boolean
+  /** 쓰기 가능한 저장소에서만 활성화 */
+  requiresWritableStorage?: boolean
 }
 
 const rawNavGroups = computed<{ title: string, items: NavItem[] }[]>(() => [
   {
-    title: t('settings.nav.groups.organization'),
+    title: t('settings.nav.groups.general'),
     items: [
       {
         id: 'family',
@@ -252,12 +258,7 @@ const rawNavGroups = computed<{ title: string, items: NavItem[] }[]>(() => [
         badge: org.organizations.value.length
           ? t('settings.nav.orgCountBadge', { count: org.organizations.value.length })
           : undefined
-      }
-    ]
-  },
-  {
-    title: t('settings.nav.groups.preferences'),
-    items: [
+      },
       {
         id: 'appearance',
         label: t('settings.nav.items.appearance'),
@@ -274,15 +275,11 @@ const rawNavGroups = computed<{ title: string, items: NavItem[] }[]>(() => [
         icon: 'i-lucide-hard-drive'
       },
       {
-        id: 'syncWebhook',
-        label: t('settings.nav.items.syncWebhook'),
-        icon: 'i-lucide-webhook'
-      },
-      {
         id: 'photos',
         label: t('settings.nav.items.photos'),
         icon: 'i-lucide-images',
-        requiresStorage: true
+        requiresStorage: true,
+        requiresWritableStorage: true
       }
     ]
   },
@@ -346,8 +343,16 @@ const rawNavGroups = computed<{ title: string, items: NavItem[] }[]>(() => [
   }
 ])
 
-// 개인 저장소 방식 (없음 · gsync · 직접 등록): 저장소가 없으면 사진 연동 메뉴를 숨김
-const { mode: storageMode } = useUserStorage()
+// 개인 저장소 상태: 저장소가 없으면 사진 연동 메뉴를 숨기고, 읽기 전용이면 비활성화
+const { mode: storageMode, canUpload } = useUserStorage()
+
+const isItemDisabled = (item: NavItem) => Boolean(item.requiresWritableStorage && !canUpload.value)
+
+watch([() => storageMode.value, canUpload, activeSection], ([mode, writable, section]) => {
+  if (section === 'photos' && mode !== 'none' && !writable) {
+    setSection('storage')
+  }
+}, { immediate: true })
 
 const navGroups = computed(() =>
   rawNavGroups.value
@@ -369,6 +374,7 @@ const navMenuItems = computed<NavigationMenuItem[][]>(() =>
       icon: item.icon,
       badge: item.badge || item.tag || undefined,
       active: activeSection.value === item.id,
+      disabled: isItemDisabled(item),
       onSelect: () => setSection(item.id)
     }))
   ])
@@ -380,7 +386,8 @@ const sectionSelectItems = computed<SelectItem[][]>(() =>
     ...group.items.map(item => ({
       value: item.id,
       label: item.label,
-      icon: item.icon
+      icon: item.icon,
+      disabled: isItemDisabled(item)
     }))
   ])
 )

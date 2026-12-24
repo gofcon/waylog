@@ -1,10 +1,10 @@
 import type { UserStorageCheckResult } from '#shared/types/domain'
-import type { StorageFolderKind } from '#shared/utils/storageFolders'
+import { isOwnedByFolderKind, type StorageFolderKind } from '#shared/utils/storageFolders'
 import { getDb } from '../../../utils/db'
-import { listS3Objects } from '../../../utils/s3Client'
+import { listS3Objects, type S3ListedObject } from '../../../utils/s3Client'
 import { requireUserStorage } from '../../../utils/userStorage'
 
-/** 등록한 저장소에 접속해 폴더마다 목록을 읽어 본다 (파일 수 확인) */
+/** 등록한 저장소에 접속해 분류별 모든 폴더의 목록을 읽어 본다 (최장 경로 우선 적용) */
 export default defineEventHandler(async (event): Promise<UserStorageCheckResult> => {
   const session = await requireAuthSession(event)
   const db = await getDb()
@@ -12,17 +12,32 @@ export default defineEventHandler(async (event): Promise<UserStorageCheckResult>
 
   const kinds: StorageFolderKind[] = ['timeline', 'photos', 'memos']
   const folders = await Promise.all(kinds.map(async (kind) => {
-    const folder = storage.folders[kind]
+    const dirList = storage.folderLists[kind]
+    const folderLabel = dirList.join(', ')
     try {
-      const res = await listS3Objects(storage.s3, folder, { maxObjects: 1000 })
-      const files = res.objects.filter(o => !o.key.endsWith('/'))
+      const fileMap = new Map<string, { obj: S3ListedObject, baseDir: string }>()
+      let truncated = false
+      for (const dir of dirList) {
+        const res = await listS3Objects(storage.s3, dir, { maxObjects: 1000 })
+        if (res.truncated) truncated = true
+        for (const obj of res.objects) {
+          if (!obj.key.endsWith('/') && isOwnedByFolderKind(obj.key, kind, storage.folderLists)) {
+            fileMap.set(obj.key, { obj, baseDir: dir })
+          }
+        }
+      }
+      const files = Array.from(fileMap.values())
       const latest = [...files]
-        .sort((a, b) => String(b.lastModified || '').localeCompare(String(a.lastModified || '')))
+        .sort((a, b) => String(b.obj.lastModified || '').localeCompare(String(a.obj.lastModified || '')))
         .slice(0, 3)
-        .map(o => ({ key: o.key.slice(folder.length), size: o.size, lastModified: o.lastModified }))
-      return { kind, folder, ok: true, count: files.length, truncated: res.truncated, latest }
+        .map(({ obj, baseDir }) => ({
+          key: dirList.length > 1 ? obj.key : obj.key.slice(baseDir.length),
+          size: obj.size,
+          lastModified: obj.lastModified
+        }))
+      return { kind, folder: folderLabel, ok: true, count: files.length, truncated, latest }
     } catch (err: unknown) {
-      return { kind, folder, ok: false, count: 0, truncated: false, latest: [], error: getErrorMessage(err).slice(0, 300) }
+      return { kind, folder: folderLabel, ok: false, count: 0, truncated: false, latest: [], error: getErrorMessage(err).slice(0, 300) }
     }
   }))
   const ok = folders.every(f => f.ok)

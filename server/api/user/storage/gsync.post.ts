@@ -1,5 +1,5 @@
 import { gsyncLinkResponseSchema, gsyncLinkSchema } from '#shared/schemas/storage'
-import { normalizeStorageEndpoint, normalizeStorageFolder, resolveFoldersFromGsync } from '#shared/utils/storageFolders'
+import { formatStorageFolderList, normalizeStorageEndpoint, normalizeStorageFolder, resolveFolderListsFromGsync } from '#shared/utils/storageFolders'
 import { getDb } from '../../../utils/db'
 import { ensureSyncWebhookToken, getGsyncServerUrl, gsyncErrorCode, gsyncErrorMessage } from '../../../utils/gsyncLink'
 import { openSecret, sealSecret } from '../../../utils/secretBox'
@@ -54,12 +54,12 @@ export default defineEventHandler(async (event) => {
   // 키를 못 받았으면 비워 둠 → 설정 화면에서 직접 입력
   const secretEnc = key ? sealSecret(key.secretAccessKey) : ''
   const rootFolder = normalizeStorageFolder(link.storage.basePath ?? '') ?? ''
-  // gsync 가 내려준 folders([{ name, kind }])로 타임라인 · 사진 · 메모 폴더를 자동 식별 (일반 폴더 등은 무시)
-  const resolvedFolders = resolveFoldersFromGsync(link.folders, {
+  // gsync 가 내려준 folders([{ name, kind, category, path }])로 분류별 다중 폴더를 자동 식별 (basePath 중복 제거 · 중첩 정리)
+  const resolvedFolders = resolveFolderListsFromGsync(link.folders, {
     timeline: existing?.timeline_folder,
     photos: existing?.photos_folder,
     memos: existing?.memos_folder
-  })
+  }, rootFolder)
   await db.run(
     `INSERT INTO user_storages (user_id, endpoint, bucket, region, access_key_id, secret_enc, read_only, root_folder,
        timeline_folder, photos_folder, memos_folder, gsync_url, gsync_link_id, gsync_token_enc, gsync_secret_enc, gsync_linked_at)
@@ -74,9 +74,9 @@ export default defineEventHandler(async (event) => {
        gsync_linked_at = CURRENT_TIMESTAMP, last_error = NULL, updated_at = CURRENT_TIMESTAMP`,
     [
       userId, endpoint, link.storage.bucket, link.storage.region || 'auto', key?.accessKeyId ?? '', secretEnc, key ? 1 : 0, rootFolder,
-      resolvedFolders.timeline,
-      resolvedFolders.photos,
-      resolvedFolders.memos,
+      formatStorageFolderList(resolvedFolders.timeline),
+      formatStorageFolderList(resolvedFolders.photos),
+      formatStorageFolderList(resolvedFolders.memos),
       gsyncUrl, link.id, sealSecret(link.token), sealSecret(link.secret)
     ]
   )
