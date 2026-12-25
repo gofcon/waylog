@@ -280,11 +280,6 @@ const rawNavGroups = computed<{ title: string, items: NavItem[] }[]>(() => [
         icon: 'i-lucide-images',
         requiresStorage: true,
         requiresWritableStorage: true
-      },
-      {
-        id: 'exportApi',
-        label: t('settings.nav.items.exportApi'),
-        icon: 'i-lucide-share-2'
       }
     ]
   },
@@ -343,6 +338,11 @@ const rawNavGroups = computed<{ title: string, items: NavItem[] }[]>(() => [
         id: 'database',
         label: t('settings.nav.items.database'),
         icon: 'i-lucide-database'
+      },
+      {
+        id: 'exportApi',
+        label: t('settings.nav.items.exportApi'),
+        icon: 'i-lucide-share-2'
       }
     ]
   }

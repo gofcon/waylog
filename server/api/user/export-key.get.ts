@@ -1,8 +1,9 @@
 import { getDb } from '../../utils/db'
-import { getExportKeyRow, toExportKeyState } from '../../utils/exportKey'
+import { listExportKeys, MAX_EXPORT_KEYS } from '../../utils/exportKey'
 
-/** 내 데이터 내보내기 API 키 상태 */
+/** 내 데이터 내보내기 API 키 목록 */
 export default defineEventHandler(async (event) => {
   const session = await requireAuthSession(event)
-  return toExportKeyState(await getExportKeyRow(await getDb(), session.user.id))
+  const keys = await listExportKeys(await getDb(), session.user.id)
+  return { keys, maxKeys: MAX_EXPORT_KEYS }
 })

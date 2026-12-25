@@ -179,7 +179,7 @@ export async function getDb(): Promise<WaylogDb> {
 }
 
 // 테이블/컬럼/인덱스 추가 시 반드시 버전을 올려야 기존 DB(Turso 포함)가 fast-path를 통과하지 않고 DDL을 적용함
-const SCHEMA_FAST_VERSION = '20261225_user_export_keys_v1'
+const SCHEMA_FAST_VERSION = '20261225_user_export_keys_v2'
 
 async function initializeSchema(db: WaylogDb) {
   // Fast-path: 최신 스키마 버전이 이미 적용된 DB(특히 Turso Cloud 콜드 스타트)는
@@ -424,9 +424,11 @@ async function initializeSchema(db: WaylogDb) {
       FOREIGN KEY (user_id) REFERENCES user(id) ON DELETE CASCADE
     );
 
-    -- 데이터 내보내기 API 키 (다른 앱이 내 데이터를 받아 감). 키는 해시만 저장 (server/utils/exportKey.ts)
+    -- 데이터 내보내기 API 키 (다른 앱이 내 데이터를 받아 감. 사용자당 여러 개 발급 가능). 키는 해시만 저장 (server/utils/exportKey.ts)
     CREATE TABLE IF NOT EXISTS user_export_keys (
-      user_id TEXT PRIMARY KEY NOT NULL,
+      id TEXT PRIMARY KEY NOT NULL,
+      user_id TEXT NOT NULL,
+      name TEXT NOT NULL DEFAULT '',
       token_hash TEXT NOT NULL UNIQUE,
       token_hint TEXT NOT NULL DEFAULT '',
       last_used_at DATETIME DEFAULT NULL,
@@ -763,6 +765,30 @@ async function initializeSchema(db: WaylogDb) {
   if (!db.isCloud) {
     await seedSampleDataIfEmpty(db)
   }
+
+  // 기존 단일 키(user_id PK) 테이블을 다중 키(id PK + name) 구조로 무손실 마이그레이션
+  const exportKeyCols = await db.all<{ name: string }>('PRAGMA table_info(user_export_keys)')
+  if (exportKeyCols.length > 0 && !exportKeyCols.some(c => c.name === 'id')) {
+    await db.exec(`
+      CREATE TABLE user_export_keys_v2 (
+        id TEXT PRIMARY KEY NOT NULL,
+        user_id TEXT NOT NULL,
+        name TEXT NOT NULL DEFAULT '',
+        token_hash TEXT NOT NULL UNIQUE,
+        token_hint TEXT NOT NULL DEFAULT '',
+        last_used_at DATETIME DEFAULT NULL,
+        use_count INTEGER NOT NULL DEFAULT 0,
+        created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+        FOREIGN KEY (user_id) REFERENCES user(id) ON DELETE CASCADE
+      );
+      INSERT INTO user_export_keys_v2 (id, user_id, name, token_hash, token_hint, last_used_at, use_count, created_at)
+      SELECT 'legacy_' || user_id, user_id, '', token_hash, token_hint, last_used_at, use_count, created_at
+      FROM user_export_keys;
+      DROP TABLE user_export_keys;
+      ALTER TABLE user_export_keys_v2 RENAME TO user_export_keys;
+    `)
+  }
+  await db.exec('CREATE INDEX IF NOT EXISTS idx_user_export_keys_user ON user_export_keys(user_id, created_at DESC);')
 
   await db.run('INSERT OR IGNORE INTO schema_migrations (id) VALUES (?)', [SCHEMA_FAST_VERSION])
 }

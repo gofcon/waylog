@@ -29,13 +29,13 @@
         { "label": "화면 및 테마", "icon": "i-lucide-palette", "to": "/settings?tab=appearance" },
         { "label": "개인 저장소", "icon": "i-lucide-hard-drive", "to": "/settings?tab=storage" },
         { "label": "사진 연동", "icon": "i-lucide-images", "to": "/settings?tab=photos" },
-        { "label": "데이터 내보내기 API", "icon": "i-lucide-share-2", "to": "/settings?tab=exportApi" },
         { "label": "기기 등록", "icon": "i-lucide-smartphone", "to": "/settings?tab=devices" },
         { "label": "위치 동기화", "icon": "i-lucide-refresh-cw", "to": "/settings?tab=locationSync" },
         { "label": "시스템 장소", "icon": "i-lucide-navigation", "to": "/settings?tab=geocoding" },
         { "label": "개인 장소", "icon": "i-lucide-map-pin", "to": "/settings?tab=places" },
         { "label": "장소 가져오기", "icon": "i-lucide-map-pin-plus", "to": "/settings?tab=placesImport" },
-        { "label": "데이터베이스 및 백업", "icon": "i-lucide-database", "to": "/settings?tab=database" }
+        { "label": "데이터베이스 및 백업", "icon": "i-lucide-database", "to": "/settings?tab=database" },
+        { "label": "데이터 내보내기 API", "icon": "i-lucide-share-2", "to": "/settings?tab=exportApi" }
       ]
     }
   ],

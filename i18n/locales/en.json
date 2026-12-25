@@ -1537,21 +1537,26 @@
       "description": "An address other apps (such as gsync) can call to fetch your OwnTracks locations. Issue an API key for the receiving app and add conditions such as period, device and format to the address.",
       "status": {
         "ready": "Key issued",
+        "count": "{count} keys",
         "noKey": "No key"
       },
       "copy": "Copy",
       "key": {
-        "title": "API key",
-        "tooltip": "The receiving app sends the key in the Authorization header as \"Bearer\" plus the key. The key can read all your locations, so give it only to apps you trust.",
-        "newTitle": "New API key",
-        "newDesc": "This key is shown only now. Copy it into the receiving app (such as gsync). If you lose it, issue a new one.",
+        "title": "API keys",
+        "tooltip": "Issue a separate key per receiving app so deleting one key does not affect others. The receiving app sends it in the Authorization header as \"Bearer\" plus the key.",
+        "namePlaceholder": "Key label (e.g., gsync, backup script · optional)",
+        "unnamed": "Unnamed key",
+        "newTitle": "New API key issued",
+        "newTitleWithName": "New API key ({name})",
+        "newDesc": "This key is shown only now. Copy it into the receiving app. If you lose it, issue a new key and delete the old one.",
+        "dismissNew": "Dismiss",
+        "createdAt": "Issued",
         "issued": "Key …{hint} issued",
         "lastUsed": "Last used",
         "useCount": "{count} calls",
         "neverUsed": "Not used yet",
-        "none": "No key yet. Other apps can fetch your data once you issue one.",
-        "createButton": "Issue key",
-        "regenerateButton": "Reissue",
+        "none": "No keys yet. Issue a key for each app that fetches your data.",
+        "createButton": "Add key",
         "deleteButton": "Delete"
       },
       "builder": {
@@ -1607,10 +1612,8 @@
         "copied": "Copied."
       },
       "confirm": {
-        "regenerateTitle": "Reissue API key",
-        "regenerateMessage": "The current key stops working at once. Update every receiving app with the new key.",
         "deleteTitle": "Delete API key",
-        "deleteMessage": "Apps using this key can no longer fetch your locations."
+        "deleteMessage": "Delete key {label}? Only apps using this key will lose access; your other keys will keep working."
       }
     }
   },

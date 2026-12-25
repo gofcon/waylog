@@ -8,11 +8,11 @@
     >
       <template #actions>
         <UBadge
-          :color="keyState?.configured ? 'success' : 'neutral'"
+          :color="exportKeys.length > 0 ? 'success' : 'neutral'"
           variant="subtle"
           size="sm"
         >
-          {{ keyState?.configured ? $t('settings.exportApi.status.ready') : $t('settings.exportApi.status.noKey') }}
+          {{ exportKeys.length > 0 ? $t('settings.exportApi.status.count', { count: exportKeys.length }) : $t('settings.exportApi.status.noKey') }}
         </UBadge>
       </template>
     </GBlockSectionHeader>
@@ -29,16 +29,37 @@
       icon-class="text-primary"
       :ui="{ body: 'flex flex-col gap-3 text-xs' }"
     >
-      <GLoading v-if="keyPending && !keyState" variant="inline" size="xs" />
+      <GLoading v-if="keyPending && !keyListData" variant="inline" size="xs" />
 
       <template v-else>
+        <!-- 새 키 추가 발급 입력 -->
+        <form class="flex flex-col lg:flex-row lg:items-center gap-2" @submit.prevent="issue">
+          <UInput
+            v-model="newKeyName"
+            size="sm"
+            maxlength="60"
+            :placeholder="$t('settings.exportApi.key.namePlaceholder')"
+            class="flex-1 min-w-0"
+          />
+          <UButton
+            type="submit"
+            size="sm"
+            icon="i-lucide-plus"
+            :loading="isSaving"
+            :disabled="exportKeys.length >= maxKeys"
+            class="shrink-0"
+          >
+            {{ $t('settings.exportApi.key.createButton') }}
+          </UButton>
+        </form>
+
         <!-- 새로 받은 키: 이 화면에서 한 번만 보임 -->
         <template v-if="newToken">
           <UAlert
             color="warning"
             variant="subtle"
             icon="i-lucide-triangle-alert"
-            :title="$t('settings.exportApi.key.newTitle')"
+            :title="newTokenName ? $t('settings.exportApi.key.newTitleWithName', { name: newTokenName }) : $t('settings.exportApi.key.newTitle')"
             :description="$t('settings.exportApi.key.newDesc')"
           />
           <UFieldGroup size="sm" class="w-full">
@@ -56,59 +77,68 @@
             >
               {{ $t('settings.exportApi.copy') }}
             </UButton>
+            <UButton
+              color="neutral"
+              variant="ghost"
+              icon="i-lucide-x"
+              :aria-label="$t('settings.exportApi.key.dismissNew')"
+              @click="clearNewToken"
+            />
           </UFieldGroup>
         </template>
 
-        <div class="flex flex-col lg:flex-row lg:items-center gap-2">
-          <p class="flex-1 min-w-0 text-muted">
-            <template v-if="keyState?.configured">
-              {{ $t('settings.exportApi.key.issued', { hint: keyState.hint }) }}
-              <template v-if="keyState.lastUsedAt">
-                · {{ $t('settings.exportApi.key.lastUsed') }} <GTime :value="keyState.lastUsedAt" format="dateTime" />
-                · {{ $t('settings.exportApi.key.useCount', { count: f.number(keyState.useCount) }) }}
-              </template>
-              <template v-else>
-                · {{ $t('settings.exportApi.key.neverUsed') }}
-              </template>
-            </template>
-            <template v-else>
-              {{ $t('settings.exportApi.key.none') }}
-            </template>
-          </p>
-          <div class="flex items-center gap-1.5 shrink-0">
-            <UButton
-              v-if="!keyState?.configured"
-              size="sm"
-              icon="i-lucide-plus"
-              :loading="isSaving"
-              @click="issue"
-            >
-              {{ $t('settings.exportApi.key.createButton') }}
-            </UButton>
-            <template v-else>
+        <!-- 발급된 키 목록 -->
+        <ul v-if="exportKeys.length > 0" class="divide-y divide-default border-t border-default pt-1">
+          <li
+            v-for="item in exportKeys"
+            :key="item.id"
+            class="py-2.5 flex flex-col lg:flex-row lg:items-center gap-2"
+          >
+            <div class="flex-1 min-w-0 space-y-0.5">
+              <div class="flex items-center gap-2 flex-wrap">
+                <span class="font-semibold text-highlighted truncate">
+                  {{ item.name || $t('settings.exportApi.key.unnamed') }}
+                </span>
+                <UBadge
+                  color="neutral"
+                  variant="subtle"
+                  size="xs"
+                  class="font-mono"
+                >
+                  …{{ item.hint }}
+                </UBadge>
+              </div>
+              <p class="text-[11px] text-muted">
+                <template v-if="item.createdAt">
+                  {{ $t('settings.exportApi.key.createdAt') }} <GTime :value="item.createdAt" format="date" />
+                </template>
+                <template v-if="item.lastUsedAt">
+                  · {{ $t('settings.exportApi.key.lastUsed') }} <GTime :value="item.lastUsedAt" format="dateTime" />
+                  · {{ $t('settings.exportApi.key.useCount', { count: f.number(item.useCount) }) }}
+                </template>
+                <template v-else>
+                  · {{ $t('settings.exportApi.key.neverUsed') }}
+                </template>
+              </p>
+            </div>
+            <div class="flex items-center gap-1.5 shrink-0">
               <UButton
-                size="sm"
-                color="neutral"
-                variant="outline"
-                icon="i-lucide-refresh-cw"
-                :loading="isSaving"
-                @click="regenerate"
-              >
-                {{ $t('settings.exportApi.key.regenerateButton') }}
-              </UButton>
-              <UButton
-                size="sm"
+                size="xs"
                 color="error"
                 variant="ghost"
                 icon="i-lucide-trash-2"
-                :loading="isSaving"
-                @click="remove"
+                :loading="deletingId === item.id"
+                @click="remove(item)"
               >
                 {{ $t('settings.exportApi.key.deleteButton') }}
               </UButton>
-            </template>
-          </div>
-        </div>
+            </div>
+          </li>
+        </ul>
+
+        <p v-else class="text-muted">
+          {{ $t('settings.exportApi.key.none') }}
+        </p>
       </template>
     </GBlockSection>
 
@@ -299,30 +329,46 @@
 
 <script setup lang="ts">
 import { EXPORT_FORMATS, type ExportFormat } from '#shared/schemas/export'
-import type { DevicesApiResponse, ExportKeyState } from '#shared/types/domain'
+import type { DevicesApiResponse, ExportKeyItem, ExportKeyListResponse } from '#shared/types/domain'
 
 const { t } = useI18n()
 const notify = useNotify()
 const confirm = useConfirm()
 const f = useFormat()
 
-const { data: keyState, pending: keyPending } = useLazyFetch<ExportKeyState>('/api/user/export-key', {
+const { data: keyListData, pending: keyPending } = useLazyFetch<ExportKeyListResponse>('/api/user/export-key', {
   key: 'waylog-user-export-key'
 })
 const { data: devicesData } = useLazyFetch<DevicesApiResponse>('/api/user/devices', {
   key: 'waylog-user-devices'
 })
 
-// ── API 키 (발급한 키는 이 화면에서 한 번만 보임)
+const exportKeys = computed<ExportKeyItem[]>(() => keyListData.value?.keys || [])
+const maxKeys = computed(() => keyListData.value?.maxKeys || 20)
+
+// ── API 키 (용도별 다중 발급, 키 본문은 발급 직후 한 번만 표시)
+const newKeyName = ref('')
 const newToken = ref('')
+const newTokenName = ref('')
 const isSaving = ref(false)
+const deletingId = ref<string | null>(null)
+
+const clearNewToken = () => {
+  newToken.value = ''
+  newTokenName.value = ''
+}
 
 const issue = async () => {
   isSaving.value = true
   try {
-    const res = await $fetch<ExportKeyState & { token: string }>('/api/user/export-key', { method: 'POST' })
+    const res = await $fetch<ExportKeyListResponse & { key: ExportKeyItem, token: string }>('/api/user/export-key', {
+      method: 'POST',
+      body: { name: newKeyName.value }
+    })
     newToken.value = res.token
-    keyState.value = { configured: res.configured, hint: res.hint, createdAt: res.createdAt, lastUsedAt: res.lastUsedAt, useCount: res.useCount }
+    newTokenName.value = res.key.name
+    newKeyName.value = ''
+    keyListData.value = { keys: res.keys, maxKeys: res.maxKeys }
     notify.success(t('settings.exportApi.toast.issued'))
   } catch (err) {
     notify.fromError(err, t('settings.exportApi.toast.failed'))
@@ -331,33 +377,26 @@ const issue = async () => {
   }
 }
 
-const regenerate = async () => {
-  const ok = await confirm({
-    title: t('settings.exportApi.confirm.regenerateTitle'),
-    description: t('settings.exportApi.confirm.regenerateMessage'),
-    confirmLabel: t('settings.exportApi.key.regenerateButton'),
-    color: 'warning'
-  })
-  if (ok) await issue()
-}
-
-const remove = async () => {
+const remove = async (item: ExportKeyItem) => {
+  const label = item.name ? `${item.name} (…${item.hint})` : `…${item.hint}`
   const ok = await confirm({
     title: t('settings.exportApi.confirm.deleteTitle'),
-    description: t('settings.exportApi.confirm.deleteMessage'),
+    description: t('settings.exportApi.confirm.deleteMessage', { label }),
     confirmLabel: t('settings.exportApi.key.deleteButton'),
     destructive: true
   })
   if (!ok) return
-  isSaving.value = true
+  deletingId.value = item.id
   try {
-    keyState.value = await $fetch<ExportKeyState>('/api/user/export-key', { method: 'DELETE' })
-    newToken.value = ''
+    keyListData.value = await $fetch<ExportKeyListResponse>('/api/user/export-key', {
+      method: 'DELETE',
+      query: { id: item.id }
+    })
     notify.success(t('settings.exportApi.toast.deleted'))
   } catch (err) {
     notify.fromError(err, t('settings.exportApi.toast.failed'))
   } finally {
-    isSaving.value = false
+    deletingId.value = null
   }
 }
 
