@@ -1537,21 +1537,26 @@
       "description": "다른 앱(gsync 등)이 내 OwnTracks 위치를 받아 갈 수 있는 주소입니다. API 키를 발급해 받는 앱에 넣고, 기간 · 기기 · 형식 같은 조건은 주소에 붙입니다.",
       "status": {
         "ready": "키 발급됨",
+        "count": "키 {count}개",
         "noKey": "키 없음"
       },
       "copy": "복사",
       "key": {
         "title": "API 키",
-        "tooltip": "받는 앱은 요청 헤더 Authorization 에 \"Bearer\" 와 키를 넣어 부릅니다. 키는 내 위치를 모두 읽을 수 있으니 믿을 수 있는 앱에만 넣으세요.",
-        "newTitle": "새 API 키",
-        "newDesc": "이 키는 지금 한 번만 보입니다. 복사해 받는 앱(gsync 등)에 넣어 주세요. 잃어버리면 재발급하면 됩니다.",
+        "tooltip": "연동하는 앱마다 키를 따로 발급해 두면, 한 곳의 키를 삭제해도 다른 앱은 영향을 받지 않습니다. 받는 앱은 Authorization 헤더에 \"Bearer\" 와 키를 넣어 부릅니다.",
+        "namePlaceholder": "키 용도 이름 (예: gsync, 백업 스크립트 · 선택)",
+        "unnamed": "이름 없는 키",
+        "newTitle": "새 API 키가 발급되었습니다",
+        "newTitleWithName": "새 API 키 ({name})",
+        "newDesc": "이 키는 지금 한 번만 보입니다. 복사해 받는 앱에 넣어 주세요. 잃어버리면 새 키를 발급하고 기존 키를 삭제하면 됩니다.",
+        "dismissNew": "닫기",
+        "createdAt": "발급",
         "issued": "키 …{hint} 발급됨",
         "lastUsed": "마지막 사용",
         "useCount": "총 {count}회",
         "neverUsed": "아직 쓰인 적 없음",
-        "none": "아직 발급한 키가 없습니다. 키를 발급해야 다른 앱이 받아 갈 수 있습니다.",
-        "createButton": "키 발급",
-        "regenerateButton": "재발급",
+        "none": "아직 발급한 키가 없습니다. 연동할 앱별로 키를 추가 발급해 주세요.",
+        "createButton": "키 추가 발급",
         "deleteButton": "삭제"
       },
       "builder": {
@@ -1607,10 +1612,8 @@
         "copied": "복사했습니다."
       },
       "confirm": {
-        "regenerateTitle": "API 키 재발급",
-        "regenerateMessage": "지금 키는 바로 쓸 수 없게 됩니다. 받는 앱마다 새 키로 바꿔야 합니다.",
         "deleteTitle": "API 키 삭제",
-        "deleteMessage": "이 키를 쓰던 앱은 더 이상 위치를 받아 갈 수 없습니다."
+        "deleteMessage": "{label} 키를 삭제할까요? 이 키를 쓰던 앱만 더 이상 위치를 받아 갈 수 없으며, 다른 키는 그대로 유지됩니다."
       }
     }
   },

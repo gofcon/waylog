@@ -497,12 +497,20 @@ export interface HereHistoryResponse {
   nearbyItems: HereLinkedItem[]
 }
 
-/** 데이터 내보내기 API 키 상태 (키 자체는 발급할 때 한 번만 보여 줌) */
-export interface ExportKeyState {
-  configured: boolean
+/** 데이터 내보내기 API 키 항목 (키 자체는 발급할 때 한 번만 보여 줌) */
+export interface ExportKeyItem {
+  id: string
+  /** 사용자가 붙인 용도 이름 (예: gsync, 백업 스크립트) */
+  name: string
   /** 키 끝 4자리 */
   hint: string
   createdAt: string | null
   lastUsedAt: string | null
   useCount: number
+}
+
+/** 내 데이터 내보내기 API 키 목록 응답 */
+export interface ExportKeyListResponse {
+  keys: ExportKeyItem[]
+  maxKeys: number
 }

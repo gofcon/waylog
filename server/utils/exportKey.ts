@@ -1,13 +1,16 @@
 import { createHash, randomBytes } from 'node:crypto'
 import type { H3Event } from 'h3'
-import type { ExportKeyState } from '#shared/types/domain'
+import type { ExportKeyItem } from '#shared/types/domain'
 import { apiError } from './apiError'
 import type { WaylogDb } from './db'
 
 const TOKEN_PREFIX = 'glog_ex_'
+export const MAX_EXPORT_KEYS = 20
 
 export interface ExportKeyRow {
+  id: string
   user_id: string
+  name: string
   token_hash: string
   token_hint: string
   last_used_at: string | null
@@ -18,29 +21,63 @@ export interface ExportKeyRow {
 const hashToken = (token: string) => createHash('sha256').update(token).digest('hex')
 const toIso = (value: string | null | undefined) => (value ? `${value.replace(' ', 'T')}Z` : null)
 
-export function toExportKeyState(row: ExportKeyRow | null | undefined): ExportKeyState {
+export function toExportKeyItem(row: ExportKeyRow): ExportKeyItem {
   return {
-    configured: Boolean(row),
-    hint: row?.token_hint || '',
-    createdAt: toIso(row?.created_at),
-    lastUsedAt: toIso(row?.last_used_at),
-    useCount: Number(row?.use_count || 0)
+    id: row.id,
+    name: row.name || '',
+    hint: row.token_hint || '',
+    createdAt: toIso(row.created_at),
+    lastUsedAt: toIso(row.last_used_at),
+    useCount: Number(row.use_count || 0)
   }
 }
 
-export const getExportKeyRow = (db: WaylogDb, userId: string) =>
-  db.get<ExportKeyRow>('SELECT * FROM user_export_keys WHERE user_id = ?', [userId])
+export async function listExportKeys(db: WaylogDb, userId: string): Promise<ExportKeyItem[]> {
+  const rows = await db.all<ExportKeyRow>(
+    'SELECT * FROM user_export_keys WHERE user_id = ? ORDER BY created_at DESC, id DESC',
+    [userId]
+  )
+  return rows.map(toExportKeyItem)
+}
 
-/** 새 키 발급 (있으면 바꿈). 키는 이 응답에서만 보여 주고 해시만 저장 */
-export async function issueExportKey(db: WaylogDb, userId: string): Promise<string> {
+/** 새 키 추가 발급 (기존 키는 유지). 키는 이 응답에서만 보여 주고 해시만 저장 */
+export async function issueExportKey(
+  db: WaylogDb,
+  userId: string,
+  rawName = ''
+): Promise<{ key: ExportKeyItem, token: string }> {
+  const countRow = await db.get<{ cnt: number }>(
+    'SELECT COUNT(*) as cnt FROM user_export_keys WHERE user_id = ?',
+    [userId]
+  )
+  if (Number(countRow?.cnt || 0) >= MAX_EXPORT_KEYS) {
+    throw apiError(400, 'INVALID_INPUT', `API 키는 최대 ${MAX_EXPORT_KEYS}개까지 발급할 수 있습니다.`)
+  }
+
+  const name = rawName.trim().slice(0, 60)
+  const id = `exk_${randomBytes(8).toString('hex')}`
   const token = `${TOKEN_PREFIX}${randomBytes(24).toString('hex')}`
   await db.run(
-    `INSERT INTO user_export_keys (user_id, token_hash, token_hint) VALUES (?, ?, ?)
-     ON CONFLICT(user_id) DO UPDATE SET token_hash = excluded.token_hash, token_hint = excluded.token_hint,
-       last_used_at = NULL, use_count = 0, created_at = CURRENT_TIMESTAMP`,
-    [userId, hashToken(token), token.slice(-4)]
+    `INSERT INTO user_export_keys (id, user_id, name, token_hash, token_hint)
+     VALUES (?, ?, ?, ?, ?)`,
+    [id, userId, name, hashToken(token), token.slice(-4)]
   )
-  return token
+  const row = await db.get<ExportKeyRow>('SELECT * FROM user_export_keys WHERE id = ?', [id])
+  if (!row) throw apiError(500, 'INTERNAL_ERROR', 'API 키를 저장하지 못했습니다.')
+  return { key: toExportKeyItem(row), token }
+}
+
+/** 특정 키 1개만 삭제 (다른 키는 그대로 유지) */
+export async function deleteExportKey(db: WaylogDb, userId: string, keyId: string): Promise<void> {
+  const id = keyId.trim()
+  if (!id) throw apiError(400, 'INVALID_INPUT', '삭제할 API 키 ID가 필요합니다.')
+  const res = await db.run(
+    'DELETE FROM user_export_keys WHERE id = ? AND user_id = ?',
+    [id, userId]
+  )
+  if (!res.changes) {
+    throw apiError(404, 'RECORD_NOT_FOUND', 'API 키를 찾을 수 없습니다.')
+  }
 }
 
 /**
@@ -53,10 +90,16 @@ export async function resolveExportUser(event: H3Event, db: WaylogDb): Promise<s
   const token = (auth.startsWith('Bearer ') ? auth.slice(7) : getHeader(event, 'x-api-key') || '').trim()
   if (token) {
     const row = token.startsWith(TOKEN_PREFIX)
-      ? await db.get<{ user_id: string }>('SELECT user_id FROM user_export_keys WHERE token_hash = ?', [hashToken(token)])
+      ? await db.get<{ id: string, user_id: string }>(
+          'SELECT id, user_id FROM user_export_keys WHERE token_hash = ?',
+          [hashToken(token)]
+        )
       : undefined
     if (!row) throw apiError(401, 'UNAUTHORIZED', '내보내기 API 키가 올바르지 않습니다.')
-    await db.run('UPDATE user_export_keys SET last_used_at = CURRENT_TIMESTAMP, use_count = use_count + 1 WHERE user_id = ?', [row.user_id])
+    await db.run(
+      'UPDATE user_export_keys SET last_used_at = CURRENT_TIMESTAMP, use_count = use_count + 1 WHERE id = ?',
+      [row.id]
+    )
     return row.user_id
   }
   const session = await getAuthSession(event)
