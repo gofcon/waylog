@@ -41,7 +41,20 @@
   {
     "label": "menu.doc",
     "icon": "i-lucide-file-text",
-    "to": "/doc"
+    "children": [
+      {
+        "label": "menu.userGuide",
+        "description": "menu.userGuideDesc",
+        "icon": "i-lucide-book-user",
+        "to": "/doc/user-guide/getting-started"
+      },
+      {
+        "label": "menu.techDoc",
+        "description": "menu.techDocDesc",
+        "icon": "i-lucide-code-2",
+        "to": "/doc/overview/introduction"
+      }
+    ]
   },
   {
     "label": "menu.settings",

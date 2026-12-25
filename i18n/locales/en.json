@@ -15,6 +15,10 @@
     "here": "Here",
     "calendar": "Calendar",
     "doc": "Docs",
+    "userGuide": "User Guide",
+    "userGuideDesc": "Getting started, personal storage (GSync), and daily usage",
+    "techDoc": "Tech Doc",
+    "techDocDesc": "System architecture, pipelines, API reference, and deployment",
     "settings": "Settings"
   },
   "sync": {
@@ -325,11 +329,17 @@
     "sidebar": {
       "title": "GLog Docs",
       "subtitle": "Architecture · Operations · API Reference",
+      "userGuideTitle": "User Guide",
+      "userGuideSubtitle": "Getting Started · Storage · Daily Usage",
+      "techDocTitle": "Tech Doc",
+      "techDocSubtitle": "Architecture · Operations · API Reference",
       "searchPlaceholder": "Search documentation...",
       "clearSearch": "Clear search"
     },
     "breadcrumb": {
-      "root": "Documentation"
+      "root": "Documentation",
+      "userGuide": "User Guide",
+      "techDoc": "Tech Doc"
     },
     "state": {
       "loading": "Loading document...",
@@ -762,7 +772,8 @@
         "gsync": "gsync server",
         "syncWebhook": "Sync webhook",
         "photos": "Photos",
-        "placesImport": "Import map places"
+        "placesImport": "Import map places",
+        "exportApi": "Data export API"
       },
       "tags": {
         "alwaysOn": "24h"
@@ -1521,6 +1532,87 @@
       "toast": {
         "saved": "gsync address saved.",
         "saveFailed": "Could not save the gsync address."
+      }
+    },
+    "exportApi": {
+      "title": "Data export API",
+      "description": "An address other apps (such as gsync) can call to fetch your OwnTracks locations. Issue an API key for the receiving app and add conditions such as period, device and format to the address.",
+      "status": {
+        "ready": "Key issued",
+        "noKey": "No key"
+      },
+      "copy": "Copy",
+      "key": {
+        "title": "API key",
+        "tooltip": "The receiving app sends Authorization: Bearer <key>. The key can read all your locations, so give it only to apps you trust.",
+        "newTitle": "New API key",
+        "newDesc": "This key is shown only now. Copy it into the receiving app (such as gsync). If you lose it, issue a new one.",
+        "issued": "Key …{hint} issued",
+        "lastUsed": "Last used",
+        "useCount": "{count} calls",
+        "neverUsed": "Not used yet",
+        "none": "No key yet. Other apps can fetch your data once you issue one.",
+        "createButton": "Issue key",
+        "regenerateButton": "Reissue",
+        "deleteButton": "Delete"
+      },
+      "builder": {
+        "title": "Build an address",
+        "tooltip": "Pick conditions to build the address for the receiving app. Open and preview work here without a key because you are signed in.",
+        "rangeLabel": "Period",
+        "range": {
+          "today": "Today",
+          "days": "Last N days",
+          "range": "Date range",
+          "after": "Resume"
+        },
+        "daysLabel": "Days (including today)",
+        "fromLabel": "From",
+        "toLabel": "To (inclusive)",
+        "afterLabel": "Last received id",
+        "afterHelp": "The next value from the last response. Only locations added after it are returned.",
+        "deviceLabel": "Devices",
+        "deviceAll": "All my devices",
+        "accuracyLabel": "Accuracy (m or less)",
+        "accuracyPlaceholder": "No limit",
+        "formatLabel": "Format",
+        "limitLabel": "Per call (max 5000)",
+        "urlLabel": "Address (GET)",
+        "urlHelp": "The receiving app sends the API key in the Authorization header when calling this address.",
+        "curlLabel": "Example call",
+        "previewButton": "Preview",
+        "openButton": "Open",
+        "previewResult": "{count} points · next {next}",
+        "previewMore": "More available (resume with next)"
+      },
+      "params": {
+        "title": "Conditions",
+        "tooltip": "For people building a receiving app. GET /api/export returns the same as JSON.",
+        "items": {
+          "from": "Start. YYYY-MM-DD (from midnight) or ISO time",
+          "to": "End. YYYY-MM-DD (whole day) or ISO time (exclusive)",
+          "days": "Last N days including today (1-366). Today when neither a range nor after is given",
+          "after": "Last received id. Only locations added after it (resume)",
+          "device": "Device names or ids, comma separated",
+          "maxAccuracy": "Only locations at or under this accuracy (m)",
+          "format": "json (default) · jsonl · geojson · csv",
+          "limit": "Rows to scan per call (1-5000, default 1000)",
+          "tz": "Time zone for dates (default Asia/Seoul)"
+        },
+        "paging": "When not everything fits, hasMore is true (header X-Has-More: 1). Pass next (header X-Next-Cursor) as after to continue. There can be more even when fewer than limit points come back."
+      },
+      "toast": {
+        "issued": "API key issued. Copy it now.",
+        "deleted": "API key deleted.",
+        "failed": "Could not change the API key.",
+        "previewFailed": "Preview failed.",
+        "copied": "Copied."
+      },
+      "confirm": {
+        "regenerateTitle": "Reissue API key",
+        "regenerateMessage": "The current key stops working at once. Update every receiving app with the new key.",
+        "deleteTitle": "Delete API key",
+        "deleteMessage": "Apps using this key can no longer fetch your locations."
       }
     }
   },

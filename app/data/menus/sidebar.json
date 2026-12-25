@@ -29,6 +29,7 @@
         { "label": "화면 및 테마", "icon": "i-lucide-palette", "to": "/settings?tab=appearance" },
         { "label": "개인 저장소", "icon": "i-lucide-hard-drive", "to": "/settings?tab=storage" },
         { "label": "사진 연동", "icon": "i-lucide-images", "to": "/settings?tab=photos" },
+        { "label": "데이터 내보내기 API", "icon": "i-lucide-share-2", "to": "/settings?tab=exportApi" },
         { "label": "기기 등록", "icon": "i-lucide-smartphone", "to": "/settings?tab=devices" },
         { "label": "위치 동기화", "icon": "i-lucide-refresh-cw", "to": "/settings?tab=locationSync" },
         { "label": "시스템 장소", "icon": "i-lucide-navigation", "to": "/settings?tab=geocoding" },
@@ -39,6 +40,8 @@
     }
   ],
   [
-    { "label": "기술 문서", "icon": "i-lucide-file-text", "to": "/doc" }
+    { "label": "문서", "type": "label" },
+    { "label": "사용자 설명서", "icon": "i-lucide-book-user", "to": "/doc/user-guide/getting-started" },
+    { "label": "Tech Doc", "icon": "i-lucide-code-2", "to": "/doc/overview/introduction" }
   ]
 ]

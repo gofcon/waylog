@@ -51,6 +51,7 @@ import { DatabaseSync } from 'node:sqlite'
 import { isEventVisibleInJournal } from '../server/utils/journalVisibility.ts'
 import { matchItemToNode, nodeNameKeys } from '../server/utils/nodeLinkMatcher.ts'
 import { parsePlaceTag } from '../shared/utils/placeTag.ts'
+import { formatExportPoints, resolveExportRange, zonedStartOfDay } from '../shared/utils/exportData.ts'
 import { cleanGpsPoints, clusterGpsSegments, removeGpsSpikes } from '../server/utils/gpsSegments.ts'
 import { parseStoredGpsEvent, planGpsEventChanges } from '../server/utils/gpsReconcile.ts'
 import { extractPointIdentity, findMatchingDevice, resolvePointOwner } from '../server/utils/gpsDeviceMatch.ts'
@@ -1086,6 +1087,8 @@ test('apiAccess: every server/api handler outside the public list requires a ses
   assert.ok(publicRoutes.every(r => routes.includes(r)), 'public routes must match existing handlers')
   assert.ok(!routes.some(r => r.includes('/api/auth/') || r.includes('/api/_')), 'app must not add always-public routes')
   assert.deepEqual(publicRoutes, [
+    'GET /api/export',
+    'GET /api/export/locations',
     'GET /api/health',
     'POST /api/hooks/sync',
     'POST /api/owntracks/push',
@@ -1841,4 +1844,38 @@ test('gsync link: notification signature and file paths', () => {
   // 결제 신호 없는 일반 메모는 지출로 오분류하지 않음
   assert.equal(parseExpenseFromStoredMemo({ ...baseMemo, channel: 'memo', text: '내일 3,000원 챙겨가기' }), null)
   assert.equal(parseExpenseFromStoredMemo({ ...baseMemo, text: '[Web발신] 인증번호 123456' }), null)
+})
+
+test('exportData: date conditions become UTC ranges in the given time zone', () => {
+  const now = Date.parse('2026-12-25T03:00:00Z') // 서울 12월 25일 12시
+  assert.equal(new Date(zonedStartOfDay('2026-12-25', 'Asia/Seoul')).toISOString(), '2026-12-24T15:00:00.000Z')
+  // 날짜만: from 0시 ~ to 다음 날 0시 (미포함)
+  assert.deepEqual(resolveExportRange({ from: '2026-12-24', to: '2026-12-25', tz: 'Asia/Seoul' }, now), {
+    start: '2026-12-23T15:00:00.000Z', end: '2026-12-25T15:00:00.000Z', label: '2026-12-24_2026-12-25'
+  })
+  // 조건 없음: 오늘 하루
+  assert.deepEqual(resolveExportRange({ tz: 'Asia/Seoul' }, now), { start: '2026-12-24T15:00:00.000Z', end: null, label: '2026-12-25' })
+  // 최근 3일 (오늘 포함)
+  assert.equal(resolveExportRange({ days: 3, tz: 'Asia/Seoul' }, now).start, '2026-12-22T15:00:00.000Z')
+  // 이어받기만: 기간 없음
+  assert.deepEqual(resolveExportRange({ after: 120, tz: 'Asia/Seoul' }, now), { start: null, end: null, label: 'after-120' })
+  // 서머타임이 있는 시간대
+  assert.equal(new Date(zonedStartOfDay('2026-07-01', 'America/New_York')).toISOString(), '2026-07-01T04:00:00.000Z')
+  assert.throws(() => resolveExportRange({ from: '2026-12-25', to: '2026-12-24', tz: 'Asia/Seoul' }, now), /RANGE_INVALID/)
+})
+
+test('exportData: points are written in each format', () => {
+  const points = [
+    { id: 7, time: '2026-12-25T01:00:00.000Z', lat: 37.5, lng: 127.0, accuracy: 12, altitude: null, speed: 0, battery: 80, device: 'my, phone' }
+  ]
+  const range = { start: '2026-12-24T15:00:00.000Z', end: null, label: '2026-12-25' }
+  const json = JSON.parse(formatExportPoints('json', points, { next: 7, hasMore: false, range }).body)
+  assert.equal(json.count, 1)
+  assert.equal(json.next, 7)
+  assert.equal(formatExportPoints('jsonl', points, { next: 7, hasMore: false, range }).body.trim().split('\n').length, 1)
+  const csv = formatExportPoints('csv', points, { next: 7, hasMore: false, range }).body.split('\n')
+  assert.equal(csv[0], 'id,time,lat,lng,accuracy,altitude,speed,battery,device')
+  assert.equal(csv[1], '7,2026-12-25T01:00:00.000Z,37.5,127,12,,0,80,"my, phone"')
+  const geo = JSON.parse(formatExportPoints('geojson', points, { next: 7, hasMore: false, range }).body)
+  assert.deepEqual(geo.features[0].geometry.coordinates, [127, 37.5])
 })
