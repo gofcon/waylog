@@ -7,14 +7,14 @@
         <div class="flex items-center justify-between border-b border-default/80 pb-3">
           <div class="flex items-center gap-2">
             <div class="w-8 h-8 rounded-xl bg-gof-50 dark:bg-gof-900/70 text-gof-700 dark:text-gof-300 flex items-center justify-center">
-              <UIcon name="i-lucide-book-open" class="text-base" />
+              <UIcon :name="isUserGuide ? 'i-lucide-book-user' : 'i-lucide-code-2'" class="text-base" />
             </div>
             <div>
               <h2 class="text-sm font-bold text-highlighted">
-                {{ $t('doc.sidebar.title') }}
+                {{ isUserGuide ? $t('doc.sidebar.userGuideTitle') : $t('doc.sidebar.techDocTitle') }}
               </h2>
               <p class="text-[11px] text-muted">
-                {{ $t('doc.sidebar.subtitle') }}
+                {{ isUserGuide ? $t('doc.sidebar.userGuideSubtitle') : $t('doc.sidebar.techDocSubtitle') }}
               </p>
             </div>
           </div>
@@ -108,13 +108,15 @@
     <main class="w-full space-y-6">
       <!-- 상단 빵부스러기(Breadcrumb) 네비게이션 -->
       <div class="flex items-center gap-1.5 text-xs text-muted flex-wrap">
-        <NuxtLink to="/doc" class="hover:text-default transition-colors">
-          {{ $t('doc.breadcrumb.root') }}
+        <NuxtLink :to="sectionRootPath" class="hover:text-default transition-colors">
+          {{ isUserGuide ? $t('doc.breadcrumb.userGuide') : $t('doc.breadcrumb.techDoc') }}
         </NuxtLink>
-        <UIcon name="i-lucide-chevron-right" class="text-[10px]" />
-        <span class="font-medium text-toned">
-          {{ currentCategoryTitle }}
-        </span>
+        <template v-if="!isUserGuide">
+          <UIcon name="i-lucide-chevron-right" class="text-[10px]" />
+          <span class="font-medium text-toned">
+            {{ currentCategoryTitle }}
+          </span>
+        </template>
         <UIcon name="i-lucide-chevron-right" class="text-[10px]" />
         <span class="font-semibold text-primary-strong">
           {{ page?.title }}
@@ -138,7 +140,7 @@
         <p class="text-xs text-muted">
           {{ $t('doc.state.notFoundDesc') }}
         </p>
-        <NuxtLink to="/doc/overview/introduction">
+        <NuxtLink :to="sectionRootPath">
           <UButton
             size="xs"
             color="primary"
@@ -289,19 +291,25 @@ definePageMeta({
 const { t } = useI18n()
 const route = useRoute()
 
-// 1. 대상 문서 경로 산출 (/doc 으로 진입 시 첫 문서 /doc/overview/introduction 로 안내)
+// 1. 대상 문서 경로 산출 (/doc 으로 진입 시 첫 문서 /doc/user-guide/getting-started 로 안내)
 const currentDocPath = computed(() => {
   const s = route.params.slug
   if (!s || (Array.isArray(s) && s.length === 0)) {
-    return '/doc/overview/introduction'
+    return '/doc/user-guide/getting-started'
   }
   const slugStr = Array.isArray(s) ? s.join('/') : String(s)
   return `/doc/${slugStr}`
 })
 
+// 현재 문서 섹션 판별 (사용자 설명서 vs Tech Doc)
+const isUserGuide = computed(() => currentDocPath.value.startsWith('/doc/user-guide'))
+const sectionRootPath = computed(() =>
+  isUserGuide.value ? '/doc/user-guide/getting-started' : '/doc/overview/introduction'
+)
+
 // /doc 최상위 진입 시 첫 문서로 리다이렉트
 if (route.path === '/doc' || route.path === '/doc/') {
-  await navigateTo('/doc/overview/introduction', { replace: true })
+  await navigateTo('/doc/user-guide/getting-started', { replace: true })
 }
 
 // 2. 현재 활성 문서 로드
@@ -322,6 +330,7 @@ const isMobileMenuOpen = ref(false)
 
 // 카테고리 메타데이터 정의 (1단계 분류)
 const categoryMetaMap = computed<Record<string, { title: string, icon: string, order: number }>>(() => ({
+  'user-guide': { title: t('doc.categories.userGuide'), icon: 'i-lucide-book-user', order: 0 },
   'overview': { title: t('doc.categories.overview'), icon: 'i-lucide-layout-dashboard', order: 1 },
   'pipeline': { title: t('doc.categories.pipeline'), icon: 'i-lucide-satellite', order: 2 },
   'journal-core': { title: t('doc.categories.journalCore'), icon: 'i-lucide-book-open', order: 3 },
@@ -356,6 +365,11 @@ const categoryGroups = computed<CategoryGroup[]>(() => {
     const parts = stem.split('/')
     const folderName = parts.length >= 2 ? parts[1] : 'overview'
     const cleanKey = folderName.replace(/^\d+\./, '')
+
+    // 현재 선택된 섹션(사용자 설명서 vs Tech Doc)의 문서만 표시
+    if (isUserGuide.value ? cleanKey !== 'user-guide' : cleanKey === 'user-guide') {
+      continue
+    }
 
     if (!map.has(cleanKey)) {
       const meta = categoryMetaMap.value[cleanKey] || {

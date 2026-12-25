@@ -124,6 +124,8 @@
 
       <SettingsPhotosSection v-else-if="activeSection === 'photos'" />
 
+      <SettingsExportApiSection v-else-if="activeSection === 'exportApi'" />
+
       <SettingsPlacesImportSection v-else-if="activeSection === 'placesImport'" />
 
       <SettingsDatabaseSection
@@ -194,7 +196,7 @@ watch(
 )
 
 // 설정 섹션 상태 및 URL 쿼리 연동 (?tab= 호환 유지, legacy ?tab=export는 database로 안내)
-const validSections = ['family', 'appearance', 'storage', 'photos', 'devices', 'locationSync', 'geocoding', 'places', 'placesImport', 'relay', 'gsync', 'database'] as const
+const validSections = ['family', 'appearance', 'storage', 'photos', 'exportApi', 'devices', 'locationSync', 'geocoding', 'places', 'placesImport', 'relay', 'gsync', 'database'] as const
 type SectionId = typeof validSections[number]
 
 const ADMIN_ONLY_SECTIONS = new Set<SectionId>(['relay', 'gsync'])
@@ -280,6 +282,11 @@ const rawNavGroups = computed<{ title: string, items: NavItem[] }[]>(() => [
         icon: 'i-lucide-images',
         requiresStorage: true,
         requiresWritableStorage: true
+      },
+      {
+        id: 'exportApi',
+        label: t('settings.nav.items.exportApi'),
+        icon: 'i-lucide-share-2'
       }
     ]
   },

@@ -499,3 +499,13 @@ export interface HereHistoryResponse {
   photos: HerePhotoRecord[]
   nearbyItems: HereLinkedItem[]
 }
+
+/** 데이터 내보내기 API 키 상태 (키 자체는 발급할 때 한 번만 보여 줌) */
+export interface ExportKeyState {
+  configured: boolean
+  /** 키 끝 4자리 */
+  hint: string
+  createdAt: string | null
+  lastUsedAt: string | null
+  useCount: number
+}

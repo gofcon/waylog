@@ -15,6 +15,10 @@
     "here": "여기 기록",
     "calendar": "캘린더",
     "doc": "문서",
+    "userGuide": "사용자 설명서",
+    "userGuideDesc": "GLog 시작하기, 개인 저장소(GSync) 연결 및 일상 활용법",
+    "techDoc": "Tech Doc",
+    "techDocDesc": "시스템 아키텍처, 파이프라인, API 레퍼런스 및 배포 가이드",
     "settings": "설정"
   },
   "sync": {
@@ -325,11 +329,17 @@
     "sidebar": {
       "title": "GLog Docs",
       "subtitle": "시스템 설계 · 운영 · API 레퍼런스",
+      "userGuideTitle": "사용자 설명서",
+      "userGuideSubtitle": "GLog 시작하기 · 저장소 · 일상 활용",
+      "techDocTitle": "Tech Doc",
+      "techDocSubtitle": "시스템 설계 · 운영 · API 레퍼런스",
       "searchPlaceholder": "문서 제목 검색...",
       "clearSearch": "검색어 지우기"
     },
     "breadcrumb": {
-      "root": "기술 문서"
+      "root": "기술 문서",
+      "userGuide": "사용자 설명서",
+      "techDoc": "Tech Doc"
     },
     "state": {
       "loading": "문서를 불러오는 중입니다...",
@@ -762,7 +772,8 @@
         "gsync": "gsync 서버",
         "syncWebhook": "동기화 웹훅",
         "photos": "사진 연동",
-        "placesImport": "장소 가져오기"
+        "placesImport": "장소 가져오기",
+        "exportApi": "데이터 내보내기 API"
       },
       "tags": {
         "alwaysOn": "24h"
@@ -1521,6 +1532,87 @@
       "toast": {
         "saved": "gsync 주소를 저장했습니다.",
         "saveFailed": "gsync 주소를 저장하지 못했습니다."
+      }
+    },
+    "exportApi": {
+      "title": "데이터 내보내기 API",
+      "description": "다른 앱(gsync 등)이 내 OwnTracks 위치를 받아 갈 수 있는 주소입니다. API 키를 발급해 받는 앱에 넣고, 기간 · 기기 · 형식 같은 조건은 주소에 붙입니다.",
+      "status": {
+        "ready": "키 발급됨",
+        "noKey": "키 없음"
+      },
+      "copy": "복사",
+      "key": {
+        "title": "API 키",
+        "tooltip": "받는 앱은 요청 헤더에 Authorization: Bearer <키> 를 넣어 부릅니다. 키는 내 위치를 모두 읽을 수 있으니 믿을 수 있는 앱에만 넣으세요.",
+        "newTitle": "새 API 키",
+        "newDesc": "이 키는 지금 한 번만 보입니다. 복사해 받는 앱(gsync 등)에 넣어 주세요. 잃어버리면 재발급하면 됩니다.",
+        "issued": "키 …{hint} 발급됨",
+        "lastUsed": "마지막 사용",
+        "useCount": "총 {count}회",
+        "neverUsed": "아직 쓰인 적 없음",
+        "none": "아직 발급한 키가 없습니다. 키를 발급해야 다른 앱이 받아 갈 수 있습니다.",
+        "createButton": "키 발급",
+        "regenerateButton": "재발급",
+        "deleteButton": "삭제"
+      },
+      "builder": {
+        "title": "조건으로 주소 만들기",
+        "tooltip": "조건을 고르면 받는 앱에 넣을 주소가 만들어집니다. 받아 보기 · 미리보기는 로그인한 이 화면에서만 키 없이 됩니다.",
+        "rangeLabel": "기간",
+        "range": {
+          "today": "오늘",
+          "days": "최근 N일",
+          "range": "기간 지정",
+          "after": "이어받기"
+        },
+        "daysLabel": "최근 며칠 (오늘 포함)",
+        "fromLabel": "시작 날짜",
+        "toLabel": "끝 날짜 (그날 포함)",
+        "afterLabel": "마지막으로 받은 id",
+        "afterHelp": "응답의 next 값. 그 뒤에 들어온 위치만 받습니다.",
+        "deviceLabel": "기기",
+        "deviceAll": "내 모든 기기",
+        "accuracyLabel": "정확도 (m 이하)",
+        "accuracyPlaceholder": "제한 없음",
+        "formatLabel": "형식",
+        "limitLabel": "한 번에 (최대 5000)",
+        "urlLabel": "주소 (GET)",
+        "urlHelp": "받는 앱은 이 주소를 부를 때 API 키를 Authorization 헤더로 보냅니다.",
+        "curlLabel": "호출 예",
+        "previewButton": "미리보기",
+        "openButton": "받아 보기",
+        "previewResult": "{count}개 · next {next}",
+        "previewMore": "더 있음 (next 로 이어받기)"
+      },
+      "params": {
+        "title": "조건 안내",
+        "tooltip": "받는 앱을 만드는 사람을 위한 설명입니다. GET /api/export 를 부르면 같은 내용을 JSON 으로 받습니다.",
+        "items": {
+          "from": "시작. YYYY-MM-DD(그날 0시부터) 또는 ISO 시각",
+          "to": "끝. YYYY-MM-DD(그날 포함) 또는 ISO 시각(미포함)",
+          "days": "오늘 포함 최근 N일 (1~366). 기간 · after 가 모두 없으면 오늘",
+          "after": "마지막으로 받은 id. 그 뒤에 들어온 위치만 (이어받기)",
+          "device": "기기 이름 · ID 를 쉼표로",
+          "maxAccuracy": "이 오차(m) 이하인 위치만",
+          "format": "json(기본) · jsonl · geojson · csv",
+          "limit": "한 번에 살펴볼 줄 수 (1~5000, 기본 1000)",
+          "tz": "날짜를 볼 시간대 (기본 Asia/Seoul)"
+        },
+        "paging": "한 번에 다 못 받으면 hasMore 가 true(헤더 X-Has-More: 1)입니다. next(헤더 X-Next-Cursor)를 after 로 넘겨 이어서 받으세요. 받은 개수가 limit 보다 적어도 더 있을 수 있습니다."
+      },
+      "toast": {
+        "issued": "API 키를 발급했습니다. 지금 복사해 두세요.",
+        "deleted": "API 키를 삭제했습니다.",
+        "failed": "API 키를 바꾸지 못했습니다.",
+        "previewFailed": "미리보기를 하지 못했습니다.",
+        "copied": "복사했습니다."
+      },
+      "confirm": {
+        "regenerateTitle": "API 키 재발급",
+        "regenerateMessage": "지금 키는 바로 쓸 수 없게 됩니다. 받는 앱마다 새 키로 바꿔야 합니다.",
+        "deleteTitle": "API 키 삭제",
+        "deleteMessage": "이 키를 쓰던 앱은 더 이상 위치를 받아 갈 수 없습니다."
       }
     }
   },

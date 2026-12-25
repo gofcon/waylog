@@ -7,6 +7,9 @@
 export const PUBLIC_API_ROUTES: { path: string, methods: string[] }[] = [
   // Tauri 기동 확인용 (비로그인 시 상태만 반환)
   { path: '/api/health', methods: ['GET'] },
+  // 데이터 내보내기 API — resolveExportUser 가 내보내기 API 키(또는 세션)를 검증
+  { path: '/api/export', methods: ['GET'] },
+  { path: '/api/export/locations', methods: ['GET'] },
   { path: '/api/hooks/sync', methods: ['POST'] },
   { path: '/api/owntracks/push', methods: ['POST'] },
   // Automate 등 외부 스크립트용 — resolveTimelineSyncActor 가 세션 또는 보안 토큰을 검증

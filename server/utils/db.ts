@@ -180,7 +180,7 @@ export async function getDb(): Promise<WaylogDb> {
 }
 
 // 테이블/컬럼/인덱스 추가 시 반드시 버전을 올려야 기존 DB(Turso 포함)가 fast-path를 통과하지 않고 DDL을 적용함
-const SCHEMA_FAST_VERSION = '20261224_drop_legacy_tables_v1'
+const SCHEMA_FAST_VERSION = '20261225_user_export_keys_v1'
 
 async function initializeSchema(db: WaylogDb) {
   // Fast-path: 최신 스키마 버전이 이미 적용된 DB(특히 Turso Cloud 콜드 스타트)는
@@ -422,6 +422,17 @@ async function initializeSchema(db: WaylogDb) {
       last_result TEXT DEFAULT NULL,
       created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
       updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+      FOREIGN KEY (user_id) REFERENCES user(id) ON DELETE CASCADE
+    );
+
+    -- 데이터 내보내기 API 키 (다른 앱이 내 데이터를 받아 감). 키는 해시만 저장 (server/utils/exportKey.ts)
+    CREATE TABLE IF NOT EXISTS user_export_keys (
+      user_id TEXT PRIMARY KEY NOT NULL,
+      token_hash TEXT NOT NULL UNIQUE,
+      token_hint TEXT NOT NULL DEFAULT '',
+      last_used_at DATETIME DEFAULT NULL,
+      use_count INTEGER NOT NULL DEFAULT 0,
+      created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
       FOREIGN KEY (user_id) REFERENCES user(id) ON DELETE CASCADE
     );
 
