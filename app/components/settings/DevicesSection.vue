@@ -631,7 +631,6 @@ import {
 const props = withDefaults(defineProps<{
   activeOrgId: string | null
   relayUrl: string
-  owntracksIngestToken?: string
   defaultDeviceColor?: string
   currentUser?: { id?: string, name?: string | null, email?: string | null } | null
   myDevices?: UserDevice[]
@@ -641,7 +640,6 @@ const props = withDefaults(defineProps<{
   canManageOrgDevices?: boolean
   readonly?: boolean
 }>(), {
-  owntracksIngestToken: '',
   defaultDeviceColor: '',
   currentUser: null,
   myDevices: () => [],
@@ -694,7 +692,6 @@ const {
   closeSetupPanel,
   downloadOtrcFile
 } = useDeviceSetup({
-  sharedToken: () => props.owntracksIngestToken || '',
   myDevices: () => props.myDevices || [],
   autoOpenQrTrigger: () => props.autoOpenQrTrigger || 0,
   onDevicesChanged: () => emit('refreshDevices')

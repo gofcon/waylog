@@ -300,3 +300,4 @@ PR 5·7은 서버 작업(1~4)과 파일이 겹치지 않아 병렬 진행 가능
 - 설정 메뉴 그룹: 조직 및 계정 / 환경 설정 / 동기화 및 연동(개인 저장소 · 동기화 웹훅 · 외부 데이터 연동) / GPS 동기화(기기 등록 · 위치 동기화) / 지도 관리(시스템 장소 · 개인 장소) / 시스템(GPS 수신 · gsync 서버 · 데이터베이스). 동기화 웹훅은 외부 데이터 연동에서 별도 메뉴로 분리.
 - 외부 데이터 연동 메뉴를 정리: 외부 지도 장소 가져오기는 지도 관리 아래 별도 메뉴, Chrome 방문 기록은 일단 숨김, 남은 사진 연동은 메뉴 이름을 사진 연동으로 바꾸고 개인 저장소를 등록했을 때만 보임 (예전 ?tab=integrations 는 사진 연동으로).
 - 데이터 내보내기 API: 다른 앱(gsync 등)이 내 OwnTracks 위치를 받아 감. `GET /api/export/locations` (Bearer `glog_ex_` 키, 해시만 저장) + 조건 from · to | days · after(이어받기) · device · maxAccuracy · format(json · jsonl · geojson · csv) · limit · tz. 안내는 `GET /api/export`. 설정 > 동기화 및 연동 > 데이터 내보내기 API 에서 키 발급 · 조건별 주소 만들기 · 미리보기.
+- 공용 OwnTracks 토큰 제거: 위치 수신(`/api/owntracks/push`)과 Automate 타임라인 동기화는 기기 토큰만 받음. 설정 키 `owntracks_ingest_token` · `owntracks_shared_token_enabled`, 환경변수 `OWNTRACKS_INGEST_TOKEN` 은 더 이상 쓰지 않음. 공용 토큰으로 들어온 `owntracks_points`(`user_id` 없음)는 삭제.

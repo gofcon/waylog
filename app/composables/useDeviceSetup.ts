@@ -21,8 +21,6 @@ import {
 export type SetupDevice = Pick<UserDevice, 'id' | 'device_name' | 'owntracks_username' | 'device_id' | 'tracker_id'> & { ingest_token?: string | null }
 
 export interface DeviceSetupOptions {
-  /** 관리자에게만 전달되는 공용 수신 토큰 (수동 설정 안내용) */
-  sharedToken: () => string
   /** QR 자동 열기 대상 (본인 기기 중 첫 번째) */
   myDevices: () => UserDevice[]
   /** 값이 바뀌면 주요 장소를 다시 불러와 QR 재생성 */
@@ -74,13 +72,9 @@ export function useDeviceSetup(options: DeviceSetupOptions) {
     return typeof window !== 'undefined' ? `${window.location.origin}${suffix}` : suffix
   }
 
-  // 수동 설정 안내용 URL: 열려 있는 기기의 토큰 → (관리자만) 공용 토큰 → 토큰 없는 주소
-  const owntracksDirectUrl = computed(() =>
-    buildIngestUrl(activeSetupDevice.value?.ingest_token || options.sharedToken().trim() || null)
-  )
-  const hasIngestTokenInGuide = computed(() =>
-    Boolean(activeSetupDevice.value?.ingest_token || options.sharedToken().trim())
-  )
+  // 수동 설정 안내용 URL: 열려 있는 기기의 토큰 (없으면 토큰 없는 주소 + 안내)
+  const owntracksDirectUrl = computed(() => buildIngestUrl(activeSetupDevice.value?.ingest_token || null))
+  const hasIngestTokenInGuide = computed(() => Boolean(activeSetupDevice.value?.ingest_token))
 
   const copyOwntracksUrl = () => {
     if (navigator.clipboard) {

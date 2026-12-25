@@ -5,7 +5,7 @@ import type { WaylogQueryRunner } from './db'
  * 기기별 OwnTracks 수신 토큰
  * - 기기(user_devices) 한 대마다 하나. 수신 시 토큰으로 기기·소유자를 확정하므로
  *   휴대폰이 보낸 username/deviceId 로 다른 사람을 흉내 낼 수 없다.
- * - QR·.otrc 를 다시 보여줘야 하므로 평문 저장 (공용 토큰과 동일한 취급)
+ * - QR·.otrc 를 다시 보여줘야 하므로 평문 저장
  */
 export const DEVICE_TOKEN_PREFIX = 'dv_'
 
