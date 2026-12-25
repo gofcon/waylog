@@ -600,6 +600,33 @@
       "locationUpdateFailTitle": "위치 변경 실패",
       "locationUpdateFailFallback": "위치 갱신 중 오류가 발생했습니다."
     },
+    "locationView": {
+      "map": "이동 경로 지도",
+      "altitude": "고도 차트"
+    },
+    "altitude": {
+      "title": "시간별 고도 변화",
+      "pointCount": "{count}개 지점",
+      "allDevices": "모든 기기",
+      "deviceFilterAria": "기기 필터",
+      "refresh": "새로고침",
+      "loading": "GPS 고도 데이터를 불러오는 중입니다...",
+      "emptyTitle": "표시할 고도 데이터가 없습니다",
+      "emptyDesc": "선택한 기간에 고도(altitude) 정보가 포함된 OwnTracks GPS 기록이 없습니다.",
+      "xLabel": "시간",
+      "yLabel": "고도 (m)",
+      "chartAria": "시간에 따른 고도 변화 차트",
+      "stats": {
+        "max": "최고 고도",
+        "min": "최저 고도",
+        "avg": "평균 고도",
+        "gain": "누적 상승",
+        "loss": "누적 하강"
+      },
+      "tooltip": {
+        "speed": "{speed} km/h"
+      }
+    },
     "node": {
       "transport": {
         "vehicle": "차량",

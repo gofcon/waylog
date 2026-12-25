@@ -600,6 +600,33 @@
       "locationUpdateFailTitle": "Failed to Update Location",
       "locationUpdateFailFallback": "An error occurred while updating the location."
     },
+    "locationView": {
+      "map": "Route Map",
+      "altitude": "Elevation Chart"
+    },
+    "altitude": {
+      "title": "Elevation over Time",
+      "pointCount": "{count} points",
+      "allDevices": "All devices",
+      "deviceFilterAria": "Filter by device",
+      "refresh": "Refresh",
+      "loading": "Loading GPS elevation data...",
+      "emptyTitle": "No elevation data to display",
+      "emptyDesc": "No OwnTracks GPS points with altitude were found for the selected period.",
+      "xLabel": "Time",
+      "yLabel": "Elevation (m)",
+      "chartAria": "Elevation over time chart",
+      "stats": {
+        "max": "Max elevation",
+        "min": "Min elevation",
+        "avg": "Avg elevation",
+        "gain": "Total ascent",
+        "loss": "Total descent"
+      },
+      "tooltip": {
+        "speed": "{speed} km/h"
+      }
+    },
     "node": {
       "transport": {
         "vehicle": "Vehicle",
