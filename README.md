@@ -1,6 +1,6 @@
-# 🧭 Waylog — Local-First Lifelog & Markdown Journal (Nuxt 4 + Nuxt UI + SQLite)
+# 🧭 GLog — Personal Lifelog & Markdown Journal
 
-로컬 우선(Local-First) 개인화 라이프로그 및 마크다운 일기 애플리케이션입니다.  
+개인 저장소 기반의 라이프로그 및 마크다운 일기 애플리케이션입니다.  
 방문 장소, 카드 결제(식사/지출), 웹 브라우징 기록을 시간대별 타임라인으로 모으고, 이를 참고하여 마크다운으로 하루의 일기를 작성 및 보관합니다.
 
 ---
@@ -27,8 +27,8 @@
    - **Chrome 방문 기록**: 로컬 PC의 `History` SQLite 파일을 안전하게 복사하여 당일 방문 URL/제목을 타임라인으로 가져오기.
    - **카드 결제 웹훅 (Webhook)**: 스마트폰(Tasker 등)에서 결제 문자가 올 때 실시간으로 로컬 서버로 HTTP POST 전송.
 
-6. **로컬 우선(Local-First) & 100% 프라이버시**:
-   - 데이터는 오직 로컬 PC의 `data/lifelog.db` (SQLite WAL 모드)에만 저장되며 외부 서버로 일체 전송되지 않습니다.
+6. **개인 저장소 기반 프라이버시 & 데이터 소유권**:
+   - 타임라인, 사진, 결제 내역, 메모 원본은 본인의 개인 클라우드 저장소(Cloudflare R2 · AWS S3 등)에 보관되며, 원하면 데스크탑 앱으로 로컬 환경에서만 관리할 수도 있습니다.
    - **Obsidian 호환 ZIP 내보내기**: 버튼 클릭 한 번으로 모든 일기를 YAML Frontmatter(위치, 지출, 타임라인)가 포함된 단일 `.zip` 아카이브로 다운로드 가능.
 
 ---

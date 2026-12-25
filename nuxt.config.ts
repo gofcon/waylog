@@ -10,9 +10,9 @@ export default defineNuxtConfig({
   ssr: false,
   app: {
     head: {
-      title: 'GLog — Local-First Lifelog & Markdown Journal',
+      title: 'GLog — Personal Lifelog & Markdown Journal',
       meta: [
-        { name: 'description', content: 'Local-first lifelogging, GPS route timeline, and markdown journal' }
+        { name: 'description', content: 'Personal lifelogging with your own cloud storage, GPS route timeline, and markdown journal' }
       ],
       link: [
         { rel: 'icon', href: '/favicon.ico', sizes: '48x48' },

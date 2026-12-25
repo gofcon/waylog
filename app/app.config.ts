@@ -22,7 +22,7 @@ export default defineAppConfig({
   site: {
     name: 'GLog',
     logo: '/images/waylog-logo.png',
-    description: 'Local-First Lifelog & Markdown Journal',
+    description: 'Personal Lifelog & Markdown Journal',
     ogImage: '/android-chrome-512x512.png',
     lang: 'ko',
     themeColor: '#505f6d',
