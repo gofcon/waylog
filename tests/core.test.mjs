@@ -1879,3 +1879,19 @@ test('exportData: points are written in each format', () => {
   const geo = JSON.parse(formatExportPoints('geojson', points, { next: 7, hasMore: false, range }).body)
   assert.deepEqual(geo.features[0].geometry.coordinates, [127, 37.5])
 })
+
+test('i18n: messages have no HTML-like tags (vue-i18n fails the build on them)', () => {
+  for (const locale of ['ko', 'en']) {
+    const messages = JSON.parse(readFileSync(new URL(`../i18n/locales/${locale}.json`, import.meta.url), 'utf8'))
+    const bad = []
+    const walk = (node, path) => {
+      for (const [key, value] of Object.entries(node)) {
+        const next = path ? `${path}.${key}` : key
+        if (value && typeof value === 'object') walk(value, next)
+        else if (/<[^>]*>/.test(String(value))) bad.push(next)
+      }
+    }
+    walk(messages, '')
+    assert.deepEqual(bad, [], `${locale}: ${bad.join(', ')}`)
+  }
+})
