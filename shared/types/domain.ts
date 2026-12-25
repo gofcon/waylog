@@ -279,9 +279,6 @@ export interface SettingsFormState {
   chrome_enabled: boolean
   chrome_path: string
   kakao_api_key: string
-  owntracks_ingest_token: string
-  /** 공용 OwnTracks 토큰 수신 허용 (끄면 기기별 토큰만) */
-  owntracks_shared_token_enabled: boolean
   relay_url: string
   relay_token: string
   relay_last_synced_at: string

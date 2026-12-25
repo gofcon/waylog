@@ -1,35 +1,16 @@
 import { getDb } from '../../utils/db'
 import { findDeviceByIngestToken } from '../../utils/deviceToken'
-import { timingSafeTokenEqual } from '../../utils/security'
 
 /**
  * Vercel/클라우드 직접 수신용 OwnTracks HTTP 모드 엔드포인트
  * - OwnTracks 앱 설정(HTTP Mode URL): https://<your-domain>/api/owntracks/push?token=<기기 토큰>
  * - 기기 토큰(설정 > 기기 등록의 QR·.otrc): 토큰으로 기기·소유자를 확정해 저장 (휴대폰이 보낸 이름은 참고용)
- * - 공용 토큰(OWNTRACKS_INGEST_TOKEN / 관리자 설정): 예전 기기 호환용. 동기화 때 username·device 로 매칭
  * - 또는 헤더: Authorization: Bearer <TOKEN> / X-OwnTracks-Token: <TOKEN> / Basic Auth 비밀번호
  * - OwnTracks 표준 HTTP 응답 포맷에 맞춰 성공 시 JSON 빈 배열([]) 반환
  */
 export default defineEventHandler(async (event) => {
   const query = getQuery(event)
   const db = await getDb()
-
-  const settingRows = await db.all<{ key: string, value?: string }>(
-    'SELECT key, value FROM settings WHERE key IN (\'owntracks_ingest_token\', \'owntracks_shared_token_enabled\')'
-  )
-  const settingValue = (key: string) => settingRows.find(r => r.key === key)?.value?.trim() || ''
-  // 관리자가 공용 토큰 수신을 끄면 기기별 토큰만 허용 (모든 기기를 새 QR 로 바꾼 뒤)
-  const sharedTokenEnabled = settingValue('owntracks_shared_token_enabled') !== 'false'
-  const envIngestToken = sharedTokenEnabled ? process.env.OWNTRACKS_INGEST_TOKEN?.trim() || '' : ''
-  const envRelayToken = sharedTokenEnabled ? process.env.RELAY_TOKEN?.trim() || '' : ''
-  const dbIngestToken = sharedTokenEnabled ? settingValue('owntracks_ingest_token') : ''
-
-  // 허용 토큰 후보:
-  // - OWNTRACKS_INGEST_TOKEN 환경변수가 명시된 경우 최우선 + DB UI 토큰도 일치 허용(비어있지 않으면)
-  // - 미설정 시 DB의 owntracks_ingest_token(웹 UI 복사 URL)과 RELAY_TOKEN 모두 허용
-  const validTokens = Array.from(
-    new Set([envIngestToken, dbIngestToken, envRelayToken].filter(Boolean))
-  )
 
   // 토큰 추출: Bearer, X-OwnTracks-Token, Basic Auth 비밀번호, ?token= 모두 후보로 검사
   // (OwnTracks '식별'에 예전 비밀번호가 남아 있어도 URL의 ?token= 이 유효하면 정상 통과)
@@ -51,21 +32,16 @@ export default defineEventHandler(async (event) => {
   const queryToken = typeof query.token === 'string' ? query.token.trim() : ''
   const providedCandidates = [queryToken, customHeaderToken, headerAuthToken].filter(Boolean)
 
-  // 1순위: 기기 토큰 → 기기·소유자 확정
+  // 기기 토큰으로 기기·소유자 확정 (공용 토큰은 쓰지 않음)
   let ingestDevice: Awaited<ReturnType<typeof findDeviceByIngestToken>> = null
   for (const provided of providedCandidates) {
     ingestDevice = await findDeviceByIngestToken(db, provided)
     if (ingestDevice) break
   }
-  // 2순위: 공용 토큰 (예전 기기 호환)
-  const isAuthorized = Boolean(ingestDevice) || providedCandidates.some(provided =>
-    validTokens.some(valid => timingSafeTokenEqual(provided, valid))
-  )
-
-  if (!isAuthorized) {
+  if (!ingestDevice) {
     throw createError({
       statusCode: 401,
-      statusMessage: '유효하지 않거나 누락된 OwnTracks 수신 토큰입니다.'
+      statusMessage: '유효하지 않거나 누락된 기기 토큰입니다. 설정 > 기기 등록에서 QR 을 다시 적용해 주세요.'
     })
   }
 
@@ -127,12 +103,12 @@ export default defineEventHandler(async (event) => {
         Number.isFinite(Number(pkt.alt)) ? Number(pkt.alt) : null,
         Number.isFinite(Number(pkt.vel)) ? Number(pkt.vel) : null,
         Number.isFinite(Number(pkt.batt)) ? Math.round(Number(pkt.batt)) : null,
-        ingestDevice?.device_id || deviceId || tid || 'owntracks',
+        ingestDevice.device_id || deviceId || tid || 'owntracks',
         tid,
         username,
         JSON.stringify(enrichedRaw),
-        ingestDevice?.user_id ?? null,
-        ingestDevice?.id ?? null
+        ingestDevice.user_id,
+        ingestDevice.id
       ]
     })
   }

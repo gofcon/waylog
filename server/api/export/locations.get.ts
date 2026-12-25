@@ -21,7 +21,7 @@ interface DeviceRow {
  * - 인증: Authorization: Bearer <내보내기 API 키> (설정 > 데이터 내보내기 API), 또는 로그인 세션
  * - 조건: from · to | days, after(이어받기), device, maxAccuracy, format(json · jsonl · geojson · csv), limit, tz
  * - 한 번에 limit 줄까지 살펴봄. hasMore 면 next 를 after 로 넘겨 이어서 받음 (응답 헤더 X-Next-Cursor · X-Has-More 도 같음)
- * - 내 기기 토큰으로 들어온 위치 + 예전 공용 토큰 위치 가운데 내 기기와 맞는 것만
+ * - 내 기기 토큰으로 들어온 위치만 (공용 토큰은 쓰지 않음)
  */
 export default defineEventHandler(async (event) => {
   const db = await getDb()
@@ -35,7 +35,7 @@ export default defineEventHandler(async (event) => {
     throw apiError(400, 'INVALID_INPUT', '기간이 올바르지 않습니다. from 은 to 보다 앞이어야 합니다.', { field: 'from', message: 'from < to' })
   }
 
-  // 소유자 판단은 동기화와 같은 규칙 (모든 등록 기기와 맞춰 봄)
+  // 기기 이름은 동기화와 같은 규칙으로 찾음
   const devices = await db.all<DeviceRow>(
     'SELECT id, user_id, owntracks_username, device_id, tracker_id, device_name FROM user_devices ORDER BY created_at DESC'
   )
@@ -46,7 +46,7 @@ export default defineEventHandler(async (event) => {
     return names.some(n => wanted.includes(n))
   }
 
-  const where = ['(user_id = ? OR user_id IS NULL)']
+  const where = ['user_id = ?']
   const args: SqlArg[] = [userId]
   if (query.after !== undefined) {
     where.push('id > ?')

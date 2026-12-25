@@ -46,8 +46,12 @@
         </UBadge>
       </template>
 
-      <div class="grid grid-cols-1 lg:grid-cols-2 gap-3">
-        <UFormField :label="$t('settings.relay.direct.urlLabel')" size="xs">
+      <div class="grid grid-cols-1 gap-3">
+        <UFormField
+          :label="$t('settings.relay.direct.urlLabel')"
+          :help="$t('settings.relay.direct.deviceTokenHint')"
+          size="xs"
+        >
           <div class="flex items-center gap-1.5">
             <UInput
               :model-value="owntracksDirectUrl"
@@ -66,24 +70,6 @@
               {{ $t('settings.relay.copy') }}
             </UButton>
           </div>
-        </UFormField>
-
-        <UFormField :label="$t('settings.relay.direct.tokenLabel')" size="xs">
-          <UInput
-            v-model="settings.owntracks_ingest_token"
-            size="sm"
-            class="w-full font-mono"
-            :ui="{ base: 'text-[11px]' }"
-            :disabled="!settings.owntracks_shared_token_enabled"
-          />
-        </UFormField>
-
-        <UFormField
-          :label="$t('settings.relay.direct.sharedTokenEnabledLabel')"
-          :description="$t('settings.relay.direct.sharedTokenEnabledHint')"
-          size="xs"
-        >
-          <USwitch v-model="settings.owntracks_shared_token_enabled" />
         </UFormField>
       </div>
 
@@ -171,9 +157,9 @@ const isTestingRelay = ref(false)
 const relayMsg = ref('')
 const relayMsgSuccess = ref(true)
 
+// 토큰은 기기마다 다름 (설정 > 기기 등록의 QR · .otrc 가 ?token=<기기 토큰> 을 붙여 줌)
 const owntracksDirectUrl = computed(() => {
-  const token = settings.value.owntracks_ingest_token || ''
-  const suffix = token ? `/api/owntracks/push?token=${token}` : '/api/owntracks/push'
+  const suffix = '/api/owntracks/push?token=<기기 토큰>'
   if (typeof window !== 'undefined') {
     return `${window.location.origin}${suffix}`
   }

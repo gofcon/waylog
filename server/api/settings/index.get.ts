@@ -1,4 +1,4 @@
-import { ADMIN_ONLY_READ_SETTING_KEYS, INTERNAL_ONLY_SETTING_KEYS, MASKED_SETTING_KEYS, resolveLocationActor } from '../../utils/security'
+import { INTERNAL_ONLY_SETTING_KEYS, MASKED_SETTING_KEYS, resolveLocationActor } from '../../utils/security'
 import { getUserStorageRow } from '../../utils/userStorage'
 
 export default defineEventHandler(async (event) => {
@@ -16,10 +16,6 @@ export default defineEventHandler(async (event) => {
 
   for (const r of rows) {
     if (INTERNAL_ONLY_SETTING_KEYS.has(r.key)) {
-      continue
-    }
-    if (!actor.isAdmin && ADMIN_ONLY_READ_SETTING_KEYS.has(r.key)) {
-      settings[r.key] = ''
       continue
     }
     if (MASKED_SETTING_KEYS.has(r.key)) {

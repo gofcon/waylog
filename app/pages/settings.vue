@@ -68,7 +68,6 @@
         <SettingsDevicesSection
           :active-org-id="activeOrgId"
           :relay-url="settings.relay_url"
-          :owntracks-ingest-token="isAdmin ? settings.owntracks_ingest_token : ''"
           :all-family-devices="allFamilyDevices"
           readonly
           @refresh-devices="refreshDevices"
@@ -84,7 +83,6 @@
         v-else-if="activeSection === 'devices'"
         :active-org-id="activeOrgId"
         :relay-url="settings.relay_url"
-        :owntracks-ingest-token="isAdmin ? settings.owntracks_ingest_token : ''"
         :default-device-color="activityTheme.currentColor.value.color"
         :current-user="currentUser"
         :my-devices="myFamilyDevices"
@@ -404,10 +402,8 @@ const isSavingSettings = ref(false)
 
 const settings = reactive<SettingsFormState>({
   chrome_enabled: true,
-  owntracks_shared_token_enabled: true,
   chrome_path: '',
   kakao_api_key: '',
-  owntracks_ingest_token: '',
   relay_url: '',
   relay_token: '',
   relay_last_synced_at: '',
@@ -470,9 +466,7 @@ watch(
       const s = val.settings
       settings.chrome_path = s.chrome_path || ''
       settings.chrome_enabled = s.chrome_enabled !== 'false'
-      settings.owntracks_shared_token_enabled = s.owntracks_shared_token_enabled !== 'false'
       settings.kakao_api_key = ''
-      settings.owntracks_ingest_token = s.owntracks_ingest_token || ''
       settings.relay_url = s.relay_url || ''
       settings.relay_token = ''
       settings.relay_last_synced_at = s.relay_last_synced_at || ''
@@ -503,8 +497,6 @@ const saveSettings = async () => {
         chrome_path: settings.chrome_path,
         chrome_enabled: String(settings.chrome_enabled),
         kakao_api_key: settings.kakao_api_key,
-        owntracks_ingest_token: settings.owntracks_ingest_token,
-        owntracks_shared_token_enabled: String(settings.owntracks_shared_token_enabled),
         relay_url: settings.relay_url,
         relay_token: settings.relay_token
       }

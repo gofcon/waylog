@@ -1024,11 +1024,9 @@
         "title": "① Vercel / Cloud Direct Ingestion (OwnTracks HTTP Mode)",
         "noServerBadge": "No separate relay server needed",
         "urlLabel": "OwnTracks HTTP Mode URL",
-        "tokenLabel": "Direct Ingest Secret Token (OWNTRACKS_INGEST_TOKEN)",
         "hint": "* Paste the URL above in OwnTracks → {path} to save real-time coordinates directly into the DB ({table}).",
         "hintPath": "[Connection > Mode: HTTP]",
-        "sharedTokenEnabledLabel": "Accept locations sent with the shared token",
-        "sharedTokenEnabledHint": "Compatibility option for phones set up with the old shared URL. Turn it off once every member has re-scanned the QR code from the device screen. When off, only locations sent with a device token are saved."
+        "deviceTokenHint": "Each device has its own token in the address. Set up phones with the device QR (or .otrc) in Settings > Devices to get the address with the token."
       },
       "oci": {
         "title": "② OCI Relay Server (Optional · Can run alongside)",

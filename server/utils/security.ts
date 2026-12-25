@@ -82,12 +82,10 @@ export async function resolveLocationActor(event: H3Event): Promise<{
  * 설정 API에서 수정 허용하는 키 화이트리스트
  */
 export const ALLOWED_SETTING_KEYS = new Set<string>([
-  'owntracks_shared_token_enabled',
   'chrome_path',
   'chrome_enabled',
   'timeline_enabled',
   'kakao_api_key',
-  'owntracks_ingest_token',
   'relay_url',
   'relay_token'
 ])
@@ -96,18 +94,8 @@ export const ALLOWED_SETTING_KEYS = new Set<string>([
  * 시스템 관리자(admin_yn = 'Y')만 수정 가능한 전역 인프라 설정 키
  */
 export const ADMIN_ONLY_SETTING_KEYS = new Set<string>([
-  'owntracks_shared_token_enabled',
-  'owntracks_ingest_token',
   'relay_url',
   'relay_token'
-])
-
-/**
- * 일반 사용자에게 평문 조회를 차단해야 하는 관리자 전용 설정 키
- */
-export const ADMIN_ONLY_READ_SETTING_KEYS = new Set<string>([
-  // 공용 OwnTracks 수신 토큰: 아는 사람은 누구로든 좌표를 보낼 수 있어 관리자만 조회 (일반 사용자는 기기별 토큰 사용)
-  'owntracks_ingest_token'
 ])
 
 /**

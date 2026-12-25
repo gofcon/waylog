@@ -5,7 +5,6 @@ import {
 } from '#shared/utils/timelineParser.mjs'
 import type { WaylogDb } from './db'
 import { getKakaoApiKey, reverseGeocode } from './geocoding'
-import { getPrimaryAdminUserId, timingSafeTokenEqual } from './security'
 import { findDeviceByIngestToken } from './deviceToken'
 import { tryAutoLinkNodes } from './nodeLinks'
 
@@ -158,38 +157,17 @@ export async function ingestTimelineEntries(
   return { importedCount, skippedCount }
 }
 
-async function findUserByIdentifier(
-  db: WaylogDb,
-  identifier: string
-): Promise<{ id: string, email: string | null } | null> {
-  const trimmed = identifier.trim()
-  if (!trimmed) return null
-  const row = await db.get<{ id: string, email: string | null }>(
-    'SELECT id, email FROM user WHERE LOWER(email) = LOWER(?) OR id = ? LIMIT 1',
-    [trimmed, trimmed]
-  )
-  return row || null
-}
-
 /**
- * 세션 또는 Automate/웹훅 보안 토큰 인증 및 대상 사용자(userId/email) 확인
+ * 세션 또는 기기 토큰 인증 및 대상 사용자(userId/email) 확인
  * - 웹 UI 로그인 세션이 있으면 해당 로그인 사용자로 처리
- * - 토큰 인증(Automate 등) 시 ?user=<이메일 또는 ID>로 조직원을 정확히 매핑 (미지정 시 대표 관리자 폴백)
+ * - 토큰 인증(Automate 등): 기기 토큰(설정 > 기기 등록)으로 그 기기 소유자를 확정. 공용 토큰은 쓰지 않음
  */
 export async function resolveTimelineSyncActor(
   event: H3Event,
   db: WaylogDb,
-  options?: { bodyToken?: string, bodyUser?: string }
+  options?: { bodyToken?: string }
 ): Promise<{ userId: string | null, userEmail: string | null, via: 'session' | 'token' }> {
   const query = getQuery(event)
-  const requestedUser = String(
-    options?.bodyUser
-    || query.user
-    || query.email
-    || query.userId
-    || getHeader(event, 'x-waylog-user')
-    || ''
-  ).trim()
 
   const session = await getAuthSession(event)
   if (session?.user?.id) {
@@ -209,57 +187,15 @@ export async function resolveTimelineSyncActor(
   ).trim()
 
   if (providedToken) {
-    // 기기 토큰: 그 기기 소유자로 확정 (user 파라미터로 다른 사람을 지정할 수 없음)
     const tokenDevice = await findDeviceByIngestToken(db, providedToken)
-    if (tokenDevice) {
-      const owner = await db.get<{ id: string, email: string | null }>('SELECT id, email FROM user WHERE id = ? LIMIT 1', [tokenDevice.user_id])
-      if (owner) return { userId: owner.id, userEmail: owner.email, via: 'token' }
-    }
-
-    const settingRows = await db.all<{ key: string, value: string }>(
-      'SELECT key, value FROM settings WHERE key = \'owntracks_ingest_token\''
-    )
-    const validTokens = [
-      process.env.OWNTRACKS_INGEST_TOKEN?.trim(),
-      ...settingRows.map(r => r.value?.trim())
-    ].filter((t): t is string => Boolean(t))
-
-    const matched = validTokens.some(t => timingSafeTokenEqual(providedToken, t))
-    if (!matched) {
-      throw createError({
-        statusCode: 401,
-        statusMessage: '유효하지 않은 보안 토큰입니다. 설정 > 24시 GPS 수신 설정의 보안 토큰을 확인해주세요.'
-      })
-    }
-
-    if (requestedUser) {
-      const targetUser = await findUserByIdentifier(db, requestedUser)
-      if (!targetUser) {
-        throw createError({
-          statusCode: 404,
-          statusMessage: `지정한 사용자(${requestedUser})를 찾을 수 없습니다. GLog 가입 이메일 또는 사용자 ID를 확인해주세요.`
-        })
-      }
-      return {
-        userId: targetUser.id,
-        userEmail: targetUser.email,
-        via: 'token'
-      }
-    }
-
-    const primaryAdminId = await getPrimaryAdminUserId(db)
-    if (primaryAdminId === 'system') {
-      return { userId: null, userEmail: null, via: 'token' }
-    }
-    const adminRow = await db.get<{ id: string, email: string | null }>(
-      'SELECT id, email FROM user WHERE id = ? LIMIT 1',
-      [primaryAdminId]
-    )
-    return {
-      userId: adminRow?.id || primaryAdminId,
-      userEmail: adminRow?.email || null,
-      via: 'token'
-    }
+    const owner = tokenDevice
+      ? await db.get<{ id: string, email: string | null }>('SELECT id, email FROM user WHERE id = ? LIMIT 1', [tokenDevice.user_id])
+      : undefined
+    if (owner) return { userId: owner.id, userEmail: owner.email, via: 'token' }
+    throw createError({
+      statusCode: 401,
+      statusMessage: '유효하지 않은 토큰입니다. 설정 > 기기 등록의 기기 토큰을 확인해주세요.'
+    })
   }
 
   // 비로그인·무토큰 요청은 모든 환경에서 거부 (로컬 익명 모드 제거)

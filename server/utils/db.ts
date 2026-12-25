@@ -2,7 +2,6 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { createRequire } from 'node:module'
-import { randomBytes } from 'node:crypto'
 import { createClient as createHttpClient, type Client, type InValue, type ResultSet, type Transaction } from '@libsql/client/http'
 
 export type SqlArg = InValue | undefined
@@ -758,8 +757,7 @@ async function initializeSchema(db: WaylogDb) {
   await db.batch([
     { sql: 'INSERT OR IGNORE INTO settings (key, value) VALUES (?, ?)', args: ['chrome_path', defaultChromePath] },
     { sql: 'INSERT OR IGNORE INTO settings (key, value) VALUES (?, ?)', args: ['chrome_enabled', db.isVercel ? 'false' : 'true'] },
-    { sql: 'INSERT OR IGNORE INTO settings (key, value) VALUES (?, ?)', args: ['timeline_enabled', 'true'] },
-    { sql: 'INSERT OR IGNORE INTO settings (key, value) VALUES (?, ?)', args: ['owntracks_ingest_token', randomBytes(24).toString('hex')] }
+    { sql: 'INSERT OR IGNORE INTO settings (key, value) VALUES (?, ?)', args: ['timeline_enabled', 'true'] }
   ])
 
   if (!db.isCloud) {
