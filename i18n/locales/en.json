@@ -1542,7 +1542,7 @@
       "copy": "Copy",
       "key": {
         "title": "API key",
-        "tooltip": "The receiving app sends Authorization: Bearer <key>. The key can read all your locations, so give it only to apps you trust.",
+        "tooltip": "The receiving app sends the key in the Authorization header as \"Bearer\" plus the key. The key can read all your locations, so give it only to apps you trust.",
         "newTitle": "New API key",
         "newDesc": "This key is shown only now. Copy it into the receiving app (such as gsync). If you lose it, issue a new one.",
         "issued": "Key …{hint} issued",
