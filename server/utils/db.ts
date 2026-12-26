@@ -563,7 +563,10 @@ async function initializeSchema(db: WaylogDb) {
     { table: 'user_storages', column: 'gsync_link_id', definition: 'TEXT DEFAULT NULL' },
     { table: 'user_storages', column: 'gsync_token_enc', definition: 'TEXT DEFAULT NULL' },
     { table: 'user_storages', column: 'gsync_secret_enc', definition: 'TEXT DEFAULT NULL' },
-    { table: 'user_storages', column: 'gsync_linked_at', definition: 'DATETIME DEFAULT NULL' }
+    { table: 'user_storages', column: 'gsync_linked_at', definition: 'DATETIME DEFAULT NULL' },
+    { table: 'user_storages', column: 'track_folder', definition: 'TEXT NOT NULL DEFAULT \'\'' },
+    { table: 'user_storages', column: 'gsync_folders_json', definition: 'TEXT DEFAULT NULL' },
+    { table: 'owntracks_points', column: 'external_id', definition: 'TEXT DEFAULT NULL' }
   ]
 
   const uniqueTables = Array.from(new Set(requiredColumns.map(c => c.table)))
@@ -791,21 +794,6 @@ async function initializeSchema(db: WaylogDb) {
     `)
   }
   await db.exec('CREATE INDEX IF NOT EXISTS idx_user_export_keys_user ON user_export_keys(user_id, created_at DESC);')
-
-  // user_storages: GPS 트랙 폴더 및 GSync 원본 폴더 목록 캐시 컬럼 추가
-  const storageCols = await db.all<{ name: string }>('PRAGMA table_info(user_storages)')
-  if (storageCols.length > 0 && !storageCols.some(c => c.name === 'track_folder')) {
-    await db.exec("ALTER TABLE user_storages ADD COLUMN track_folder TEXT NOT NULL DEFAULT ''")
-  }
-  if (storageCols.length > 0 && !storageCols.some(c => c.name === 'gsync_folders_json')) {
-    await db.exec('ALTER TABLE user_storages ADD COLUMN gsync_folders_json TEXT DEFAULT NULL')
-  }
-
-  // owntracks_points: GSync 위치 트랙 JSONL 중복 적재 방지용 external_id 컬럼 + 부분 유니크 인덱스
-  const otCols = await db.all<{ name: string }>('PRAGMA table_info(owntracks_points)')
-  if (otCols.length > 0 && !otCols.some(c => c.name === 'external_id')) {
-    await db.exec('ALTER TABLE owntracks_points ADD COLUMN external_id TEXT DEFAULT NULL')
-  }
   await db.exec('CREATE UNIQUE INDEX IF NOT EXISTS idx_owntracks_points_user_ext ON owntracks_points(user_id, external_id) WHERE external_id IS NOT NULL;')
 
   await db.run('INSERT OR IGNORE INTO schema_migrations (id) VALUES (?)', [SCHEMA_FAST_VERSION])

@@ -100,7 +100,11 @@ export async function syncTrackFromStorage(
   }
 
   let parsedPoints = 0
-  let insertedPoints = 0
+  const beforeRow = await db.get<{ cnt: number }>(
+    'SELECT COUNT(*) as cnt FROM owntracks_points WHERE user_id = ? AND source = \'gsync_track\'',
+    [userId]
+  )
+  const beforeCount = Number(beforeRow?.cnt || 0)
   const succeededFiles: { key: string, etag: string, size: number }[] = []
 
   for (const file of changed) {
@@ -140,10 +144,7 @@ export async function syncTrackFromStorage(
           pt.externalId
         ]
       }))
-      const results = await db.batch(statements)
-      for (const r of results) {
-        insertedPoints += Number(r.changes || 0)
-      }
+      await db.batch(statements)
     }
 
     succeededFiles.push({
@@ -152,6 +153,12 @@ export async function syncTrackFromStorage(
       size: file.size
     })
   }
+
+  const afterRow = await db.get<{ cnt: number }>(
+    'SELECT COUNT(*) as cnt FROM owntracks_points WHERE user_id = ? AND source = \'gsync_track\'',
+    [userId]
+  )
+  const insertedPoints = Math.max(0, Number(afterRow?.cnt || 0) - beforeCount)
 
   if (succeededFiles.length) {
     await markFilesProcessed(db, userId, 'track', succeededFiles)
