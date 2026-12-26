@@ -28,6 +28,15 @@ export const useActivitySync = () => {
   // 개인 저장소 상태 (읽기만. 불러오기는 useUserStorage 가 함). 읽기 전용 키면 앱에서 사진을 올리지 않음
   const { data: storage } = useNuxtData<UserStorageState>('waylog-user-storage')
   const canUploadPhotos = computed(() => Boolean(storage.value?.configured && !storage.value.readOnly && storage.value.hasSecret))
+  const isGsyncLinked = computed(() => Boolean(storage.value?.gsyncLinked))
+  const isAndroidDevice = computed(() => import.meta.client && /android/i.test(navigator.userAgent))
+
+  const triggerGsyncAppSync = (folderId?: string) => {
+    if (!import.meta.client) return
+    const url = folderId ? `gsync://sync?folder=${encodeURIComponent(folderId)}` : 'gsync://sync'
+    window.location.href = url
+    notify.info(t('sync.gsyncAppTriggered'), t('sync.gsyncAppTriggeredDesc'))
+  }
 
   const isAnySyncing = computed(() =>
     isSyncingRelay.value || isSyncingMemos.value || isSyncingChrome.value || isSyncingPhotos.value
@@ -250,7 +259,17 @@ export const useActivitySync = () => {
         icon: 'i-lucide-message-square-text',
         onSelect: () => triggerMemoStorageSync()
       }
-    ]
+    ],
+    ...(isGsyncLinked.value || isAndroidDevice.value
+      ? [[
+          { label: t('sync.sectionGsyncApp'), type: 'label' as const },
+          {
+            label: t('sync.gsyncAppSync'),
+            icon: 'i-lucide-folder-sync',
+            onSelect: () => triggerGsyncAppSync()
+          }
+        ]]
+      : [])
   ])
 
   return {
@@ -259,11 +278,14 @@ export const useActivitySync = () => {
     isSyncingChrome,
     isSyncingPhotos,
     isAnySyncing,
+    isGsyncLinked,
+    isAndroidDevice,
     isPhotoUploadModalOpen,
     photoModalEvents,
     syncVersion,
     allSyncMenuItems,
     notifySyncCompleted,
+    triggerGsyncAppSync,
     triggerRelaySync,
     triggerTimelineStorageSync,
     triggerMemoStorageSync,

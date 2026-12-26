@@ -56,7 +56,13 @@
     },
     "memoStorage": "Import storage memos",
     "memoStorageSuccess": "Memo import",
-    "memoStorageFailed": "Memo import failed"
+    "memoStorageFailed": "Memo import failed",
+    "sectionGsyncApp": "GSync App (This Phone)",
+    "gsyncAppSync": "Trigger GSync App Sync",
+    "gsyncAppShort": "GSync",
+    "gsyncAppTooltip": "Run GSync app folder sync (gsync://sync) in the background on this phone",
+    "gsyncAppTriggered": "GSync Sync Requested",
+    "gsyncAppTriggeredDesc": "Starting folder sync in the GSync app on this phone (works on Android with GSync installed)."
   },
   "date": {
     "groupLabel": "Global date selector",

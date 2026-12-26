@@ -56,7 +56,13 @@
     },
     "memoStorage": "저장소 메모 가져오기",
     "memoStorageSuccess": "메모 가져오기",
-    "memoStorageFailed": "메모를 가져오지 못했습니다"
+    "memoStorageFailed": "메모를 가져오지 못했습니다",
+    "sectionGsyncApp": "GSync 앱 (이 폰)",
+    "gsyncAppSync": "GSync 앱 동기화 실행",
+    "gsyncAppShort": "GSync",
+    "gsyncAppTooltip": "이 폰의 GSync 앱 동기화(gsync://sync)를 백그라운드로 실행합니다",
+    "gsyncAppTriggered": "GSync 동기화 요청",
+    "gsyncAppTriggeredDesc": "이 폰의 GSync 앱에서 연결된 폴더 동기화를 시작합니다. (앱이 설치된 Android 폰에서 동작)"
   },
   "date": {
     "groupLabel": "공통 날짜 선택",
