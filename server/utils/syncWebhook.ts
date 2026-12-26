@@ -7,6 +7,7 @@ import { scanUserS3Photos } from './photoS3Scan'
 import { syncMemosFromStorage } from './memoStorageSync'
 import { parsePendingSources, type SyncWebhookSource } from './syncWebhookSources'
 import { syncTimelineFromStorage } from './timelineStorageSync'
+import { syncTrackFromStorage } from './trackStorageSync'
 import { getUserStorageRow } from './userStorage'
 
 /** 실행 중 표시가 이 시간을 넘기면 중단된 것으로 보고 다음 요청이 이어받음 */
@@ -50,6 +51,11 @@ async function runSource(db: WaylogDb, userId: string, source: SyncWebhookSource
   }
   // 개인 저장소가 없으면 건너뜀
   if (!(await getUserStorageRow(db, userId))) return { status: 'skipped' }
+
+  if (source === 'track') {
+    const res = await syncTrackFromStorage(db, userId, { runGpsSync: true })
+    return { status: 'ok', count: res.insertedPoints }
+  }
 
   if (source === 'memos') {
     const res = await syncMemosFromStorage(db, userId)

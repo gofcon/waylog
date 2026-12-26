@@ -33,6 +33,7 @@ export default defineEventHandler(async (event) => {
   }
   const folders = {
     root: normalizeStorageFolder(body.rootFolder ?? ''),
+    track: normalizeStorageFolder(body.trackFolder ?? DEFAULT_STORAGE_FOLDERS.track),
     timeline: normalizeStorageFolder(body.timelineFolder ?? DEFAULT_STORAGE_FOLDERS.timeline),
     photos: normalizeStorageFolder(body.photosFolder ?? DEFAULT_STORAGE_FOLDERS.photos),
     memos: normalizeStorageFolder(body.memosFolder ?? DEFAULT_STORAGE_FOLDERS.memos)
@@ -50,14 +51,14 @@ export default defineEventHandler(async (event) => {
   const readOnly = secret ? 0 : Number(existing?.read_only ?? 0)
 
   await db.run(
-    `INSERT INTO user_storages (user_id, endpoint, bucket, region, access_key_id, secret_enc, read_only, root_folder, timeline_folder, photos_folder, memos_folder)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `INSERT INTO user_storages (user_id, endpoint, bucket, region, access_key_id, secret_enc, read_only, root_folder, track_folder, timeline_folder, photos_folder, memos_folder)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
      ON CONFLICT(user_id) DO UPDATE SET
        endpoint = excluded.endpoint, bucket = excluded.bucket, region = excluded.region,
        access_key_id = excluded.access_key_id, secret_enc = excluded.secret_enc, read_only = excluded.read_only,
-       root_folder = excluded.root_folder, timeline_folder = excluded.timeline_folder, photos_folder = excluded.photos_folder, memos_folder = excluded.memos_folder,
+       root_folder = excluded.root_folder, track_folder = excluded.track_folder, timeline_folder = excluded.timeline_folder, photos_folder = excluded.photos_folder, memos_folder = excluded.memos_folder,
        last_error = NULL, updated_at = CURRENT_TIMESTAMP`,
-    [userId, endpoint, body.bucket, body.region?.trim() || 'auto', body.accessKeyId, secretEnc, readOnly, folders.root, folders.timeline, folders.photos, folders.memos]
+    [userId, endpoint, body.bucket, body.region?.trim() || 'auto', body.accessKeyId, secretEnc, readOnly, folders.root, folders.track, folders.timeline, folders.photos, folders.memos]
   )
   return toUserStorageState(await getUserStorageRow(db, userId))
 })

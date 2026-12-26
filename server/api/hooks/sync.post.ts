@@ -52,13 +52,14 @@ export default defineEventHandler(async (event) => {
 
   const folders = storageRow
     ? {
+        track: joinStorageFolderList(storageRow.root_folder, storageRow.track_folder, { allowEmpty: true }),
         timeline: joinStorageFolderList(storageRow.root_folder, storageRow.timeline_folder),
         photos: joinStorageFolderList(storageRow.root_folder, storageRow.photos_folder),
         memos: joinStorageFolderList(storageRow.root_folder, storageRow.memos_folder)
       }
     : undefined
   const sources = resolveSyncWebhookSources(query.source, body, folders)
-  if (!sources) throw apiError(400, 'INVALID_INPUT', 'source 는 gps, photos, timeline, memos 중에서 지정해 주세요.')
+  if (!sources) throw apiError(400, 'INVALID_INPUT', 'source 는 track, gps, photos, timeline, memos 중에서 지정해 주세요.')
   if (sources.length === 0) return { success: true, accepted: [] }
 
   await enqueueSyncWebhook(db, webhook.user_id, sources)

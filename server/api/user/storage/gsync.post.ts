@@ -56,27 +56,33 @@ export default defineEventHandler(async (event) => {
   const rootFolder = normalizeStorageFolder(link.storage.basePath ?? '') ?? ''
   // gsync 가 내려준 folders([{ name, kind, category, path }])로 분류별 다중 폴더를 자동 식별 (basePath 중복 제거 · 중첩 정리)
   const resolvedFolders = resolveFolderListsFromGsync(link.folders, {
+    track: existing?.track_folder,
     timeline: existing?.timeline_folder,
     photos: existing?.photos_folder,
     memos: existing?.memos_folder
   }, rootFolder)
+  const gsyncFoldersJson = Array.isArray(link.folders) ? JSON.stringify(link.folders) : null
   await db.run(
     `INSERT INTO user_storages (user_id, endpoint, bucket, region, access_key_id, secret_enc, read_only, root_folder,
-       timeline_folder, photos_folder, memos_folder, gsync_url, gsync_link_id, gsync_token_enc, gsync_secret_enc, gsync_linked_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
+       track_folder, timeline_folder, photos_folder, memos_folder, gsync_folders_json, gsync_url, gsync_link_id, gsync_token_enc, gsync_secret_enc, gsync_linked_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
      ON CONFLICT(user_id) DO UPDATE SET
        endpoint = excluded.endpoint, bucket = excluded.bucket, region = excluded.region,
        access_key_id = excluded.access_key_id, secret_enc = excluded.secret_enc, read_only = excluded.read_only,
        root_folder = excluded.root_folder,
+       track_folder = excluded.track_folder,
        timeline_folder = excluded.timeline_folder, photos_folder = excluded.photos_folder, memos_folder = excluded.memos_folder,
+       gsync_folders_json = excluded.gsync_folders_json,
        gsync_url = excluded.gsync_url, gsync_link_id = excluded.gsync_link_id,
        gsync_token_enc = excluded.gsync_token_enc, gsync_secret_enc = excluded.gsync_secret_enc,
        gsync_linked_at = CURRENT_TIMESTAMP, last_error = NULL, updated_at = CURRENT_TIMESTAMP`,
     [
       userId, endpoint, link.storage.bucket, link.storage.region || 'auto', key?.accessKeyId ?? '', secretEnc, key ? 1 : 0, rootFolder,
+      formatStorageFolderList(resolvedFolders.track),
       formatStorageFolderList(resolvedFolders.timeline),
       formatStorageFolderList(resolvedFolders.photos),
       formatStorageFolderList(resolvedFolders.memos),
+      gsyncFoldersJson,
       gsyncUrl, link.id, sealSecret(link.token), sealSecret(link.secret)
     ]
   )

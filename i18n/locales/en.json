@@ -34,6 +34,10 @@
     "gpsFullConfirmLabel": "Full Re-sync",
     "gpsSuccess": "GPS Sync Complete",
     "gpsFailed": "GPS Sync Failed",
+    "trackStorageLatest": "Storage GPS Track Sync",
+    "trackStorageByDate": "Storage GPS Track ({date})",
+    "trackStorageSuccess": "GPS Track Sync Complete",
+    "trackStorageFailed": "GPS Track Sync Failed",
     "storageByDate": "Storage Timeline ({date})",
     "storageRecent7d": "Storage Timeline (Last 7 Days)",
     "storageSuccess": "Timeline Storage Sync Complete",
@@ -61,6 +65,8 @@
     "gsyncAppSync": "Trigger GSync App Sync",
     "gsyncAppShort": "GSync",
     "gsyncAppTooltip": "Run GSync app folder sync (gsync://sync) in the background on this phone",
+    "gsyncAppAndroidOnly": "Android only",
+    "gsyncAppAndroidOnlyTooltip": "Available only on Android phones with the GSync app installed",
     "gsyncAppTriggered": "GSync Sync Requested",
     "gsyncAppTriggeredDesc": "Starting folder sync in the GSync app on this phone (works on Android with GSync installed)."
   },
@@ -1471,23 +1477,52 @@
         },
         "fileCount": "{count}{more} files",
         "checkFailed": "Read failed",
+        "track": {
+          "label": "GPS Track",
+          "shortLabel": "GPS Track",
+          "description": "Reads GSync location logs (.jsonl) into visits, routes, and elevation charts without OwnTracks device registration.",
+          "help": "GSync location JSONL folder (one path per line)",
+          "placeholder": "e.g. files/track/",
+          "syncButton": "Import GPS track"
+        },
         "timeline": {
           "label": "Timeline",
+          "shortLabel": "Timeline",
           "description": "Reads every Google Timeline JSON in the folder and re-imports only changed files.",
+          "help": "Google Timeline JSON folder",
+          "placeholder": "e.g. timeline/",
           "syncButton": "Import last 7 days"
         },
         "photos": {
           "label": "Photos",
+          "shortLabel": "Photos",
           "description": "Links photos in the folder to visits by time and location. Photos uploaded in the app are saved here too.",
+          "help": "Photo files folder",
+          "placeholder": "e.g. photos/",
           "syncButton": "Scan photos"
         },
         "memos": {
           "label": "Memos",
+          "shortLabel": "Memos",
           "description": "Imports per-message json and daily jsonl files (gsync message format) as memos, with attached photos. Memos are private to you.",
+          "help": "GSync messages & memos folder",
+          "placeholder": "e.g. messages/",
           "syncButton": "Import memos"
         },
         "latestTitle": "Latest files",
         "empty": "No files in this folder."
+      },
+      "mapping": {
+        "title": "Folder role mapping",
+        "tooltip": "Explicitly assign storage folders to GPS track, timeline, photos, or memos. Enter one path per line for multiple folders.",
+        "refreshGsyncButton": "Refresh GSync folders",
+        "gsyncListTitle": "GSync folders ({count}) — click a role to toggle",
+        "rootHint": "Paths are saved relative to root folder ({root}).",
+        "saveButton": "Save folder mapping",
+        "toastSaved": "Folder mapping saved.",
+        "toastSaveFailed": "Could not save folder mapping.",
+        "toastRefreshed": "Loaded {count} folders from GSync.",
+        "toastRefreshFailed": "Could not load folders from GSync."
       },
       "saveButton": "Save",
       "removeButton": "Disconnect",

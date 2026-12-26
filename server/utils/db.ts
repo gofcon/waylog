@@ -179,7 +179,7 @@ export async function getDb(): Promise<WaylogDb> {
 }
 
 // 테이블/컬럼/인덱스 추가 시 반드시 버전을 올려야 기존 DB(Turso 포함)가 fast-path를 통과하지 않고 DDL을 적용함
-const SCHEMA_FAST_VERSION = '20261225_user_export_keys_v2'
+const SCHEMA_FAST_VERSION = '20261227_storage_track_folders_v1'
 
 async function initializeSchema(db: WaylogDb) {
   // Fast-path: 최신 스키마 버전이 이미 적용된 DB(특히 Turso Cloud 콜드 스타트)는
@@ -452,9 +452,11 @@ async function initializeSchema(db: WaylogDb) {
       gsync_token_enc TEXT DEFAULT NULL,
       gsync_secret_enc TEXT DEFAULT NULL,
       gsync_linked_at DATETIME DEFAULT NULL,
+      track_folder TEXT NOT NULL DEFAULT '',
       timeline_folder TEXT NOT NULL DEFAULT '',
       photos_folder TEXT NOT NULL DEFAULT '',
       memos_folder TEXT NOT NULL DEFAULT '',
+      gsync_folders_json TEXT DEFAULT NULL,
       last_checked_at DATETIME DEFAULT NULL,
       last_error TEXT DEFAULT NULL,
       created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
@@ -789,6 +791,22 @@ async function initializeSchema(db: WaylogDb) {
     `)
   }
   await db.exec('CREATE INDEX IF NOT EXISTS idx_user_export_keys_user ON user_export_keys(user_id, created_at DESC);')
+
+  // user_storages: GPS 트랙 폴더 및 GSync 원본 폴더 목록 캐시 컬럼 추가
+  const storageCols = await db.all<{ name: string }>('PRAGMA table_info(user_storages)')
+  if (storageCols.length > 0 && !storageCols.some(c => c.name === 'track_folder')) {
+    await db.exec("ALTER TABLE user_storages ADD COLUMN track_folder TEXT NOT NULL DEFAULT ''")
+  }
+  if (storageCols.length > 0 && !storageCols.some(c => c.name === 'gsync_folders_json')) {
+    await db.exec('ALTER TABLE user_storages ADD COLUMN gsync_folders_json TEXT DEFAULT NULL')
+  }
+
+  // owntracks_points: GSync 위치 트랙 JSONL 중복 적재 방지용 external_id 컬럼 + 부분 유니크 인덱스
+  const otCols = await db.all<{ name: string }>('PRAGMA table_info(owntracks_points)')
+  if (otCols.length > 0 && !otCols.some(c => c.name === 'external_id')) {
+    await db.exec('ALTER TABLE owntracks_points ADD COLUMN external_id TEXT DEFAULT NULL')
+  }
+  await db.exec('CREATE UNIQUE INDEX IF NOT EXISTS idx_owntracks_points_user_ext ON owntracks_points(user_id, external_id) WHERE external_id IS NOT NULL;')
 
   await db.run('INSERT OR IGNORE INTO schema_migrations (id) VALUES (?)', [SCHEMA_FAST_VERSION])
 }
