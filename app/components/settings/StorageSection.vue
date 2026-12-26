@@ -514,8 +514,9 @@ const isSavingFolders = ref(false)
 const saveFolders = async () => {
   if (isSavingFolders.value) return
   isSavingFolders.value = true
+  let saved = false
   try {
-    state.value = await $fetch<UserStorageState>('/api/user/storage/folders', {
+    const updated = await $fetch<UserStorageState>('/api/user/storage/folders', {
       method: 'PUT',
       body: {
         trackFolder: folderForm.trackFolder,
@@ -524,12 +525,16 @@ const saveFolders = async () => {
         memosFolder: folderForm.memosFolder
       }
     })
+    state.value = { ...updated, gsyncAvailable: state.value?.gsyncAvailable }
+    saved = true
     notify.success(t('settings.storage.mapping.toastSaved'))
-    if (state.value?.hasSecret) await check({ quiet: true })
   } catch (err) {
     notify.fromError(err, t('settings.storage.mapping.toastSaveFailed'))
   } finally {
     isSavingFolders.value = false
+  }
+  if (saved && state.value?.hasSecret) {
+    void check({ quiet: true })
   }
 }
 

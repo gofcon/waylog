@@ -28,7 +28,7 @@ export const useActivitySync = () => {
   // 개인 저장소 상태 (읽기만. 불러오기는 useUserStorage 가 함). 읽기 전용 키면 앱에서 사진을 올리지 않음
   const { data: storage } = useNuxtData<UserStorageState>('waylog-user-storage')
   const canUploadPhotos = computed(() => Boolean(storage.value?.configured && !storage.value.readOnly && storage.value.hasSecret))
-  const isGsyncLinked = computed(() => Boolean(storage.value?.gsyncLinked))
+  const isGsyncLinked = computed(() => Boolean(storage.value?.gsync))
   const hasTrackFolder = computed(() => Boolean(storage.value?.trackFolder?.trim()))
   const isAndroidDevice = computed(() => import.meta.client && /android/i.test(navigator.userAgent))
 
