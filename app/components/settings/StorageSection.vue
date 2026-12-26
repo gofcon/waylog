@@ -143,6 +143,16 @@
         <template #footer>
           <div class="flex flex-wrap items-center gap-2">
             <UButton
+              size="xs"
+              color="primary"
+              variant="soft"
+              icon="i-lucide-folder-sync"
+              :title="$t('sync.gsyncAppTooltip')"
+              @click="triggerGsyncAppSync()"
+            >
+              {{ $t('sync.gsyncAppSync') }}
+            </UButton>
+            <UButton
               v-if="!showRelink"
               size="xs"
               color="neutral"
@@ -261,6 +271,7 @@ import type { UserStorageCheckResult, UserStorageState } from '#shared/types/dom
 const { t } = useI18n()
 const notify = useNotify()
 const confirm = useConfirm()
+const { triggerGsyncAppSync } = useActivitySync()
 
 const { state, pending, refresh } = useUserStorage()
 
