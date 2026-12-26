@@ -42,7 +42,7 @@ import { chunkAiExportRecords, parseAiExportJson, toAiExportRecords } from '../s
 import { readZipTextEntries } from '../shared/utils/zipReader.ts'
 import { isTestNotification, parsePendingSources, resolveSyncWebhookSources } from '../server/utils/syncWebhookSources.ts'
 import { PUBLIC_API_ROUTES } from '../shared/utils/publicApiRoutes.ts'
-import { classifyMemoObjectKey, collapseNestedFolders, extractMemoSubfolder, isOwnedByFolderKind, joinStorageFolder, matchStorageFolderKind, normalizeStorageEndpoint, normalizeStorageFolder, parseMemoJsonl, resolveFolderListsFromGsync, resolveFoldersFromGsync, resolveMemoAttachmentKey, toKstLocal, toStoredMemo } from '../shared/utils/storageFolders.ts'
+import { classifyMemoObjectKey, collapseNestedFolders, extractMemoSubfolder, isOwnedByFolderKind, joinStorageFolder, matchStorageFolderKind, normalizeStorageEndpoint, normalizeStorageFolder, parseGsyncTrackJsonl, parseMemoJsonl, resolveFolderListsFromGsync, resolveFoldersFromGsync, resolveMemoAttachmentKey, toKstLocal, toStoredMemo } from '../shared/utils/storageFolders.ts'
 import { parseExpenseFromStoredMemo } from '../shared/utils/memoExpenseParser.ts'
 import { openSecret, sealSecret } from '../server/utils/secretBox.ts'
 import { signGsyncWebhook, verifyGsyncSignature } from '../server/utils/gsyncSignature.ts'
@@ -1641,7 +1641,7 @@ test('gps: late points fix existing visits/trips instead of duplicating them', (
 })
 
 test('sync webhook: decides what to sync from the query, then the file path, else everything', () => {
-  const all = ['gps', 'timeline', 'photos', 'memos']
+  const all = ['track', 'gps', 'timeline', 'photos', 'memos']
   assert.deepEqual(resolveSyncWebhookSources(undefined, null), all)
   assert.deepEqual(resolveSyncWebhookSources('all', null), all)
   assert.deepEqual(resolveSyncWebhookSources('photos, GPS', null), ['gps', 'photos'])
@@ -1727,23 +1727,37 @@ test('gsync link: notification signature and file paths', () => {
   // gsync folders 메타 기반 폴더 자동 식별 (path 가 있을 때만 S3 경로로 반영, name 은 표시명이므로 덮어쓰지 않음)
   assert.deepEqual(
     resolveFoldersFromGsync([
+      { id: 'f0', name: '트랙', kind: 'files', category: '', path: 'files/track' },
       { id: 'f1', name: '사진', kind: 'photos', category: '', path: 'cam' },
       { id: 'f2', name: '타임라인', kind: 'files', category: 'timeline', path: 'files/timeline' },
       { id: 'f3', name: '메시지', kind: 'messages', category: null },
       { id: 'f4', name: '가계부', kind: 'files', category: 'account', path: 'files/account' }
     ]),
-    { timeline: 'files/timeline/', photos: 'cam/', memos: 'messages/' }
+    { track: 'files/track/', timeline: 'files/timeline/', photos: 'cam/', memos: 'messages/' }
   )
 
   // path 에 basePath(ui/)가 이미 포함된 경우 중복 결합되지 않고 상대 경로로 정규화
   assert.deepEqual(
     resolveFolderListsFromGsync([
       { id: 'f1', name: '사진', kind: 'photos', category: '', path: 'ui/photos/' },
-      { id: 'f2', name: '타임라인', kind: 'files', category: 'timeline', path: 'ui/files/timeline/' }
+      { id: 'f2', name: '타임라인', kind: 'files', category: 'timeline', path: 'ui/files/timeline/' },
+      { id: 'f3', name: '위치', kind: 'location', category: null, path: 'ui/files/track/' }
     ], undefined, 'ui/'),
-    { timeline: ['files/timeline/'], photos: ['photos/'], memos: ['messages/'] }
+    { track: ['files/track/'], timeline: ['files/timeline/'], photos: ['photos/'], memos: ['messages/'] }
   )
   assert.equal(joinStorageFolder('ui/', 'ui/files/timeline/'), 'ui/files/timeline/')
+
+  // GSync 위치 트랙 JSONL(LocationLog.kt) 파싱 검증
+  const parsedTrack = parseGsyncTrackJsonl([
+    JSON.stringify({ id: 'a1b2c3d4-1766761800000', time: '2026-12-26T15:10:00Z', lat: 37.566512, lng: 126.978012, acc: 15, alt: 42, speed: 4, battery: 85 }),
+    '{broken json',
+    JSON.stringify({ id: 'a1b2c3d4-1766761860000', time: '2026-12-26T15:11:00Z', lat: 0, lng: 0 })
+  ].join('\n'))
+  assert.equal(parsedTrack.length, 1)
+  assert.equal(parsedTrack[0].externalId, 'a1b2c3d4-1766761800000')
+  assert.equal(parsedTrack[0].deviceId, 'a1b2c3d4')
+  assert.equal(parsedTrack[0].altitude, 42)
+  assert.equal(parsedTrack[0].accuracy, 15)
 
   // 다중 폴더 수집 + 같은 분류 중첩 합치기 + 다른 분류 중첩 시 최장 경로 우선(Longest Prefix Match)
   assert.deepEqual(
@@ -1755,6 +1769,7 @@ test('gsync link: notification signature and file paths', () => {
       { name: '사진', kind: 'photos', category: null, path: 'cam' }
     ]),
     {
+      track: [],
       timeline: ['logs/timeline/', 'timeline-backup/'],
       photos: ['cam/'],
       memos: ['logs/']

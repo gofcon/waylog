@@ -6,9 +6,12 @@
  *   {폴더}/files/20261222-131536-…       사진 · 파일
  */
 
-export type StorageFolderKind = 'timeline' | 'photos' | 'memos'
+export type StorageFolderKind = 'track' | 'timeline' | 'photos' | 'memos'
+
+export const STORAGE_FOLDER_KINDS: readonly StorageFolderKind[] = ['track', 'timeline', 'photos', 'memos'] as const
 
 export const DEFAULT_STORAGE_FOLDERS: Record<StorageFolderKind, string> = {
+  track: '',
   timeline: 'timeline/',
   photos: 'photos/',
   memos: 'messages/'
@@ -66,10 +69,14 @@ export function formatStorageFolderList(folders: string[]): string {
   return collapseNestedFolders(folders).join('\n')
 }
 
-/** 루트 폴더 + 하위 폴더 목록 결합 */
-export function joinStorageFolderList(root: string | null | undefined, rawList: string | null | undefined): string[] {
+/** 루트 폴더 + 하위 폴더 목록 결합 (rawList 가 비어 있고 allowEmpty 면 빈 배열 반환) */
+export function joinStorageFolderList(
+  root: string | null | undefined,
+  rawList: string | null | undefined,
+  options?: { allowEmpty?: boolean }
+): string[] {
   const list = parseStorageFolderList(rawList)
-  if (list.length === 0) return [joinStorageFolder(root, '')]
+  if (list.length === 0) return options?.allowEmpty ? [] : [joinStorageFolder(root, '')]
   return collapseNestedFolders(list.map(f => joinStorageFolder(root, f)))
 }
 
@@ -86,22 +93,29 @@ export function classifyGsyncFolderKind(folder: GsyncFolderInfo): StorageFolderK
   const category = String(folder.category || '').trim().toLowerCase()
   const kind = String(folder.kind || '').trim().toLowerCase()
   const name = String(folder.name || '').trim().toLowerCase().replace(/^\/+|\/+$/g, '')
+  const path = String(folder.path || '').trim().toLowerCase().replace(/^\/+|\/+$/g, '')
 
   // 1순위: category (일반파일 폴더 아래 지정된 카테고리 등)
   if (category) {
-    if (category === 'timeline' || category === 'location' || category === 'gps') return 'timeline'
+    if (category === 'track' || category === 'tracks' || category === 'location' || category === 'gps') return 'track'
+    if (category === 'timeline') return 'timeline'
     if (category === 'photo' || category === 'photos' || category === 'image' || category === 'images' || category === 'media') return 'photos'
     if (category === 'message' || category === 'messages' || category === 'memo' || category === 'memos' || category === 'sms' || category === 'expense' || category === 'expenses') return 'memos'
     return null
   }
 
-  // 2순위: kind (카테고리가 없는 일반파일 kind=file/files 는 무시)
-  if (kind === 'file' || kind === 'files') return null
-  if (kind === 'timeline' || kind === 'location' || kind === 'gps') return 'timeline'
+  // 2순위: kind (카테고리가 없는 일반파일 kind=file/files 는 경로 끝이 track/tracks 일 때만 예외 허용)
+  if (kind === 'file' || kind === 'files') {
+    if (path === 'track' || path === 'tracks' || path.endsWith('/track') || path.endsWith('/tracks')) return 'track'
+    return null
+  }
+  if (kind === 'track' || kind === 'tracks' || kind === 'location' || kind === 'gps') return 'track'
+  if (kind === 'timeline') return 'timeline'
   if (kind === 'photo' || kind === 'photos' || kind === 'image' || kind === 'images' || kind === 'media') return 'photos'
   if (kind === 'message' || kind === 'messages' || kind === 'memo' || kind === 'memos' || kind === 'sms' || kind === 'expense' || kind === 'expenses') return 'memos'
 
-  // 3순위: 폴더명 폴백
+  // 3순위: 폴더명 · 경로 폴백
+  if (name === 'track' || name === 'tracks' || name.endsWith('/track') || path === 'track' || path.endsWith('/track')) return 'track'
   if (name === 'timeline' || name.endsWith('/timeline')) return 'timeline'
   if (name === 'photos' || name === 'photo' || name.endsWith('/photos')) return 'photos'
   if (name === 'messages' || name === 'message' || name === 'memos' || name === 'memo'
@@ -110,9 +124,9 @@ export function classifyGsyncFolderKind(folder: GsyncFolderInfo): StorageFolderK
 }
 
 /**
- * gsync 연결 응답의 folders([{ name, kind, category }])에서 타임라인 · 사진 · 메모 폴더 목록을 자동 식별
+ * gsync 연결 응답의 folders([{ name, kind, category }])에서 GPS 트랙 · 타임라인 · 사진 · 메모 폴더 목록을 자동 식별
  * - 같은 분류에 여러 폴더가 지정되면 모두 수집하고, 같은 분류 내 중첩 폴더는 상위로 합침
- * - 식별된 폴더가 없는 분류는 fallback → 기본값 유지
+ * - 식별된 폴더가 없는 분류는 fallback → 기본값 유지 (track 은 기본 빈 배열)
  */
 export function resolveFolderListsFromGsync(
   folders: GsyncFolderInfo[] | null | undefined,
@@ -126,11 +140,12 @@ export function resolveFolderListsFromGsync(
       const parsed = parseStorageFolderList(fb)
       if (parsed.length > 0) return parsed
     }
-    return [DEFAULT_STORAGE_FOLDERS[kind]]
+    return DEFAULT_STORAGE_FOLDERS[kind] ? [DEFAULT_STORAGE_FOLDERS[kind]] : []
   }
 
   const normalizedRoot = rootFolder ? (normalizeStorageFolder(rootFolder) ?? '') : ''
   const collected: Record<StorageFolderKind, string[]> = {
+    track: [],
     timeline: [],
     photos: [],
     memos: []
@@ -155,6 +170,7 @@ export function resolveFolderListsFromGsync(
   }
 
   return {
+    track: collected.track.length ? collapseNestedFolders(collected.track) : fallbackList('track'),
     timeline: collected.timeline.length ? collapseNestedFolders(collected.timeline) : fallbackList('timeline'),
     photos: collected.photos.length ? collapseNestedFolders(collected.photos) : fallbackList('photos'),
     memos: collected.memos.length ? collapseNestedFolders(collected.memos) : fallbackList('memos')
@@ -168,6 +184,7 @@ export function resolveFoldersFromGsync(
 ): Record<StorageFolderKind, string> {
   const lists = resolveFolderListsFromGsync(folders, fallback)
   return {
+    track: lists.track[0] ?? DEFAULT_STORAGE_FOLDERS.track,
     timeline: lists.timeline[0] ?? DEFAULT_STORAGE_FOLDERS.timeline,
     photos: lists.photos[0] ?? DEFAULT_STORAGE_FOLDERS.photos,
     memos: lists.memos[0] ?? DEFAULT_STORAGE_FOLDERS.memos
@@ -185,7 +202,7 @@ export function matchStorageFolderKind(
 ): StorageFolderKind | null {
   const normalizedKey = key.replace(/^\/+/, '')
   const entries: { kind: StorageFolderKind, prefix: string }[] = []
-  for (const kind of ['timeline', 'photos', 'memos'] as const) {
+  for (const kind of STORAGE_FOLDER_KINDS) {
     const raw = folderLists[kind]
     const list = Array.isArray(raw) ? raw : (raw ? [raw] : [])
     for (const item of list) {
@@ -341,4 +358,62 @@ export function parseMemoJsonl(text: string): StoredMemo[] {
 export function toKstLocal(iso: string): string {
   const ms = Date.parse(iso)
   return new Date((Number.isFinite(ms) ? ms : Date.now()) + 9 * 3600_000).toISOString().slice(0, 19)
+}
+
+export interface StoredTrackPoint {
+  externalId: string
+  timestamp: string
+  lat: number
+  lng: number
+  accuracy: number | null
+  altitude: number | null
+  speed: number | null
+  battery: number | null
+  deviceId: string
+  rawJson: string
+}
+
+/**
+ * GSync 위치 트랙 JSONL(LocationLog.kt) 파싱
+ * - 한 줄 예: {"id":"a1b2c3d4-1766761800000","time":"2026-12-26T15:10:00Z","lat":37.566512,"lng":126.978012,"acc":15,"alt":42,"speed":4,"battery":85}
+ */
+export function parseGsyncTrackJsonl(text: string, fallbackDevice = 'gsync'): StoredTrackPoint[] {
+  const out: StoredTrackPoint[] = []
+  for (const line of text.split(/\r?\n/)) {
+    const trimmed = line.trim()
+    if (!trimmed) continue
+    try {
+      const o = JSON.parse(trimmed) as Record<string, unknown>
+      if (!o || typeof o !== 'object' || Array.isArray(o)) continue
+      const lat = Number(o.lat)
+      const lng = Number(o.lng ?? o.lon)
+      if (!Number.isFinite(lat) || !Number.isFinite(lng) || (lat === 0 && lng === 0)) continue
+      const rawTime = typeof o.time === 'string' ? o.time.trim() : (typeof o.timestamp === 'string' ? o.timestamp.trim() : '')
+      const ms = rawTime ? Date.parse(rawTime) : Number(o.tst)
+      if (!Number.isFinite(ms)) continue
+      const timestamp = new Date(ms < 1e12 ? ms * 1000 : ms).toISOString()
+      const rawId = typeof o.id === 'string' ? o.id.trim().slice(0, 120) : ''
+      const deviceFromId = rawId && rawId.includes('-') ? rawId.slice(0, rawId.lastIndexOf('-')) : ''
+      const deviceId = (typeof o.device === 'string' && o.device.trim()) || deviceFromId || fallbackDevice
+      const externalId = rawId || `${deviceId}-${ms}`
+      const numOrNull = (v: unknown) => {
+        if (v === null || v === undefined || v === '') return null
+        const n = Number(v)
+        return Number.isFinite(n) ? n : null
+      }
+      out.push({
+        externalId,
+        timestamp,
+        lat,
+        lng,
+        accuracy: numOrNull(o.acc ?? o.accuracy),
+        altitude: numOrNull(o.alt ?? o.altitude),
+        speed: numOrNull(o.speed ?? o.vel),
+        battery: numOrNull(o.battery ?? o.batt),
+        deviceId,
+        rawJson: trimmed
+      })
+    } catch { /* 깨진 줄 건너뜀 */ }
+  }
+  return out
 }

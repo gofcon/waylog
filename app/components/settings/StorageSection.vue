@@ -147,7 +147,8 @@
               color="primary"
               variant="soft"
               icon="i-lucide-folder-sync"
-              :title="$t('sync.gsyncAppTooltip')"
+              :disabled="!isAndroidDevice"
+              :title="isAndroidDevice ? $t('sync.gsyncAppTooltip') : $t('sync.gsyncAppAndroidOnlyTooltip')"
               @click="triggerGsyncAppSync()"
             >
               {{ $t('sync.gsyncAppSync') }}
@@ -252,6 +253,101 @@
         </template>
       </UCollapsible>
 
+      <!-- ── 2.5. 폴더 매핑 (명시적 관리) ──────────────── -->
+      <GBlockSection
+        v-if="state?.configured"
+        variant="card"
+        as="h3"
+        :title="$t('settings.storage.mapping.title')"
+        :tooltip="$t('settings.storage.mapping.tooltip')"
+        icon="i-lucide-folder-cog"
+        icon-class="text-primary"
+        :ui="{ body: 'flex flex-col gap-3 text-xs' }"
+      >
+        <template v-if="isLinked" #actions>
+          <UButton
+            size="xs"
+            color="neutral"
+            variant="outline"
+            icon="i-lucide-refresh-cw"
+            :loading="isRefreshingGsyncFolders"
+            @click="refreshGsyncFolders"
+          >
+            {{ $t('settings.storage.mapping.refreshGsyncButton') }}
+          </UButton>
+        </template>
+
+        <!-- GSync 에서 내려온 폴더 목록 (클릭해 원하는 역할에 바로 추가) -->
+        <div v-if="state.gsyncFolders?.length" class="space-y-1.5">
+          <p class="text-[11px] font-medium text-muted">
+            {{ $t('settings.storage.mapping.gsyncListTitle', { count: state.gsyncFolders.length }) }}
+          </p>
+          <ul class="divide-y divide-default rounded-lg border border-default">
+            <li
+              v-for="gf in state.gsyncFolders"
+              :key="gf.id || `${gf.name}-${gf.path}`"
+              class="px-2.5 py-2 flex flex-col lg:flex-row lg:items-center gap-2"
+            >
+              <div class="flex-1 min-w-0 flex flex-wrap items-center gap-1.5">
+                <span class="font-medium text-highlighted">{{ gf.name }}</span>
+                <code v-if="gf.path" class="font-mono text-[11px] text-toned truncate">{{ relativeGsyncPath(gf.path) }}</code>
+                <UBadge color="neutral" variant="subtle" size="xs">
+                  {{ gf.category ? `${gf.kind}:${gf.category}` : gf.kind }}
+                </UBadge>
+              </div>
+              <div v-if="gf.path" class="flex items-center gap-1 flex-wrap shrink-0">
+                <UButton
+                  v-for="role in FOLDER_ROLE_OPTIONS"
+                  :key="role.kind"
+                  size="xs"
+                  :color="isFolderAssigned(role.kind, gf.path) ? 'primary' : 'neutral'"
+                  :variant="isFolderAssigned(role.kind, gf.path) ? 'soft' : 'ghost'"
+                  @click="toggleFolderAssignment(role.kind, gf.path)"
+                >
+                  {{ $t(`settings.storage.folders.${role.kind}.shortLabel`) }}
+                </UButton>
+              </div>
+            </li>
+          </ul>
+        </div>
+
+        <!-- 역할별 경로 직접 편집 (줄바꿈으로 여러 폴더 지정 가능) -->
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-3">
+          <UFormField
+            v-for="role in FOLDER_ROLE_OPTIONS"
+            :key="role.kind"
+            :label="$t(`settings.storage.folders.${role.kind}.label`)"
+            :help="$t(`settings.storage.folders.${role.kind}.help`)"
+            size="xs"
+          >
+            <UTextarea
+              v-model="folderForm[role.field]"
+              :rows="2"
+              :placeholder="$t(`settings.storage.folders.${role.kind}.placeholder`)"
+              size="xs"
+              class="w-full"
+              :ui="{ base: 'font-mono text-[11px]' }"
+            />
+          </UFormField>
+        </div>
+
+        <template #footer>
+          <p class="flex-1 min-w-0 text-[11px] text-muted">
+            {{ $t('settings.storage.mapping.rootHint', { root: state.rootFolder || '/' }) }}
+          </p>
+          <UButton
+            size="xs"
+            color="primary"
+            icon="i-lucide-save"
+            :loading="isSavingFolders"
+            :disabled="!isFolderDirty"
+            @click="saveFolders"
+          >
+            {{ $t('settings.storage.mapping.saveButton') }}
+          </UButton>
+        </template>
+      </GBlockSection>
+
       <!-- ── 3. 조회 결과 ───────────────────────────── -->
       <SettingsStorageCheckResult
         v-if="state?.configured"
@@ -267,11 +363,12 @@
 
 <script setup lang="ts">
 import type { UserStorageCheckResult, UserStorageState } from '#shared/types/domain'
+import { normalizeStorageFolder, parseStorageFolderList, type StorageFolderKind } from '#shared/utils/storageFolders'
 
 const { t } = useI18n()
 const notify = useNotify()
 const confirm = useConfirm()
-const { triggerGsyncAppSync } = useActivitySync()
+const { triggerGsyncAppSync, isAndroidDevice } = useActivitySync()
 
 const { state, pending, refresh } = useUserStorage()
 
@@ -314,6 +411,7 @@ const linkedInfo = computed(() => {
     { label: t('settings.storage.gsync.info.server'), value: s.gsync.url },
     { label: t('settings.storage.connection.bucketLabel'), value: s.bucket },
     { label: t('settings.storage.folders.root.label'), value: s.rootFolder || '/' },
+    ...(s.paths.track ? [{ label: t('settings.storage.folders.track.label'), value: s.paths.track }] : []),
     { label: t('settings.storage.folders.timeline.label'), value: s.paths.timeline || '/' },
     { label: t('settings.storage.folders.photos.label'), value: s.paths.photos || '/' },
     { label: t('settings.storage.folders.memos.label'), value: s.paths.memos || '/' },
@@ -351,6 +449,105 @@ const linkGsync = async () => {
     notify.fromError(err, t('settings.storage.gsync.toast.linkFailed'))
   } finally {
     isLinking.value = false
+  }
+}
+
+// ── 명시적 폴더 매핑 (GPS 트랙 · 타임라인 · 사진 · 메모)
+const FOLDER_ROLE_OPTIONS = [
+  { kind: 'track' as StorageFolderKind, field: 'trackFolder' as const },
+  { kind: 'timeline' as StorageFolderKind, field: 'timelineFolder' as const },
+  { kind: 'photos' as StorageFolderKind, field: 'photosFolder' as const },
+  { kind: 'memos' as StorageFolderKind, field: 'memosFolder' as const }
+]
+
+const folderForm = reactive({
+  trackFolder: '',
+  timelineFolder: '',
+  photosFolder: '',
+  memosFolder: ''
+})
+
+watch(state, (s) => {
+  if (!s) return
+  folderForm.trackFolder = s.trackFolder || ''
+  folderForm.timelineFolder = s.timelineFolder || ''
+  folderForm.photosFolder = s.photosFolder || ''
+  folderForm.memosFolder = s.memosFolder || ''
+}, { immediate: true })
+
+const isFolderDirty = computed(() => {
+  const s = state.value
+  if (!s) return false
+  return folderForm.trackFolder.trim() !== (s.trackFolder || '').trim()
+    || folderForm.timelineFolder.trim() !== (s.timelineFolder || '').trim()
+    || folderForm.photosFolder.trim() !== (s.photosFolder || '').trim()
+    || folderForm.memosFolder.trim() !== (s.memosFolder || '').trim()
+})
+
+const relativeGsyncPath = (rawPath: string) => {
+  const norm = normalizeStorageFolder(rawPath) || ''
+  const root = normalizeStorageFolder(state.value?.rootFolder || '') || ''
+  return root && norm.startsWith(root) ? norm.slice(root.length) : norm
+}
+
+const fieldOfKind = (kind: StorageFolderKind) =>
+  FOLDER_ROLE_OPTIONS.find(o => o.kind === kind)!.field
+
+const isFolderAssigned = (kind: StorageFolderKind, rawPath: string) => {
+  const rel = relativeGsyncPath(rawPath)
+  if (!rel) return false
+  return parseStorageFolderList(folderForm[fieldOfKind(kind)]).includes(rel)
+}
+
+const toggleFolderAssignment = (kind: StorageFolderKind, rawPath: string) => {
+  const rel = relativeGsyncPath(rawPath)
+  if (!rel) return
+  const field = fieldOfKind(kind)
+  const current = parseStorageFolderList(folderForm[field])
+  const next = current.includes(rel)
+    ? current.filter(p => p !== rel)
+    : [...current, rel]
+  folderForm[field] = next.join('\n')
+}
+
+const isSavingFolders = ref(false)
+const saveFolders = async () => {
+  if (isSavingFolders.value) return
+  isSavingFolders.value = true
+  try {
+    state.value = await $fetch<UserStorageState>('/api/user/storage/folders', {
+      method: 'PUT',
+      body: {
+        trackFolder: folderForm.trackFolder,
+        timelineFolder: folderForm.timelineFolder,
+        photosFolder: folderForm.photosFolder,
+        memosFolder: folderForm.memosFolder
+      }
+    })
+    notify.success(t('settings.storage.mapping.toastSaved'))
+    if (state.value?.hasSecret) await check({ quiet: true })
+  } catch (err) {
+    notify.fromError(err, t('settings.storage.mapping.toastSaveFailed'))
+  } finally {
+    isSavingFolders.value = false
+  }
+}
+
+const isRefreshingGsyncFolders = ref(false)
+const refreshGsyncFolders = async () => {
+  if (isRefreshingGsyncFolders.value) return
+  isRefreshingGsyncFolders.value = true
+  try {
+    const res = await $fetch<{ state: UserStorageState, folders: unknown[] }>('/api/user/storage/gsync-folders', {
+      method: 'POST'
+    })
+    state.value = res.state
+    notify.success(t('settings.storage.mapping.toastRefreshed', { count: res.folders.length }))
+    if (state.value?.hasSecret) await check({ quiet: true })
+  } catch (err) {
+    notify.fromError(err, t('settings.storage.mapping.toastRefreshFailed'))
+  } finally {
+    isRefreshingGsyncFolders.value = false
   }
 }
 

@@ -29,10 +29,11 @@ export const useActivitySync = () => {
   const { data: storage } = useNuxtData<UserStorageState>('waylog-user-storage')
   const canUploadPhotos = computed(() => Boolean(storage.value?.configured && !storage.value.readOnly && storage.value.hasSecret))
   const isGsyncLinked = computed(() => Boolean(storage.value?.gsyncLinked))
+  const hasTrackFolder = computed(() => Boolean(storage.value?.trackFolder?.trim()))
   const isAndroidDevice = computed(() => import.meta.client && /android/i.test(navigator.userAgent))
 
   const triggerGsyncAppSync = (folderId?: string) => {
-    if (!import.meta.client) return
+    if (!import.meta.client || !isAndroidDevice.value) return
     const url = folderId ? `gsync://sync?folder=${encodeURIComponent(folderId)}` : 'gsync://sync'
     window.location.href = url
     notify.info(t('sync.gsyncAppTriggered'), t('sync.gsyncAppTriggeredDesc'))
@@ -74,6 +75,33 @@ export const useActivitySync = () => {
       notifySyncCompleted()
     } catch (err) {
       notify.error(t('sync.gpsFailed'), toErrorMessage(err, t('sync.errors.serverConnection')))
+    } finally {
+      isSyncingRelay.value = false
+    }
+  }
+
+  const triggerTrackStorageSync = async (options?: { date?: string, all?: boolean }) => {
+    isSyncingRelay.value = true
+    try {
+      const res = await $fetch<{
+        success: boolean
+        insertedPoints: number
+        message: string
+      }>('/api/sync/track-storage', {
+        method: 'POST',
+        body: {
+          date: options?.date || undefined,
+          all: Boolean(options?.all)
+        }
+      })
+      if (res.insertedPoints > 0) {
+        notify.success(t('sync.trackStorageSuccess'), res.message)
+        notifySyncCompleted()
+      } else {
+        notify.info(t('sync.trackStorageSuccess'), res.message)
+      }
+    } catch (err) {
+      notify.error(t('sync.trackStorageFailed'), toErrorMessage(err, t('sync.errors.storageConnection')))
     } finally {
       isSyncingRelay.value = false
     }
@@ -206,6 +234,20 @@ export const useActivitySync = () => {
   const allSyncMenuItems = computed<DropdownMenuItem[][]>(() => [
     [
       { label: t('sync.sectionLocation'), type: 'label' },
+      ...(hasTrackFolder.value
+        ? [
+            {
+              label: t('sync.trackStorageLatest'),
+              icon: 'i-lucide-navigation',
+              onSelect: () => triggerTrackStorageSync()
+            },
+            {
+              label: t('sync.trackStorageByDate', { date: selectedDate.value }),
+              icon: 'i-lucide-calendar-search',
+              onSelect: () => triggerTrackStorageSync({ date: selectedDate.value })
+            }
+          ]
+        : []),
       {
         label: t('sync.gpsLatest'),
         icon: 'i-lucide-satellite',
@@ -264,8 +306,9 @@ export const useActivitySync = () => {
       ? [[
           { label: t('sync.sectionGsyncApp'), type: 'label' as const },
           {
-            label: t('sync.gsyncAppSync'),
+            label: isAndroidDevice.value ? t('sync.gsyncAppSync') : `${t('sync.gsyncAppSync')} (${t('sync.gsyncAppAndroidOnly')})`,
             icon: 'i-lucide-folder-sync',
+            disabled: !isAndroidDevice.value,
             onSelect: () => triggerGsyncAppSync()
           }
         ]]
@@ -287,6 +330,7 @@ export const useActivitySync = () => {
     notifySyncCompleted,
     triggerGsyncAppSync,
     triggerRelaySync,
+    triggerTrackStorageSync,
     triggerTimelineStorageSync,
     triggerMemoStorageSync,
     triggerChromeSync,

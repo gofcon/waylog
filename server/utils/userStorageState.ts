@@ -1,7 +1,17 @@
-import type { UserStorageState } from '#shared/types/domain'
+import type { GsyncStoredFolder, UserStorageState } from '#shared/types/domain'
 import { DEFAULT_STORAGE_FOLDERS, joinStorageFolderList } from '#shared/utils/storageFolders'
 import { openSecret } from './secretBox'
 import type { UserStorageRow } from './userStorage'
+
+function parseGsyncFolders(raw: string | null | undefined): GsyncStoredFolder[] {
+  if (!raw) return []
+  try {
+    const parsed = JSON.parse(raw)
+    return Array.isArray(parsed) ? parsed : []
+  } catch {
+    return []
+  }
+}
 
 export function toUserStorageState(row: UserStorageRow | undefined): UserStorageState {
   if (!row) {
@@ -15,7 +25,9 @@ export function toUserStorageState(row: UserStorageRow | undefined): UserStorage
       secretUnreadable: false,
       readOnly: false,
       gsync: null,
+      gsyncFolders: [],
       rootFolder: '',
+      trackFolder: DEFAULT_STORAGE_FOLDERS.track,
       timelineFolder: DEFAULT_STORAGE_FOLDERS.timeline,
       photosFolder: DEFAULT_STORAGE_FOLDERS.photos,
       memosFolder: DEFAULT_STORAGE_FOLDERS.memos,
@@ -36,11 +48,14 @@ export function toUserStorageState(row: UserStorageRow | undefined): UserStorage
     secretUnreadable: Boolean(row.secret_enc) && !readable,
     readOnly: Number(row.read_only) === 1,
     gsync: row.gsync_url ? { url: row.gsync_url, linkedAt: row.gsync_linked_at } : null,
+    gsyncFolders: parseGsyncFolders(row.gsync_folders_json),
     rootFolder: row.root_folder || '',
+    trackFolder: row.track_folder || '',
     timelineFolder: row.timeline_folder,
     photosFolder: row.photos_folder,
     memosFolder: row.memos_folder,
     paths: {
+      track: joinStorageFolderList(row.root_folder, row.track_folder, { allowEmpty: true }).join(', '),
       timeline: joinStorageFolderList(row.root_folder, row.timeline_folder).join(', '),
       photos: joinStorageFolderList(row.root_folder, row.photos_folder).join(', '),
       memos: joinStorageFolderList(row.root_folder, row.memos_folder).join(', ')

@@ -16,9 +16,18 @@ export const userStorageSchema = z.object({
   accessKeyId: z.string().trim().min(1, 'Access Key ID 를 입력해 주세요.').max(200),
   secretAccessKey: z.string().trim().max(300).optional(),
   rootFolder: folder,
+  trackFolder: folder,
   timelineFolder: folder,
   photosFolder: folder,
   memosFolder: folder
+})
+
+/** 명시적 폴더 매핑 저장 (track · timeline · photos · memos) */
+export const userStorageFoldersSchema = z.object({
+  trackFolder: z.string().trim().max(2000).optional(),
+  timelineFolder: z.string().trim().max(2000).optional(),
+  photosFolder: z.string().trim().max(2000).optional(),
+  memosFolder: z.string().trim().max(2000).optional()
 })
 
 export type UserStorageInput = z.output<typeof userStorageSchema>

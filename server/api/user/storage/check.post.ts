@@ -10,7 +10,9 @@ export default defineEventHandler(async (event): Promise<UserStorageCheckResult>
   const db = await getDb()
   const storage = await requireUserStorage(db, session.user.id)
 
-  const kinds: StorageFolderKind[] = ['timeline', 'photos', 'memos']
+  const kinds: StorageFolderKind[] = storage.folderLists.track.length
+    ? ['track', 'timeline', 'photos', 'memos']
+    : ['timeline', 'photos', 'memos']
   const folders = await Promise.all(kinds.map(async (kind) => {
     const dirList = storage.folderLists[kind]
     const folderLabel = dirList.join(', ')

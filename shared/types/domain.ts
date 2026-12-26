@@ -325,6 +325,14 @@ export interface SyncWebhookState {
 }
 
 /** 개인 저장소 (설정 > 개인 저장소). 비밀 키는 내려주지 않음 */
+export interface GsyncStoredFolder {
+  id?: string | null
+  name: string
+  kind: string
+  category?: string | null
+  path?: string | null
+}
+
 export interface UserStorageState {
   configured: boolean
   endpoint: string
@@ -338,15 +346,18 @@ export interface UserStorageState {
   readOnly: boolean
   /** gsync 연결 코드로 등록했으면 그 gsync 주소 */
   gsync: { url: string, linkedAt: string | null } | null
+  /** GSync 가 내려준 원본 폴더 목록 캐시 */
+  gsyncFolders: GsyncStoredFolder[]
   /** 관리자가 gsync 주소를 등록했는지 (GET /api/user/storage 에서만) */
   gsyncAvailable?: boolean
-  /** 버킷 안의 루트 폴더 ('' = 버킷 맨 위). 아래 세 폴더는 이 아래 경로 */
+  /** 버킷 안의 루트 폴더 ('' = 버킷 맨 위). 아래 폴더들은 이 아래 경로 */
   rootFolder: string
+  trackFolder: string
   timelineFolder: string
   photosFolder: string
   memosFolder: string
   /** 루트 폴더까지 붙인 실제 경로 */
-  paths: { timeline: string, photos: string, memos: string }
+  paths: { track: string, timeline: string, photos: string, memos: string }
   lastCheckedAt: string | null
   lastError: string | null
 }
@@ -354,7 +365,7 @@ export interface UserStorageState {
 export interface UserStorageCheckResult {
   ok: boolean
   folders: {
-    kind: 'timeline' | 'photos' | 'memos'
+    kind: 'track' | 'timeline' | 'photos' | 'memos'
     folder: string
     ok: boolean
     count: number

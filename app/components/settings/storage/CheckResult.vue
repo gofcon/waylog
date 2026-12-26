@@ -117,16 +117,19 @@ const emit = defineEmits<{
 }>()
 
 const f = useFormat()
-const { isSyncingRelay, isSyncingPhotos, isSyncingMemos, triggerTimelineStorageSync, triggerS3PhotoScan, triggerMemoStorageSync } = useActivitySync()
+const { isSyncingRelay, isSyncingPhotos, isSyncingMemos, triggerTrackStorageSync, triggerTimelineStorageSync, triggerS3PhotoScan, triggerMemoStorageSync } = useActivitySync()
 
 const folderRows: { kind: StorageFolderKind, icon: string, syncIcon: string, loading: Ref<boolean>, sync: () => Promise<void> }[] = [
+  { kind: 'track', icon: 'i-lucide-navigation', syncIcon: 'i-lucide-download', loading: isSyncingRelay, sync: () => triggerTrackStorageSync() },
   { kind: 'timeline', icon: 'i-lucide-route', syncIcon: 'i-lucide-cloud-download', loading: isSyncingRelay, sync: () => triggerTimelineStorageSync({ days: 7 }) },
   { kind: 'photos', icon: 'i-lucide-images', syncIcon: 'i-lucide-scan-search', loading: isSyncingPhotos, sync: () => triggerS3PhotoScan() },
   { kind: 'memos', icon: 'i-lucide-message-square-text', syncIcon: 'i-lucide-download', loading: isSyncingMemos, sync: () => triggerMemoStorageSync() }
 ]
 
-const rows = computed(() => folderRows.map(row => ({
-  ...row,
-  result: props.result?.folders.find(r => r.kind === row.kind)
-})))
+const rows = computed(() => folderRows
+  .map(row => ({
+    ...row,
+    result: props.result?.folders.find(r => r.kind === row.kind)
+  }))
+  .filter(row => row.kind !== 'track' || Boolean(row.result)))
 </script>

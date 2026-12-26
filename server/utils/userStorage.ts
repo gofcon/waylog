@@ -23,9 +23,11 @@ export interface UserStorageRow {
   gsync_token_enc: string | null
   gsync_secret_enc: string | null
   gsync_linked_at: string | null
+  track_folder: string
   timeline_folder: string
   photos_folder: string
   memos_folder: string
+  gsync_folders_json: string | null
   last_checked_at: string | null
   last_error: string | null
   updated_at: string | null
@@ -50,6 +52,7 @@ export function toUserStorage(row: UserStorageRow): UserStorage | null {
   const secretAccessKey = row.secret_enc ? openSecret(row.secret_enc) : null
   if (!secretAccessKey) return null
   const folderLists: Record<StorageFolderKind, string[]> = {
+    track: joinStorageFolderList(row.root_folder, row.track_folder, { allowEmpty: true }),
     timeline: joinStorageFolderList(row.root_folder, row.timeline_folder),
     photos: joinStorageFolderList(row.root_folder, row.photos_folder),
     memos: joinStorageFolderList(row.root_folder, row.memos_folder)
@@ -64,6 +67,7 @@ export function toUserStorage(row: UserStorageRow): UserStorage | null {
     },
     rootFolder: row.root_folder || '',
     folders: {
+      track: folderLists.track[0] || '',
       timeline: folderLists.timeline[0] || '',
       photos: folderLists.photos[0] || '',
       memos: folderLists.memos[0] || ''

@@ -1,7 +1,7 @@
 import { classifyGsyncFolderKind, matchStorageFolderKind, type GsyncFolderInfo, type StorageFolderKind } from '../../shared/utils/storageFolders.ts'
 
-/** 동기화 웹훅이 실행할 수 있는 작업 (실행 순서: 장소가 먼저 있어야 사진이 연결됨) */
-export const SYNC_WEBHOOK_SOURCES = ['gps', 'timeline', 'photos', 'memos'] as const
+/** 동기화 웹훅이 실행할 수 있는 작업 (실행 순서: 트랙 적재 → GPS 정제 → 타임라인 → 사진 → 메모) */
+export const SYNC_WEBHOOK_SOURCES = ['track', 'gps', 'timeline', 'photos', 'memos'] as const
 export type SyncWebhookSource = typeof SYNC_WEBHOOK_SOURCES[number]
 
 const isSource = (value: string): value is SyncWebhookSource =>
@@ -46,7 +46,7 @@ export function isTestNotification(queryTest: unknown, githubEvent: string | und
 
 function hasAnyFolder(folders?: Partial<Record<StorageFolderKind, string | string[]>>): boolean {
   if (!folders) return false
-  return (['timeline', 'photos', 'memos'] as const).some((k) => {
+  return (['track', 'timeline', 'photos', 'memos'] as const).some((k) => {
     const v = folders[k]
     return Array.isArray(v) ? v.some(Boolean) : Boolean(v)
   })

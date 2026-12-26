@@ -34,6 +34,10 @@
     "gpsFullConfirmLabel": "전체 재동기화",
     "gpsSuccess": "GPS 동기화 완료",
     "gpsFailed": "GPS 동기화 실패",
+    "trackStorageLatest": "저장소 GPS 트랙 동기화",
+    "trackStorageByDate": "저장소 GPS 트랙 ({date})",
+    "trackStorageSuccess": "GPS 트랙 동기화 완료",
+    "trackStorageFailed": "GPS 트랙 동기화 실패",
     "storageByDate": "저장소 타임라인 ({date})",
     "storageRecent7d": "저장소 타임라인 최근 7일",
     "storageSuccess": "타임라인 저장소 동기화 완료",
@@ -61,6 +65,8 @@
     "gsyncAppSync": "GSync 앱 동기화 실행",
     "gsyncAppShort": "GSync",
     "gsyncAppTooltip": "이 폰의 GSync 앱 동기화(gsync://sync)를 백그라운드로 실행합니다",
+    "gsyncAppAndroidOnly": "Android 전용",
+    "gsyncAppAndroidOnlyTooltip": "GSync 앱이 설치된 Android 폰에서만 실행할 수 있습니다",
     "gsyncAppTriggered": "GSync 동기화 요청",
     "gsyncAppTriggeredDesc": "이 폰의 GSync 앱에서 연결된 폴더 동기화를 시작합니다. (앱이 설치된 Android 폰에서 동작)"
   },
@@ -1471,23 +1477,52 @@
         },
         "fileCount": "파일 {count}{more}개",
         "checkFailed": "읽기 실패",
+        "track": {
+          "label": "GPS 트랙",
+          "shortLabel": "GPS 트랙",
+          "description": "GSync 위치 기록(.jsonl)을 읽어 방문·이동 타임라인과 고도 차트에 반영합니다. OwnTracks 기기 등록 없이 동작합니다.",
+          "help": "GSync 위치 기록 JSONL 폴더 (줄바꿈으로 여러 경로 입력 가능)",
+          "placeholder": "예: files/track/",
+          "syncButton": "GPS 트랙 가져오기"
+        },
         "timeline": {
           "label": "타임라인",
+          "shortLabel": "타임라인",
           "description": "폴더 안의 Google 타임라인 JSON 을 모두 읽고, 바뀐 파일만 다시 가져옵니다.",
+          "help": "Google 타임라인 JSON 폴더",
+          "placeholder": "예: timeline/",
           "syncButton": "최근 7일 가져오기"
         },
         "photos": {
           "label": "사진",
+          "shortLabel": "사진",
           "description": "폴더의 사진을 찍은 시각 · 위치로 방문 장소에 연결합니다. 앱에서 올린 사진도 이 폴더에 저장됩니다.",
+          "help": "사진 파일 폴더",
+          "placeholder": "예: photos/",
           "syncButton": "사진 스캔"
         },
         "memos": {
           "label": "메모",
+          "shortLabel": "메모",
           "description": "날짜별 폴더의 건별 json 과 하루치 jsonl(gsync 메시지 형식)을 메모로 가져옵니다. 첨부 사진도 함께 붙습니다. 메모는 나만 봅니다.",
+          "help": "GSync 메시지·메모 폴더",
+          "placeholder": "예: messages/",
           "syncButton": "메모 가져오기"
         },
         "latestTitle": "최근 파일",
         "empty": "폴더에 파일이 없습니다."
+      },
+      "mapping": {
+        "title": "폴더 역할 매핑",
+        "tooltip": "저장소의 어느 폴더를 GPS 트랙 · 타임라인 · 사진 · 메모로 사용할지 명시적으로 지정합니다. 줄바꿈으로 여러 폴더를 지정할 수 있습니다.",
+        "refreshGsyncButton": "GSync 폴더 새로고침",
+        "gsyncListTitle": "GSync 연결 폴더 목록 ({count}개) — 역할을 클릭해 추가/해제",
+        "rootHint": "루트 폴더({root}) 기준 상대 경로로 저장됩니다.",
+        "saveButton": "폴더 설정 저장",
+        "toastSaved": "폴더 설정을 저장했습니다.",
+        "toastSaveFailed": "폴더 설정을 저장하지 못했습니다.",
+        "toastRefreshed": "GSync에서 폴더 {count}개를 불러왔습니다.",
+        "toastRefreshFailed": "GSync 폴더 목록을 불러오지 못했습니다."
       },
       "saveButton": "저장",
       "removeButton": "연결 해제",
