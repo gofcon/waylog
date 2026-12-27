@@ -1,5 +1,10 @@
 [
   {
+    "label": "menu.dashboard",
+    "icon": "i-lucide-layout-dashboard",
+    "to": "/dashboard"
+  },
+  {
     "label": "menu.activity",
     "icon": "i-lucide-activity",
     "children": [
