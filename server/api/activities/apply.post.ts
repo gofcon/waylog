@@ -1,11 +1,13 @@
 import { assertCanViewEvents, resolveDataScope } from '../../utils/dataScope'
+import { eventScopeCondition } from '../../utils/dataScopeRules'
 import type { TimelineEvent } from '#shared/types/domain'
 import {
   appendEventLinesToJournalContent,
   formatJournalEventLine,
   getEventIdMarker,
   nestLinkedEventLines,
-  stripLocationAddresses
+  stripLocationAddresses,
+  type JournalSyncPhoto
 } from '../../utils/journalSync'
 import { loadJournalNodeLinks } from '../../utils/nodeLinks'
 import { markEventsApplied, resolveJournalOwner, updateJournalContent } from '../../utils/journalStore'
@@ -57,10 +59,65 @@ export default defineEventHandler(async (event) => {
   const updatedDates: string[] = []
 
   const owner = await resolveJournalOwner(db, scope.userId)
-  // 장소에 연결된 메시지·카드내역은 일기에서도 그 장소 줄 아래로 모음
-  const nodeLinksByDate = new Map(await Promise.all(
-    [...eventsByDate.keys()].map(async date => [date, await loadJournalNodeLinks(db, date)] as const)
-  ))
+  // 장소에 연결된 메시지·카드내역은 일기에서도 그 장소 아래 리스트로 모음
+  const dates = [...eventsByDate.keys()]
+  const eventScope = eventScopeCondition('timeline_events', scope)
+
+  const [nodeLinksEntries, nodeNumberEntries, photoRows] = await Promise.all([
+    Promise.all(dates.map(async date => [date, await loadJournalNodeLinks(db, date)] as const)),
+    // 날짜별 전체 위치 이벤트 기준 node 순번(1-based) 계산
+    Promise.all(dates.map(async (date) => {
+      const locRows = await db.all<{ id: string, metadata_json: string | null }>(
+        `SELECT id, metadata_json FROM timeline_events
+         WHERE journal_date = ? AND category = 'location'
+           AND (is_hidden IS NULL OR is_hidden = 0)
+           AND ${eventScope.sql}
+         ORDER BY timestamp ASC`,
+        [date, ...eventScope.args]
+      )
+      const map = new Map<string, number>()
+      let seq = 0
+      for (const r of locRows) {
+        let isActivity = false
+        if (r.metadata_json) {
+          try {
+            isActivity = JSON.parse(r.metadata_json)?.kind === 'activity'
+          } catch { /* ignore */ }
+        }
+        if (!isActivity) {
+          seq++
+          map.set(r.id, seq)
+        }
+      }
+      return [date, map] as const
+    })),
+    // 대상 이벤트에 연결된 사진 조회 (일기 마크다운 이미지 첨부용)
+    (async () => {
+      const out: { id: string, event_id: string, caption: string | null, original_name: string | null }[] = []
+      for (let i = 0; i < uniqueIds.length; i += SQLITE_CHUNK_SIZE) {
+        const chunk = uniqueIds.slice(i, i + SQLITE_CHUNK_SIZE)
+        const placeholders = chunk.map(() => '?').join(',')
+        const rows = await db.all<{ id: string, event_id: string, caption: string | null, original_name: string | null }>(
+          `SELECT id, event_id, caption, original_name FROM event_photos
+           WHERE event_id IN (${placeholders})
+             AND (user_id = ? OR user_id IS NULL OR is_shared = 1)
+           ORDER BY taken_at ASC, created_at ASC`,
+          [...chunk, scope.userId]
+        )
+        out.push(...rows)
+      }
+      return out
+    })()
+  ])
+
+  const nodeLinksByDate = new Map(nodeLinksEntries)
+  const nodeNumbersByDate = new Map(nodeNumberEntries)
+  const photosByEvent = new Map<string, JournalSyncPhoto[]>()
+  for (const p of photoRows) {
+    const list = photosByEvent.get(p.event_id) || []
+    list.push({ id: p.id, alt: p.caption || p.original_name || '' })
+    photosByEvent.set(p.event_id, list)
+  }
 
   await db.transaction(async (tx) => {
     // 1. 본인 기록의 숨김만 복원 (다른 구성원 기록은 수정하지 않음) + 본인 기준 반영 상태 기록
@@ -77,19 +134,24 @@ export default defineEventHandler(async (event) => {
 
     // 2. 본인 일기 본문에 내용 반영
     for (const [date, evList] of eventsByDate.entries()) {
+      const nodeNumbers = nodeNumbersByDate.get(date) || new Map<string, number>()
       await updateJournalContent(
         tx,
         owner,
         date,
         (content) => {
-          let addedLines = ''
+          let nextContent = content || ''
           for (const ev of evList) {
-            if (!content.includes(getEventIdMarker(ev.id)) && !content.includes(ev.id)) {
-              addedLines += formatJournalEventLine(ev)
+            if (!nextContent.includes(getEventIdMarker(ev.id)) && !nextContent.includes(ev.id)) {
+              const block = formatJournalEventLine({
+                ...ev,
+                nodeNumber: nodeNumbers.get(ev.id) ?? null,
+                photos: photosByEvent.get(ev.id) || []
+              })
+              nextContent = appendEventLinesToJournalContent(nextContent, block)
             }
           }
-          const appended = addedLines ? appendEventLinesToJournalContent(content, addedLines).trim() : content
-          const nested = nestLinkedEventLines(stripLocationAddresses(appended), nodeLinksByDate.get(date) || new Map())
+          const nested = nestLinkedEventLines(stripLocationAddresses(nextContent), nodeLinksByDate.get(date) || new Map())
           return nested !== (content || '').trim() ? nested : null
         },
         { createIfMissing: true, defaultTitle: `${date} 하루 기록` }

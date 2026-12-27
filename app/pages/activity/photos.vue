@@ -575,7 +575,7 @@ const toggleSelectAllVisible = () => {
 
 const goToJournal = (dateStr: string) => {
   setDate(dateStr)
-  router.push('/')
+  router.push(`/diary?date=${dateStr}`)
 }
 
 const loadPhotos = async () => {

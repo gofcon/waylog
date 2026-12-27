@@ -323,7 +323,7 @@ export function useActivityActions(feed: ActivityFeed, displayedList: Ref<Refine
 
   const goToJournal = (dateStr: string) => {
     setDate(dateStr)
-    router.push(`/?date=${dateStr}`)
+    router.push(`/diary?date=${dateStr}`)
   }
 
   // ---------- 목록 오른쪽 클릭 메뉴 ----------

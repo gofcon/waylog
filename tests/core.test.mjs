@@ -246,13 +246,21 @@ test('journalSync preserves user-written prose while removing auto-reflected lin
     source: 'owntracks',
     category: 'location',
     title: '교보문고',
-    description: '강남대로'
+    description: '강남대로',
+    nodeNumber: 2,
+    photos: [{ id: 'p-1', alt: '서점 입구' }]
   })
   const appended = appendEventLinesToJournalContent(cleaned, addedLine)
-  assert.ok(appended.includes(AUTO_REFLECTED_SECTION_HEADER))
   assert.ok(appended.includes('<!-- id:evt-3 -->'))
-  // 장소 줄에는 상세 주소를 넣지 않음
-  assert.equal(addedLine, '- **[18:00]** 📍 **교보문고** <!-- id:evt-3 -->\n')
+  // 장소는 아이콘 없이 H2 (`## {node}. {장소} [{시간}]`) + 연결 사진 MD
+  assert.equal(
+    addedLine,
+    '## 2. 교보문고 [18:00] <!-- id:evt-3 -->\n![서점 입구](/api/photos/p-1) <!-- id:evt-3 -->\n'
+  )
+  // 반영 취소 시 장소 H2 와 같은 ID 의 사진 MD 줄이 함께 제거됨
+  const afterRemoveNew = removeEventsFromJournalContent(appended, [{ id: 'evt-3' }])
+  assert.ok(!afterRemoveNew.includes('evt-3'))
+  assert.ok(!afterRemoveNew.includes('/api/photos/p-1'))
   // 예전 형식(주소 포함) 자동 반영 줄은 주소만 빠지고, 사용자 문장은 그대로
   const legacy = '- 강남(역삼동)에서 점심\n- **[09:15]** 📍 **스타벅스 강남역점** (서울 강남구 테헤란로 1) <!-- id:evt-1 -->\n  - **[09:30]** 💳 **커피** (5,800원) <!-- id:c1 -->'
   assert.equal(
@@ -1419,20 +1427,24 @@ test('refiner: merged visits keep the merged node ids for linked records', () =>
 })
 
 test('journal: linked messages and card records nest under their place line', () => {
-  const home = { id: 'home', timestamp: '2026-12-18T02:11:00', source: 'owntracks', category: 'location', title: '우리집' }
-  const cafe = { id: 'cafe', timestamp: '2026-12-18T15:00:00', source: 'owntracks', category: 'location', title: '카페' }
+  const home = { id: 'home', timestamp: '2026-12-18T02:11:00', source: 'owntracks', category: 'location', title: '우리집', nodeNumber: 1, photos: [{ id: 'ph-1', alt: '아침' }] }
+  const cafe = { id: 'cafe', timestamp: '2026-12-18T15:00:00', source: 'owntracks', category: 'location', title: '카페', nodeNumber: 2 }
   const memo = { id: 'memo', timestamp: '2026-12-18T18:08:00', source: 'telegram', category: 'memo', title: '빨래' }
   const card = { id: 'card', timestamp: '2026-12-18T09:30:00', source: 'card', category: 'expense', title: '편의점', amount: 3000 }
   const links = new Map([['memo', 'home'], ['card', 'home']])
 
-  let content = appendEventLinesToJournalContent('오늘 일기', [home, memo, cafe, card].map(formatJournalEventLine).join(''))
+  let content = '오늘 일기'
+  for (const ev of [home, memo, cafe, card]) {
+    content = appendEventLinesToJournalContent(content, formatJournalEventLine(ev))
+  }
   content = nestLinkedEventLines(content, links)
   const lines = content.split('\n')
-  const homeIdx = lines.findIndex(l => l.includes('id:home'))
-  // 장소 바로 아래에 시간순으로 들여쓰기
-  assert.match(lines[homeIdx + 1], /^ {2}- \*\*\[09:30\]\*\* 💳/)
-  assert.match(lines[homeIdx + 2], /^ {2}- \*\*\[18:08\]\*\* •/)
-  assert.match(lines[homeIdx + 3], /id:cafe/)
+  const homeIdx = lines.findIndex(l => l.startsWith('## 1. 우리집') && l.includes('id:home'))
+  assert.ok(homeIdx >= 0)
+  // H2 바로 아래 사진 MD, 그 아래에 연결된 결제/메시지가 시간순 리스트로 배치
+  assert.match(lines[homeIdx + 1], /^!\[아침\]\(\/api\/photos\/ph-1\).*id:home/)
+  assert.match(lines[homeIdx + 2], /^- \[09:30\] \*\*편의점\*\* \(3,000원\).*id:card/)
+  assert.match(lines[homeIdx + 3], /^- \[18:08\] \*\*빨래\*\*.*id:memo/)
   assert.ok(content.startsWith('오늘 일기'))
   // 다시 실행해도 그대로
   assert.equal(nestLinkedEventLines(content, links), content)
@@ -1441,15 +1453,16 @@ test('journal: linked messages and card records nest under their place line', ()
   const onlyMemo = appendEventLinesToJournalContent('', formatJournalEventLine(memo))
   assert.equal(nestLinkedEventLines(onlyMemo, links), onlyMemo)
 
-  // 장소를 반영 취소하면 연결 기록은 남고 한 단계 내어 씀
+  // 장소를 반영 취소하면 H2 와 사진은 지워지고 연결 기록 리스트는 남음
   const removed = removeEventsFromJournalContent(content, [home])
   assert.ok(!removed.includes('id:home'))
-  assert.match(removed, /^- \*\*\[09:30\]\*\* 💳.*id:card/m)
-  assert.match(removed, /^- \*\*\[18:08\]\*\*.*id:memo/m)
+  assert.ok(!removed.includes('/api/photos/ph-1'))
+  assert.match(removed, /^- \[09:30\] \*\*편의점\*\*.*id:card/m)
+  assert.match(removed, /^- \[18:08\] \*\*빨래\*\*.*id:memo/m)
   // 연결 기록만 반영 취소
   const memoRemoved = removeEventsFromJournalContent(content, [memo])
   assert.ok(!memoRemoved.includes('id:memo'))
-  assert.match(memoRemoved, /^ {2}- .*id:card/m)
+  assert.match(memoRemoved, /^- \[09:30\] \*\*편의점\*\*.*id:card/m)
 })
 
 test('shared text: detects AI service and merges title/text/url without duplicates', async () => {
@@ -1591,7 +1604,7 @@ test('AI 기록 일기 반영 줄: 본문 대신 제목 + 원본 주소', () => 
     title: 'Nuxt 질문',
     description: 'https://claude.ai/chat/c-1\n\n[Q]\n긴 대화...'
   })
-  assert.equal(line, '- **[09:30]** 🤖 [Nuxt 질문](https://claude.ai/chat/c-1) <!-- id:e1 -->\n')
+  assert.equal(line, '- [09:30] [Nuxt 질문](https://claude.ai/chat/c-1) <!-- id:e1 -->\n')
 })
 
 test('gps: late points fix existing visits/trips instead of duplicating them', () => {

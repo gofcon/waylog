@@ -272,6 +272,6 @@ const goCurrentMonth = () => {
 
 const openDay = (dateStr: string, hasJournal: boolean) => {
   setDate(dateStr)
-  router.push(hasJournal ? `/?date=${dateStr}` : `/activity/location?date=${dateStr}`)
+  router.push(hasJournal ? `/diary?date=${dateStr}` : `/activity/location?date=${dateStr}`)
 }
 </script>

@@ -641,6 +641,36 @@ export async function syncGpsPoints(body: z.output<typeof relaySyncSchema>, acto
   // 체류 15분 이상인 방문지를 기록 소유자(없으면 동기화 요청자) 본인 일기 본문에 자동으로 '선택 반영'
   const reflectVisit = async (tx: WaylogQueryRunner, item: PreparedEvent) => {
     const journalOwner = await resolveJournalOwner(tx, item.assignedUserId || actor.userId)
+    const dayVisits = await tx.all<{ id: string, metadata_json: string | null }>(
+      `SELECT id, metadata_json FROM timeline_events
+       WHERE journal_date = ? AND category = 'location' AND (is_hidden IS NULL OR is_hidden = 0)
+         AND (user_id = ? OR user_id IS NULL)
+       ORDER BY timestamp ASC`,
+      [item.journalDate, journalOwner.userId]
+    )
+    let nodeNumber: number | null = null
+    let seq = 0
+    for (const v of dayVisits) {
+      let isActivity = false
+      if (v.metadata_json) {
+        try {
+          isActivity = JSON.parse(v.metadata_json)?.kind === 'activity'
+        } catch { /* ignore */ }
+      }
+      if (!isActivity) {
+        seq++
+        if (v.id === item.eventId) {
+          nodeNumber = seq
+          break
+        }
+      }
+    }
+    const photoRows = await tx.all<{ id: string, caption: string | null, original_name: string | null }>(
+      `SELECT id, caption, original_name FROM event_photos
+       WHERE event_id = ? AND (user_id = ? OR user_id IS NULL OR is_shared = 1)
+       ORDER BY taken_at ASC, created_at ASC`,
+      [item.eventId, journalOwner.userId]
+    )
     const line = formatJournalEventLine({
       id: item.eventId,
       timestamp: item.startTime,
@@ -648,7 +678,9 @@ export async function syncGpsPoints(body: z.output<typeof relaySyncSchema>, acto
       category: 'location',
       title: item.title,
       custom_title: item.existing?.custom_title,
-      description: item.description
+      description: item.description,
+      nodeNumber,
+      photos: photoRows.map(p => ({ id: p.id, alt: p.caption || p.original_name || '' }))
     })
     const added = await updateJournalContent(
       tx,
