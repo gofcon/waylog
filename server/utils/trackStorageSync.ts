@@ -83,6 +83,19 @@ export async function syncTrackFromStorage(
     .slice(0, MAX_TRACK_FILES)
 
   if (!changed.length) {
+    let eventsCreated = 0
+    let eventsUpdated = 0
+    if (options.runGpsSync !== false) {
+      const gpsRes = await syncGpsPoints(
+        relaySyncSchema.parse(options.date ? { date: options.date } : {}),
+        { userId }
+      )
+      eventsCreated = gpsRes.eventsCreated || 0
+      eventsUpdated = gpsRes.eventsUpdated || 0
+    }
+    const syncedNote = (eventsCreated > 0 || eventsUpdated > 0)
+      ? ` · 타임라인 반영 +${eventsCreated}/갱신 ${eventsUpdated}`
+      : ' · 이미 최신 상태입니다'
     return {
       success: true,
       folder,
@@ -91,10 +104,10 @@ export async function syncTrackFromStorage(
       parsedPoints: 0,
       insertedPoints: 0,
       skippedPoints: 0,
-      eventsCreated: 0,
-      eventsUpdated: 0,
+      eventsCreated,
+      eventsUpdated,
       message: jsonlFiles.length
-        ? `GPS 트랙 폴더(${folder})에 바뀐 파일이 없습니다. (파일 ${jsonlFiles.length}개)`
+        ? `GPS 트랙 폴더(${folder})에 새로 바뀐 파일이 없습니다 (파일 ${jsonlFiles.length}개${syncedNote})`
         : `GPS 트랙 폴더(${folder})에 .jsonl 파일이 없습니다.`
     }
   }
