@@ -437,7 +437,8 @@ const linkGsync = async () => {
       '/api/user/storage/gsync',
       { method: 'POST', body: { code: gsyncCode.value } }
     )
-    state.value = res.state
+    state.value = { ...res.state, gsyncAvailable: state.value?.gsyncAvailable }
+    syncFolderForm(res.state)
     gsyncCode.value = ''
     showRelink.value = false
     advancedOpen.value = false
@@ -467,13 +468,16 @@ const folderForm = reactive({
   memosFolder: ''
 })
 
-watch(state, (s) => {
+const folderFormInitialized = ref(false)
+
+const syncFolderForm = (s: UserStorageState | null | undefined) => {
   if (!s) return
   folderForm.trackFolder = s.trackFolder || ''
   folderForm.timelineFolder = s.timelineFolder || ''
   folderForm.photosFolder = s.photosFolder || ''
   folderForm.memosFolder = s.memosFolder || ''
-}, { immediate: true })
+  folderFormInitialized.value = true
+}
 
 const isFolderDirty = computed(() => {
   const s = state.value
@@ -483,6 +487,14 @@ const isFolderDirty = computed(() => {
     || folderForm.photosFolder.trim() !== (s.photosFolder || '').trim()
     || folderForm.memosFolder.trim() !== (s.memosFolder || '').trim()
 })
+
+// 최초 로드 시에만 폼을 채움 (check() 의 백그라운드 refresh 가 수정 중인 입력을 덮어쓰지 않도록 보호)
+watch(state, (s) => {
+  if (!s) return
+  if (!folderFormInitialized.value) {
+    syncFolderForm(s)
+  }
+}, { immediate: true })
 
 const relativeGsyncPath = (rawPath: string) => {
   const norm = normalizeStorageFolder(rawPath) || ''
@@ -504,10 +516,20 @@ const toggleFolderAssignment = (kind: StorageFolderKind, rawPath: string) => {
   if (!rel) return
   const field = fieldOfKind(kind)
   const current = parseStorageFolderList(folderForm[field])
-  const next = current.includes(rel)
-    ? current.filter(p => p !== rel)
-    : [...current, rel]
-  folderForm[field] = next.join('\n')
+  const alreadyAssigned = current.includes(rel)
+  if (alreadyAssigned) {
+    folderForm[field] = current.filter(p => p !== rel).join('\n')
+    return
+  }
+  // 새 역할에 배정할 때 다른 역할에 중복 들어있던 같은 경로는 자동 제거
+  for (const opt of FOLDER_ROLE_OPTIONS) {
+    if (opt.kind === kind) continue
+    const other = parseStorageFolderList(folderForm[opt.field])
+    if (other.includes(rel)) {
+      folderForm[opt.field] = other.filter(p => p !== rel).join('\n')
+    }
+  }
+  folderForm[field] = [...current, rel].join('\n')
 }
 
 const isSavingFolders = ref(false)
@@ -526,6 +548,7 @@ const saveFolders = async () => {
       }
     })
     state.value = { ...updated, gsyncAvailable: state.value?.gsyncAvailable }
+    syncFolderForm(updated)
     saved = true
     notify.success(t('settings.storage.mapping.toastSaved'))
   } catch (err) {
@@ -546,9 +569,10 @@ const refreshGsyncFolders = async () => {
     const res = await $fetch<{ state: UserStorageState, folders: unknown[] }>('/api/user/storage/gsync-folders', {
       method: 'POST'
     })
-    state.value = res.state
+    state.value = { ...res.state, gsyncAvailable: state.value?.gsyncAvailable }
+    syncFolderForm(res.state)
     notify.success(t('settings.storage.mapping.toastRefreshed', { count: res.folders.length }))
-    if (state.value?.hasSecret) await check({ quiet: true })
+    if (state.value?.hasSecret) void check({ quiet: true })
   } catch (err) {
     notify.fromError(err, t('settings.storage.mapping.toastRefreshFailed'))
   } finally {
