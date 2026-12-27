@@ -20,7 +20,8 @@ import { markEventsApplied, resolveJournalOwner, updateJournalContent } from './
 import { reverseGeocode } from './geocoding'
 import {
   appendEventLinesToJournalContent,
-  formatJournalEventLine
+  formatJournalEventLine,
+  hasEventInJournalContent
 } from './journalSync'
 import { isValidDateStr, toKstLocalIso, toKstTime } from '#shared/utils/date'
 import { distanceMeters } from '#shared/utils/geo'
@@ -671,7 +672,7 @@ export async function syncGpsPoints(body: z.output<typeof relaySyncSchema>, acto
        ORDER BY taken_at ASC, created_at ASC`,
       [item.eventId, journalOwner.userId]
     )
-    const line = formatJournalEventLine({
+    const syncEv = {
       id: item.eventId,
       timestamp: item.startTime,
       source: 'owntracks',
@@ -681,12 +682,13 @@ export async function syncGpsPoints(body: z.output<typeof relaySyncSchema>, acto
       description: item.description,
       nodeNumber,
       photos: photoRows.map(p => ({ id: p.id, alt: p.caption || p.original_name || '' }))
-    })
+    }
+    const line = formatJournalEventLine(syncEv)
     const added = await updateJournalContent(
       tx,
       journalOwner,
       item.journalDate,
-      content => content.includes(item.eventId) ? null : appendEventLinesToJournalContent(content, line),
+      content => hasEventInJournalContent(content, syncEv) ? null : appendEventLinesToJournalContent(content, line),
       { createIfMissing: true, defaultTitle: `${item.journalDate} 하루 기록` }
     )
     if (added) {

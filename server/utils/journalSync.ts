@@ -30,43 +30,52 @@ function escapeMdAlt(raw: string): string {
   return raw.replace(/[\r\n]+/g, ' ').replace(/[[\]]/g, '').trim() || 'photo'
 }
 
-export function formatJournalEventLine(ev: JournalSyncEvent): string {
-  const ts = ev.timestamp || ''
-  const time = ts.includes('T') ? ts.split('T')[1]!.substring(0, 5) : ''
-  const displayTitle = (ev.custom_title || ev.title || '').trim()
-  const marker = getEventIdMarker(ev.id)
+function extractTime(timestamp?: string | null): string {
+  const ts = timestamp || ''
+  return ts.includes('T') ? ts.split('T')[1]!.substring(0, 5) : ''
+}
 
-  // 장소(방문/이동): 아이콘 없이 H2 헤딩 (`## {node번호}. {장소이름} [{시간}]`) + 연결 사진 MD
+function getCandidateTitles(ev: JournalSyncEvent): string[] {
+  return Array.from(
+    new Set([ev.custom_title, ev.title].map(t => (t || '').trim()).filter(Boolean))
+  )
+}
+
+export function formatJournalEventLine(ev: JournalSyncEvent): string {
+  const time = extractTime(ev.timestamp)
+  const displayTitle = (ev.custom_title || ev.title || '').trim()
+
+  // 장소(방문/이동): 아이콘·ID 마커 없이 H2 헤딩 (`## {node번호}. {장소이름} [{시간}]`) + 연결 사진 MD
   if (ev.category === 'location') {
     const nodePrefix = ev.nodeNumber && ev.nodeNumber > 0 ? `${ev.nodeNumber}. ` : ''
     const timeSuffix = time ? ` [${time}]` : ''
-    const lines = [`## ${nodePrefix}${displayTitle}${timeSuffix} ${marker}`]
+    const lines = [`## ${nodePrefix}${displayTitle}${timeSuffix}`]
     if (ev.photos && ev.photos.length > 0) {
       for (const p of ev.photos) {
         const url = p.url || `/api/photos/${p.id}`
         const alt = escapeMdAlt(p.alt || displayTitle || 'photo')
-        lines.push(`![${alt}](${url}) ${marker}`)
+        lines.push(`![${alt}](${url})`)
       }
     }
     return `${lines.join('\n')}\n`
   }
 
-  // 메시지 · 결제 · 웹 · AI · 기타: 아이콘 없는 마크다운 리스트
+  // 메시지 · 결제 · 웹 · AI · 기타: 아이콘·ID 마커 없는 마크다운 리스트
   const timeBadge = time ? `[${time}] ` : ''
   if (ev.category?.startsWith('ai-')) {
     const url = (ev.description || '').match(/https?:\/\/[^\s<>"')]+/)?.[0]
-    return `- ${timeBadge}${url ? `[${displayTitle}](${url})` : `**${displayTitle}**`} ${marker}\n`
+    return `- ${timeBadge}${url ? `[${displayTitle}](${url})` : `**${displayTitle}**`}\n`
   }
   if (ev.category === 'browse' || ev.source === 'chrome') {
-    return `- ${timeBadge}[${displayTitle}](${ev.description || ''}) ${marker}\n`
+    return `- ${timeBadge}[${displayTitle}](${ev.description || ''})\n`
   }
   if (ev.amount) {
-    return `- ${timeBadge}**${displayTitle}** (${ev.amount.toLocaleString()}원) ${marker}\n`
+    return `- ${timeBadge}**${displayTitle}** (${ev.amount.toLocaleString()}원)\n`
   }
   if (ev.source === 'whatsapp' || ev.source === 'memo' || ev.source === 'telegram') {
-    return `- ${timeBadge}**${displayTitle}**${ev.description ? ` (${ev.description})` : ''} ${marker}\n`
+    return `- ${timeBadge}**${displayTitle}**${ev.description ? ` (${ev.description})` : ''}\n`
   }
-  return `- ${timeBadge}**${displayTitle}**${ev.description ? ` (${ev.description})` : ''} ${marker}\n`
+  return `- ${timeBadge}**${displayTitle}**${ev.description ? ` (${ev.description})` : ''}\n`
 }
 
 export function appendEventLinesToJournalContent(content: string, addedLines: string): string {
@@ -78,8 +87,7 @@ export function appendEventLinesToJournalContent(content: string, addedLines: st
     return trimmedAdded
   }
   // H2 헤딩이 포함된 경우 본문과 빈 줄로 구분해 깔끔한 마크다운 구조 유지
-  const startsWithHeading = /^##\s+/.test(trimmedAdded)
-  if (startsWithHeading) {
+  if (/^##\s+/.test(trimmedAdded)) {
     return `${base}\n\n${trimmedAdded}`.trim()
   }
   return `${base}\n${trimmedAdded}`.trim()
@@ -88,67 +96,111 @@ export function appendEventLinesToJournalContent(content: string, addedLines: st
 const ANY_EVENT_MARKER_RE = /<!--\s*id:[^\s>]+\s*-->/
 const CHILD_LINE_RE = /^[ \t]+-\s+/
 const AUTO_BULLET_LINE_RE = /^\s*-\s+\*\*\[(\d{2}:\d{2})\]\*\*\s+(?:📍|🌐|💳|💬|🤖|•)\s+/
+const NEW_LIST_LINE_RE = /^\s*-\s+\[(\d{2}:\d{2})\]\s+/
+const NEW_HEADING_RE = /^##\s+(?:\d+\.\s+)?(.+?)(?:\s+\[(\d{2}:\d{2})\])?\s*(?:<!--\s*id:[^\s>]+\s*-->)?\s*$/
 const MARKER_ID_RE = /<!--\s*id:([^\s>]+)\s*-->/
 const HEADING_LINE_RE = /^#{1,6}\s+/
-const PHOTO_MD_LINE_RE = /^!\[.*?\]\(.+?\)/
+const PHOTO_MD_LINE_RE = /^!\[.*?\]\(\/api\/photos\/[^)]+\)/
+const ANY_PHOTO_MD_LINE_RE = /^!\[.*?\]\(.+?\)/
 const TIME_RE = /\[(\d{2}:\d{2})\]/
+
+/** 한 줄이 특정 이벤트(장소 H2 또는 메시지/결제 리스트)와 일치하는지 검사 */
+export function matchesEventLine(line: string, ev: JournalSyncEvent): boolean {
+  const markerMatch = line.match(MARKER_ID_RE)
+  if (markerMatch) {
+    return markerMatch[1] === ev.id
+  }
+
+  const evTime = extractTime(ev.timestamp)
+  const titles = getCandidateTitles(ev)
+  if (titles.length === 0) return false
+
+  // 1. H2 장소 헤딩 (`## 1. 장소명 [09:15]` 또는 `## 장소명 [09:15]`)
+  const headingMatch = line.trim().match(NEW_HEADING_RE)
+  if (headingMatch) {
+    const lineTitle = headingMatch[1]!.trim()
+    const lineTime = headingMatch[2] || ''
+    if (evTime && lineTime && evTime !== lineTime) return false
+    return titles.includes(lineTitle)
+  }
+
+  // 2. 새 리스트 형식 (`- [09:20] **제목** ...` 또는 `- [09:20] [제목](url)`)
+  const newListMatch = line.match(NEW_LIST_LINE_RE)
+  if (newListMatch) {
+    const lineTime = newListMatch[1]
+    if (evTime && lineTime !== evTime) return false
+    return titles.some(t => line.includes(`**${t}**`) || line.includes(`[${t}](`))
+  }
+
+  // 3. 레거시 자동 생성 리스트 형식 (`- **[HH:mm]** 📍 **장소명**`)
+  if (!ANY_EVENT_MARKER_RE.test(line)) {
+    const autoMatch = line.match(AUTO_BULLET_LINE_RE)
+    if (autoMatch) {
+      const lineTime = autoMatch[1]
+      if (!evTime || lineTime !== evTime) return false
+      return titles.some(t => line.includes(`**${t}**`) || line.includes(`[${t}](`))
+    }
+  }
+
+  return false
+}
+
+/** 일기 본문에 해당 이벤트가 이미 반영되어 있는지 확인 (ID 마커 없이도 중복 방지) */
+export function hasEventInJournalContent(content: string, ev: JournalSyncEvent): boolean {
+  if (!content) return false
+  if (content.includes(getEventIdMarker(ev.id))) return true
+  return content.split('\n').some(line => matchesEventLine(line, ev))
+}
 
 /**
  * 일기 본문에서 삭제/반영취소된 이벤트의 자동 반영 라인(H2 · 사진 MD · 리스트)만 안전하게 제거합니다.
- * - 최우선: `<!-- id:${ev.id} -->` 마커가 포함된 줄 제거 (장소 H2 및 같은 ID의 사진 줄 포함)
- * - 레거시 호환: ID 마커가 도입되기 전에 자동 생성된 `- **[HH:mm]** 📍 **장소명**` 형식의 줄만 정밀 매칭 제거
+ * - ID 마커가 있는 레거시 줄과 ID 마커 없는 새 H2/리스트 줄을 모두 안전하게 제거
+ * - 장소 H2 제거 시 바로 아래의 연결 사진 마크다운(`![...](/api/photos/...)`)도 함께 제거
  * - 사용자가 직접 작성한 일반 문장은 절대 건드리지 않습니다.
  */
 export function removeEventsFromJournalContent(content: string, events: JournalSyncEvent[]): string {
   if (!content || events.length === 0) return content || ''
 
   const eventIdSet = new Set(events.map(ev => ev.id).filter(Boolean))
-  const legacyTargets = events.map((ev) => {
-    const ts = ev.timestamp || ''
-    const evTime = ts.includes('T') ? ts.split('T')[1]!.substring(0, 5) : ''
-    const titles = Array.from(
-      new Set([ev.custom_title, ev.title].map(t => (t || '').trim()).filter(Boolean))
-    )
-    return { evTime, titles }
-  })
-
   const lines = content.split('\n')
-  // 지워지는 레거시 장소 줄 아래의 들여쓴 연결 기록은 지우지 않고 한 단계 내어 쓴다
+
+  // 지워지는 레거시 장소 줄 아래의 들여쓴 연결 기록은 한 단계 내어 쓰고,
+  // 지워지는 H2 장소 줄 바로 아래의 사진 MD 줄은 함께 제거
   let outdentChildren = false
+  let skipPhotosUnderRemovedHeading = false
+
   const filteredLines = lines.flatMap((line: string) => {
+    const trimmed = line.trim()
     const isChild = CHILD_LINE_RE.test(line)
     if (!isChild) outdentChildren = false
+
+    if (skipPhotosUnderRemovedHeading) {
+      if (PHOTO_MD_LINE_RE.test(trimmed)) {
+        return []
+      }
+      if (trimmed !== '') {
+        skipPhotosUnderRemovedHeading = false
+      }
+    }
+
     const keep = shouldKeepLine(line)
     if (!keep) {
-      if (!isChild) outdentChildren = true
+      if (HEADING_LINE_RE.test(trimmed)) {
+        skipPhotosUnderRemovedHeading = true
+      } else if (!isChild) {
+        outdentChildren = true
+      }
       return []
     }
     return [isChild && outdentChildren ? line.replace(CHILD_LINE_RE, '- ') : line]
   })
 
   function shouldKeepLine(line: string): boolean {
-    // 1. 명시적 ID 마커가 있는 경우, 해당 ID와 정확히 일치할 때만 제거
     const markerMatch = line.match(MARKER_ID_RE)
     if (markerMatch) {
       return !eventIdSet.has(markerMatch[1]!)
     }
-
-    // 2. ID 마커가 없는 레거시 자동 생성 라인 형식(`- **[HH:mm]** 📍 ...`)인 경우에만 시간+정확한 제목 토큰 일치 시 제거
-    if (!ANY_EVENT_MARKER_RE.test(line)) {
-      const autoMatch = line.match(AUTO_BULLET_LINE_RE)
-      if (autoMatch) {
-        const lineTime = autoMatch[1]
-        for (const target of legacyTargets) {
-          if (!target.evTime || target.evTime !== lineTime) continue
-          const matchedTitle = target.titles.some(
-            t => line.includes(`**${t}**`) || line.includes(`[${t}](`)
-          )
-          if (matchedTitle) return false
-        }
-      }
-    }
-
-    return true
+    return !events.some(ev => matchesEventLine(line, ev))
   }
 
   // 예전 자동 반영 섹션 헤더 아래에 항목이 하나도 남지 않은 경우 빈 섹션 헤더 정리
@@ -173,21 +225,38 @@ export function removeEventsFromJournalContent(content: string, events: JournalS
 
 /**
  * 장소(방문 노드)에 연결된 메시지·카드내역·메모 리스트 줄을 그 장소 아래로 모은다.
- * - 새 형식(장소가 `## ...` H2 헤딩): H2(+같은 ID의 사진 MD 줄) 바로 아래에 `- ...` 리스트로 시간순 배치
+ * - 새 형식(장소가 `## ...` H2 헤딩): H2(+사진 MD 줄) 바로 아래에 `- ...` 리스트로 시간순 배치
  * - 레거시 형식(장소가 `- ...` 리스트): 기존처럼 `  - ...` 들여쓴 하위 항목으로 배치
- * - 장소 줄이 본문에 없으면 그대로 둠 · 사용자가 직접 쓴 줄은 건드리지 않음 · 멱등성 보장
+ * - eventMap 이 주어지면 ID 마커가 없는 줄도 제목+시간으로 매칭
  */
-export function nestLinkedEventLines(content: string, itemToNode: Map<string, string>): string {
+export function nestLinkedEventLines(
+  content: string,
+  itemToNode: Map<string, string>,
+  eventMap?: Map<string, JournalSyncEvent>
+): string {
   if (!content || itemToNode.size === 0) return content || ''
   let lines = content.split('\n')
   const markerOf = (line: string) => line.match(MARKER_ID_RE)?.[1] || null
 
-  const findNodeHeadingIdx = (nodeId: string) =>
-    lines.findIndex(line => markerOf(line) === nodeId && !CHILD_LINE_RE.test(line) && !PHOTO_MD_LINE_RE.test(line.trim()))
+  const findItemIdx = (id: string) => {
+    const byMarker = lines.findIndex(line => markerOf(line) === id)
+    if (byMarker >= 0) return byMarker
+    const ev = eventMap?.get(id)
+    if (!ev) return -1
+    return lines.findIndex(line => !HEADING_LINE_RE.test(line.trim()) && matchesEventLine(line, ev))
+  }
+
+  const findNodeIdx = (nodeId: string) => {
+    const byMarker = lines.findIndex(line => markerOf(line) === nodeId && !CHILD_LINE_RE.test(line) && !ANY_PHOTO_MD_LINE_RE.test(line.trim()))
+    if (byMarker >= 0) return byMarker
+    const ev = eventMap?.get(nodeId)
+    if (!ev) return -1
+    return lines.findIndex(line => !CHILD_LINE_RE.test(line) && !ANY_PHOTO_MD_LINE_RE.test(line.trim()) && matchesEventLine(line, ev))
+  }
 
   for (const [itemId, nodeId] of itemToNode) {
-    const itemIdx = lines.findIndex(line => markerOf(line) === itemId)
-    const nodeIdx = findNodeHeadingIdx(nodeId)
+    const itemIdx = findItemIdx(itemId)
+    const nodeIdx = findNodeIdx(nodeId)
     if (itemIdx < 0 || nodeIdx < 0 || itemIdx === nodeIdx) continue
 
     const isHeadingNode = HEADING_LINE_RE.test(lines[nodeIdx]!.trim())
@@ -195,18 +264,22 @@ export function nestLinkedEventLines(content: string, itemToNode: Map<string, st
     if (isHeadingNode) {
       const normalizedItem = `- ${lines[itemIdx]!.replace(/^\s*-\s+/, '')}`
       lines = lines.filter((_, idx) => idx !== itemIdx)
-      const parentIdx = findNodeHeadingIdx(nodeId)
+      const parentIdx = findNodeIdx(nodeId)
       if (parentIdx < 0) continue
 
-      // H2 바로 아래에 같은 노드 ID를 가진 사진 MD 줄이 있으면 그 뒤부터 리스트 영역 시작
+      // H2 바로 아래에 사진 MD 줄이 있으면 그 뒤부터 리스트 영역 시작
       let listStart = parentIdx + 1
-      while (listStart < lines.length && markerOf(lines[listStart]!) === nodeId && PHOTO_MD_LINE_RE.test(lines[listStart]!.trim())) {
+      while (listStart < lines.length && ANY_PHOTO_MD_LINE_RE.test(lines[listStart]!.trim())) {
         listStart++
       }
 
-      // 기존 자동 리스트 줄(연결된 메시지/결제) 범위 탐색
+      // 기존 자동 리스트 줄 범위 탐색 (`- [HH:mm] ...` 또는 ID 마커가 있는 리스트)
       let listEnd = listStart
-      while (listEnd < lines.length && /^\s*-\s+/.test(lines[listEnd]!) && markerOf(lines[listEnd]!)) {
+      while (
+        listEnd < lines.length
+        && /^\s*-\s+/.test(lines[listEnd]!)
+        && (NEW_LIST_LINE_RE.test(lines[listEnd]!) || Boolean(markerOf(lines[listEnd]!)))
+      ) {
         listEnd++
       }
 
@@ -225,7 +298,7 @@ export function nestLinkedEventLines(content: string, itemToNode: Map<string, st
 
     const childLine = `  - ${lines[itemIdx]!.replace(/^\s*-\s+/, '')}`
     lines = lines.filter((_, idx) => idx !== itemIdx)
-    const parentIdx = findNodeHeadingIdx(nodeId)
+    const parentIdx = findNodeIdx(nodeId)
     let end = parentIdx + 1
     while (end < lines.length && CHILD_LINE_RE.test(lines[end]!)) end++
 
