@@ -4,9 +4,10 @@ import type { TimelineEvent } from '#shared/types/domain'
 import {
   appendEventLinesToJournalContent,
   formatJournalEventLine,
-  getEventIdMarker,
+  hasEventInJournalContent,
   nestLinkedEventLines,
   stripLocationAddresses,
+  type JournalSyncEvent,
   type JournalSyncPhoto
 } from '../../utils/journalSync'
 import { loadJournalNodeLinks } from '../../utils/nodeLinks'
@@ -135,6 +136,18 @@ export default defineEventHandler(async (event) => {
     // 2. 본인 일기 본문에 내용 반영
     for (const [date, evList] of eventsByDate.entries()) {
       const nodeNumbers = nodeNumbersByDate.get(date) || new Map<string, number>()
+      const dayEventMap = new Map<string, JournalSyncEvent>(evList.map(e => [e.id, e]))
+      // 연결된 부모 장소가 이번 요청에 없어도 매칭할 수 있도록 해당 날짜 위치 이벤트도 맵에 포함
+      const dayLocations = await tx.all<JournalSyncEvent>(
+        `SELECT id, timestamp, source, category, title, custom_title, description, amount
+         FROM timeline_events
+         WHERE journal_date = ? AND category = 'location' AND (is_hidden IS NULL OR is_hidden = 0)`,
+        [date]
+      )
+      for (const loc of dayLocations) {
+        if (!dayEventMap.has(loc.id)) dayEventMap.set(loc.id, loc)
+      }
+
       await updateJournalContent(
         tx,
         owner,
@@ -142,7 +155,7 @@ export default defineEventHandler(async (event) => {
         (content) => {
           let nextContent = content || ''
           for (const ev of evList) {
-            if (!nextContent.includes(getEventIdMarker(ev.id)) && !nextContent.includes(ev.id)) {
+            if (!hasEventInJournalContent(nextContent, ev)) {
               const block = formatJournalEventLine({
                 ...ev,
                 nodeNumber: nodeNumbers.get(ev.id) ?? null,
@@ -151,7 +164,7 @@ export default defineEventHandler(async (event) => {
               nextContent = appendEventLinesToJournalContent(nextContent, block)
             }
           }
-          const nested = nestLinkedEventLines(stripLocationAddresses(nextContent), nodeLinksByDate.get(date) || new Map())
+          const nested = nestLinkedEventLines(stripLocationAddresses(nextContent), nodeLinksByDate.get(date) || new Map(), dayEventMap)
           return nested !== (content || '').trim() ? nested : null
         },
         { createIfMissing: true, defaultTitle: `${date} 하루 기록` }
