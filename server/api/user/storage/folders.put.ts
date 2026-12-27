@@ -6,8 +6,9 @@ import { getUserStorageRow } from '../../../utils/userStorage'
 import { toUserStorageState } from '../../../utils/userStorageState'
 import { readBodyWith } from '../../../utils/validation'
 
-function normalizeFolderLines(raw: string | undefined, fallback: string, field: string): string {
+function normalizeFolderLines(raw: string | undefined, fallback: string, field: string, rootFolder: string): string {
   if (raw === undefined) return fallback
+  const normRoot = normalizeStorageFolder(rootFolder) || ''
   const lines = raw.split(/\r?\n/).map(l => l.trim()).filter(Boolean)
   const out: string[] = []
   for (const line of lines) {
@@ -17,7 +18,10 @@ function normalizeFolderLines(raw: string | undefined, fallback: string, field: 
     if (norm === null) {
       throw apiError(400, 'INVALID_INPUT', '폴더 경로에 .. 또는 . 은 사용할 수 없습니다.', { field, message: 'invalid path' })
     }
-    if (norm) out.push(norm)
+    if (norm) {
+      const relative = normRoot && norm.startsWith(normRoot) ? norm.slice(normRoot.length) : norm
+      if (relative) out.push(relative)
+    }
   }
   return formatStorageFolderList(out)
 }
@@ -32,10 +36,11 @@ export default defineEventHandler(async (event) => {
     throw apiError(404, 'RECORD_NOT_FOUND', '등록된 개인 저장소가 없습니다.')
   }
 
-  const trackFolder = normalizeFolderLines(body.trackFolder, existing.track_folder || '', 'trackFolder')
-  const timelineFolder = normalizeFolderLines(body.timelineFolder, existing.timeline_folder, 'timelineFolder')
-  const photosFolder = normalizeFolderLines(body.photosFolder, existing.photos_folder, 'photosFolder')
-  const memosFolder = normalizeFolderLines(body.memosFolder, existing.memos_folder, 'memosFolder')
+  const root = existing.root_folder || ''
+  const trackFolder = normalizeFolderLines(body.trackFolder, existing.track_folder || '', 'trackFolder', root)
+  const timelineFolder = normalizeFolderLines(body.timelineFolder, existing.timeline_folder, 'timelineFolder', root)
+  const photosFolder = normalizeFolderLines(body.photosFolder, existing.photos_folder, 'photosFolder', root)
+  const memosFolder = normalizeFolderLines(body.memosFolder, existing.memos_folder, 'memosFolder', root)
 
   await db.run(
     `UPDATE user_storages

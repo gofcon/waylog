@@ -1,4 +1,4 @@
-import { formatStorageFolderList, normalizeStorageFolder, resolveFolderListsFromGsync, type GsyncFolderInfo } from '#shared/utils/storageFolders'
+import { formatStorageFolderList, normalizeStorageFolder, parseStorageFolderList, resolveFolderListsFromGsync, type GsyncFolderInfo } from '#shared/utils/storageFolders'
 import { apiError } from '../../../utils/apiError'
 import { getDb } from '../../../utils/db'
 import { gsyncErrorCode, gsyncErrorMessage } from '../../../utils/gsyncLink'
@@ -43,6 +43,17 @@ export default defineEventHandler(async (event) => {
     memos: existing.memos_folder
   }, rootFolder)
 
+  // 사용자가 이미 명시적으로 지정한 폴더 매핑은 덮어쓰지 않고, 비어 있는 분류만 GSync 후보로 채움
+  // (단, 예전 버전에서 track 경로가 timeline 에 중복 저장돼 있었다면 timeline 에서 자동 정리)
+  const nextTrack = existing.track_folder?.trim() ? existing.track_folder : formatStorageFolderList(resolved.track)
+  const trackSet = new Set(parseStorageFolderList(nextTrack))
+  const existingTimelineCleaned = parseStorageFolderList(existing.timeline_folder).filter(p => !trackSet.has(p))
+  const nextTimeline = existingTimelineCleaned.length
+    ? formatStorageFolderList(existingTimelineCleaned)
+    : formatStorageFolderList(resolved.timeline)
+  const nextPhotos = existing.photos_folder?.trim() ? existing.photos_folder : formatStorageFolderList(resolved.photos)
+  const nextMemos = existing.memos_folder?.trim() ? existing.memos_folder : formatStorageFolderList(resolved.memos)
+
   await db.run(
     `UPDATE user_storages
      SET root_folder = ?, track_folder = ?, timeline_folder = ?, photos_folder = ?, memos_folder = ?,
@@ -50,10 +61,10 @@ export default defineEventHandler(async (event) => {
      WHERE user_id = ?`,
     [
       rootFolder,
-      formatStorageFolderList(resolved.track),
-      formatStorageFolderList(resolved.timeline),
-      formatStorageFolderList(resolved.photos),
-      formatStorageFolderList(resolved.memos),
+      nextTrack,
+      nextTimeline,
+      nextPhotos,
+      nextMemos,
       JSON.stringify(folders),
       session.user.id
     ]
