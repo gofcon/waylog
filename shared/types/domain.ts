@@ -525,3 +525,53 @@ export interface ExportKeyListResponse {
   keys: ExportKeyItem[]
   maxKeys: number
 }
+
+export interface DashboardDailyPoint {
+  date: string
+  label: string
+  visits: number
+  expense: number
+  hasDiary: boolean
+}
+
+export interface DashboardTopPlace {
+  title: string
+  count: number
+  lastDate: string
+}
+
+export interface DashboardCategoryExpense {
+  category: string
+  amount: number
+  count: number
+}
+
+export interface DashboardRecentActivity {
+  id: string
+  date: string
+  timestamp: string
+  source: string
+  category: string
+  title: string
+  amount: number | null
+}
+
+export interface DashboardApiResponse {
+  range: { from: string, to: string, days: number }
+  kpi: {
+    visitCount: number
+    uniquePlaces: number
+    totalExpense: number
+    photoCount: number
+    diaryCount: number
+    diaryStreak: number
+    memoCount: number
+    gpsPointCount: number
+    maxAltitude: number | null
+  }
+  dailySeries: DashboardDailyPoint[]
+  topPlaces: DashboardTopPlace[]
+  expenseByCategory: DashboardCategoryExpense[]
+  moodCounts: { mood: string, count: number }[]
+  recentActivities: DashboardRecentActivity[]
+}

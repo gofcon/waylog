@@ -1,5 +1,6 @@
 {
   "menu": {
+    "dashboard": "Dashboard",
     "activity": "Activity",
     "location": "Places",
     "locationDesc": "Review GPS visited places and travel routes on the map",
@@ -86,6 +87,57 @@
     "rangeHint": "Click a day twice for one date, or a start and end for a range (up to {max} days). The last day is used for date-based work such as the diary.",
     "singleDay": "Last day only",
     "today": "Today"
+  },
+  "dashboard": {
+    "title": "Dashboard",
+    "description": "Overview of your visited places, expenses, journal entries, photos, and GPS activity.",
+    "refresh": "Refresh",
+    "loading": "Aggregating dashboard metrics...",
+    "viewAll": "View all",
+    "range": {
+      "d7": "7 days",
+      "d30": "30 days",
+      "d90": "90 days"
+    },
+    "kpi": {
+      "visits": "Visits",
+      "visitsValue": "{count}",
+      "uniquePlaces": "{count} unique places",
+      "expense": "Total expense",
+      "rangeDays": "Last {days} days",
+      "diary": "Journal days",
+      "diaryValue": "{count} days",
+      "diaryStreak": "{count}-day streak",
+      "media": "Photos & memos",
+      "mediaValue": "{photos} · {memos}",
+      "maxAltitude": "Max elevation {alt}m",
+      "gpsPoints": "{count} GPS points"
+    },
+    "charts": {
+      "visitsTitle": "Daily visits",
+      "visitsTooltip": "Number of visited places recorded per day.",
+      "visitsSeries": "Visits",
+      "expenseTitle": "Daily expenses",
+      "expenseTooltip": "Total payment expenses recorded per day.",
+      "expenseSeries": "Expense"
+    },
+    "topPlaces": {
+      "title": "Top visited places",
+      "count": "{count}x"
+    },
+    "expenseCategory": {
+      "title": "Expenses by category"
+    },
+    "recent": {
+      "title": "Recent activity",
+      "untitled": "Untitled"
+    },
+    "empty": {
+      "visits": "No visits recorded in this period.",
+      "expenses": "No expenses recorded in this period.",
+      "places": "No visited places yet.",
+      "recent": "No recent activity to display."
+    }
   },
   "diary": {
     "home": {

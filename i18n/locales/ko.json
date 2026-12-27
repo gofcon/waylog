@@ -1,5 +1,6 @@
 {
   "menu": {
+    "dashboard": "대시보드",
     "activity": "활동",
     "location": "장소",
     "locationDesc": "GPS 방문 장소 및 이동 경로를 지도와 함께 검토",
@@ -86,6 +87,57 @@
     "rangeHint": "하루를 두 번 누르면 그 날짜, 시작·끝을 누르면 기간(최대 {max}일)으로 조회합니다. 기간의 마지막 날이 일기 등 날짜 기준 작업에 쓰입니다.",
     "singleDay": "마지막 날만",
     "today": "오늘"
+  },
+  "dashboard": {
+    "title": "대시보드",
+    "description": "선택한 기간의 방문 장소, 지출, 일기, 사진, GPS 활동을 한눈에 살펴봅니다.",
+    "refresh": "새로고침",
+    "loading": "대시보드 데이터를 집계하는 중입니다...",
+    "viewAll": "전체 보기",
+    "range": {
+      "d7": "최근 7일",
+      "d30": "최근 30일",
+      "d90": "최근 90일"
+    },
+    "kpi": {
+      "visits": "방문 기록",
+      "visitsValue": "{count}회",
+      "uniquePlaces": "고유 장소 {count}곳",
+      "expense": "총 지출",
+      "rangeDays": "최근 {days}일 합계",
+      "diary": "일기 작성",
+      "diaryValue": "{count}일",
+      "diaryStreak": "현재 연속 {count}일",
+      "media": "사진 · 메모",
+      "mediaValue": "{photos}장 · {memos}건",
+      "maxAltitude": "최고 고도 {alt}m",
+      "gpsPoints": "GPS 좌표 {count}건"
+    },
+    "charts": {
+      "visitsTitle": "일별 방문 추이",
+      "visitsTooltip": "날짜별로 기록된 방문 장소 건수입니다.",
+      "visitsSeries": "방문 수",
+      "expenseTitle": "일별 지출 추이",
+      "expenseTooltip": "날짜별 카드 · 결제 지출 합계입니다.",
+      "expenseSeries": "지출"
+    },
+    "topPlaces": {
+      "title": "자주 방문한 장소",
+      "count": "{count}회"
+    },
+    "expenseCategory": {
+      "title": "카테고리별 지출"
+    },
+    "recent": {
+      "title": "최근 활동",
+      "untitled": "제목 없음"
+    },
+    "empty": {
+      "visits": "선택한 기간에 방문 기록이 없습니다.",
+      "expenses": "선택한 기간에 지출 기록이 없습니다.",
+      "places": "자주 방문한 장소가 아직 없습니다.",
+      "recent": "표시할 최근 활동이 없습니다."
+    }
   },
   "diary": {
     "home": {
