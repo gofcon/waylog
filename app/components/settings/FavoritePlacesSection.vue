@@ -206,7 +206,6 @@ import type { LocationCacheItem, LocationCachePageResponse } from '#shared/types
 import { buildOwnTracksWaypoints, MAX_OWNTRACKS_WAYPOINTS } from '#shared/utils/owntracksConfig'
 
 const emit = defineEmits<{
-  goToDevices: []
   goToGeocoding: []
 }>()
 
@@ -296,14 +295,6 @@ const headerActions = computed(() => [
     icon: 'i-lucide-download',
     disabled: selectedCount.value === 0,
     onClick: () => exportWaypointsOnly()
-  },
-  {
-    label: t('settings.places.applyInDevicesButton'),
-    size: 'sm' as const,
-    color: 'primary' as const,
-    variant: 'solid' as const,
-    icon: 'i-lucide-qr-code',
-    onClick: () => emit('goToDevices')
   }
 ])
 

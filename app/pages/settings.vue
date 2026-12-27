@@ -48,30 +48,6 @@
           :tooltip="$t('settings.organization.description')"
           variant="plain"
           :ui="{ title: 'text-xl' }"
-        >
-          <template #stats>
-            <GIconText
-              icon="i-lucide-smartphone"
-              :label="$t('settings.organization.deviceCount', { count: allFamilyDevices.length })"
-              class="text-xs text-muted"
-            />
-          </template>
-          <template #member-extra="{ member }">
-            <GIconText
-              icon="i-lucide-smartphone"
-              :label="String(deviceCountOf(member.userId))"
-              :aria-label="$t('settings.organization.deviceCount', { count: deviceCountOf(member.userId) })"
-              class="text-xs text-muted"
-            />
-          </template>
-        </GBlockOrganization>
-        <SettingsDevicesSection
-          :active-org-id="activeOrgId"
-          :relay-url="settings.relay_url"
-          :all-family-devices="allFamilyDevices"
-          readonly
-          @refresh-devices="refreshDevices"
-          @manage-devices="setSection('devices')"
         />
       </div>
 
@@ -79,39 +55,14 @@
         v-else-if="activeSection === 'appearance'"
       />
 
-      <SettingsDevicesSection
-        v-else-if="activeSection === 'devices'"
-        :active-org-id="activeOrgId"
-        :relay-url="settings.relay_url"
-        :default-device-color="activityTheme.currentColor.value.color"
-        :current-user="currentUser"
-        :my-devices="myFamilyDevices"
-        :all-family-devices="allFamilyDevices"
-        :auto-open-qr-trigger="qrApplyTrigger"
-        :can-manage-org-devices="org.canManage.value"
-        @refresh-devices="refreshDevices"
-        @refresh-org="org.refresh"
-        @manage-places="setSection('places')"
-      />
-
       <SettingsFavoritePlacesSection
         v-else-if="activeSection === 'places'"
-        @go-to-devices="applyPlacesToDeviceQr"
         @go-to-geocoding="setSection('geocoding')"
       />
 
       <SettingsLocationSyncSection
         v-else-if="activeSection === 'locationSync'"
         :runtime-info="runtimeInfo"
-      />
-
-      <SettingsRelaySection
-        v-else-if="activeSection === 'relay' && isAdmin"
-        :settings="settings"
-        :secret-status="secretStatus"
-        :env-status="envStatus"
-        :is-saving="isSavingSettings"
-        @save="saveSettings"
       />
 
       <SettingsStorageSection v-else-if="activeSection === 'storage'" />
@@ -136,14 +87,7 @@
 
 <script setup lang="ts">
 import type { NavigationMenuItem, SelectItem } from '@nuxt/ui'
-import type {
-  DevicesApiResponse,
-  EnvStatusState,
-  RuntimeInfoState,
-  SecretStatusState,
-  SettingsFormState,
-  UserDevice
-} from '#shared/types/domain'
+import type { RuntimeInfoState } from '#shared/types/domain'
 
 definePageMeta({
   auth: true,
@@ -156,54 +100,26 @@ definePageMeta({
 const route = useRoute()
 const router = useRouter()
 const { t } = useI18n()
-const activityTheme = useActivityTheme()
 const notify = useNotify()
 
 const { user: currentUser } = useAuth()
 const org = useOrganization()
-const activeOrgId = computed(() => org.active.value?.id ?? null)
 
 onMounted(() => {
   if (!org.loaded.value) org.refresh().catch(err => notify.fromError(err))
 })
 
-const { data: devicesData, refresh: refreshDevices } = useLazyFetch<DevicesApiResponse>('/api/user/devices', {
-  key: 'waylog-user-devices'
-})
-const myFamilyDevices = computed<UserDevice[]>(() => devicesData.value?.myDevices || [])
-const allFamilyDevices = computed<UserDevice[]>(() => devicesData.value?.allDevices || [])
-const deviceCountOf = (userId: string) => allFamilyDevices.value.filter(d => d.user_id === userId).length
-
-// 조직 구성원이 바뀌면(수락 · 내보내기) 기기 목록도 다시 읽음 (조직 전환은 AppOverlays 가 전체를 다시 읽음)
-watch(() => org.members.value.length, (_, previous) => {
-  if (previous) refreshDevices()
-})
-
-const qrApplyTrigger = ref(0)
-
-const applyPlacesToDeviceQr = () => {
-  qrApplyTrigger.value++
-  setSection('devices')
-}
-
-// 개인 색을 아직 고르지 않았다면 내 기기 색(서버가 기록에 쓰는 색)으로 미리보기 · 기본 색을 맞춤
-watch(
-  () => devicesData.value?.myDevices,
-  myDevices => activityTheme.setLegacyColor(myDevices?.find(d => d.color)?.color),
-  { immediate: true }
-)
-
-// 설정 섹션 상태 및 URL 쿼리 연동 (?tab= 호환 유지, legacy ?tab=export는 database로 안내)
-const validSections = ['family', 'appearance', 'storage', 'photos', 'exportApi', 'devices', 'locationSync', 'geocoding', 'places', 'placesImport', 'relay', 'gsync', 'database'] as const
+// 설정 섹션 상태 및 URL 쿼리 연동 (?tab= 호환 유지, legacy ?tab=devices|relay는 storage로 안내)
+const validSections = ['family', 'appearance', 'storage', 'photos', 'locationSync', 'geocoding', 'places', 'placesImport', 'gsync', 'database', 'exportApi'] as const
 type SectionId = typeof validSections[number]
 
-const ADMIN_ONLY_SECTIONS = new Set<SectionId>(['relay', 'gsync'])
+const ADMIN_ONLY_SECTIONS = new Set<SectionId>(['gsync'])
 
 const resolveSectionId = (raw: unknown): SectionId | null => {
   if (raw === 'export') return 'database'
-  // 예전 주소: 외부 데이터 연동 → 사진 연동, 동기화 웹훅 → 개인 저장소
+  // 예전 주소: 외부 데이터 연동 → 사진 연동, 동기화 웹훅 · 기기 등록 · 중계기 → 개인 저장소
   if (raw === 'integrations') return 'photos'
-  if (raw === 'syncWebhook') return 'storage'
+  if (raw === 'syncWebhook' || raw === 'devices' || raw === 'relay') return 'storage'
   return validSections.includes(raw as SectionId) ? (raw as SectionId) : null
 }
 
@@ -280,16 +196,6 @@ const rawNavGroups = computed<{ title: string, items: NavItem[] }[]>(() => [
         icon: 'i-lucide-images',
         requiresStorage: true,
         requiresWritableStorage: true
-      }
-    ]
-  },
-  {
-    title: t('settings.nav.groups.gps'),
-    items: [
-      {
-        id: 'devices',
-        label: t('settings.nav.items.devices'),
-        icon: 'i-lucide-smartphone'
       },
       {
         id: 'locationSync',
@@ -321,13 +227,6 @@ const rawNavGroups = computed<{ title: string, items: NavItem[] }[]>(() => [
   {
     title: t('settings.nav.groups.system'),
     items: [
-      {
-        id: 'relay',
-        label: t('settings.nav.items.relay'),
-        icon: 'i-lucide-satellite',
-        tag: t('settings.nav.tags.alwaysOn'),
-        adminOnly: true
-      },
       {
         id: 'gsync',
         label: t('settings.nav.items.gsync'),
@@ -397,19 +296,6 @@ const sectionSelectItems = computed<SelectItem[][]>(() =>
   ])
 )
 
-// 공용 설정 폼 상태
-const isSavingSettings = ref(false)
-
-const settings = reactive<SettingsFormState>({
-  chrome_enabled: true,
-  chrome_path: '',
-  kakao_api_key: '',
-  relay_url: '',
-  relay_token: '',
-  relay_last_synced_at: '',
-  relay_last_sync_count: ''
-})
-
 const runtimeInfo = reactive<RuntimeInfoState>({
   isVercel: false,
   isCloudDb: false,
@@ -419,22 +305,8 @@ const runtimeInfo = reactive<RuntimeInfoState>({
   s3Bucket: ''
 })
 
-const secretStatus = reactive<SecretStatusState>({
-  kakao_api_key: false,
-  relay_token: false
-})
-
-const envStatus = reactive<EnvStatusState>({
-  kakao_api_key: false,
-  relay_url: false,
-  relay_token: false
-})
-
 const { data: initialSettings } = useLazyFetch<{
-  settings: Record<string, string>
   isAdmin?: boolean
-  secretStatus?: Partial<SecretStatusState>
-  envStatus?: Partial<EnvStatusState>
   runtimeInfo?: Partial<RuntimeInfoState>
 }>('/api/settings', {
   key: 'waylog-settings'
@@ -461,60 +333,10 @@ watch(
 watch(
   initialSettings,
   (val) => {
-    if (!val) return
-    if (val.settings) {
-      const s = val.settings
-      settings.chrome_path = s.chrome_path || ''
-      settings.chrome_enabled = s.chrome_enabled !== 'false'
-      settings.kakao_api_key = ''
-      settings.relay_url = s.relay_url || ''
-      settings.relay_token = ''
-      settings.relay_last_synced_at = s.relay_last_synced_at || ''
-      settings.relay_last_sync_count = s.relay_last_sync_count || ''
-    }
-    if (val.runtimeInfo) {
+    if (val?.runtimeInfo) {
       Object.assign(runtimeInfo, val.runtimeInfo)
-    }
-    if (val.secretStatus) {
-      secretStatus.kakao_api_key = Boolean(val.secretStatus.kakao_api_key)
-      secretStatus.relay_token = Boolean(val.secretStatus.relay_token)
-    }
-    if (val.envStatus) {
-      envStatus.kakao_api_key = Boolean(val.envStatus.kakao_api_key)
-      envStatus.relay_url = Boolean(val.envStatus.relay_url)
-      envStatus.relay_token = Boolean(val.envStatus.relay_token)
     }
   },
   { immediate: true }
 )
-
-const saveSettings = async () => {
-  isSavingSettings.value = true
-  try {
-    await $fetch('/api/settings', {
-      method: 'POST',
-      body: {
-        chrome_path: settings.chrome_path,
-        chrome_enabled: String(settings.chrome_enabled),
-        kakao_api_key: settings.kakao_api_key,
-        relay_url: settings.relay_url,
-        relay_token: settings.relay_token
-      }
-    })
-    if (settings.relay_token.trim()) {
-      secretStatus.relay_token = true
-      settings.relay_token = ''
-    }
-    if (settings.kakao_api_key.trim()) {
-      secretStatus.kakao_api_key = true
-      settings.kakao_api_key = ''
-    }
-    await refreshDevices()
-    notify.success(t('settings.page.saveSuccessTitle'), t('settings.page.saveSuccessDesc'))
-  } catch (err: unknown) {
-    notify.fromError(err, t('settings.page.saveFailedTitle'))
-  } finally {
-    isSavingSettings.value = false
-  }
-}
 </script>
