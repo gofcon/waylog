@@ -18,13 +18,13 @@
       </UButton>
     </template>
 
-    <!-- 1. 즉시 동기화 실행 (상단 동기화 버튼 기능 통합) -->
+    <!-- 개인 저장소 기반 전체 데이터 즉시 동기화 -->
     <GBlockSection
       variant="card"
       as="h3"
       :title="$t('settings.locationSync.quickSyncTitle')"
       :tooltip="$t('settings.locationSync.quickSyncDesc')"
-      icon="i-lucide-satellite"
+      icon="i-lucide-hard-drive-download"
       divided
     >
       <template #actions>
@@ -40,9 +40,9 @@
       </template>
 
       <GBlockSettingRow
-        :label="$t('sync.gpsLatest')"
-        :description="$t('settings.locationSync.gpsLatestDesc')"
-        icon="i-lucide-satellite"
+        :label="$t('sync.trackStorageLatest')"
+        :description="$t('settings.locationSync.trackLatestDesc')"
+        icon="i-lucide-navigation"
       >
         <UButton
           size="sm"
@@ -50,15 +50,15 @@
           variant="solid"
           icon="i-lucide-refresh-cw"
           :loading="isSyncingRelay"
-          @click="triggerRelaySync()"
+          @click="triggerTrackStorageSync()"
         >
           {{ $t('settings.locationSync.runButton') }}
         </UButton>
       </GBlockSettingRow>
 
       <GBlockSettingRow
-        :label="$t('sync.gpsByDate', { date: selectedDate })"
-        :description="$t('settings.locationSync.gpsByDateDesc')"
+        :label="$t('sync.trackStorageByDate', { date: selectedDate })"
+        :description="$t('settings.locationSync.trackByDateDesc')"
         icon="i-lucide-calendar-search"
       >
         <UButton
@@ -67,15 +67,15 @@
           variant="outline"
           icon="i-lucide-calendar-search"
           :loading="isSyncingRelay"
-          @click="triggerRelaySync({ date: selectedDate })"
+          @click="triggerTrackStorageSync({ date: selectedDate })"
         >
           {{ $t('settings.locationSync.runButton') }}
         </UButton>
       </GBlockSettingRow>
 
       <GBlockSettingRow
-        :label="$t('sync.gpsFull')"
-        :description="$t('settings.locationSync.gpsFullDesc')"
+        :label="$t('sync.trackStorageFull')"
+        :description="$t('settings.locationSync.trackFullDesc')"
         icon="i-lucide-history"
       >
         <UButton
@@ -84,17 +84,50 @@
           variant="outline"
           icon="i-lucide-history"
           :loading="isSyncingRelay"
-          @click="triggerRelaySync({ fullSync: true })"
+          @click="triggerTrackStorageSync({ all: true })"
         >
           {{ $t('settings.locationSync.runButton') }}
         </UButton>
       </GBlockSettingRow>
 
       <GBlockSettingRow
-        v-if="runtimeInfo?.s3Configured"
+        :label="$t('sync.storageRecent7d')"
+        :description="$t('settings.locationSync.timelineStorageDesc')"
+        icon="i-lucide-route"
+      >
+        <UButton
+          size="sm"
+          color="neutral"
+          variant="outline"
+          icon="i-lucide-cloud-download"
+          :loading="isSyncingRelay"
+          @click="triggerTimelineStorageSync({ days: 7 })"
+        >
+          {{ $t('settings.locationSync.runButton') }}
+        </UButton>
+      </GBlockSettingRow>
+
+      <GBlockSettingRow
+        :label="$t('sync.memoStorage')"
+        :description="$t('settings.locationSync.memoStorageDesc')"
+        icon="i-lucide-message-square-text"
+      >
+        <UButton
+          size="sm"
+          color="neutral"
+          variant="outline"
+          icon="i-lucide-download"
+          :loading="isSyncingMemos"
+          @click="triggerMemoStorageSync()"
+        >
+          {{ $t('settings.locationSync.runButton') }}
+        </UButton>
+      </GBlockSettingRow>
+
+      <GBlockSettingRow
         :label="$t('settings.locationSync.cloudPhotoScanLabel')"
         :description="$t('settings.locationSync.photoAttachDesc')"
-        icon="i-lucide-cloud-download"
+        icon="i-lucide-images"
       >
         <div class="flex flex-wrap items-center gap-1.5">
           <UButton
@@ -144,7 +177,10 @@ defineProps<{
 const { selectedDate, setDate } = useSelectedDate()
 const {
   isSyncingRelay,
-  triggerRelaySync,
+  isSyncingMemos,
+  triggerTrackStorageSync,
+  triggerTimelineStorageSync,
+  triggerMemoStorageSync,
   triggerS3PhotoScan
 } = useActivitySync()
 

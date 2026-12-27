@@ -29,7 +29,6 @@ export const useActivitySync = () => {
   const { data: storage } = useNuxtData<UserStorageState>('waylog-user-storage')
   const canUploadPhotos = computed(() => Boolean(storage.value?.configured && !storage.value.readOnly && storage.value.hasSecret))
   const isGsyncLinked = computed(() => Boolean(storage.value?.gsync))
-  const hasTrackFolder = computed(() => Boolean(storage.value?.trackFolder?.trim()))
   const isAndroidDevice = computed(() => import.meta.client && /android/i.test(navigator.userAgent))
 
   const triggerGsyncAppSync = (folderId?: string) => {
@@ -81,6 +80,15 @@ export const useActivitySync = () => {
   }
 
   const triggerTrackStorageSync = async (options?: { date?: string, all?: boolean }) => {
+    if (options?.all) {
+      const confirmed = await confirm({
+        title: t('sync.trackStorageFullConfirmTitle'),
+        description: t('sync.trackStorageFullConfirmMessage'),
+        confirmLabel: t('sync.trackStorageFullConfirmLabel')
+      })
+      if (!confirmed) return
+    }
+
     isSyncingRelay.value = true
     try {
       const res = await $fetch<{
@@ -234,34 +242,20 @@ export const useActivitySync = () => {
   const allSyncMenuItems = computed<DropdownMenuItem[][]>(() => [
     [
       { label: t('sync.sectionLocation'), type: 'label' },
-      ...(hasTrackFolder.value
-        ? [
-            {
-              label: t('sync.trackStorageLatest'),
-              icon: 'i-lucide-navigation',
-              onSelect: () => triggerTrackStorageSync()
-            },
-            {
-              label: t('sync.trackStorageByDate', { date: selectedDate.value }),
-              icon: 'i-lucide-calendar-search',
-              onSelect: () => triggerTrackStorageSync({ date: selectedDate.value })
-            }
-          ]
-        : []),
       {
-        label: t('sync.gpsLatest'),
-        icon: 'i-lucide-satellite',
-        onSelect: () => triggerRelaySync()
+        label: t('sync.trackStorageLatest'),
+        icon: 'i-lucide-navigation',
+        onSelect: () => triggerTrackStorageSync()
       },
       {
-        label: t('sync.gpsByDate', { date: selectedDate.value }),
+        label: t('sync.trackStorageByDate', { date: selectedDate.value }),
         icon: 'i-lucide-calendar-search',
-        onSelect: () => triggerRelaySync({ date: selectedDate.value })
+        onSelect: () => triggerTrackStorageSync({ date: selectedDate.value })
       },
       {
-        label: t('sync.gpsFull'),
+        label: t('sync.trackStorageFull'),
         icon: 'i-lucide-history',
-        onSelect: () => triggerRelaySync({ fullSync: true })
+        onSelect: () => triggerTrackStorageSync({ all: true })
       },
       {
         label: t('sync.storageByDate', { date: selectedDate.value }),
