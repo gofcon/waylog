@@ -331,7 +331,7 @@
                       variant="ghost"
                       icon="i-lucide-book-open"
                       :label="$t('here.openJournal')"
-                      :to="`/?date=${visit.journal_date}`"
+                      :to="`/diary?date=${visit.journal_date}`"
                       @click.stop
                     />
                   </div>
@@ -508,7 +508,7 @@
                         variant="ghost"
                         icon="i-lucide-book-open"
                         :aria-label="$t('here.openJournal')"
-                        :to="`/?date=${item.journal_date}`"
+                        :to="`/diary?date=${item.journal_date}`"
                       />
                     </div>
                   </div>

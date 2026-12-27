@@ -2,7 +2,7 @@
   {
     "label": "menu.dashboard",
     "icon": "i-lucide-layout-dashboard",
-    "to": "/dashboard"
+    "to": "/"
   },
   {
     "label": "menu.activity",
@@ -36,7 +36,7 @@
   {
     "label": "menu.diary",
     "icon": "i-lucide-book-open",
-    "to": "/"
+    "to": "/diary"
   },
   {
     "label": "menu.calendar",
