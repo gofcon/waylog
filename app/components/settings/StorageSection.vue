@@ -38,132 +38,269 @@
         :description="$t('settings.storage.gsync.keyMissing')"
       />
 
-      <!-- ── 1. GSync 연결 ───────────────────────────── -->
-      <UAlert
-        v-if="!gsyncAvailable && !isLinked"
-        color="neutral"
-        variant="subtle"
-        icon="i-lucide-info"
-        :description="$t('settings.storage.gsync.notAvailable')"
-      />
-
-      <!-- 연결 전 (또는 다시 연결): 연결 코드만 넣음. gsync 주소는 관리자 설정 -->
+      <!-- ── 0. 저장소 연동 방식 선택 (기본: GSync / 선택: GTrace) ── -->
       <GBlockSection
-        v-else-if="!isLinked || showRelink"
         variant="card"
         as="h3"
-        :title="isLinked ? $t('settings.storage.gsync.relinkTitle') : $t('settings.storage.gsync.title')"
-        :tooltip="$t('settings.storage.gsync.tooltip')"
-        icon="i-lucide-link"
+        :title="$t('settings.storage.provider.title')"
+        :tooltip="$t('settings.storage.provider.tooltip')"
+        icon="i-lucide-layers"
+        icon-class="text-primary"
+        :ui="{ body: 'flex flex-col gap-2 text-xs' }"
+      >
+        <URadioGroup
+          v-model="selectedProvider"
+          :items="providerOptions"
+          orientation="horizontal"
+          size="sm"
+          :ui="{ fieldset: 'flex-wrap gap-x-6 gap-y-2' }"
+        />
+        <p class="text-[11px] text-muted">
+          {{ selectedProvider === 'gtrace' ? $t('settings.storage.provider.gtraceHint') : $t('settings.storage.provider.gsyncHint') }}
+        </p>
+      </GBlockSection>
+
+      <!-- ── 1-A. GSync 연결 (기본) ─────────────────────── -->
+      <template v-if="selectedProvider === 'gsync'">
+        <UAlert
+          v-if="!gsyncAvailable && !isLinked"
+          color="neutral"
+          variant="subtle"
+          icon="i-lucide-info"
+          :description="$t('settings.storage.gsync.notAvailable')"
+        />
+
+        <!-- 연결 전 (또는 다시 연결): 연결 코드만 넣음. gsync 주소는 관리자 설정 -->
+        <GBlockSection
+          v-else-if="!isLinked || showRelink"
+          variant="card"
+          as="h3"
+          :title="isLinked ? $t('settings.storage.gsync.relinkTitle') : $t('settings.storage.gsync.title')"
+          :tooltip="$t('settings.storage.gsync.tooltip')"
+          icon="i-lucide-link"
+          icon-class="text-primary"
+          :ui="{ body: 'flex flex-col gap-3 text-xs' }"
+        >
+          <p class="text-muted">
+            {{ $t('settings.storage.gsync.steps') }}
+          </p>
+          <div class="flex flex-col lg:flex-row lg:items-end gap-2">
+            <UFormField :label="$t('settings.storage.gsync.codeLabel')" size="xs" class="flex-1 min-w-0">
+              <UInput
+                v-model="gsyncCode"
+                placeholder="gsc_…"
+                autocomplete="off"
+                size="sm"
+                class="w-full"
+                :ui="{ base: 'font-mono' }"
+                @keydown.enter="linkGsync"
+              />
+            </UFormField>
+            <div class="flex items-center gap-1.5">
+              <UButton
+                color="primary"
+                size="sm"
+                icon="i-lucide-link"
+                :loading="isLinking"
+                :disabled="!gsyncCode.trim()"
+                @click="linkGsync"
+              >
+                {{ isLinked ? $t('settings.storage.gsync.relinkButton') : $t('settings.storage.gsync.linkButton') }}
+              </UButton>
+              <UButton
+                v-if="isLinked"
+                color="neutral"
+                variant="ghost"
+                size="sm"
+                @click="showRelink = false"
+              >
+                {{ $t('settings.storage.gsync.cancelButton') }}
+              </UButton>
+            </div>
+          </div>
+        </GBlockSection>
+
+        <!-- 연결 후: 받은 저장소 정보 -->
+        <GBlockSection
+          v-if="isLinked && state"
+          variant="card"
+          as="h3"
+          :title="$t('settings.storage.gsync.infoTitle')"
+          icon="i-lucide-link"
+          icon-class="text-primary"
+          :ui="{ body: 'text-xs' }"
+        >
+          <template #actions>
+            <div class="flex items-center gap-1.5 flex-wrap justify-end">
+              <UBadge
+                color="success"
+                variant="subtle"
+                size="sm"
+                icon="i-lucide-link"
+              >
+                {{ $t('settings.storage.gsync.linked', { url: gsyncHost }) }}
+              </UBadge>
+              <UBadge
+                :color="state.readOnly ? 'neutral' : 'primary'"
+                variant="subtle"
+                size="sm"
+                :icon="state.readOnly ? 'i-lucide-lock' : 'i-lucide-key-round'"
+              >
+                {{ state.readOnly ? $t('settings.storage.gsync.readOnly') : $t('settings.storage.gsync.readWrite') }}
+              </UBadge>
+            </div>
+          </template>
+          <dl class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5">
+            <template v-for="item in linkedInfo" :key="item.label">
+              <dt class="text-muted">
+                {{ item.label }}
+              </dt>
+              <dd class="font-mono text-default break-all min-w-0">
+                <GTime v-if="item.time" :value="item.value" format="dateTime" />
+                <template v-else>
+                  {{ item.value }}
+                </template>
+              </dd>
+            </template>
+          </dl>
+          <template #footer>
+            <div class="flex flex-wrap items-center gap-2">
+              <UButton
+                size="xs"
+                color="primary"
+                variant="soft"
+                icon="i-lucide-folder-sync"
+                :disabled="!isAndroidDevice"
+                :title="isAndroidDevice ? $t('sync.gsyncAppTooltip') : $t('sync.gsyncAppAndroidOnlyTooltip')"
+                @click="triggerGsyncAppSync()"
+              >
+                {{ $t('sync.gsyncAppSync') }}
+              </UButton>
+              <UButton
+                v-if="!showRelink"
+                size="xs"
+                color="neutral"
+                variant="outline"
+                icon="i-lucide-link-2"
+                @click="showRelink = true"
+              >
+                {{ $t('settings.storage.gsync.relinkButton') }}
+              </UButton>
+              <UButton
+                size="xs"
+                color="error"
+                variant="ghost"
+                icon="i-lucide-unplug"
+                :loading="isRemoving"
+                @click="remove"
+              >
+                {{ $t('settings.storage.removeButton') }}
+              </UButton>
+            </div>
+          </template>
+        </GBlockSection>
+      </template>
+
+      <!-- ── 1-B. GTrace 직접 저장소 연결 (R2 / S3) ─────── -->
+      <GBlockSection
+        v-else
+        variant="card"
+        as="h3"
+        :title="$t('settings.storage.gtrace.title')"
+        :tooltip="$t('settings.storage.gtrace.tooltip')"
+        icon="i-lucide-smartphone"
         icon-class="text-primary"
         :ui="{ body: 'flex flex-col gap-3 text-xs' }"
       >
         <p class="text-muted">
-          {{ $t('settings.storage.gsync.steps') }}
+          {{ $t('settings.storage.gtrace.steps') }}
         </p>
-        <div class="flex flex-col lg:flex-row lg:items-end gap-2">
-          <UFormField :label="$t('settings.storage.gsync.codeLabel')" size="xs" class="flex-1 min-w-0">
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-3">
+          <UFormField :label="$t('settings.storage.connection.endpointLabel')" required size="xs">
             <UInput
-              v-model="gsyncCode"
-              placeholder="gsc_…"
+              v-model="gtraceForm.endpoint"
+              placeholder="https://<account-id>.r2.cloudflarestorage.com"
               autocomplete="off"
               size="sm"
               class="w-full"
-              :ui="{ base: 'font-mono' }"
-              @keydown.enter="linkGsync"
+              :ui="{ base: 'font-mono text-[11px]' }"
             />
           </UFormField>
-          <div class="flex items-center gap-1.5">
-            <UButton
-              color="primary"
+          <UFormField :label="$t('settings.storage.connection.bucketLabel')" required size="xs">
+            <UInput
+              v-model="gtraceForm.bucket"
+              placeholder="my-bucket"
+              autocomplete="off"
               size="sm"
-              icon="i-lucide-link"
-              :loading="isLinking"
-              :disabled="!gsyncCode.trim()"
-              @click="linkGsync"
-            >
-              {{ isLinked ? $t('settings.storage.gsync.relinkButton') : $t('settings.storage.gsync.linkButton') }}
-            </UButton>
-            <UButton
-              v-if="isLinked"
-              color="neutral"
-              variant="ghost"
+              class="w-full"
+              :ui="{ base: 'font-mono text-[11px]' }"
+            />
+          </UFormField>
+          <UFormField :label="$t('settings.storage.connection.accessKeyIdLabel')" required size="xs">
+            <UInput
+              v-model="gtraceForm.accessKeyId"
+              autocomplete="off"
               size="sm"
-              @click="showRelink = false"
-            >
-              {{ $t('settings.storage.gsync.cancelButton') }}
-            </UButton>
-          </div>
+              class="w-full"
+              :ui="{ base: 'font-mono text-[11px]' }"
+            />
+          </UFormField>
+          <UFormField :label="$t('settings.storage.connection.secretAccessKeyLabel')" size="xs">
+            <UInput
+              v-model="gtraceForm.secretAccessKey"
+              type="password"
+              :placeholder="state?.hasSecret ? $t('settings.storage.connection.secretSavedPlaceholder') : ''"
+              autocomplete="new-password"
+              size="sm"
+              class="w-full"
+            />
+          </UFormField>
+          <UFormField :label="$t('settings.storage.folders.root.label')" size="xs">
+            <UInput
+              v-model="gtraceForm.rootFolder"
+              placeholder="gtrace/"
+              size="sm"
+              class="w-full"
+              :ui="{ base: 'font-mono text-[11px]' }"
+            />
+          </UFormField>
+          <UFormField :label="$t('settings.storage.connection.regionLabel')" size="xs">
+            <UInput
+              v-model="gtraceForm.region"
+              placeholder="auto"
+              size="sm"
+              class="w-full"
+              :ui="{ base: 'font-mono text-[11px]' }"
+            />
+          </UFormField>
         </div>
-      </GBlockSection>
 
-      <!-- 연결 후: 받은 저장소 정보 -->
-      <GBlockSection
-        v-if="isLinked && state"
-        variant="card"
-        as="h3"
-        :title="$t('settings.storage.gsync.infoTitle')"
-        icon="i-lucide-link"
-        icon-class="text-primary"
-        :ui="{ body: 'text-xs' }"
-      >
-        <template #actions>
-          <div class="flex items-center gap-1.5 flex-wrap justify-end">
-            <UBadge
-              color="success"
-              variant="subtle"
-              size="sm"
-              icon="i-lucide-link"
-            >
-              {{ $t('settings.storage.gsync.linked', { url: gsyncHost }) }}
-            </UBadge>
-            <UBadge
-              :color="state.readOnly ? 'neutral' : 'primary'"
-              variant="subtle"
-              size="sm"
-              :icon="state.readOnly ? 'i-lucide-lock' : 'i-lucide-key-round'"
-            >
-              {{ state.readOnly ? $t('settings.storage.gsync.readOnly') : $t('settings.storage.gsync.readWrite') }}
-            </UBadge>
-          </div>
-        </template>
-        <dl class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5">
-          <template v-for="item in linkedInfo" :key="item.label">
-            <dt class="text-muted">
-              {{ item.label }}
-            </dt>
-            <dd class="font-mono text-default break-all min-w-0">
-              <GTime v-if="item.time" :value="item.value" format="dateTime" />
-              <template v-else>
-                {{ item.value }}
-              </template>
-            </dd>
-          </template>
-        </dl>
         <template #footer>
           <div class="flex flex-wrap items-center gap-2">
             <UButton
               size="xs"
               color="primary"
+              icon="i-lucide-save"
+              :loading="isSavingGtrace"
+              :disabled="!gtraceForm.endpoint.trim() || !gtraceForm.bucket.trim() || !gtraceForm.accessKeyId.trim()"
+              @click="saveGtraceStorage"
+            >
+              {{ $t('settings.storage.gtrace.saveButton') }}
+            </UButton>
+            <UButton
+              v-if="state?.configured"
+              size="xs"
+              color="primary"
               variant="soft"
               icon="i-lucide-folder-sync"
               :disabled="!isAndroidDevice"
-              :title="isAndroidDevice ? $t('sync.gsyncAppTooltip') : $t('sync.gsyncAppAndroidOnlyTooltip')"
+              :title="isAndroidDevice ? $t('sync.gtraceAppTooltip') : $t('sync.gsyncAppAndroidOnlyTooltip')"
               @click="triggerGsyncAppSync()"
             >
-              {{ $t('sync.gsyncAppSync') }}
+              {{ $t('sync.gtraceAppSync') }}
             </UButton>
             <UButton
-              v-if="!showRelink"
-              size="xs"
-              color="neutral"
-              variant="outline"
-              icon="i-lucide-link-2"
-              @click="showRelink = true"
-            >
-              {{ $t('settings.storage.gsync.relinkButton') }}
-            </UButton>
-            <UButton
+              v-if="state?.configured"
               size="xs"
               color="error"
               variant="ghost"
@@ -177,8 +314,8 @@
         </template>
       </GBlockSection>
 
-      <!-- ── 2. 고급 설정 (저장소 바로 밑 · 접기/펼치기): 쓰기 권한용 Access Key 등록 ── -->
-      <UCollapsible v-if="state?.configured" v-model:open="advancedOpen" class="space-y-3">
+      <!-- ── 2. 고급 설정 (GSync 연결 시 쓰기 권한용 Access Key 등록) ── -->
+      <UCollapsible v-if="selectedProvider === 'gsync' && state?.configured" v-model:open="advancedOpen" class="space-y-3">
         <UButton
           color="neutral"
           variant="subtle"
@@ -264,7 +401,7 @@
         icon-class="text-primary"
         :ui="{ body: 'flex flex-col gap-3 text-xs' }"
       >
-        <template v-if="isLinked" #actions>
+        <template v-if="selectedProvider === 'gsync' && isLinked" #actions>
           <UButton
             size="xs"
             color="neutral"
@@ -278,7 +415,7 @@
         </template>
 
         <!-- GSync 에서 내려온 폴더 목록 (클릭해 원하는 역할에 바로 추가) -->
-        <div v-if="state.gsyncFolders?.length" class="space-y-1.5">
+        <div v-if="selectedProvider === 'gsync' && state.gsyncFolders?.length" class="space-y-1.5">
           <p class="text-[11px] font-medium text-muted">
             {{ $t('settings.storage.mapping.gsyncListTitle', { count: state.gsyncFolders.length }) }}
           </p>
@@ -329,6 +466,19 @@
               :ui="{ base: 'font-mono text-[11px]' }"
             />
           </UFormField>
+          <UFormField
+            :label="$t('settings.storage.folders.drafts.label')"
+            :help="$t('settings.storage.folders.drafts.help')"
+            size="xs"
+          >
+            <UInput
+              v-model="folderForm.draftsFolder"
+              :placeholder="$t('settings.storage.folders.drafts.placeholder')"
+              size="xs"
+              class="w-full"
+              :ui="{ base: 'font-mono text-[11px]' }"
+            />
+          </UFormField>
         </div>
 
         <template #footer>
@@ -363,7 +513,7 @@
 
 <script setup lang="ts">
 import type { UserStorageCheckResult, UserStorageState } from '#shared/types/domain'
-import { normalizeStorageFolder, parseStorageFolderList, type StorageFolderKind } from '#shared/utils/storageFolders'
+import { GTRACE_DEFAULT_FOLDERS, normalizeStorageFolder, parseStorageFolderList, type StorageFolderKind, type StorageProvider } from '#shared/utils/storageFolders'
 
 const { t } = useI18n()
 const notify = useNotify()
@@ -372,11 +522,91 @@ const { triggerGsyncAppSync, isAndroidDevice } = useActivitySync()
 
 const { state, pending, refresh } = useUserStorage()
 
+const selectedProvider = ref<StorageProvider>('gsync')
+const providerInitialized = ref(false)
+const providerOptions = computed(() => [
+  { value: 'gsync', label: t('settings.storage.provider.gsyncLabel') },
+  { value: 'gtrace', label: t('settings.storage.provider.gtraceLabel') }
+])
+
+const gtraceForm = reactive({
+  endpoint: '',
+  bucket: '',
+  region: 'auto',
+  accessKeyId: '',
+  secretAccessKey: '',
+  rootFolder: GTRACE_DEFAULT_FOLDERS.root as string
+})
+const gtraceFormInitialized = ref(false)
+const isSavingGtrace = ref(false)
+
 const isLinked = computed(() => Boolean(state.value?.gsync))
 const gsyncAvailable = ref(false)
 watch(state, (s) => {
-  if (typeof s?.gsyncAvailable === 'boolean') gsyncAvailable.value = s.gsyncAvailable
+  if (!s) return
+  if (typeof s.gsyncAvailable === 'boolean') gsyncAvailable.value = s.gsyncAvailable
+  if (!providerInitialized.value && s.configured) {
+    selectedProvider.value = s.provider || 'gsync'
+    providerInitialized.value = true
+  }
+  if (!gtraceFormInitialized.value) {
+    gtraceForm.endpoint = s.endpoint || ''
+    gtraceForm.bucket = s.bucket || ''
+    gtraceForm.region = s.region || 'auto'
+    gtraceForm.accessKeyId = s.accessKeyId || ''
+    gtraceForm.secretAccessKey = ''
+    gtraceForm.rootFolder = s.provider === 'gtrace' ? (s.rootFolder || GTRACE_DEFAULT_FOLDERS.root) : GTRACE_DEFAULT_FOLDERS.root
+    if (s.configured) gtraceFormInitialized.value = true
+  }
 }, { immediate: true })
+
+const saveGtraceStorage = async () => {
+  if (isSavingGtrace.value) return
+  isSavingGtrace.value = true
+  let saved = false
+  try {
+    const isNewGtrace = state.value?.provider !== 'gtrace'
+    const updated = await $fetch<UserStorageState>('/api/user/storage', {
+      method: 'PUT',
+      body: {
+        provider: 'gtrace',
+        endpoint: gtraceForm.endpoint.trim(),
+        bucket: gtraceForm.bucket.trim(),
+        region: gtraceForm.region.trim() || 'auto',
+        accessKeyId: gtraceForm.accessKeyId.trim(),
+        secretAccessKey: gtraceForm.secretAccessKey.trim() || undefined,
+        rootFolder: gtraceForm.rootFolder.trim(),
+        ...(isNewGtrace
+          ? {
+              trackFolder: GTRACE_DEFAULT_FOLDERS.track,
+              timelineFolder: GTRACE_DEFAULT_FOLDERS.timeline,
+              photosFolder: GTRACE_DEFAULT_FOLDERS.photos,
+              memosFolder: GTRACE_DEFAULT_FOLDERS.memos,
+              draftsFolder: GTRACE_DEFAULT_FOLDERS.drafts
+            }
+          : {
+              trackFolder: folderForm.trackFolder,
+              timelineFolder: folderForm.timelineFolder,
+              photosFolder: folderForm.photosFolder,
+              memosFolder: folderForm.memosFolder,
+              draftsFolder: folderForm.draftsFolder
+            })
+      }
+    })
+    state.value = { ...updated, gsyncAvailable: state.value?.gsyncAvailable }
+    gtraceForm.secretAccessKey = ''
+    syncFolderForm(updated)
+    saved = true
+    notify.success(t('settings.storage.toast.saved'))
+  } catch (err) {
+    notify.fromError(err, t('settings.storage.toast.saveFailed'))
+  } finally {
+    isSavingGtrace.value = false
+  }
+  if (saved && state.value?.hasSecret) {
+    void check({ quiet: true })
+  }
+}
 
 // ── 고급 설정 (쓰기 권한용 Access Key 수정)
 const advancedOpen = ref(false)
@@ -465,7 +695,8 @@ const folderForm = reactive({
   trackFolder: '',
   timelineFolder: '',
   photosFolder: '',
-  memosFolder: ''
+  memosFolder: '',
+  draftsFolder: ''
 })
 
 const folderFormInitialized = ref(false)
@@ -476,6 +707,7 @@ const syncFolderForm = (s: UserStorageState | null | undefined) => {
   folderForm.timelineFolder = s.timelineFolder || ''
   folderForm.photosFolder = s.photosFolder || ''
   folderForm.memosFolder = s.memosFolder || ''
+  folderForm.draftsFolder = s.draftsFolder || ''
   folderFormInitialized.value = true
 }
 
@@ -486,6 +718,7 @@ const isFolderDirty = computed(() => {
     || folderForm.timelineFolder.trim() !== (s.timelineFolder || '').trim()
     || folderForm.photosFolder.trim() !== (s.photosFolder || '').trim()
     || folderForm.memosFolder.trim() !== (s.memosFolder || '').trim()
+    || folderForm.draftsFolder.trim() !== (s.draftsFolder || '').trim()
 })
 
 // 최초 로드 시에만 폼을 채움 (check() 의 백그라운드 refresh 가 수정 중인 입력을 덮어쓰지 않도록 보호)
@@ -544,7 +777,8 @@ const saveFolders = async () => {
         trackFolder: folderForm.trackFolder,
         timelineFolder: folderForm.timelineFolder,
         photosFolder: folderForm.photosFolder,
-        memosFolder: folderForm.memosFolder
+        memosFolder: folderForm.memosFolder,
+        draftsFolder: folderForm.draftsFolder
       }
     })
     state.value = { ...updated, gsyncAvailable: state.value?.gsyncAvailable }

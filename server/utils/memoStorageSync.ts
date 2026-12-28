@@ -120,19 +120,21 @@ export async function syncMemosFromStorage(db: WaylogDb, userId: string, options
     if (existing.has(eventId)) continue
     const timestamp = toKstLocal(memo.sentAt && !Number.isNaN(Date.parse(memo.sentAt)) ? memo.sentAt : memo.receivedAt)
     const journalDate = timestamp.slice(0, 10)
-    // gsync 서브폴더별 분류: pay/ → 결제·지출, 그 외 서브폴더(memo/others/커스텀 폴더) → source='memo' + category=폴더명, 서브폴더 없음 → 내용 기반 자동 판별
-    const expense = subfolder === 'pay'
+    const effectiveSubfolder = subfolder || (memo.folder ? memo.folder.toLowerCase() : null)
+    // 서브폴더별 분류: pay/ 또는 GTrace 사전 금액(amount) → 결제·지출, 그 외 서브폴더(memo/idea/todo/others/커스텀) → source='memo'
+    const hasExplicitAmount = typeof memo.amount === 'number' && Number.isFinite(memo.amount) && memo.amount !== 0
+    const expense = effectiveSubfolder === 'pay'
       ? parseExpenseFromStoredMemo(memo, { forcePay: true })
-      : (subfolder === null ? parseExpenseFromStoredMemo(memo) : null)
-    const isPay = subfolder === 'pay' || Boolean(expense)
+      : (effectiveSubfolder === null && !hasExplicitAmount ? parseExpenseFromStoredMemo(memo) : null)
+    const isPay = effectiveSubfolder === 'pay' || hasExplicitAmount || Boolean(expense)
     const { title, description } = expense
       ? { title: expense.title, description: expense.description }
       : memoTitle(memo)
     const source = isPay ? 'card' : 'memo'
     const category = isPay
-      ? (expense ? expense.category : 'expense')
-      : (subfolder || 'memo')
-    const amount = expense ? expense.amount : null
+      ? (expense ? expense.category : (memo.category || 'expense'))
+      : (effectiveSubfolder || memo.category || 'memo')
+    const amount = hasExplicitAmount ? memo.amount! : (expense ? expense.amount : null)
     const lat = memo.location?.latitude ?? null
     const lng = memo.location?.longitude ?? null
     const fileAttachments = memo.attachments

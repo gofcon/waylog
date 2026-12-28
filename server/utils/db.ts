@@ -179,7 +179,7 @@ export async function getDb(): Promise<WaylogDb> {
 }
 
 // 테이블/컬럼/인덱스 추가 시 반드시 버전을 올려야 기존 DB(Turso 포함)가 fast-path를 통과하지 않고 DDL을 적용함
-const SCHEMA_FAST_VERSION = '20261227_storage_track_folders_v2'
+const SCHEMA_FAST_VERSION = '20261229_gtrace_storage_v1'
 
 async function initializeSchema(db: WaylogDb) {
   // Fast-path: 최신 스키마 버전이 이미 적용된 DB(특히 Turso Cloud 콜드 스타트)는
@@ -452,10 +452,12 @@ async function initializeSchema(db: WaylogDb) {
       gsync_token_enc TEXT DEFAULT NULL,
       gsync_secret_enc TEXT DEFAULT NULL,
       gsync_linked_at DATETIME DEFAULT NULL,
+      storage_provider TEXT NOT NULL DEFAULT 'gsync',
       track_folder TEXT NOT NULL DEFAULT '',
       timeline_folder TEXT NOT NULL DEFAULT '',
       photos_folder TEXT NOT NULL DEFAULT '',
       memos_folder TEXT NOT NULL DEFAULT '',
+      drafts_folder TEXT NOT NULL DEFAULT '',
       gsync_folders_json TEXT DEFAULT NULL,
       last_checked_at DATETIME DEFAULT NULL,
       last_error TEXT DEFAULT NULL,
@@ -565,6 +567,8 @@ async function initializeSchema(db: WaylogDb) {
     { table: 'user_storages', column: 'gsync_secret_enc', definition: 'TEXT DEFAULT NULL' },
     { table: 'user_storages', column: 'gsync_linked_at', definition: 'DATETIME DEFAULT NULL' },
     { table: 'user_storages', column: 'track_folder', definition: 'TEXT NOT NULL DEFAULT \'\'' },
+    { table: 'user_storages', column: 'drafts_folder', definition: 'TEXT NOT NULL DEFAULT \'\'' },
+    { table: 'user_storages', column: 'storage_provider', definition: 'TEXT NOT NULL DEFAULT \'gsync\'' },
     { table: 'user_storages', column: 'gsync_folders_json', definition: 'TEXT DEFAULT NULL' },
     { table: 'owntracks_points', column: 'external_id', definition: 'TEXT DEFAULT NULL' }
   ]

@@ -63,10 +63,11 @@ export default defineEventHandler(async (event) => {
   }, rootFolder)
   const gsyncFoldersJson = Array.isArray(link.folders) ? JSON.stringify(link.folders) : null
   await db.run(
-    `INSERT INTO user_storages (user_id, endpoint, bucket, region, access_key_id, secret_enc, read_only, root_folder,
+    `INSERT INTO user_storages (user_id, storage_provider, endpoint, bucket, region, access_key_id, secret_enc, read_only, root_folder,
        track_folder, timeline_folder, photos_folder, memos_folder, gsync_folders_json, gsync_url, gsync_link_id, gsync_token_enc, gsync_secret_enc, gsync_linked_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
+     VALUES (?, 'gsync', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
      ON CONFLICT(user_id) DO UPDATE SET
+       storage_provider = 'gsync',
        endpoint = excluded.endpoint, bucket = excluded.bucket, region = excluded.region,
        access_key_id = excluded.access_key_id, secret_enc = excluded.secret_enc, read_only = excluded.read_only,
        root_folder = excluded.root_folder,

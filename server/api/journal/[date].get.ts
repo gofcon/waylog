@@ -5,6 +5,9 @@ import { eventScopeCondition } from '../../utils/dataScopeRules'
 import { applyViewerAppliedState, getJournal, resolveJournalOwner } from '../../utils/journalStore'
 import { isEventVisibleInJournal } from '../../utils/journalVisibility'
 import { buildNodeAliasMap } from '../../utils/nodeLinks'
+import { parseDraftMarkdown } from '#shared/utils/storageFolders'
+import { getS3ObjectText } from '../../utils/s3Client'
+import { getUserStorage } from '../../utils/userStorage'
 
 export default defineEventHandler(async (event) => {
   const date = getRouterParam(event, 'date')
@@ -45,15 +48,41 @@ export default defineEventHandler(async (event) => {
 
   let journal = journalRow
   if (!journal) {
-    // 저장된 일기가 없으면 기본 객체 반환
+    // 저장된 일기가 없으면: 개인 저장소 drafts/{date}.md 초안이 있을 때 가져오고, 없으면 지금 기준(빈 일기) 유지
+    let draftLoaded = false
+    let draftTitle = ''
+    let draftContent = ''
+    let draftWeather = 'sunny'
+    let draftMood = 'good'
+    let draftTags = ''
+    try {
+      const storage = await getUserStorage(db, scope.userId)
+      if (storage?.draftsFolder) {
+        const key = `${storage.draftsFolder}${date}.md`
+        const obj = await getS3ObjectText(storage.s3, key)
+        if (obj.text && obj.text.trim()) {
+          const parsed = parseDraftMarkdown(obj.text)
+          draftTitle = parsed.title
+          draftContent = parsed.content
+          draftWeather = parsed.weather
+          draftMood = parsed.mood
+          draftTags = parsed.tags
+          draftLoaded = true
+        }
+      }
+    } catch {
+      // 초안 파일이 없거나(404) 저장소 오류 시 지금 기준 그대로 진행
+    }
+
     journal = {
       date,
-      title: '',
-      content: '',
-      weather: 'sunny',
-      mood: 'good',
-      tags: '',
-      isNew: true
+      title: draftTitle,
+      content: draftContent,
+      weather: draftWeather,
+      mood: draftMood,
+      tags: draftTags,
+      isNew: true,
+      ...(draftLoaded ? { fromDraft: true } : {})
     }
   } else {
     journal.isNew = false

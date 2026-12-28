@@ -335,6 +335,8 @@ export interface GsyncStoredFolder {
 
 export interface UserStorageState {
   configured: boolean
+  /** 연동 저장소 앱 방식 (기본 gsync, 독립 앱 gtrace) */
+  provider: 'gsync' | 'gtrace'
   endpoint: string
   bucket: string
   region: string
@@ -356,8 +358,9 @@ export interface UserStorageState {
   timelineFolder: string
   photosFolder: string
   memosFolder: string
+  draftsFolder: string
   /** 루트 폴더까지 붙인 실제 경로 */
-  paths: { track: string, timeline: string, photos: string, memos: string }
+  paths: { track: string, timeline: string, photos: string, memos: string, drafts: string }
   lastCheckedAt: string | null
   lastError: string | null
 }

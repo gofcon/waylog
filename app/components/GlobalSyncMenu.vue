@@ -1,6 +1,6 @@
 <template>
   <div class="inline-flex items-center gap-1.5">
-    <!-- Android 폰에서 GSync 앱 동기화(gsync://sync) 바로 실행 버튼 -->
+    <!-- Android 폰에서 GSync / GTrace 앱 동기화 바로 실행 버튼 -->
     <UButton
       v-if="showGsyncQuickButton"
       color="neutral"
@@ -8,13 +8,13 @@
       size="xs"
       class="lg:h-[30px] lg:px-2.5"
       icon="i-lucide-folder-sync"
-      :label="$t('sync.gsyncAppShort')"
+      :label="storageProvider === 'gtrace' ? $t('sync.gtraceAppShort') : $t('sync.gsyncAppShort')"
       :ui="{
         leadingIcon: 'size-5 lg:size-3.5',
         label: 'sr-only lg:not-sr-only'
       }"
-      :aria-label="$t('sync.gsyncAppSync')"
-      :title="$t('sync.gsyncAppTooltip')"
+      :aria-label="storageProvider === 'gtrace' ? $t('sync.gtraceAppSync') : $t('sync.gsyncAppSync')"
+      :title="storageProvider === 'gtrace' ? $t('sync.gtraceAppTooltip') : $t('sync.gsyncAppTooltip')"
       @click="triggerGsyncAppSync()"
     />
 
@@ -44,6 +44,7 @@ const { isDesktop } = useAppPanels()
 const {
   allSyncMenuItems,
   isAnySyncing,
+  storageProvider,
   isAndroidDevice,
   isGsyncLinked,
   triggerGsyncAppSync
