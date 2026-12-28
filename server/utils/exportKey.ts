@@ -81,27 +81,35 @@ export async function deleteExportKey(db: WaylogDb, userId: string, keyId: strin
 }
 
 /**
+ * 요청 헤더의 API 키로 사용자 찾기 (Authorization: Bearer glog_ex_… 또는 X-Api-Key)
+ * - 키가 없으면 null, 키가 틀리면 401
+ */
+export async function findExportKeyUser(event: H3Event, db: WaylogDb): Promise<string | null> {
+  const auth = getHeader(event, 'authorization') || ''
+  const token = (auth.startsWith('Bearer ') ? auth.slice(7) : getHeader(event, 'x-api-key') || '').trim()
+  if (!token) return null
+  const row = token.startsWith(TOKEN_PREFIX)
+    ? await db.get<{ id: string, user_id: string }>(
+        'SELECT id, user_id FROM user_export_keys WHERE token_hash = ?',
+        [hashToken(token)]
+      )
+    : undefined
+  if (!row) throw apiError(401, 'UNAUTHORIZED', 'API 키가 올바르지 않습니다.')
+  await db.run(
+    'UPDATE user_export_keys SET last_used_at = CURRENT_TIMESTAMP, use_count = use_count + 1 WHERE id = ?',
+    [row.id]
+  )
+  return row.user_id
+}
+
+/**
  * 내보내기 API 호출자
  * - 다른 앱: Authorization: Bearer glog_ex_… (또는 X-Api-Key)
  * - 로그인한 화면: 세션 (설정의 "받아 보기")
  */
 export async function resolveExportUser(event: H3Event, db: WaylogDb): Promise<string> {
-  const auth = getHeader(event, 'authorization') || ''
-  const token = (auth.startsWith('Bearer ') ? auth.slice(7) : getHeader(event, 'x-api-key') || '').trim()
-  if (token) {
-    const row = token.startsWith(TOKEN_PREFIX)
-      ? await db.get<{ id: string, user_id: string }>(
-          'SELECT id, user_id FROM user_export_keys WHERE token_hash = ?',
-          [hashToken(token)]
-        )
-      : undefined
-    if (!row) throw apiError(401, 'UNAUTHORIZED', '내보내기 API 키가 올바르지 않습니다.')
-    await db.run(
-      'UPDATE user_export_keys SET last_used_at = CURRENT_TIMESTAMP, use_count = use_count + 1 WHERE id = ?',
-      [row.id]
-    )
-    return row.user_id
-  }
+  const keyUser = await findExportKeyUser(event, db)
+  if (keyUser) return keyUser
   const session = await getAuthSession(event)
   if (!session?.user?.id) throw apiError(401, 'UNAUTHORIZED', '내보내기 API 키가 필요합니다. (Authorization: Bearer <키>)')
   return session.user.id

@@ -300,6 +300,86 @@
       </template>
     </GBlockSection>
 
+    <!-- AI 연결 (MCP): 같은 API 키로 AI 앱이 내 기록을 읽기만 함 -->
+    <GBlockSection
+      variant="card"
+      as="h3"
+      :title="$t('settings.exportApi.mcp.title')"
+      :tooltip="$t('settings.exportApi.mcp.tooltip')"
+      icon="i-lucide-bot"
+      icon-class="text-primary"
+      :ui="{ body: 'space-y-3 text-xs' }"
+    >
+      <p class="text-muted">
+        {{ $t('settings.exportApi.mcp.description') }}
+      </p>
+
+      <UFormField :label="$t('settings.exportApi.mcp.urlLabel')" size="xs">
+        <div class="flex items-center gap-1.5">
+          <UInput
+            :model-value="mcpUrl"
+            readonly
+            size="sm"
+            class="flex-1 font-mono"
+            :ui="{ base: 'text-[11px] text-toned select-all' }"
+          />
+          <UButton
+            size="xs"
+            color="neutral"
+            variant="subtle"
+            icon="i-lucide-copy"
+            @click="copy(mcpUrl)"
+          >
+            {{ $t('settings.exportApi.copy') }}
+          </UButton>
+        </div>
+      </UFormField>
+
+      <UTabs
+        :items="mcpClientItems"
+        default-value="claude-code"
+        size="xs"
+        variant="link"
+        :ui="{ content: 'space-y-1.5 pt-2' }"
+      >
+        <template #content="{ item }">
+          <p class="text-muted">
+            {{ item.hint }}
+          </p>
+          <div class="relative">
+            <pre class="font-mono text-[11px] text-toned bg-muted rounded-md p-2 pr-10 whitespace-pre-wrap break-all">{{ item.snippet }}</pre>
+            <UButton
+              size="xs"
+              color="neutral"
+              variant="ghost"
+              icon="i-lucide-copy"
+              class="absolute top-1 right-1"
+              :aria-label="$t('settings.exportApi.copy')"
+              @click="copy(item.snippet)"
+            />
+          </div>
+        </template>
+      </UTabs>
+
+      <dl class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5">
+        <template v-for="tool in MCP_TOOLS" :key="tool">
+          <dt class="font-mono text-default">
+            {{ tool }}
+          </dt>
+          <dd class="text-muted min-w-0">
+            {{ $t(`settings.exportApi.mcp.tools.${tool}`) }}
+          </dd>
+        </template>
+      </dl>
+
+      <UAlert
+        color="warning"
+        variant="subtle"
+        icon="i-lucide-shield-alert"
+        :description="$t('settings.exportApi.mcp.privacy')"
+      />
+    </GBlockSection>
+
     <!-- 3. 조건 안내 (받는 앱을 만드는 사람용) -->
     <GBlockSection
       variant="card"
@@ -443,6 +523,40 @@ const origin = computed(() => (import.meta.client ? window.location.origin : '')
 const exportPath = computed(() => buildPath())
 const exportUrl = computed(() => `${origin.value}${exportPath.value}`)
 const curlExample = computed(() => `curl -H "Authorization: Bearer <API_KEY>" "${exportUrl.value}"`)
+
+// ── AI 연결 (MCP)
+const MCP_TOOLS = ['glog_overview', 'glog_list_events', 'glog_get_diaries', 'glog_list_locations', 'glog_list_storage_files', 'glog_read_storage_file', 'glog_get_photo'] as const
+const mcpUrl = computed(() => `${origin.value}/api/mcp`)
+const mcpClientItems = computed(() => {
+  const url = mcpUrl.value
+  const json = (value: unknown) => JSON.stringify(value, null, 2)
+  return [
+    {
+      label: 'Claude Code',
+      value: 'claude-code',
+      hint: t('settings.exportApi.mcp.clients.claudeCode'),
+      snippet: `claude mcp add --transport http glog ${url} --header "Authorization: Bearer <API_KEY>"`
+    },
+    {
+      label: 'Claude Desktop',
+      value: 'claude-desktop',
+      hint: t('settings.exportApi.mcp.clients.claudeDesktop'),
+      snippet: json({ mcpServers: { glog: { command: 'npx', args: ['-y', 'mcp-remote', url, '--header', 'Authorization:Bearer <API_KEY>'] } } })
+    },
+    {
+      label: 'Gemini CLI',
+      value: 'gemini-cli',
+      hint: t('settings.exportApi.mcp.clients.geminiCli'),
+      snippet: json({ mcpServers: { glog: { httpUrl: url, headers: { Authorization: 'Bearer <API_KEY>' } } } })
+    },
+    {
+      label: t('settings.exportApi.mcp.clients.otherLabel'),
+      value: 'other',
+      hint: t('settings.exportApi.mcp.clients.other'),
+      snippet: `URL: ${url}\nTransport: Streamable HTTP\nHeader: Authorization: Bearer <API_KEY>`
+    }
+  ]
+})
 
 // 미리보기: 로그인 세션으로 같은 조건을 JSON 으로 받아 개수만 보여 줌
 const preview = ref<{ count: number, hasMore: boolean, next: number | null } | null>(null)
