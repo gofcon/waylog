@@ -301,3 +301,4 @@ PR 5·7은 서버 작업(1~4)과 파일이 겹치지 않아 병렬 진행 가능
 - 외부 데이터 연동 메뉴를 정리: 외부 지도 장소 가져오기는 지도 관리 아래 별도 메뉴, Chrome 방문 기록은 일단 숨김, 남은 사진 연동은 메뉴 이름을 사진 연동으로 바꾸고 개인 저장소를 등록했을 때만 보임 (예전 ?tab=integrations 는 사진 연동으로).
 - 데이터 내보내기 API: 다른 앱(gsync 등)이 내 OwnTracks 위치를 받아 감. `GET /api/export/locations` (Bearer `glog_ex_` 키, 해시만 저장) + 조건 from · to | days · after(이어받기) · device · maxAccuracy · format(json · jsonl · geojson · csv) · limit · tz. 안내는 `GET /api/export`. 설정 > 동기화 및 연동 > 데이터 내보내기 API 에서 키 발급 · 조건별 주소 만들기 · 미리보기.
 - 공용 OwnTracks 토큰 제거: 위치 수신(`/api/owntracks/push`)과 Automate 타임라인 동기화는 기기 토큰만 받음. 설정 키 `owntracks_ingest_token` · `owntracks_shared_token_enabled`, 환경변수 `OWNTRACKS_INGEST_TOKEN` 은 더 이상 쓰지 않음. 공용 토큰으로 들어온 `owntracks_points`(`user_id` 없음)는 삭제.
+- AI 연결(MCP): `POST /api/mcp` (Streamable HTTP, 세션 없이 JSON 응답). 인증은 데이터 내보내기 API 키만 받음. 도구 7개 모두 읽기 전용, 키 주인 본인 기록만 (조직 구성원 기록 제외). 설정 > 데이터 내보내기 API 에 연결 안내.

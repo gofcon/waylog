@@ -52,6 +52,7 @@ import { isEventVisibleInJournal } from '../server/utils/journalVisibility.ts'
 import { matchItemToNode, nodeNameKeys } from '../server/utils/nodeLinkMatcher.ts'
 import { parsePlaceTag } from '../shared/utils/placeTag.ts'
 import { formatExportPoints, resolveExportRange, zonedStartOfDay } from '../shared/utils/exportData.ts'
+import { handleMcpBody, McpToolError, toolText } from '../shared/utils/mcpProtocol.ts'
 import { cleanGpsPoints, clusterGpsSegments, removeGpsSpikes } from '../server/utils/gpsSegments.ts'
 import { parseStoredGpsEvent, planGpsEventChanges } from '../server/utils/gpsReconcile.ts'
 import { extractPointIdentity, findMatchingDevice, resolvePointOwner } from '../server/utils/gpsDeviceMatch.ts'
@@ -1100,7 +1101,9 @@ test('apiAccess: every server/api handler outside the public list requires a ses
     'GET /api/export',
     'GET /api/export/locations',
     'GET /api/health',
+    'GET /api/mcp',
     'POST /api/hooks/sync',
+    'POST /api/mcp',
     'POST /api/owntracks/push',
     'POST /api/sync/timeline-storage'
   ])
@@ -1926,4 +1929,44 @@ test('i18n: messages have no HTML-like tags (vue-i18n fails the build on them)',
     walk(messages, '')
     assert.deepEqual(bad, [], `${locale}: ${bad.join(', ')}`)
   }
+})
+
+test('mcp: initialize, tools, errors and notifications follow JSON-RPC', async () => {
+  const server = {
+    name: 'glog',
+    version: '1.0.0',
+    instructions: 'hi',
+    tools: [{ name: 'echo', description: 'echo', inputSchema: { type: 'object' } }],
+    async callTool(name, args) {
+      if (args.fail) throw new McpToolError('bad input')
+      return toolText({ name, args })
+    }
+  }
+  const init = await handleMcpBody({ jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2025-03-26' } }, server)
+  assert.equal(init.result.protocolVersion, '2025-03-26')
+  assert.equal(init.result.serverInfo.name, 'glog')
+  assert.ok(init.result.capabilities.tools)
+  const unknownVersion = await handleMcpBody({ jsonrpc: '2.0', id: 2, method: 'initialize', params: { protocolVersion: '1999-01-01' } }, server)
+  assert.equal(unknownVersion.result.protocolVersion, '2025-06-18')
+
+  assert.equal(await handleMcpBody({ jsonrpc: '2.0', method: 'notifications/initialized' }, server), null)
+  const list = await handleMcpBody({ jsonrpc: '2.0', id: 'a', method: 'tools/list' }, server)
+  assert.deepEqual(list.result.tools.map(t => t.name), ['echo'])
+
+  const ok = await handleMcpBody({ jsonrpc: '2.0', id: 3, method: 'tools/call', params: { name: 'echo', arguments: { x: 1 } } }, server)
+  assert.deepEqual(JSON.parse(ok.result.content[0].text), { name: 'echo', args: { x: 1 } })
+  const failed = await handleMcpBody({ jsonrpc: '2.0', id: 4, method: 'tools/call', params: { name: 'echo', arguments: { fail: true } } }, server)
+  assert.equal(failed.result.isError, true)
+  assert.equal(failed.result.content[0].text, 'bad input')
+
+  assert.equal((await handleMcpBody({ jsonrpc: '2.0', id: 5, method: 'tools/call', params: { name: 'nope' } }, server)).error.code, -32602)
+  assert.equal((await handleMcpBody({ jsonrpc: '2.0', id: 6, method: 'what' }, server)).error.code, -32601)
+  assert.equal((await handleMcpBody({ id: 7 }, server)).error.code, -32600)
+  assert.equal((await handleMcpBody(null, server)).error.code, -32700)
+
+  const batch = await handleMcpBody([
+    { jsonrpc: '2.0', id: 8, method: 'ping' },
+    { jsonrpc: '2.0', method: 'notifications/initialized' }
+  ], server)
+  assert.deepEqual(batch, [{ jsonrpc: '2.0', id: 8, result: {} }])
 })

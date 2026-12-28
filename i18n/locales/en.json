@@ -1743,6 +1743,29 @@
       "confirm": {
         "deleteTitle": "Delete API key",
         "deleteMessage": "Delete key {label}? Only apps using this key will lose access; your other keys will keep working."
+      },
+      "mcp": {
+        "title": "AI connection (MCP)",
+        "tooltip": "MCP is the standard way for AI apps to use outside data as tools. It uses the API key made above. Make a separate key for AI so you can cut it off later by deleting just that key.",
+        "description": "Connect GLog to AI apps like Claude or Gemini CLI, and the AI can look up and read your visits, memos, diary, locations, storage files and photos to answer you. The AI only reads; it changes nothing.",
+        "urlLabel": "MCP server address",
+        "privacy": "A connected AI app can read your records and personal storage files, and what it reads is sent to that AI company. Connect only apps you trust, and delete the key above to stop. Records of organization members are never sent.",
+        "clients": {
+          "claudeCode": "Run this in a terminal. Put your key in place of API_KEY.",
+          "claudeDesktop": "In the Claude desktop app, open Settings > Developer > Edit Config, add this to claude_desktop_config.json, and restart the app. Node.js must be installed.",
+          "geminiCli": "Add this to .gemini/settings.json in your home folder.",
+          "otherLabel": "Other",
+          "other": "Other apps with MCP support (Cursor, VS Code and so on) add a remote MCP server with this address and header."
+        },
+        "tools": {
+          "glog_overview": "Summary: today's date, record counts and date range by kind, devices, storage folders",
+          "glog_list_events": "Records by date range, kind or text (visits, memos, expenses, messages, up to 31 days)",
+          "glog_get_diaries": "Diary entries for a date range",
+          "glog_list_locations": "Phone GPS points (in pages)",
+          "glog_list_storage_files": "Files in personal storage (by folder or path)",
+          "glog_read_storage_file": "Read a storage file (text or image)",
+          "glog_get_photo": "Open a photo attached to a record"
+        }
       }
     }
   },
