@@ -28,14 +28,19 @@ export const useActivitySync = () => {
   // 개인 저장소 상태 (읽기만. 불러오기는 useUserStorage 가 함). 읽기 전용 키면 앱에서 사진을 올리지 않음
   const { data: storage } = useNuxtData<UserStorageState>('waylog-user-storage')
   const canUploadPhotos = computed(() => Boolean(storage.value?.configured && !storage.value.readOnly && storage.value.hasSecret))
-  const isGsyncLinked = computed(() => Boolean(storage.value?.gsync))
+  const storageProvider = computed(() => storage.value?.provider || 'gsync')
+  const isGsyncLinked = computed(() => Boolean(storage.value?.gsync || storage.value?.provider === 'gtrace'))
   const isAndroidDevice = computed(() => import.meta.client && /android/i.test(navigator.userAgent))
 
   const triggerGsyncAppSync = (folderId?: string) => {
     if (!import.meta.client || !isAndroidDevice.value) return
-    const url = folderId ? `gsync://sync?folder=${encodeURIComponent(folderId)}` : 'gsync://sync'
+    const scheme = storageProvider.value === 'gtrace' ? 'gtrace' : 'gsync'
+    const url = folderId ? `${scheme}://sync?folder=${encodeURIComponent(folderId)}` : `${scheme}://sync`
     window.location.href = url
-    notify.info(t('sync.gsyncAppTriggered'), t('sync.gsyncAppTriggeredDesc'))
+    notify.info(
+      storageProvider.value === 'gtrace' ? t('sync.gtraceAppTriggered') : t('sync.gsyncAppTriggered'),
+      storageProvider.value === 'gtrace' ? t('sync.gtraceAppTriggeredDesc') : t('sync.gsyncAppTriggeredDesc')
+    )
   }
 
   const isAnySyncing = computed(() =>
@@ -298,9 +303,11 @@ export const useActivitySync = () => {
     ],
     ...(isGsyncLinked.value || isAndroidDevice.value
       ? [[
-          { label: t('sync.sectionGsyncApp'), type: 'label' as const },
+          { label: storageProvider.value === 'gtrace' ? t('sync.sectionGtraceApp') : t('sync.sectionGsyncApp'), type: 'label' as const },
           {
-            label: isAndroidDevice.value ? t('sync.gsyncAppSync') : `${t('sync.gsyncAppSync')} (${t('sync.gsyncAppAndroidOnly')})`,
+            label: isAndroidDevice.value
+              ? (storageProvider.value === 'gtrace' ? t('sync.gtraceAppSync') : t('sync.gsyncAppSync'))
+              : `${storageProvider.value === 'gtrace' ? t('sync.gtraceAppSync') : t('sync.gsyncAppSync')} (${t('sync.gsyncAppAndroidOnly')})`,
             icon: 'i-lucide-folder-sync',
             disabled: !isAndroidDevice.value,
             onSelect: () => triggerGsyncAppSync()
@@ -315,6 +322,7 @@ export const useActivitySync = () => {
     isSyncingChrome,
     isSyncingPhotos,
     isAnySyncing,
+    storageProvider,
     isGsyncLinked,
     isAndroidDevice,
     isPhotoUploadModalOpen,

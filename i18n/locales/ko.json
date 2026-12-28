@@ -73,7 +73,13 @@
     "gsyncAppAndroidOnly": "Android 전용",
     "gsyncAppAndroidOnlyTooltip": "GSync 앱이 설치된 Android 폰에서만 실행할 수 있습니다",
     "gsyncAppTriggered": "GSync 동기화 요청",
-    "gsyncAppTriggeredDesc": "이 폰의 GSync 앱에서 연결된 폴더 동기화를 시작합니다. (앱이 설치된 Android 폰에서 동작)"
+    "gsyncAppTriggeredDesc": "이 폰의 GSync 앱에서 연결된 폴더 동기화를 시작합니다. (앱이 설치된 Android 폰에서 동작)",
+    "sectionGtraceApp": "GTrace 앱 (이 폰)",
+    "gtraceAppSync": "GTrace 앱 내보내기 실행",
+    "gtraceAppShort": "GTrace",
+    "gtraceAppTooltip": "이 폰의 GTrace 앱 저장소 내보내기(gtrace://sync)를 백그라운드로 실행합니다",
+    "gtraceAppTriggered": "GTrace 내보내기 요청",
+    "gtraceAppTriggeredDesc": "이 폰의 GTrace 앱에서 저장소 내보내기를 시작합니다. (앱이 설치된 Android 폰에서 동작)"
   },
   "date": {
     "groupLabel": "공통 날짜 선택",
@@ -1566,9 +1572,14 @@
           "label": "메모",
           "shortLabel": "메모",
           "description": "날짜별 폴더의 건별 json 과 하루치 jsonl(gsync 메시지 형식)을 메모로 가져옵니다. 첨부 사진도 함께 붙습니다. 메모는 나만 봅니다.",
-          "help": "GSync 메시지·메모 폴더",
-          "placeholder": "예: messages/",
+          "help": "GSync / GTrace 메시지·메모 폴더",
+          "placeholder": "예: messages/ 또는 message/",
           "syncButton": "메모 가져오기"
+        },
+        "drafts": {
+          "label": "AI 일기 초안 (drafts)",
+          "help": "작성된 일기가 없을 때 drafts/YYYY-MM-DD.md 초안을 자동으로 불러옵니다 (비워두면 미사용)",
+          "placeholder": "예: drafts/"
         },
         "latestTitle": "최근 파일",
         "empty": "폴더에 파일이 없습니다."
@@ -1601,6 +1612,20 @@
         "checkFailed": "일부 폴더를 읽지 못했습니다.",
         "removed": "개인 저장소 연결을 해제했습니다.",
         "removeFailed": "연결을 해제하지 못했습니다."
+      },
+      "provider": {
+        "title": "저장소 연동 앱",
+        "tooltip": "데이터를 올리는 앱 방식에 따라 연결 화면과 폰 동기화 버튼이 달라집니다. 기본은 GSync입니다.",
+        "gsyncLabel": "GSync (기본 · 연결 코드)",
+        "gtraceLabel": "GTrace (독립 앱 · R2/S3 직접 연결)",
+        "gsyncHint": "GSync 연결 코드(gsc_)로 저장소·폴더·자동 웹훅 알림을 한 번에 연결합니다.",
+        "gtraceHint": "중간 서버 없이 GTrace가 올리는 R2/S3 버킷에 직접 연결합니다. 기본 경로(gtrace/gps, message, folders, drafts)가 자동 적용됩니다."
+      },
+      "gtrace": {
+        "title": "GTrace 저장소 직접 연결 (R2 · S3)",
+        "tooltip": "GTrace 앱의 설정 > 저장소에 입력한 것과 동일한 버킷 및 키 정보를 입력합니다.",
+        "steps": "Endpoint, Bucket, Access Key를 입력하고 저장하면 gtrace 기본 폴더(gps/, folders/, message/, drafts/)가 자동으로 매핑됩니다.",
+        "saveButton": "GTrace 저장소 저장"
       },
       "gsync": {
         "title": "gsync 로 연결",

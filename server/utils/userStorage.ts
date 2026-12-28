@@ -23,10 +23,12 @@ export interface UserStorageRow {
   gsync_token_enc: string | null
   gsync_secret_enc: string | null
   gsync_linked_at: string | null
+  storage_provider?: string | null
   track_folder: string
   timeline_folder: string
   photos_folder: string
   memos_folder: string
+  drafts_folder?: string | null
   gsync_folders_json: string | null
   last_checked_at: string | null
   last_error: string | null
@@ -39,6 +41,8 @@ export interface UserStorage {
   rootFolder: string
   /** 루트 폴더까지 붙인 대표 경로 (업로드 등 단일 경로용) */
   folders: Record<StorageFolderKind, string>
+  /** 루트 폴더까지 붙인 일기 초안(drafts) 폴더 경로 (미설정 시 '') */
+  draftsFolder: string
   /** 루트 폴더까지 붙인 전체 경로 목록 (다중 폴더 스캔 · 최장 경로 우선 매칭용) */
   folderLists: Record<StorageFolderKind, string[]>
   readOnly: boolean
@@ -57,6 +61,7 @@ export function toUserStorage(row: UserStorageRow): UserStorage | null {
     photos: joinStorageFolderList(row.root_folder, row.photos_folder),
     memos: joinStorageFolderList(row.root_folder, row.memos_folder)
   }
+  const draftsList = joinStorageFolderList(row.root_folder, row.drafts_folder, { allowEmpty: true })
   return {
     s3: {
       endpoint: row.endpoint,
@@ -72,6 +77,7 @@ export function toUserStorage(row: UserStorageRow): UserStorage | null {
       photos: folderLists.photos[0] || '',
       memos: folderLists.memos[0] || ''
     },
+    draftsFolder: draftsList[0] || '',
     folderLists,
     readOnly: Number(row.read_only) === 1
   }

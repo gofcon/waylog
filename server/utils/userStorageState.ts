@@ -17,6 +17,7 @@ export function toUserStorageState(row: UserStorageRow | undefined): UserStorage
   if (!row) {
     return {
       configured: false,
+      provider: 'gsync',
       endpoint: '',
       bucket: '',
       region: 'auto',
@@ -31,14 +32,17 @@ export function toUserStorageState(row: UserStorageRow | undefined): UserStorage
       timelineFolder: DEFAULT_STORAGE_FOLDERS.timeline,
       photosFolder: DEFAULT_STORAGE_FOLDERS.photos,
       memosFolder: DEFAULT_STORAGE_FOLDERS.memos,
-      paths: { ...DEFAULT_STORAGE_FOLDERS },
+      draftsFolder: '',
+      paths: { ...DEFAULT_STORAGE_FOLDERS, drafts: '' },
       lastCheckedAt: null,
       lastError: null
     }
   }
   const readable = Boolean(row.secret_enc && openSecret(row.secret_enc))
+  const provider = row.storage_provider === 'gtrace' ? 'gtrace' : 'gsync'
   return {
     configured: true,
+    provider,
     endpoint: row.endpoint,
     bucket: row.bucket,
     region: row.region || 'auto',
@@ -54,11 +58,13 @@ export function toUserStorageState(row: UserStorageRow | undefined): UserStorage
     timelineFolder: row.timeline_folder,
     photosFolder: row.photos_folder,
     memosFolder: row.memos_folder,
+    draftsFolder: row.drafts_folder || '',
     paths: {
       track: joinStorageFolderList(row.root_folder, row.track_folder, { allowEmpty: true }).join(', '),
       timeline: joinStorageFolderList(row.root_folder, row.timeline_folder).join(', '),
       photos: joinStorageFolderList(row.root_folder, row.photos_folder).join(', '),
-      memos: joinStorageFolderList(row.root_folder, row.memos_folder).join(', ')
+      memos: joinStorageFolderList(row.root_folder, row.memos_folder).join(', '),
+      drafts: joinStorageFolderList(row.root_folder, row.drafts_folder, { allowEmpty: true }).join(', ')
     },
     lastCheckedAt: row.last_checked_at,
     lastError: row.last_error

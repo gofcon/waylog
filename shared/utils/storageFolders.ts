@@ -6,6 +6,7 @@
  *   {폴더}/files/20261222-131536-…       사진 · 파일
  */
 
+export type StorageProvider = 'gsync' | 'gtrace'
 export type StorageFolderKind = 'track' | 'timeline' | 'photos' | 'memos'
 
 export const STORAGE_FOLDER_KINDS: readonly StorageFolderKind[] = ['track', 'timeline', 'photos', 'memos'] as const
@@ -16,6 +17,15 @@ export const DEFAULT_STORAGE_FOLDERS: Record<StorageFolderKind, string> = {
   photos: 'photos/',
   memos: 'messages/'
 }
+
+export const GTRACE_DEFAULT_FOLDERS = {
+  root: 'gtrace/',
+  track: 'gps/',
+  timeline: '',
+  photos: 'folders/',
+  memos: 'message/',
+  drafts: 'drafts/'
+} as const
 
 /** ' /a//b ' → 'a/b/'. 빈 값은 '' (버킷 전체). '..' 은 허용하지 않음 → null */
 export function normalizeStorageFolder(raw: unknown): string | null {
@@ -284,7 +294,7 @@ export interface StoredMemoAttachment {
   size: number
 }
 
-/** gsync StoredMessage 와 같은 모양 */
+/** gsync StoredMessage · gtrace MemoLogWriter 공용 모양 */
 export interface StoredMemo {
   id: string
   channel: string
@@ -297,18 +307,24 @@ export interface StoredMemo {
   source: string | null
   location: { latitude: number, longitude: number } | null
   attachments: StoredMemoAttachment[]
+  /** GTrace 등에서 사전 파싱해 기록한 금액 (원) */
+  amount?: number | null
+  /** GTrace 등에서 기록한 명시적 저장 서브폴더 */
+  folder?: string | null
+  /** GTrace 등에서 기록한 카테고리 */
+  category?: string | null
 }
 
 function str(v: unknown, max = 200): string | null {
   return typeof v === 'string' && v.trim() ? v.trim().slice(0, max) : null
 }
 
-/** 한 건 JSON 객체 → StoredMemo. 필수 값(id · 시각 · text 또는 첨부)이 없으면 null */
+/** 한 건 JSON 객체 → StoredMemo. 필수 값(id · 시각 · title/text/첨부 중 하나)이 없으면 null */
 export function toStoredMemo(raw: unknown): StoredMemo | null {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null
   const o = raw as Record<string, unknown>
   const id = str(o.id, 100)
-  const receivedAt = str(o.receivedAt, 40) || str(o.createdAt, 40) || str(o.sentAt, 40) || str(o.timestamp, 40)
+  const receivedAt = str(o.receivedAt, 40) || str(o.createdAt, 40) || str(o.sentAt, 40) || str(o.timestamp, 40) || str(o.time, 40)
   if (!id || id.includes('..') || !/^[\w.-]+$/.test(id) || !receivedAt || Number.isNaN(Date.parse(receivedAt))) return null
   const attachments: StoredMemoAttachment[] = Array.isArray(o.attachments)
     ? o.attachments.flatMap((a) => {
@@ -319,17 +335,20 @@ export function toStoredMemo(raw: unknown): StoredMemo | null {
         return [{ type: att.type === 'photo' ? 'photo' as const : 'file' as const, key, size: Number(att.size) || 0 }]
       })
     : []
+  const title = str(o.title)
   const text = typeof o.text === 'string' ? o.text.slice(0, 5000) : ''
-  if (!text.trim() && !attachments.length) return null
+  if (!text.trim() && !title && !attachments.length) return null
   const loc = o.location as Record<string, unknown> | null | undefined
   const lat = Number(loc?.latitude)
   const lng = Number(loc?.longitude)
+  const rawAmt = o.amount !== null && o.amount !== undefined && o.amount !== '' ? Number(o.amount) : null
+  const amount = rawAmt !== null && Number.isFinite(rawAmt) && rawAmt !== 0 ? rawAmt : null
   return {
     id,
-    channel: str(o.channel, 20) || 'sms',
+    channel: str(o.channel, 20) || str(o.source, 20) || 'sms',
     app: str(o.app),
     sender: str(o.sender),
-    title: str(o.title),
+    title,
     text,
     sentAt: str(o.sentAt, 40),
     receivedAt,
@@ -337,7 +356,52 @@ export function toStoredMemo(raw: unknown): StoredMemo | null {
     location: loc && Number.isFinite(lat) && Number.isFinite(lng) && Math.abs(lat) <= 90 && Math.abs(lng) <= 180
       ? { latitude: lat, longitude: lng }
       : null,
-    attachments
+    attachments,
+    amount,
+    folder: str(o.folder, 40),
+    category: str(o.category, 40)
+  }
+}
+
+export interface ParsedDraftMarkdown {
+  title: string
+  content: string
+  weather: string
+  mood: string
+  tags: string
+}
+
+/** 저장소 drafts/YYYY-MM-DD.md (YAML 프론트매터 선택) 파싱 */
+export function parseDraftMarkdown(raw: string): ParsedDraftMarkdown {
+  const text = (raw || '').replace(/^\uFEFF/, '')
+  let title = ''
+  let weather = 'sunny'
+  let mood = 'good'
+  let tags = ''
+  let body = text
+
+  const fmMatch = text.match(/^---\r?\n([\s\S]*?)\r?\n---\r?\n?([\s\S]*)$/)
+  if (fmMatch) {
+    const fm = fmMatch[1] || ''
+    body = fmMatch[2] || ''
+    for (const line of fm.split(/\r?\n/)) {
+      const m = line.match(/^([a-zA-Z_]+)\s*:\s*(.*)$/)
+      if (!m) continue
+      const key = m[1]!.toLowerCase()
+      const val = m[2]!.trim().replace(/^['"]|['"]$/g, '')
+      if (key === 'title' && val) title = val
+      else if (key === 'weather' && val) weather = val
+      else if (key === 'mood' && val) mood = val
+      else if (key === 'tags' && val) tags = val.replace(/^\[|\]$/g, '').replace(/['"]/g, '').trim()
+    }
+  }
+
+  return {
+    title,
+    content: body.trim(),
+    weather,
+    mood,
+    tags
   }
 }
 

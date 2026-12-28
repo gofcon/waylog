@@ -41,12 +41,13 @@ export default defineEventHandler(async (event) => {
   const timelineFolder = normalizeFolderLines(body.timelineFolder, existing.timeline_folder, 'timelineFolder', root)
   const photosFolder = normalizeFolderLines(body.photosFolder, existing.photos_folder, 'photosFolder', root)
   const memosFolder = normalizeFolderLines(body.memosFolder, existing.memos_folder, 'memosFolder', root)
+  const draftsFolder = normalizeFolderLines(body.draftsFolder, existing.drafts_folder || '', 'draftsFolder', root)
 
   await db.run(
     `UPDATE user_storages
-     SET track_folder = ?, timeline_folder = ?, photos_folder = ?, memos_folder = ?, updated_at = CURRENT_TIMESTAMP
+     SET track_folder = ?, timeline_folder = ?, photos_folder = ?, memos_folder = ?, drafts_folder = ?, updated_at = CURRENT_TIMESTAMP
      WHERE user_id = ?`,
-    [trackFolder, timelineFolder, photosFolder, memosFolder, session.user.id]
+    [trackFolder, timelineFolder, photosFolder, memosFolder, draftsFolder, session.user.id]
   )
 
   return toUserStorageState(await getUserStorageRow(db, session.user.id))

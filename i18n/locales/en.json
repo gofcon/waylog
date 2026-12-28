@@ -73,7 +73,13 @@
     "gsyncAppAndroidOnly": "Android only",
     "gsyncAppAndroidOnlyTooltip": "Available only on Android phones with the GSync app installed",
     "gsyncAppTriggered": "GSync Sync Requested",
-    "gsyncAppTriggeredDesc": "Starting folder sync in the GSync app on this phone (works on Android with GSync installed)."
+    "gsyncAppTriggeredDesc": "Starting folder sync in the GSync app on this phone (works on Android with GSync installed).",
+    "sectionGtraceApp": "GTrace App (This Phone)",
+    "gtraceAppSync": "Trigger GTrace Export",
+    "gtraceAppShort": "GTrace",
+    "gtraceAppTooltip": "Run GTrace storage export (gtrace://sync) in the background on this phone",
+    "gtraceAppTriggered": "GTrace Export Requested",
+    "gtraceAppTriggeredDesc": "Starting storage export in the GTrace app on this phone (works on Android with GTrace installed)."
   },
   "date": {
     "groupLabel": "Global date selector",
@@ -1566,9 +1572,14 @@
           "label": "Memos",
           "shortLabel": "Memos",
           "description": "Imports per-message json and daily jsonl files (gsync message format) as memos, with attached photos. Memos are private to you.",
-          "help": "GSync messages & memos folder",
-          "placeholder": "e.g. messages/",
+          "help": "GSync / GTrace messages & memos folder",
+          "placeholder": "e.g. messages/ or message/",
           "syncButton": "Import memos"
+        },
+        "drafts": {
+          "label": "AI Diary Drafts",
+          "help": "Loads drafts/YYYY-MM-DD.md automatically when no diary exists yet (leave empty to disable)",
+          "placeholder": "e.g. drafts/"
         },
         "latestTitle": "Latest files",
         "empty": "No files in this folder."
@@ -1601,6 +1612,20 @@
         "checkFailed": "Some folders could not be read.",
         "removed": "Personal storage disconnected.",
         "removeFailed": "Could not disconnect."
+      },
+      "provider": {
+        "title": "Storage sync app",
+        "tooltip": "Choose which app uploads your lifelog data. Defaults to GSync.",
+        "gsyncLabel": "GSync (Default · Link code)",
+        "gtraceLabel": "GTrace (Standalone · Direct R2/S3)",
+        "gsyncHint": "Connect storage, folders, and webhook notifications with a GSync link code (gsc_).",
+        "gtraceHint": "Connect directly to the R2/S3 bucket used by GTrace. Default folders (gtrace/gps, message, folders, drafts) are applied automatically."
+      },
+      "gtrace": {
+        "title": "GTrace Direct Storage (R2 · S3)",
+        "tooltip": "Enter the same bucket and key configured in GTrace Settings > Storage.",
+        "steps": "Save your Endpoint, Bucket, and Access Key to automatically map the default gtrace folders (gps/, folders/, message/, drafts/).",
+        "saveButton": "Save GTrace storage"
       },
       "gsync": {
         "title": "Connect with gsync",

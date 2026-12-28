@@ -42,7 +42,7 @@ import { chunkAiExportRecords, parseAiExportJson, toAiExportRecords } from '../s
 import { readZipTextEntries } from '../shared/utils/zipReader.ts'
 import { isTestNotification, parsePendingSources, resolveSyncWebhookSources } from '../server/utils/syncWebhookSources.ts'
 import { PUBLIC_API_ROUTES } from '../shared/utils/publicApiRoutes.ts'
-import { classifyMemoObjectKey, collapseNestedFolders, extractMemoSubfolder, isOwnedByFolderKind, joinStorageFolder, matchStorageFolderKind, normalizeStorageEndpoint, normalizeStorageFolder, parseGsyncTrackJsonl, parseMemoJsonl, resolveFolderListsFromGsync, resolveFoldersFromGsync, resolveMemoAttachmentKey, toKstLocal, toStoredMemo } from '../shared/utils/storageFolders.ts'
+import { classifyMemoObjectKey, collapseNestedFolders, extractMemoSubfolder, isOwnedByFolderKind, joinStorageFolder, matchStorageFolderKind, normalizeStorageEndpoint, normalizeStorageFolder, parseDraftMarkdown, parseGsyncTrackJsonl, parseMemoJsonl, resolveFolderListsFromGsync, resolveFoldersFromGsync, resolveMemoAttachmentKey, toKstLocal, toStoredMemo } from '../shared/utils/storageFolders.ts'
 import { parseExpenseFromStoredMemo } from '../shared/utils/memoExpenseParser.ts'
 import { openSecret, sealSecret } from '../server/utils/secretBox.ts'
 import { signGsyncWebhook, verifyGsyncSignature } from '../server/utils/gsyncSignature.ts'
@@ -1778,6 +1778,30 @@ test('gsync link: notification signature and file paths', () => {
   assert.equal(parsedTrack[0].deviceId, 'a1b2c3d4')
   assert.equal(parsedTrack[0].altitude, 42)
   assert.equal(parsedTrack[0].accuracy, 15)
+
+  // GTrace 메시지 JSONL(time · amount · folder · category) 상위 호환 파싱 & AI 초안(drafts/*.md) 파싱 검증
+  const gtraceMemo = toStoredMemo({
+    id: 'gt-1',
+    time: '2026-12-28T10:15:00+09:00',
+    source: 'sms',
+    folder: 'pay',
+    category: 'cafe',
+    title: '스타벅스',
+    text: '',
+    amount: 5500
+  })
+  assert.ok(gtraceMemo)
+  assert.equal(gtraceMemo.receivedAt, '2026-12-28T10:15:00+09:00')
+  assert.equal(gtraceMemo.amount, 5500)
+  assert.equal(gtraceMemo.folder, 'pay')
+  assert.equal(gtraceMemo.title, '스타벅스')
+
+  const draft = parseDraftMarkdown('---\ntitle: "겨울 산책"\nweather: cloudy\nmood: excited\ntags: [산책, 커피]\n---\n\n## 1. 공원 [10:00]\n산책했다.')
+  assert.equal(draft.title, '겨울 산책')
+  assert.equal(draft.weather, 'cloudy')
+  assert.equal(draft.mood, 'excited')
+  assert.equal(draft.tags, '산책, 커피')
+  assert.equal(draft.content, '## 1. 공원 [10:00]\n산책했다.')
 
   // 다중 폴더 수집 + 같은 분류 중첩 합치기 + 다른 분류 중첩 시 최장 경로 우선(Longest Prefix Match)
   assert.deepEqual(
