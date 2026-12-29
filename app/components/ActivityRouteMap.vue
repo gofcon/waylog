@@ -85,7 +85,16 @@ import {
 const { t, locale } = useI18n()
 const { currentColor } = useActivityTheme()
 const notify = useNotify()
-const { mapContainerRef, ensureMap, getMap, fitPoints } = useLeafletMap(12)
+const { mapContainerRef, ensureMap, getMap, fitPoints } = useLeafletMap(12, {
+  // 날짜·구성원별 경로. 장소 없이 이동만 있는 날은 이동 구간
+  routes: () => {
+    const visits = availableDateList.value.flatMap(date =>
+      [...groupPointsByOwner(pointsByDate.value.get(date) || []).values()].map(pts => pts.map(p => [p.lat, p.lng] as [number, number])))
+    const moves = [...fallbackActivityPathsByDate.value].flatMap(([date, owners]) =>
+      pointsByDate.value.has(date) ? [] : [...owners.values()].map(path => path.coords as [number, number][]))
+    return [...visits, ...moves]
+  }
+})
 
 interface RoutePoint extends RefinedTimelineEvent {
   lat: number

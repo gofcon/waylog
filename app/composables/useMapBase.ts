@@ -1,6 +1,8 @@
+import { parseMapOverlays, type MapOverlayId } from '~/utils/mapOverlays'
 import { DEFAULT_MAP_BASE, parseMapBase, type MapBaseId } from '~/utils/mapLayers'
 
 const STORAGE_KEY = 'waylog:map-base'
+const OVERLAY_STORAGE_KEY = 'waylog:map-overlays'
 /** 한 번도 성공하지 못하고 이만큼 실패하면 키를 쓸 수 없다고 봄 */
 const MAX_KEY_FAILURES = 4
 
@@ -16,12 +18,21 @@ const readStored = (): MapBaseId => {
   }
 }
 
+const readStoredOverlays = (): MapOverlayId[] => {
+  try {
+    return parseMapOverlays(localStorage.getItem(OVERLAY_STORAGE_KEY))
+  } catch {
+    return parseMapOverlays(null)
+  }
+}
+
 /**
- * 지도 배경 선택 (모든 지도가 공유, 브라우저에 저장)
+ * 지도 배경·겹쳐 보기 선택 (모든 지도가 공유, 브라우저에 저장)
  * - VWorld 키가 없거나 쓸 수 없으면 저장된 선택은 그대로 두고 OSM 을 보여 줌
  */
 export function useMapBase() {
   const selected = useState<MapBaseId>('waylog:map-base', readStored)
+  const overlays = useState<MapOverlayId[]>('waylog:map-overlays', readStoredOverlays)
   const vworldKey = useState<string>('waylog:vworld-key', () => '')
   const vworldBroken = useState<boolean>('waylog:vworld-broken', () => false)
 
@@ -47,6 +58,14 @@ export function useMapBase() {
     } catch { /* 저장이 막힌 브라우저: 이번 방문에만 적용 */ }
   }
 
+  const setOverlay = (id: MapOverlayId, shown: boolean) => {
+    if (overlays.value.includes(id) === shown) return
+    overlays.value = shown ? [...overlays.value, id] : overlays.value.filter(item => item !== id)
+    try {
+      localStorage.setItem(OVERLAY_STORAGE_KEY, overlays.value.join(','))
+    } catch { /* 저장이 막힌 브라우저: 이번 방문에만 적용 */ }
+  }
+
   const reportVworldSuccess = () => {
     vworldSucceeded = true
   }
@@ -58,5 +77,5 @@ export function useMapBase() {
     return true
   }
 
-  return { selected, vworldKey, vworldEnabled, activeBase, loadConfig, selectBase, reportVworldSuccess, reportVworldFailure }
+  return { selected, overlays, vworldKey, vworldEnabled, activeBase, loadConfig, selectBase, setOverlay, reportVworldSuccess, reportVworldFailure }
 }

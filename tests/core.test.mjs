@@ -53,6 +53,7 @@ import { matchItemToNode, nodeNameKeys } from '../server/utils/nodeLinkMatcher.t
 import { parsePlaceTag } from '../shared/utils/placeTag.ts'
 import { formatExportPoints, resolveExportRange, zonedStartOfDay } from '../shared/utils/exportData.ts'
 import { isInVworldRegion, osmTileUrl, parseMapBase, usesVworldTile, vworldTileUrl } from '../app/utils/mapLayers.ts'
+import { ATTRACTION_ICONS, attractionsNearRoutes, parseMapOverlays, usesWmsTile, vworldWmsTileUrl } from '../app/utils/mapOverlays.ts'
 import { handleMcpBody, McpToolError, toolText } from '../shared/utils/mcpProtocol.ts'
 import { cleanGpsPoints, clusterGpsSegments, removeGpsSpikes } from '../server/utils/gpsSegments.ts'
 import { parseStoredGpsEvent, planGpsEventChanges } from '../server/utils/gpsReconcile.ts'
@@ -1994,6 +1995,33 @@ test('mcp: initialize, tools, errors and notifications follow JSON-RPC', async (
     { jsonrpc: '2.0', method: 'notifications/initialized' }
   ], server)
   assert.deepEqual(batch, [{ jsonrpc: '2.0', id: 8, result: {} }])
+})
+
+test('mapOverlays: near-route attractions, WMS tile box and saved choice', () => {
+  const seoul = [[37.5665, 126.978], [37.4979, 127.0276]]
+  const at = (name, lat, lng) => [name, '', lat, lng, 1, 'landmark']
+  const list = [at('경로 중간', 37.532, 127.003), at('5km 밖', 37.6584, 126.9779), at('부산', 35.16, 129.16)]
+  assert.deepEqual(attractionsNearRoutes(list, [seoul]).map(a => a[0]), ['경로 중간'])
+  assert.deepEqual(attractionsNearRoutes(list, []), [])
+  // 30km 넘는 구간은 직선 중간을 "주위"로 보지 않음
+  const far = [[37.5665, 126.978], [35.1796, 129.0756]]
+  assert.deepEqual(attractionsNearRoutes([at('중간', 36.373, 128.027), at('끝', 35.16, 129.1)], [far]).map(a => a[0]), ['끝'])
+
+  const url = new URL(vworldWmsTileUrl('KEY', 'lt_l_frstclimb', { x: 0, y: 0, z: 1 }))
+  const [west, south, east, north] = url.searchParams.get('BBOX').split(',').map(Number)
+  assert.ok(west < -20037508 && north > 20037508 && Math.abs(south) < 1 && Math.abs(east) < 1)
+  assert.equal(usesWmsTile('trails', { x: 1746, y: 793, z: 11 }), false)
+  assert.equal(usesWmsTile('trails', { x: 3492, y: 1586, z: 12 }), true)
+  assert.equal(usesWmsTile('trails', { x: 3637, y: 1612, z: 12 }), false) // 도쿄
+
+  assert.deepEqual(parseMapOverlays(null), ['trails', 'parks', 'attractions'])
+  assert.deepEqual(parseMapOverlays(''), [])
+  assert.deepEqual(parseMapOverlays('attractions,nope'), ['attractions'])
+
+  const attractions = JSON.parse(readFileSync(new URL('../app/assets/data/attractions.json', import.meta.url), 'utf8'))
+  for (const [name, , lat, lng, , kind] of attractions) {
+    assert.ok(name && lat > 32.9 && lat < 38.7 && lng > 124.5 && lng < 132 && ATTRACTION_ICONS[kind], name)
+  }
 })
 
 test('mapLayers: tile address order, coverage region and zoom limits', () => {

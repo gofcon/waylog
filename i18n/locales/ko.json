@@ -1900,11 +1900,16 @@
     }
   },
   "map": {
-    "baseLabel": "지도 종류",
+    "baseLabel": "지도 종류·겹쳐 보기",
     "base": {
       "osm": "기본",
       "vworld": "일반 (VWorld)",
       "vworldSatellite": "위성 (VWorld)"
+    },
+    "overlay": {
+      "trails": "등산로",
+      "parks": "국립공원",
+      "attractions": "주위 관광지"
     },
     "vworldAttribution": "VWorld 오픈플랫폼을 이용하여 만듦",
     "vworldUnavailableTitle": "VWorld 지도를 불러오지 못했습니다",
