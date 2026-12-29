@@ -16,7 +16,7 @@ export const useUserStorage = () => {
 
   const mode = computed<UserStorageMode>(() => {
     if (!state.value?.configured) return 'none'
-    return state.value.gsync ? 'gsync' : 'manual'
+    return state.value.provider === 'gsync' && state.value.gsync ? 'gsync' : 'manual'
   })
   const canUpload = computed(() => Boolean(state.value?.configured && !state.value?.readOnly && state.value?.hasSecret))
 
