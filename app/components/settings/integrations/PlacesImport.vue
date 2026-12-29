@@ -9,6 +9,37 @@
     divided
     :ui="{ body: 'text-xs' }"
   >
+    <!-- 공통: 묶음 이름 · 반경 -->
+    <div class="grid gap-3 py-3 lg:grid-cols-[1fr_10rem]">
+      <UFormField
+        v-if="canGroup"
+        :label="$t('settings.integrations.places.groupLabel')"
+        :help="$t('settings.integrations.places.groupHelp')"
+        size="sm"
+      >
+        <UInput
+          v-model="groupName"
+          icon="i-lucide-layers"
+          class="w-full"
+          :maxlength="40"
+          :placeholder="$t('settings.integrations.places.groupPlaceholder')"
+        />
+      </UFormField>
+      <UFormField
+        :label="$t('settings.integrations.places.radiusLabel')"
+        :help="$t('settings.integrations.places.radiusHelp')"
+        size="sm"
+      >
+        <UInputNumber
+          v-model="importRadius"
+          class="w-full"
+          :min="10"
+          :max="1000"
+          :step="10"
+        />
+      </UFormField>
+    </div>
+
     <!-- 1. 파일 업로드 -->
     <GBlockSettingRow
       :label="$t('settings.integrations.places.fileRowLabel')"
@@ -116,14 +147,37 @@
 </template>
 
 <script setup lang="ts">
+import { DEFAULT_RADIUS_METERS } from '~/composables/usePlaceTableRows'
+
 const { t } = useI18n()
 const notify = useNotify()
+const { invalidatePlaceGroups } = useMapBase()
 
 const importPlaceUrlInput = ref('')
 const isImportingPlaceUrl = ref(false)
 const isImportingPlaceFile = ref(false)
 const placeFileInputRef = ref<HTMLInputElement | null>(null)
 const placeImportMsg = ref('')
+const groupName = ref('')
+// 묶음은 모든 사용자의 지도에 나오므로 관리자만 만듦
+const { data: groupAccess } = useLazyFetch<{ isAdmin: boolean }>('/api/settings/place-groups')
+const canGroup = computed(() => Boolean(groupAccess.value?.isAdmin))
+const importRadius = ref(DEFAULT_RADIUS_METERS)
+
+const groupOptions = () => ({
+  groupName: groupName.value.trim(),
+  radius: importRadius.value || DEFAULT_RADIUS_METERS
+})
+
+/** 공공데이터 CSV 는 EUC-KR 인 경우가 많아 UTF-8 로 읽히지 않으면 EUC-KR 로 읽음 */
+const readPlaceFile = async (file: File) => {
+  const bytes = await file.arrayBuffer()
+  try {
+    return new TextDecoder('utf-8', { fatal: true }).decode(bytes)
+  } catch {
+    return new TextDecoder('euc-kr').decode(bytes)
+  }
+}
 
 const triggerPlaceFileInput = () => {
   placeFileInputRef.value?.click()
@@ -164,7 +218,7 @@ const handlePlaceFileUpload = async (event: Event) => {
   isImportingPlaceFile.value = true
   placeImportMsg.value = ''
   try {
-    const text = await file.text()
+    const text = await readPlaceFile(file)
     const res = await $fetch<{
       success: boolean
       message: string
@@ -173,9 +227,11 @@ const handlePlaceFileUpload = async (event: Event) => {
       method: 'POST',
       body: {
         fileContent: text,
-        fileName: file.name
+        fileName: file.name,
+        ...groupOptions()
       }
     })
+    invalidatePlaceGroups()
     placeImportMsg.value = `[${res.folderName}] ${res.message}`
     notify.success(t('settings.integrations.toast.placeImportCompleteTitle', { folderName: res.folderName }), res.message)
   } catch (err) {
@@ -202,8 +258,9 @@ const importPlacesFromUrl = async () => {
       folderName: string
     }>('/api/settings/import-places', {
       method: 'POST',
-      body: { url }
+      body: { url, ...groupOptions() }
     })
+    invalidatePlaceGroups()
     placeImportMsg.value = `[${res.folderName}] ${res.message}`
     notify.success(t('settings.integrations.toast.placeImportCompleteTitle', { folderName: res.folderName }), res.message)
     importPlaceUrlInput.value = ''

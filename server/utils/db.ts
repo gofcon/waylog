@@ -287,6 +287,7 @@ async function initializeSchema(db: WaylogDb) {
       radius INTEGER NOT NULL DEFAULT 30,
       user_id TEXT NOT NULL DEFAULT 'system',
       organization_id TEXT DEFAULT NULL,
+      group_name TEXT DEFAULT NULL,
       created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
       updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
     );
@@ -542,6 +543,8 @@ async function initializeSchema(db: WaylogDb) {
     { table: 'location_cache', column: 'radius', definition: 'INTEGER DEFAULT 30' },
     { table: 'location_cache', column: 'user_id', definition: 'TEXT NOT NULL DEFAULT \'system\'' },
     { table: 'location_cache', column: 'organization_id', definition: 'TEXT DEFAULT NULL' },
+    // 함께 가져온 장소 묶음 이름 (예: 전통사찰). NULL = 묶음 없음. 지도에서 묶음별로 켜고 끔
+    { table: 'location_cache', column: 'group_name', definition: 'TEXT DEFAULT NULL' },
     { table: 'user_owntracks_places', column: 'enabled', definition: 'INTEGER NOT NULL DEFAULT 1' },
     { table: 'event_photos', column: 'storage_type', definition: 'TEXT DEFAULT \'local_upload\'' },
     { table: 'event_photos', column: 'external_path', definition: 'TEXT DEFAULT NULL' },

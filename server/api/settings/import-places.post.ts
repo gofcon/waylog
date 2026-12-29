@@ -3,6 +3,7 @@ import { clearMemoryCache } from '../../utils/geocoding'
 import {
   DEFAULT_LOCATION_RADIUS_METERS,
   findRadiusDuplicate,
+  findRenamedGroupPlace,
   formatCoordKey,
   isSystemLocationCandidate,
   type SavedLocationCandidate
@@ -14,9 +15,9 @@ import { readBodyWith } from '../../utils/validation'
 import { importPlacesSchema } from '#shared/schemas/settings'
 
 export default defineEventHandler(async (event) => {
-  const { url: rawUrl, fileContent, fileName } = await readBodyWith(event, importPlacesSchema)
+  const { url: rawUrl, fileContent, fileName, groupName: requestedGroup, radius } = await readBodyWith(event, importPlacesSchema)
 
-  await resolveLocationActor(event)
+  const actor = await resolveLocationActor(event)
   // 네이버·구글 등 외부 지도 서비스에서 가져오는 공식 장소명은 모두 관리자(시스템 공용) 연동 데이터로 저장
   // (사용자가 UI에서 직접 수정·추가한 커스텀 항목만 개별 user_id로 분리 저장)
   const scopeLabel = '시스템 공용'
@@ -51,6 +52,12 @@ export default defineEventHandler(async (event) => {
     })
   }
 
+  // 묶음은 모든 사용자의 지도에 나오므로 관리자만 만듦
+  // 이름을 적지 않아도 여러 곳이 든 지도 폴더는 폴더 이름으로 묶음
+  const groupName = actor.isAdmin
+    ? requestedGroup || (places.length > 1 ? folderName.trim().slice(0, 40) : '')
+    : ''
+
   // 3. DB(location_cache)에 반경(radius) 기반 중복 검사 및 고속 배치 저장 (Vercel/Turso 타임아웃 방지)
   const db = await getDb()
   // 장소 등록은 누구나 가능하며 시스템 공용 장소(대표 관리자 소유)로 저장
@@ -81,7 +88,7 @@ export default defineEventHandler(async (event) => {
     ? await db.all<SavedLocationCandidate>(
         `
         SELECT lc.id, lc.coord_key, lc.lat, lc.lng, lc.title, lc.address, lc.source,
-               COALESCE(lc.radius, ?) as radius, lc.user_id,
+               COALESCE(lc.radius, ?) as radius, lc.user_id, lc.group_name,
                UPPER(COALESCE(u.admin_yn, 'N')) as owner_admin_yn
         FROM location_cache lc
         LEFT JOIN user u ON lc.user_id = u.id
@@ -95,6 +102,7 @@ export default defineEventHandler(async (event) => {
   const savedPlaces: Record<string, unknown>[] = []
   let newCount = 0
   let existingCount = 0
+  let groupedCount = 0
   const writeStatements: { sql: string, args: SqlArg[] }[] = []
 
   for (const p of places) {
@@ -104,8 +112,8 @@ export default defineEventHandler(async (event) => {
       mode: 'namedPlace',
       title: p.title,
       address: p.address,
-      radiusMeters: DEFAULT_LOCATION_RADIUS_METERS
-    })
+      radiusMeters: radius
+    }) ?? (groupName ? findRenamedGroupPlace(existingPool, p.lat, p.lng, groupName) : null)
 
     if (dup) {
       existingCount++
@@ -116,6 +124,15 @@ export default defineEventHandler(async (event) => {
           args: [p.address, dup.id]
         })
         dup.address = p.address
+      }
+      // 이미 있던 장소는 이름·반경을 그대로 두고 묶음만 붙임 (다른 묶음에 든 장소는 유지)
+      if (groupName && !dup.group_name && dup.id !== undefined) {
+        groupedCount++
+        writeStatements.push({
+          sql: `UPDATE location_cache SET group_name = ? WHERE id = ? AND (group_name IS NULL OR group_name = '')`,
+          args: [groupName, dup.id]
+        })
+        dup.group_name = groupName
       }
       savedPlaces.push({
         id: dup.id,
@@ -130,9 +147,9 @@ export default defineEventHandler(async (event) => {
     } else {
       newCount++
       writeStatements.push({
-        sql: `INSERT INTO location_cache (coord_key, lat, lng, title, address, source, radius, user_id, created_at, updated_at)
-              VALUES (?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)`,
-        args: [coordKey, p.lat, p.lng, p.title, p.address || '', p.source, DEFAULT_LOCATION_RADIUS_METERS, targetUserId]
+        sql: `INSERT INTO location_cache (coord_key, lat, lng, title, address, source, radius, user_id, group_name, created_at, updated_at)
+              VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)`,
+        args: [coordKey, p.lat, p.lng, p.title, p.address || '', p.source, radius, targetUserId, groupName || null]
       })
       // 같은 임포트 묶음 내부 중복 방지를 위해 풀에도 즉시 추가
       existingPool.push({
@@ -142,8 +159,9 @@ export default defineEventHandler(async (event) => {
         title: p.title,
         address: p.address || '',
         source: p.source,
-        radius: DEFAULT_LOCATION_RADIUS_METERS,
-        user_id: targetUserId
+        radius,
+        user_id: targetUserId,
+        group_name: groupName || null
       })
       savedPlaces.push({
         coord_key: coordKey,
@@ -152,7 +170,7 @@ export default defineEventHandler(async (event) => {
         title: p.title,
         address: p.address,
         source: p.source,
-        radius: DEFAULT_LOCATION_RADIUS_METERS,
+        radius,
         is_new: true
       })
     }
@@ -175,9 +193,12 @@ export default defineEventHandler(async (event) => {
     message = `[${scopeLabel}] 신규 장소 ${newCount}개가 추가되었습니다. (기존 ${existingCount}개 등록 유지)`
   }
 
+  if (groupedCount > 0) message += ` 이미 있던 ${groupedCount}개를 '${groupName}' 묶음에 넣었습니다.`
+
   return {
     success: true,
     message,
+    groupName,
     folderName: folderName || fileName || '가져온 장소',
     totalCount: places.length,
     newCount,

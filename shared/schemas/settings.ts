@@ -38,7 +38,14 @@ export const kakaoKeyTestSchema = z.object({
 export const importPlacesSchema = z.object({
   url: z.string().trim().max(2000).default(''),
   fileContent: z.string().max(4_000_000).optional(),
-  fileName: z.string().trim().max(255).default('')
+  fileName: z.string().trim().max(255).default(''),
+  groupName: z.string().trim().max(40).default(''),
+  radius: z.coerce.number().int().min(10).max(1000).default(30)
+})
+
+/** 장소 묶음 삭제 */
+export const deletePlaceGroupSchema = z.object({
+  name: z.string().trim().min(1).max(40)
 })
 
 /** 장소 삭제: id 목록 또는 좌표 키 목록 (단건 id / coord_key 도 허용) */

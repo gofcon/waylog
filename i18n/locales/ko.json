@@ -1216,7 +1216,7 @@
         "title": "장소 가져오기 (Import)",
         "description": "네이버 MY플레이스 공유 폴더/개별 장소, 구글 지도 링크, Google Takeout·CSV 파일을 시스템 공용 저장 위치로 일괄 등록합니다.",
         "fileRowLabel": "파일 업로드",
-        "fileRowDesc": "지원 형식: Google Takeout(저장된 장소.json · .geojson) 또는 CSV(장소명,위도,경도,주소)",
+        "fileRowDesc": "지원 형식: Google Takeout(저장된 장소.json · .geojson) 또는 CSV. CSV 는 열 제목(장소명·사찰명, 위도, 경도, 주소)을 자동으로 찾습니다.",
         "fileTemplateButton": "양식 다운로드",
         "urlRowLabel": "URL 경로 입력",
         "urlRowDesc": "네이버 MY플레이스 공유 링크(naver.me) 또는 구글 지도 링크를 붙여넣어 가져옵니다.",
@@ -1229,7 +1229,12 @@
         "tipMyPlacePath": "[MY플레이스 > 저장]",
         "tipSharePath": "[공유] ➡️ [링크 복사]",
         "tipGeocodingLink": "시스템 장소",
-        "cardTitle": "파일 · 링크로 가져오기"
+        "cardTitle": "파일 · 링크로 가져오기",
+        "groupLabel": "묶음 이름 (선택)",
+        "groupHelp": "적으면 지도에서 이 묶음만 따로 켜고 끌 수 있습니다. 비우면 네이버 폴더는 폴더 이름으로 묶고, 파일은 묶지 않습니다.",
+        "groupPlaceholder": "예: 전통사찰",
+        "radiusLabel": "반경 (m)",
+        "radiusHelp": "사찰처럼 넓은 곳은 100m 를 권합니다."
       },
       "photos": {
         "localSectionTitle": "저장소 사진",
@@ -1304,7 +1309,10 @@
         "sourceTooltipTitle": "저장된 위치 출처 필터",
         "sourceTooltipDesc": "커스텀·네이버·카카오·구글·OSM 등 위치 출처별로 목록을 필터링합니다.",
         "pageLimitAria": "페이지당 표시 개수",
-        "countOption": "{count}개"
+        "countOption": "{count}개",
+        "groupAria": "묶음 필터",
+        "groupNone": "묶음 없는 장소",
+        "groupAll": "묶음 포함 전체"
       },
       "sources": {
         "all": "전체",
@@ -1358,7 +1366,8 @@
         "cancel": "취소",
         "delete": "삭제",
         "duplicate": "복사 추가",
-        "save": "저장"
+        "save": "저장",
+        "deleteGroup": "묶음 삭제"
       },
       "manualForm": {
         "title": "저장된 위치 직접 추가 (커스텀)",
@@ -1412,7 +1421,9 @@
         "bulkDeleteTitle": "저장된 위치 일괄 삭제",
         "bulkDeleteMessage": "선택하신 {count}개의 저장된 위치 항목을 정말 삭제하시겠습니까?",
         "singleDeleteTitle": "저장된 위치 삭제",
-        "singleDeleteMessage": "#{id} \"{title}\" 항목을 저장된 위치에서 삭제하시겠습니까?"
+        "singleDeleteMessage": "#{id} \"{title}\" 항목을 저장된 위치에서 삭제하시겠습니까?",
+        "groupDeleteTitle": "장소 묶음 삭제",
+        "groupDeleteMessage": "'{name}' 묶음의 장소 {count}개를 모두 삭제합니다. 이름을 고친 장소와, 가져오기 전부터 있다가 이 묶음에 들어간 장소도 함께 지워지며 되돌릴 수 없습니다."
       },
       "toast": {
         "titleRequiredTitle": "표시명 입력 필요",
@@ -1436,7 +1447,8 @@
         "exportSuccessTitle": "OwnTracks 지오펜스 내보내기 완료",
         "exportSuccessDesc": "{count}개 장소가 {filename} 파일로 다운로드되었습니다.",
         "reGeocodeSuccessTitle": "장소명 일괄 반영 완료",
-        "reGeocodeFailedTitle": "장소명 반영 오류"
+        "reGeocodeFailedTitle": "장소명 반영 오류",
+        "groupDeleteSuccessDesc": "'{name}' 묶음의 장소 {count}개를 삭제했습니다."
       }
     },
     "geofenceMap": {

@@ -15,6 +15,7 @@ export interface SavedLocationCandidate {
   radius?: number | null
   user_id?: string | null
   organization_id?: string | null
+  group_name?: string | null
   owner_admin_yn?: 'Y' | 'N' | string | null
   scope?: 'personal' | 'org' | 'system'
 }
@@ -253,6 +254,21 @@ export function findRadiusDuplicate(
   }
 
   return best
+}
+
+/** 같은 묶음에서 가져온 뒤 이름만 고친 장소. 다시 가져올 때 원래 이름으로 또 생기지 않게 함 */
+export function findRenamedGroupPlace(
+  candidates: SavedLocationCandidate[],
+  lat: number,
+  lng: number,
+  groupName: string
+): SavedLocationCandidate | null {
+  return candidates.find(row =>
+    row.id !== undefined
+    && row.source === 'custom'
+    && row.group_name === groupName
+    && calculateDistanceMeters(lat, lng, row.lat, row.lng) <= 2
+  ) ?? null
 }
 
 export interface GroupedLocationNode<T extends SavedLocationCandidate> {

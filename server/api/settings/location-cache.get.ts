@@ -11,6 +11,8 @@ export default defineEventHandler(async (event) => {
   const query = getQuery(event)
   const search = typeof query.search === 'string' ? query.search.trim() : ''
   const source = typeof query.source === 'string' ? query.source.trim() : 'all'
+  // all: 전체 · none: 묶음 없는 장소 · name:<이름>: 그 묶음만
+  const group = typeof query.group === 'string' ? query.group.trim() : 'all'
   const scope = typeof query.scope === 'string' ? query.scope.trim() : 'all'
   const owntracksExportOnly = query.owntracks_export === '1' || query.owntracks_export === 'true'
   const grouped = query.grouped !== 'false'
@@ -80,6 +82,13 @@ export default defineEventHandler(async (event) => {
       params.push(source)
     }
 
+    if (group === 'none') {
+      whereClause += ' AND (lc.group_name IS NULL OR lc.group_name = \'\')'
+    } else if (group.startsWith('name:')) {
+      whereClause += ' AND lc.group_name = ?'
+      params.push(group.slice(5))
+    }
+
     // 사용자별 OwnTracks 내보내기(주요 장소) 명시 설정(enabled=1/0) 별도 조회 후 메모리 매칭 (Turso 상관 서브쿼리 회피)
     const exportRows = await db.all<{ location_id: number, enabled: number }>(
       'SELECT location_id, COALESCE(enabled, 1) as enabled FROM user_owntracks_places WHERE user_id = ?',
@@ -119,7 +128,7 @@ export default defineEventHandler(async (event) => {
         const rawAll = await db.all<SavedLocationCandidate & { created_at?: string, updated_at?: string }>(
           `
           SELECT lc.id, lc.coord_key, lc.lat, lc.lng, lc.title, lc.address, lc.source,
-                 COALESCE(lc.radius, ?) as radius, lc.user_id, lc.organization_id,
+                 COALESCE(lc.radius, ?) as radius, lc.user_id, lc.organization_id, lc.group_name,
                  UPPER(COALESCE(u.admin_yn, 'N')) as owner_admin_yn,
                  lc.created_at, lc.updated_at
           FROM location_cache lc
@@ -158,7 +167,7 @@ export default defineEventHandler(async (event) => {
       const rawList = await db.all<SavedLocationCandidate & { created_at?: string, updated_at?: string }>(
         `
         SELECT lc.id, lc.coord_key, lc.lat, lc.lng, lc.title, lc.address, lc.source,
-               COALESCE(lc.radius, ?) as radius, lc.user_id, lc.organization_id,
+               COALESCE(lc.radius, ?) as radius, lc.user_id, lc.organization_id, lc.group_name,
                UPPER(COALESCE(u.admin_yn, 'N')) as owner_admin_yn,
                lc.created_at, lc.updated_at
         FROM location_cache lc
@@ -193,7 +202,7 @@ export default defineEventHandler(async (event) => {
     const rawRows = await db.all<SavedLocationCandidate & { created_at?: string, updated_at?: string }>(
       `
       SELECT lc.id, lc.coord_key, lc.lat, lc.lng, lc.title, lc.address, lc.source,
-             COALESCE(lc.radius, ?) as radius, lc.user_id, lc.organization_id,
+             COALESCE(lc.radius, ?) as radius, lc.user_id, lc.organization_id, lc.group_name,
              UPPER(COALESCE(u.admin_yn, 'N')) as owner_admin_yn,
              lc.created_at, lc.updated_at
       FROM location_cache lc
