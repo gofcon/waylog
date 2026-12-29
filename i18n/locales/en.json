@@ -1898,5 +1898,16 @@
       "timeout": "Location request timed out. Please try again.",
       "unknown": "An error occurred while detecting your location."
     }
+  },
+  "map": {
+    "baseLabel": "Map type",
+    "base": {
+      "osm": "Default",
+      "vworld": "Standard (VWorld)",
+      "vworldSatellite": "Satellite (VWorld)"
+    },
+    "vworldAttribution": "Made with the VWorld open platform",
+    "vworldUnavailableTitle": "Could not load the VWorld map",
+    "vworldUnavailableDescription": "Switched to the default map. If this continues, ask an administrator to check the VWorld key."
   }
 }

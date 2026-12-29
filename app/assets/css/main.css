@@ -58,6 +58,35 @@ body:has([data-app-fixed]) {
   border: none !important;
 }
 
+/* 지도 배경 선택 버튼 · 출처 줄 (라이트/다크 토큰) */
+.leaflet-container .leaflet-control-layers {
+  background: var(--ui-bg);
+  color: var(--ui-text);
+}
+.leaflet-container .leaflet-control-layers-expanded {
+  padding: 8px 12px;
+}
+.leaflet-container .leaflet-control-layers label {
+  font-size: 13px;
+  line-height: 1.75;
+  cursor: pointer;
+}
+.leaflet-container .leaflet-control-layers-selector {
+  accent-color: var(--ui-primary);
+}
+.dark .leaflet-control-layers-toggle {
+  filter: invert(1) brightness(1.8);
+}
+.leaflet-container .leaflet-control-attribution {
+  background: color-mix(in srgb, var(--ui-bg) 85%, transparent);
+  color: var(--ui-text-toned);
+  font-size: 10px;
+}
+.leaflet-container .leaflet-control-attribution a {
+  color: inherit;
+  text-decoration: underline;
+}
+
 /* UI 전반 버튼 및 링크 hover 시 cursor: pointer 적용 */
 button,
 a,
