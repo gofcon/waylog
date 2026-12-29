@@ -4,6 +4,7 @@ import { removeEventsFromJournalContent } from '../../utils/journalSync'
 import { deletePhotosForEventIds } from '../../utils/photoStorage'
 import { assertCanModifyEvents, resolveDataScope } from '../../utils/dataScope'
 import { resolveJournalOwner, updateJournalContent } from '../../utils/journalStore'
+import { writeJournalFilesInBackground } from '../../utils/journalStorage'
 import { recordDeletedMemoEventIds } from '../../utils/userStorage'
 import { eventIdsBodySchema } from '#shared/schemas/events'
 import { readBodyWith } from '../../utils/validation'
@@ -54,6 +55,7 @@ export default defineEventHandler(async (event) => {
   }
 
   let deletedCount = 0
+  const changedDates: string[] = []
 
   const owner = await resolveJournalOwner(db, scope.userId)
 
@@ -81,11 +83,13 @@ export default defineEventHandler(async (event) => {
 
     // 2. 본인 일기 본문에서 자동 반영된 라인만 안전하게 제거 (사용자 작성 문장 보호)
     for (const [date, evList] of eventsByDate.entries()) {
-      await updateJournalContent(tx, owner, date, content =>
+      const changed = await updateJournalContent(tx, owner, date, content =>
         content ? removeEventsFromJournalContent(content, evList) : null
       )
+      if (changed) changedDates.push(date)
     }
   })
+  await writeJournalFilesInBackground(db, scope.userId, changedDates)
 
   return {
     success: true,

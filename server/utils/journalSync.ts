@@ -267,21 +267,23 @@ export function nestLinkedEventLines(
       const parentIdx = findNodeIdx(nodeId)
       if (parentIdx < 0) continue
 
-      // H2 바로 아래에 사진 MD 줄이 있으면 그 뒤부터 리스트 영역 시작
-      let listStart = parentIdx + 1
-      while (listStart < lines.length && ANY_PHOTO_MD_LINE_RE.test(lines[listStart]!.trim())) {
-        listStart++
+      // H2 아래의 사진 MD 줄 뒤부터 리스트 영역 시작 (편집기가 저장한 본문은 사이에 빈 줄이 있음)
+      const isAutoListLine = (line: string | undefined) =>
+        line !== undefined && /^\s*-\s+/.test(line) && (NEW_LIST_LINE_RE.test(line) || Boolean(markerOf(line)))
+      const nextFilled = (from: number) => {
+        let idx = from
+        while (idx < lines.length && !lines[idx]!.trim()) idx++
+        return idx
       }
+      let listStart = parentIdx + 1
+      for (let i = nextFilled(listStart); i < lines.length && ANY_PHOTO_MD_LINE_RE.test(lines[i]!.trim()); i = nextFilled(i + 1)) {
+        listStart = i + 1
+      }
+      if (isAutoListLine(lines[nextFilled(listStart)])) listStart = nextFilled(listStart)
 
       // 기존 자동 리스트 줄 범위 탐색 (`- [HH:mm] ...` 또는 ID 마커가 있는 리스트)
       let listEnd = listStart
-      while (
-        listEnd < lines.length
-        && /^\s*-\s+/.test(lines[listEnd]!)
-        && (NEW_LIST_LINE_RE.test(lines[listEnd]!) || Boolean(markerOf(lines[listEnd]!)))
-      ) {
-        listEnd++
-      }
+      while (isAutoListLine(lines[listEnd])) listEnd++
 
       const listLines = [...lines.slice(listStart, listEnd), normalizedItem]
         .sort((a, b) => (a.match(TIME_RE)?.[1] || '').localeCompare(b.match(TIME_RE)?.[1] || ''))

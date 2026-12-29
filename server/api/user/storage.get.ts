@@ -1,5 +1,4 @@
 import { getDb } from '../../utils/db'
-import { getGsyncServerUrl } from '../../utils/gsyncLink'
 import { getUserStorageRow } from '../../utils/userStorage'
 import { toUserStorageState } from '../../utils/userStorageState'
 
@@ -8,5 +7,5 @@ export default defineEventHandler(async (event) => {
   const session = await requireAuthSession(event)
   setHeader(event, 'Cache-Control', 'no-store')
   const db = await getDb()
-  return { ...toUserStorageState(await getUserStorageRow(db, session.user.id)), gsyncAvailable: Boolean(await getGsyncServerUrl(db)) }
+  return toUserStorageState(await getUserStorageRow(db, session.user.id))
 })

@@ -1,21 +1,21 @@
 <template>
   <div class="inline-flex items-center gap-1.5">
-    <!-- Android 폰에서 GSync / GTrace 앱 동기화 바로 실행 버튼 -->
+    <!-- Android 폰에서 GTrace 앱 동기화 바로 실행 버튼 -->
     <UButton
-      v-if="showGsyncQuickButton"
+      v-if="showGtraceQuickButton"
       color="neutral"
       variant="soft"
       size="xs"
       class="lg:h-[30px] lg:px-2.5"
       icon="i-lucide-folder-sync"
-      :label="storageProvider === 'gtrace' ? $t('sync.gtraceAppShort') : $t('sync.gsyncAppShort')"
+      :label="$t('sync.gtraceAppShort')"
       :ui="{
         leadingIcon: 'size-5 lg:size-3.5',
         label: 'sr-only lg:not-sr-only'
       }"
-      :aria-label="storageProvider === 'gtrace' ? $t('sync.gtraceAppSync') : $t('sync.gsyncAppSync')"
-      :title="storageProvider === 'gtrace' ? $t('sync.gtraceAppTooltip') : $t('sync.gsyncAppTooltip')"
-      @click="triggerGsyncAppSync()"
+      :aria-label="$t('sync.gtraceAppSync')"
+      :title="$t('sync.gtraceAppTooltip')"
+      @click="triggerGtraceAppSync()"
     />
 
     <UDropdownMenu :items="allSyncMenuItems">
@@ -44,13 +44,12 @@ const { isDesktop } = useAppPanels()
 const {
   allSyncMenuItems,
   isAnySyncing,
-  storageProvider,
   isAndroidDevice,
-  isGsyncLinked,
-  triggerGsyncAppSync
+  isStorageConfigured,
+  triggerGtraceAppSync
 } = useActivitySync()
-// 저장소 방식(gsync · 직접 등록)에 따라 사진 올리기 메뉴를 보일지 정하므로 미리 읽어 둠
+// 저장소에 쓸 수 있는지에 따라 사진 올리기 메뉴를 보일지 정하므로 미리 읽어 둠
 useUserStorage()
 
-const showGsyncQuickButton = computed(() => isAndroidDevice.value && isGsyncLinked.value)
+const showGtraceQuickButton = computed(() => isAndroidDevice.value && isStorageConfigured.value)
 </script>

@@ -1,5 +1,5 @@
 <template>
-  <div class="flex flex-col h-full">
+  <div class="flex flex-col h-full" @focusout="flushOnLeave">
     <!-- 일기 메타데이터 바 (제목, 날씨, 기분, 저장 버튼) -->
     <div
       class="flex flex-wrap items-center justify-between gap-3 pb-3 mb-3 border-b border-default"
@@ -18,6 +18,17 @@
 
       <!-- 날씨 & 기분 선택 & 저장 -->
       <div class="flex items-center gap-2">
+        <UBadge
+          v-if="isDraft"
+          color="warning"
+          variant="subtle"
+          size="sm"
+          icon="i-lucide-file-pen-line"
+          :title="$t('diary.editor.draft.badgeTooltip')"
+        >
+          {{ $t('diary.editor.draft.badge') }}
+        </UBadge>
+
         <!-- 날씨 선택 -->
         <USelect
           v-model="journalData.weather"
@@ -40,15 +51,15 @@
 
         <!-- 저장 버튼 -->
         <UButton
-          :color="!isSaved || isSaving ? 'primary' : 'neutral'"
-          :variant="!isSaved || isSaving ? 'solid' : hasSavedRecord ? 'soft' : 'outline'"
+          :color="!isSaved || isDraft || isSaving ? 'primary' : 'neutral'"
+          :variant="!isSaved || isDraft || isSaving ? 'solid' : hasSavedRecord ? 'soft' : 'outline'"
           size="xs"
           class="h-7"
           :icon="isSaved && hasSavedRecord && !isSaving ? 'i-lucide-check' : 'i-lucide-save'"
           :loading="isSaving"
-          :disabled="isSaved && !isSaving"
+          :disabled="isSaved && !isDraft && !isSaving"
           :title="
-            !isSaved
+            !isSaved || isDraft
               ? $t('diary.editor.saveTooltipDirty')
               : hasSavedRecord
                 ? $t('diary.editor.saveTooltipSaved')
@@ -61,162 +72,77 @@
       </div>
     </div>
 
-    <!-- 에디터 툴바 & 뷰 모드 전환 -->
-    <div
-      class="flex flex-wrap items-center justify-between gap-2 py-1.5 mb-2 bg-muted rounded-xl px-2.5 border border-default/70 text-xs"
-    >
-      <!-- 텍스트 서식 툴바 -->
-      <div class="flex items-center gap-1">
+    <!-- 도구 모음: 서식(편집기) + 요약 · 초안 · 마크다운 원문 -->
+    <div class="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 pb-2 mb-2 border-b border-muted">
+      <UEditorToolbar
+        v-if="editor && !isSourceMode"
+        :editor="editor"
+        :items="toolbarItems"
+        size="xs"
+        class="min-w-0 flex-wrap"
+      />
+      <div class="flex items-center gap-1 ms-auto">
         <UButton
-          type="button"
+          v-if="hasDraftFolder"
           size="xs"
           color="neutral"
           variant="ghost"
-          square
-          icon="i-lucide-heading"
-          class="hover:bg-accented cursor-pointer"
-          :title="$t('diary.editor.toolbar.heading')"
-          :aria-label="$t('diary.editor.toolbar.heading')"
-          @click="insertText('## ')"
-        />
+          icon="i-lucide-file-down"
+          :loading="isLoadingDraft"
+          :title="$t('diary.editor.draft.loadTooltip')"
+          @click="loadDraft"
+        >
+          {{ $t('diary.editor.draft.load') }}
+        </UButton>
         <UButton
-          type="button"
           size="xs"
           color="neutral"
           variant="ghost"
-          square
-          icon="i-lucide-bold"
-          class="hover:bg-accented cursor-pointer"
-          :title="$t('diary.editor.toolbar.bold')"
-          :aria-label="$t('diary.editor.toolbar.bold')"
-          @click="insertText($t('diary.editor.toolbar.boldSnippet'))"
-        />
-        <UButton
-          type="button"
-          size="xs"
-          color="neutral"
-          variant="ghost"
-          square
-          icon="i-lucide-italic"
-          class="hover:bg-accented cursor-pointer"
-          :title="$t('diary.editor.toolbar.italic')"
-          :aria-label="$t('diary.editor.toolbar.italic')"
-          @click="insertText($t('diary.editor.toolbar.italicSnippet'))"
-        />
-        <UButton
-          type="button"
-          size="xs"
-          color="neutral"
-          variant="ghost"
-          square
-          icon="i-lucide-list"
-          class="hover:bg-accented cursor-pointer"
-          :title="$t('diary.editor.toolbar.list')"
-          :aria-label="$t('diary.editor.toolbar.list')"
-          @click="insertText('- ')"
-        />
-        <UButton
-          type="button"
-          size="xs"
-          color="neutral"
-          variant="ghost"
-          square
-          icon="i-lucide-code"
-          class="hover:bg-accented cursor-pointer"
-          :title="$t('diary.editor.toolbar.inlineCode')"
-          :aria-label="$t('diary.editor.toolbar.inlineCode')"
-          @click="insertText($t('diary.editor.toolbar.codeSnippet'))"
-        />
-        <span class="w-px h-4 bg-accented mx-1" />
-
-        <!-- 타임라인 활동 요약 삽입 버튼 -->
-        <UButton
-          size="xs"
-          color="warning"
-          variant="subtle"
           icon="i-lucide-sparkles"
           :title="$t('diary.editor.insertSummaryTooltip')"
           @click="insertTimelineSummary"
         >
           {{ $t('diary.editor.insertSummary') }}
         </UButton>
-      </div>
-
-      <!-- 뷰 모드 전환 (Split / Editor / Preview) -->
-      <div
-        class="flex items-center gap-1 bg-accented/70 p-0.5 rounded-lg text-[11px]"
-      >
         <UButton
-          type="button"
           size="xs"
           color="neutral"
-          variant="ghost"
-          :class="[
-            'px-2 py-0.5 rounded-md text-[11px] font-medium transition-colors cursor-pointer',
-            viewMode === 'split'
-              ? 'bg-default hover:bg-default shadow-xs text-primary-strong'
-              : 'text-muted hover:text-highlighted hover:bg-transparent'
-          ]"
-          @click="viewMode = 'split'"
-        >
-          {{ $t('diary.editor.viewMode.split') }}
-        </UButton>
-        <UButton
-          type="button"
-          size="xs"
-          color="neutral"
-          variant="ghost"
-          :class="[
-            'px-2 py-0.5 rounded-md text-[11px] font-medium transition-colors cursor-pointer',
-            viewMode === 'editor'
-              ? 'bg-default hover:bg-default shadow-xs text-primary-strong'
-              : 'text-muted hover:text-highlighted hover:bg-transparent'
-          ]"
-          @click="viewMode = 'editor'"
-        >
-          {{ $t('diary.editor.viewMode.editor') }}
-        </UButton>
-        <UButton
-          type="button"
-          size="xs"
-          color="neutral"
-          variant="ghost"
-          :class="[
-            'px-2 py-0.5 rounded-md text-[11px] font-medium transition-colors cursor-pointer',
-            viewMode === 'preview'
-              ? 'bg-default hover:bg-default shadow-xs text-primary-strong'
-              : 'text-muted hover:text-highlighted hover:bg-transparent'
-          ]"
-          @click="viewMode = 'preview'"
-        >
-          {{ $t('diary.editor.viewMode.preview') }}
-        </UButton>
+          :variant="isSourceMode ? 'soft' : 'ghost'"
+          square
+          icon="i-lucide-code-xml"
+          :title="isSourceMode ? $t('diary.editor.source.hide') : $t('diary.editor.source.show')"
+          :aria-label="isSourceMode ? $t('diary.editor.source.hide') : $t('diary.editor.source.show')"
+          :aria-pressed="isSourceMode"
+          @click="toggleSourceMode"
+        />
       </div>
     </div>
 
-    <!-- 에디터 및 미리보기 영역 -->
-    <div class="flex-1 min-h-0 grid gap-3" :class="viewMode === 'split' ? 'grid-cols-1 lg:grid-cols-2' : 'grid-cols-1' ">
-      <!-- 편집기 텍스트영역 -->
-      <div v-show="viewMode === 'split' || viewMode === 'editor'" class="flex flex-col min-h-0 h-full">
-        <UTextarea
-          ref="textareaRef"
-          v-model="journalData.content"
-          :placeholder="$t('diary.editor.contentPlaceholder')"
-          class="flex-1 min-h-0 flex flex-col"
-          :ui="{ base: 'flex-1 min-h-0 h-full w-full p-3 font-mono text-sm leading-relaxed bg-muted/50 rounded-xl resize-none overflow-y-auto custom-scrollbar' }"
-          @update:model-value="markDirty"
-          @keydown.ctrl.s.prevent="saveJournal(false)"
-        />
-      </div>
-
-      <!-- 마크다운 실시간 미리보기 -->
-      <div v-show="viewMode === 'split' || viewMode === 'preview'" class="flex-1 min-h-0 p-4 bg-muted/50 border border-default/80 rounded-xl overflow-y-auto custom-scrollbar">
-        <!-- eslint-disable-next-line vue/no-v-html -- markdown-it(html: false)로 원시 HTML이 이스케이프됨 -->
-        <div v-if="renderedMarkdown" class="doc-markdown text-sm max-w-none" v-html="renderedMarkdown" />
-        <div v-else class="text-xs text-muted italic py-8 text-center">
-          {{ $t('diary.editor.previewEmpty') }}
-        </div>
-      </div>
+    <!-- 본문: 저장 형식은 마크다운 그대로 -->
+    <div class="flex-1 min-h-0 flex flex-col" @keydown.ctrl.s.prevent="saveJournal(false)" @keydown.meta.s.prevent="saveJournal(false)">
+      <UTextarea
+        v-if="isSourceMode"
+        v-model="journalData.content"
+        :placeholder="$t('diary.editor.contentPlaceholder')"
+        class="flex-1 min-h-0 flex flex-col"
+        :ui="{ base: 'flex-1 min-h-0 h-full w-full p-3 font-mono text-sm leading-relaxed resize-none overflow-y-auto custom-scrollbar' }"
+        @update:model-value="markDirty"
+      />
+      <UEditor
+        v-else
+        :key="editorKey"
+        ref="editorRef"
+        :model-value="editorContent"
+        content-type="markdown"
+        :placeholder="{ placeholder: $t('diary.editor.contentPlaceholder'), mode: 'firstLine' }"
+        :image="{ inline: true }"
+        :mention="false"
+        :extensions="diaryEditorExtensions"
+        :handlers="editorHandlers"
+        class="flex-1 min-h-0 flex flex-col overflow-y-auto custom-scrollbar"
+        :ui="{ base: 'min-h-full px-1 py-2 sm:px-3 *:my-3 text-sm [&_h1]:text-2xl [&_h2]:text-xl [&_h3]:text-lg [&_img]:max-h-96' }"
+        @update:model-value="onEditorUpdate"
+      />
     </div>
 
     <!-- 하단 태그 입력 영역 -->
@@ -236,14 +162,12 @@
 </template>
 
 <script setup lang="ts">
-import MarkdownIt from 'markdown-it'
+import type { Editor } from '@tiptap/core'
+import type { EditorCustomHandlers, EditorToolbarItem } from '@nuxt/ui'
 import type { Journal, TimelineEvent } from '#shared/types/domain'
-
-const md = new MarkdownIt({
-  html: false,
-  linkify: true,
-  typographer: true
-})
+import { fromEditorMarkdown, toEditorMarkdown } from '#shared/utils/editorMarkdown'
+import type { ParsedDraftMarkdown } from '#shared/utils/storageFolders'
+import { diaryEditorExtensions } from '~/utils/diaryEditor'
 
 const props = defineProps<{
   journal: Partial<Journal>
@@ -259,11 +183,11 @@ const { t } = useI18n()
 const notify = useNotify()
 const f = useFormat()
 
-const viewMode = ref<'split' | 'editor' | 'preview'>('split')
-const textareaRef = ref<{ textareaRef?: HTMLTextAreaElement | null } | null>(null)
 const isSaving = ref(false)
 const isSaved = ref(true)
 const hasSavedRecord = ref(false)
+/** 저장소의 초안을 보여 주는 중 (저장을 눌러야 일기가 됨) */
+const isDraft = ref(false)
 let autoSaveTimer: ReturnType<typeof setTimeout> | null = null
 let loadedDate = props.currentDate
 
@@ -309,6 +233,87 @@ const scheduleAutoSave = () => {
   }, AUTO_SAVE_DELAY_MS)
 }
 
+// ── 편집기 (UEditor)
+// 편집기는 불러올 때마다 새로 만든다(editorKey). 값을 되돌려 넣지 않으므로 커서와 실행 취소 기록이 흐트러지지 않는다
+const editorRef = useTemplateRef<{ editor?: Editor }>('editorRef')
+const editor = computed(() => editorRef.value?.editor)
+const editorKey = ref(0)
+const editorContent = ref('')
+const isSourceMode = ref(false)
+/** 편집기가 지금 보여 주는 내용 (저장 형식). 불러온 직후의 자동 정리는 수정으로 보지 않기 위한 기준 */
+let editorBaseline = ''
+
+const resetEditor = (content: string) => {
+  editorContent.value = toEditorMarkdown(content)
+  editorKey.value += 1
+}
+watch(editor, (instance) => {
+  if (instance) editorBaseline = fromEditorMarkdown(instance.getMarkdown())
+}, { flush: 'sync' })
+
+const onEditorUpdate = (value: unknown) => {
+  const content = fromEditorMarkdown(String(value ?? ''))
+  if (content === editorBaseline) return
+  editorBaseline = content
+  journalData.content = content
+  markDirty()
+}
+
+const toggleSourceMode = () => {
+  isSourceMode.value = !isSourceMode.value
+  if (!isSourceMode.value) resetEditor(journalData.content)
+}
+
+/** 본문 끝에 마크다운 붙이기 */
+const appendContent = (markdown: string) => {
+  journalData.content = `${journalData.content.trimEnd()}\n\n${markdown.trim()}`.trim()
+  resetEditor(journalData.content)
+  markDirty()
+}
+
+const toolbarButton = (key: string, item: EditorToolbarItem) => {
+  const label = t(`diary.editor.toolbar.${key}`)
+  return { ...item, 'title': label, 'aria-label': label } as EditorToolbarItem
+}
+const toolbarItems = computed<EditorToolbarItem[][]>(() => [
+  [
+    toolbarButton('undo', { kind: 'undo', icon: 'i-lucide-undo-2' }),
+    toolbarButton('redo', { kind: 'redo', icon: 'i-lucide-redo-2' })
+  ],
+  [
+    toolbarButton('heading2', { kind: 'heading', level: 2, icon: 'i-lucide-heading-2' }),
+    toolbarButton('heading3', { kind: 'heading', level: 3, icon: 'i-lucide-heading-3' }),
+    toolbarButton('bold', { kind: 'mark', mark: 'bold', icon: 'i-lucide-bold' }),
+    toolbarButton('italic', { kind: 'mark', mark: 'italic', icon: 'i-lucide-italic' }),
+    toolbarButton('strike', { kind: 'mark', mark: 'strike', icon: 'i-lucide-strikethrough' })
+  ],
+  [
+    toolbarButton('bulletList', { kind: 'bulletList', icon: 'i-lucide-list' }),
+    toolbarButton('orderedList', { kind: 'orderedList', icon: 'i-lucide-list-ordered' }),
+    toolbarButton('taskList', { kind: 'taskList', icon: 'i-lucide-list-checks' }),
+    toolbarButton('blockquote', { kind: 'blockquote', icon: 'i-lucide-text-quote' })
+  ],
+  [
+    toolbarButton('link', { kind: 'diaryLink', icon: 'i-lucide-link' } as unknown as EditorToolbarItem),
+    toolbarButton('horizontalRule', { kind: 'horizontalRule', icon: 'i-lucide-separator-horizontal' })
+  ]
+])
+
+/** 고른 글자에 링크 걸기 · 풀기 */
+const editorHandlers = {
+  diaryLink: {
+    canExecute: (ed: Editor) => !ed.state.selection.empty || ed.isActive('link'),
+    execute: (ed: Editor) => {
+      const chain = ed.chain().focus()
+      if (ed.isActive('link')) return chain.extendMarkRange('link').unsetLink()
+      const href = window.prompt(t('diary.editor.toolbar.linkPrompt'), 'https://')?.trim()
+      return href && href !== 'https://' ? chain.setLink({ href }) : chain
+    },
+    isActive: (ed: Editor) => ed.isActive('link'),
+    isDisabled: undefined
+  }
+} satisfies EditorCustomHandlers
+
 const markDirty = () => {
   isSaved.value = false
   scheduleAutoSave()
@@ -323,7 +328,7 @@ const saveSnapshotForDate = async (
   isSaving.value = true
   clearAutoSaveTimer()
   try {
-    await $fetch(`/api/journal/${targetDate}`, {
+    const { file } = await $fetch<{ file: 'saved' | 'none' | 'readOnly' | 'failed' }>(`/api/journal/${targetDate}`, {
       method: 'POST',
       body: {
         title: snapshot.title,
@@ -341,13 +346,21 @@ const saveSnapshotForDate = async (
           && journalData.mood === snapshot.mood
           && journalData.tags === snapshot.tags
       hasSavedRecord.value = true
+      isDraft.value = false
       if (unchangedWhileSaving) {
         isSaved.value = true
       }
     }
     if (!silent) {
       emit('saved')
-      notify.success(t('diary.editor.toast.saveSuccessTitle'), t('diary.editor.toast.saveSuccessDesc', { date: targetDate }))
+      if (file === 'readOnly' || file === 'failed') {
+        notify.warning(t('diary.editor.toast.fileFailTitle'), t(`diary.editor.toast.${file === 'readOnly' ? 'fileReadOnly' : 'fileFailed'}`))
+      } else {
+        notify.success(
+          t('diary.editor.toast.saveSuccessTitle'),
+          t(`diary.editor.toast.${file === 'saved' ? 'saveSuccessWithFile' : 'saveSuccessDesc'}`, { date: targetDate })
+        )
+      }
     }
   } catch (err: unknown) {
     notify.error(t('diary.editor.toast.saveFailTitle'), toErrorMessage(err, t('diary.editor.toast.unknownError')))
@@ -364,6 +377,7 @@ watch(
       const snapshot = { ...journalData }
       clearAutoSaveTimer()
       void saveSnapshotForDate(oldDate, snapshot, true)
+      isSaved.value = true
     }
     loadedDate = newDate
   }
@@ -373,40 +387,52 @@ watch(
 watch(
   () => props.journal,
   (val) => {
-    if (val) {
-      clearAutoSaveTimer()
-      journalData.title = val.title || ''
-      journalData.content = val.content || ''
-      journalData.weather = val.weather || 'sunny'
-      journalData.mood = val.mood || 'good'
-      journalData.tags = val.tags || ''
-      isSaved.value = true
-      hasSavedRecord.value
-        = val.isNew === false || Boolean(val.updated_at || val.created_at)
-      loadedDate = props.currentDate
-    }
+    // 같은 날짜를 다시 읽었을 때 쓰던 글을 덮지 않음
+    if (!val || (!isSaved.value && loadedDate === (val.date || props.currentDate))) return
+    clearAutoSaveTimer()
+    const content = val.content || ''
+    const contentChanged = content !== journalData.content || loadedDate !== props.currentDate
+    journalData.title = val.title || ''
+    journalData.content = content
+    journalData.weather = val.weather || 'sunny'
+    journalData.mood = val.mood || 'good'
+    journalData.tags = val.tags || ''
+    isSaved.value = true
+    isDraft.value = Boolean(val.fromDraft)
+    hasSavedRecord.value = val.isNew === false || Boolean(val.updated_at || val.created_at)
+    loadedDate = props.currentDate
+    if (contentChanged) resetEditor(content)
   },
   { immediate: true, deep: true }
 )
 
-const renderedMarkdown = computed(() => {
-  if (!journalData.content) return ''
-  return md.render(journalData.content)
-})
-
-const insertText = (snippet: string) => {
-  const el = textareaRef.value?.textareaRef
-  if (!el) return
-  const start = el.selectionStart
-  const end = el.selectionEnd
-  const text = el.value
-  el.value = text.substring(0, start) + snippet + text.substring(end)
-  journalData.content = el.value
-  markDirty()
-  nextTick(() => {
-    el.focus()
-    el.selectionStart = el.selectionEnd = start + snippet.length
-  })
+// ── 저장소의 초안 불러오기
+const { state: storageState } = useUserStorage()
+const hasDraftFolder = computed(() => Boolean(storageState.value?.hasSecret && storageState.value.paths.drafts))
+const isLoadingDraft = ref(false)
+const loadDraft = async () => {
+  const date = props.currentDate
+  isLoadingDraft.value = true
+  try {
+    const { draft } = await $fetch<{ draft: ParsedDraftMarkdown | null }>(`/api/journal/${date}/draft`)
+    if (date !== props.currentDate) return
+    if (!draft) {
+      notify.info(t('diary.editor.draft.none'))
+      return
+    }
+    if (!journalData.title.trim()) journalData.title = draft.title
+    if (!journalData.content.trim()) {
+      journalData.weather = draft.weather
+      journalData.mood = draft.mood
+    }
+    if (!journalData.tags.trim()) journalData.tags = draft.tags
+    appendContent(draft.content)
+    notify.success(t('diary.editor.draft.loaded'))
+  } catch (err) {
+    notify.fromError(err, t('diary.editor.draft.failed'))
+  } finally {
+    isLoadingDraft.value = false
+  }
 }
 
 const insertTimelineSummary = () => {
@@ -422,7 +448,7 @@ const insertTimelineSummary = () => {
     0
   )
 
-  let summaryMd = `\n\n### ${t('diary.editor.summary.placesHeading')}\n`
+  let summaryMd = `### ${t('diary.editor.summary.placesHeading')}\n`
   if (places.length > 0) {
     places.forEach((p) => {
       const time = p.timestamp.includes('T')
@@ -446,10 +472,8 @@ const insertTimelineSummary = () => {
   } else {
     summaryMd += `- ${t('diary.editor.summary.noExpenses')}\n`
   }
-  summaryMd += `\n`
 
-  journalData.content = (journalData.content || '').trimEnd() + summaryMd
-  markDirty()
+  appendContent(summaryMd)
 }
 
 const saveJournal = async (silent = false) => {
@@ -458,6 +482,13 @@ const saveJournal = async (silent = false) => {
     { ...journalData },
     silent
   )
+}
+
+/** 편집기 밖으로 나가면 바로 저장. 왼쪽 목록에서 항목을 빼거나 고칠 때 서버가 최신 본문을 고치게 함 */
+const flushOnLeave = (e: FocusEvent) => {
+  const root = e.currentTarget as HTMLElement
+  if (isSaved.value || isSaving.value || root.contains(e.relatedTarget as Node | null)) return
+  void saveJournal(true)
 }
 
 const handleBeforeUnload = (e: BeforeUnloadEvent) => {

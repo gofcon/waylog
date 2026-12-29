@@ -4,7 +4,7 @@ import { resolveExportUser } from '../../utils/exportKey'
 
 /**
  * 내보내기 API 안내 (키 확인용으로도 씀: 키가 맞으면 200)
- * - 받는 앱(gsync 등)은 여기서 데이터 종류와 조건을 읽음
+ * - 받는 앱은 여기서 데이터 종류와 조건을 읽음
  */
 export default defineEventHandler(async (event) => {
   await resolveExportUser(event, await getDb())

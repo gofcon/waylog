@@ -9,7 +9,7 @@
 
     <USeparator />
 
-    <!-- 저장소 사진 조회 · 업로드 (개인 저장소 방식에 따라: gsync 는 조회만, 직접 등록은 조회 + 업로드) -->
+    <!-- 저장소 사진 조회 · 업로드 -->
     <SettingsIntegrationsPhotos />
   </UContainer>
 </template>

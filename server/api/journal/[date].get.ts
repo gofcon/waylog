@@ -1,3 +1,4 @@
+import type { Journal } from '#shared/types/domain'
 import { attachDeviceMetaToEvents } from '../../utils/deviceMatcher'
 import { attachPhotosToEvents } from '../../utils/photoStorage'
 import { markModifiableEvents, resolveDataScope } from '../../utils/dataScope'
@@ -5,9 +6,7 @@ import { eventScopeCondition } from '../../utils/dataScopeRules'
 import { applyViewerAppliedState, getJournal, resolveJournalOwner } from '../../utils/journalStore'
 import { isEventVisibleInJournal } from '../../utils/journalVisibility'
 import { buildNodeAliasMap } from '../../utils/nodeLinks'
-import { parseDraftMarkdown } from '#shared/utils/storageFolders'
-import { getS3ObjectText } from '../../utils/s3Client'
-import { getUserStorage } from '../../utils/userStorage'
+import { readJournalDraft } from '../../utils/journalStorage'
 
 export default defineEventHandler(async (event) => {
   const date = getRouterParam(event, 'date')
@@ -46,47 +45,22 @@ export default defineEventHandler(async (event) => {
   // 본인 기록 여부(can_modify): 아래 일기 노출 규칙과 화면 버튼에 함께 사용
   await markModifiableEvents(db, scope, events)
 
-  let journal = journalRow
-  if (!journal) {
-    // 저장된 일기가 없으면: 개인 저장소 drafts/{date}.md 초안이 있을 때 가져오고, 없으면 지금 기준(빈 일기) 유지
-    let draftLoaded = false
-    let draftTitle = ''
-    let draftContent = ''
-    let draftWeather = 'sunny'
-    let draftMood = 'good'
-    let draftTags = ''
-    try {
-      const storage = await getUserStorage(db, scope.userId)
-      if (storage?.draftsFolder) {
-        const key = `${storage.draftsFolder}${date}.md`
-        const obj = await getS3ObjectText(storage.s3, key)
-        if (obj.text && obj.text.trim()) {
-          const parsed = parseDraftMarkdown(obj.text)
-          draftTitle = parsed.title
-          draftContent = parsed.content
-          draftWeather = parsed.weather
-          draftMood = parsed.mood
-          draftTags = parsed.tags
-          draftLoaded = true
-        }
+  // 쓴 내용이 없으면(활동이 있는 날에 만들어 둔 빈 행 포함) 개인 저장소의 초안을 보여 줌
+  // 초안이 없거나 저장소 오류면 빈 일기
+  const isBlank = !journalRow?.title?.trim() && !journalRow?.content?.trim()
+  const draft = isBlank ? await readJournalDraft(db, scope.userId, date).catch(() => null) : null
+  const journal: Journal = journalRow && !draft
+    ? { ...journalRow, isNew: false }
+    : {
+        date,
+        title: draft?.title || '',
+        content: draft?.content || '',
+        weather: draft?.weather || 'sunny',
+        mood: draft?.mood || 'good',
+        tags: draft?.tags || '',
+        isNew: true,
+        ...(draft ? { fromDraft: true } : {})
       }
-    } catch {
-      // 초안 파일이 없거나(404) 저장소 오류 시 지금 기준 그대로 진행
-    }
-
-    journal = {
-      date,
-      title: draftTitle,
-      content: draftContent,
-      weather: draftWeather,
-      mood: draftMood,
-      tags: draftTags,
-      isNew: true,
-      ...(draftLoaded ? { fromDraft: true } : {})
-    }
-  } else {
-    journal.isNew = false
-  }
 
   const journalContent = journal?.content || ''
 

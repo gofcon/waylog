@@ -1,24 +1,17 @@
 /**
  * 개인 저장소(S3 호환 · R2) 폴더 규칙. 순수 함수만 (tests/ 에서 바로 불러 씀)
- * - 메모 폴더 형식은 gsync 의 메시지 받는 곳과 같음:
+ * - 메모 폴더 형식은 GTrace 가 올리는 메시지와 같음:
  *   {폴더}/2026/12/22/131536-<id>.json   받을 때 한 건 (다음 날 합친 뒤 지워짐)
  *   {폴더}/2026/12/2026-12-22.jsonl      다음 날 03:00 에 합친 파일 (한 줄에 한 건)
  *   {폴더}/files/20261222-131536-…       사진 · 파일
  */
 
-export type StorageProvider = 'gsync' | 'gtrace'
 export type StorageFolderKind = 'track' | 'timeline' | 'photos' | 'memos'
 
 export const STORAGE_FOLDER_KINDS: readonly StorageFolderKind[] = ['track', 'timeline', 'photos', 'memos'] as const
 
-export const DEFAULT_STORAGE_FOLDERS: Record<StorageFolderKind, string> = {
-  track: '',
-  timeline: 'timeline/',
-  photos: 'photos/',
-  memos: 'messages/'
-}
-
-export const GTRACE_DEFAULT_FOLDERS = {
+/** GTrace 앱이 올리는 기본 폴더 */
+export const DEFAULT_STORAGE_FOLDERS = {
   root: 'gtrace/',
   track: 'gps/',
   timeline: '',
@@ -26,6 +19,9 @@ export const GTRACE_DEFAULT_FOLDERS = {
   memos: 'message/',
   drafts: 'drafts/'
 } as const
+
+/** 완성된 일기를 md 로 두는 폴더 (루트 폴더 아래 고정). 초안(drafts)과 섞이지 않게 따로 둠 */
+export const JOURNALS_FOLDER = 'journals/'
 
 /** ' /a//b ' → 'a/b/'. 빈 값은 '' (버킷 전체). '..' 은 허용하지 않음 → null */
 export function normalizeStorageFolder(raw: unknown): string | null {
@@ -88,117 +84,6 @@ export function joinStorageFolderList(
   const list = parseStorageFolderList(rawList)
   if (list.length === 0) return options?.allowEmpty ? [] : [joinStorageFolder(root, '')]
   return collapseNestedFolders(list.map(f => joinStorageFolder(root, f)))
-}
-
-export interface GsyncFolderInfo {
-  id?: string | null
-  name: string
-  kind: string
-  category?: string | null
-  /** 실제 저장소 상대 경로 (예: 'files/ai/asus', 'photos'). 없으면 name 을 경로로 쓰지 않음 */
-  path?: string | null
-}
-
-export function classifyGsyncFolderKind(folder: GsyncFolderInfo): StorageFolderKind | null {
-  const category = String(folder.category || '').trim().toLowerCase()
-  const kind = String(folder.kind || '').trim().toLowerCase()
-  const name = String(folder.name || '').trim().toLowerCase().replace(/^\/+|\/+$/g, '')
-  const path = String(folder.path || '').trim().toLowerCase().replace(/^\/+|\/+$/g, '')
-
-  // 1순위: category (일반파일 폴더 아래 지정된 카테고리 등)
-  if (category) {
-    if (category === 'track' || category === 'tracks' || category === 'location' || category === 'gps') return 'track'
-    if (category === 'timeline') return 'timeline'
-    if (category === 'photo' || category === 'photos' || category === 'image' || category === 'images' || category === 'media') return 'photos'
-    if (category === 'message' || category === 'messages' || category === 'memo' || category === 'memos' || category === 'sms' || category === 'expense' || category === 'expenses') return 'memos'
-    return null
-  }
-
-  // 2순위: kind (카테고리가 없는 일반파일 kind=file/files 는 경로 끝이 track/tracks 일 때만 예외 허용)
-  if (kind === 'file' || kind === 'files') {
-    if (path === 'track' || path === 'tracks' || path.endsWith('/track') || path.endsWith('/tracks')) return 'track'
-    return null
-  }
-  if (kind === 'track' || kind === 'tracks' || kind === 'location' || kind === 'gps') return 'track'
-  if (kind === 'timeline') return 'timeline'
-  if (kind === 'photo' || kind === 'photos' || kind === 'image' || kind === 'images' || kind === 'media') return 'photos'
-  if (kind === 'message' || kind === 'messages' || kind === 'memo' || kind === 'memos' || kind === 'sms' || kind === 'expense' || kind === 'expenses') return 'memos'
-
-  // 3순위: 폴더명 · 경로 폴백
-  if (name === 'track' || name === 'tracks' || name.endsWith('/track') || path === 'track' || path.endsWith('/track')) return 'track'
-  if (name === 'timeline' || name.endsWith('/timeline')) return 'timeline'
-  if (name === 'photos' || name === 'photo' || name.endsWith('/photos')) return 'photos'
-  if (name === 'messages' || name === 'message' || name === 'memos' || name === 'memo'
-    || name.endsWith('/messages') || name.endsWith('/message') || name.endsWith('/memos')) return 'memos'
-  return null
-}
-
-/**
- * gsync 연결 응답의 folders([{ name, kind, category }])에서 GPS 트랙 · 타임라인 · 사진 · 메모 폴더 목록을 자동 식별
- * - 같은 분류에 여러 폴더가 지정되면 모두 수집하고, 같은 분류 내 중첩 폴더는 상위로 합침
- * - 식별된 폴더가 없는 분류는 fallback → 기본값 유지 (track 은 기본 빈 배열)
- */
-export function resolveFolderListsFromGsync(
-  folders: GsyncFolderInfo[] | null | undefined,
-  fallback?: Partial<Record<StorageFolderKind, string | string[]>>,
-  rootFolder?: string | null
-): Record<StorageFolderKind, string[]> {
-  const fallbackList = (kind: StorageFolderKind): string[] => {
-    const fb = fallback?.[kind]
-    if (Array.isArray(fb) && fb.length > 0) return collapseNestedFolders(fb)
-    if (typeof fb === 'string' && fb.trim()) {
-      const parsed = parseStorageFolderList(fb)
-      if (parsed.length > 0) return parsed
-    }
-    return DEFAULT_STORAGE_FOLDERS[kind] ? [DEFAULT_STORAGE_FOLDERS[kind]] : []
-  }
-
-  const normalizedRoot = rootFolder ? (normalizeStorageFolder(rootFolder) ?? '') : ''
-  const collected: Record<StorageFolderKind, string[]> = {
-    track: [],
-    timeline: [],
-    photos: [],
-    memos: []
-  }
-  if (Array.isArray(folders)) {
-    for (const item of folders) {
-      if (!item || typeof item.name !== 'string') continue
-      const target = classifyGsyncFolderKind(item)
-      if (!target) continue
-      // name 은 표시 이름("사진", "가계부" 등)이므로 실제 경로(path)가 내려온 경우에만 S3 경로로 반영
-      const rawPath = typeof item.path === 'string' && item.path.trim() ? item.path : null
-      if (!rawPath) continue
-      const normalized = normalizeStorageFolder(rawPath)
-      if (normalized !== null) {
-        // gsync 의 path 가 이미 basePath(rootFolder)를 포함하면 상대 경로로 정리 (예: 'ui/files/timeline/' → 'files/timeline/')
-        const relative = normalizedRoot && normalized.startsWith(normalizedRoot)
-          ? normalized.slice(normalizedRoot.length)
-          : normalized
-        collected[target].push(relative)
-      }
-    }
-  }
-
-  return {
-    track: collected.track.length ? collapseNestedFolders(collected.track) : fallbackList('track'),
-    timeline: collected.timeline.length ? collapseNestedFolders(collected.timeline) : fallbackList('timeline'),
-    photos: collected.photos.length ? collapseNestedFolders(collected.photos) : fallbackList('photos'),
-    memos: collected.memos.length ? collapseNestedFolders(collected.memos) : fallbackList('memos')
-  }
-}
-
-/** 하위 호환: 대표 단일 폴더 반환 */
-export function resolveFoldersFromGsync(
-  folders: GsyncFolderInfo[] | null | undefined,
-  fallback?: Partial<Record<StorageFolderKind, string>>
-): Record<StorageFolderKind, string> {
-  const lists = resolveFolderListsFromGsync(folders, fallback)
-  return {
-    track: lists.track[0] ?? DEFAULT_STORAGE_FOLDERS.track,
-    timeline: lists.timeline[0] ?? DEFAULT_STORAGE_FOLDERS.timeline,
-    photos: lists.photos[0] ?? DEFAULT_STORAGE_FOLDERS.photos,
-    memos: lists.memos[0] ?? DEFAULT_STORAGE_FOLDERS.memos
-  }
 }
 
 /**
@@ -294,7 +179,7 @@ export interface StoredMemoAttachment {
   size: number
 }
 
-/** gsync StoredMessage · gtrace MemoLogWriter 공용 모양 */
+/** GTrace MemoLogWriter 가 쓰는 모양 */
 export interface StoredMemo {
   id: string
   channel: string
@@ -371,7 +256,41 @@ export interface ParsedDraftMarkdown {
   tags: string
 }
 
-/** 저장소 drafts/YYYY-MM-DD.md (YAML 프론트매터 선택) 파싱 */
+/** 날짜별 md 파일 경로: {폴더}YYYY/MM/YYYY-MM-DD.md (GTrace 초안과 같은 정리) */
+export function datedMarkdownKey(folder: string, date: string): string {
+  return `${folder}${date.slice(0, 4)}/${date.slice(5, 7)}/${date}.md`
+}
+
+/** 완성된 일기 → 저장소에 둘 md (프론트매터 + 본문). parseDraftMarkdown 으로 다시 읽을 수 있음 */
+export function buildJournalMarkdown(journal: ParsedDraftMarkdown & { date: string }): string {
+  const text = (value: string) => JSON.stringify((value || '').replace(/\s+/g, ' ').trim())
+  const tags = (journal.tags || '').split(',').map(tag => tag.trim()).filter(Boolean)
+  return [
+    '---',
+    `date: ${journal.date}`,
+    `title: ${text(journal.title)}`,
+    `weather: ${journal.weather || 'sunny'}`,
+    `mood: ${journal.mood || 'good'}`,
+    `tags: [${tags.map(text).join(', ')}]`,
+    'status: done',
+    'source: glog',
+    '---',
+    '',
+    `${(journal.content || '').trim()}\n`
+  ].join('\n')
+}
+
+/** JSON 문자열("...")이면 이스케이프를 풀고, 아니면 바깥 따옴표만 뗌 */
+function unquoteYaml(value: string): string {
+  if (/^".*"$/.test(value)) {
+    try {
+      return String(JSON.parse(value))
+    } catch { /* 따옴표만 뗌 */ }
+  }
+  return value.replace(/^['"]|['"]$/g, '')
+}
+
+/** 저장소 초안 md (YAML 프론트매터 선택) 파싱. 본문 첫 줄이 제목과 같은 `# 제목` 이면 뗌 */
 export function parseDraftMarkdown(raw: string): ParsedDraftMarkdown {
   const text = (raw || '').replace(/^\uFEFF/, '')
   let title = ''
@@ -388,7 +307,7 @@ export function parseDraftMarkdown(raw: string): ParsedDraftMarkdown {
       const m = line.match(/^([a-zA-Z_]+)\s*:\s*(.*)$/)
       if (!m) continue
       const key = m[1]!.toLowerCase()
-      const val = m[2]!.trim().replace(/^['"]|['"]$/g, '')
+      const val = unquoteYaml(m[2]!.trim())
       if (key === 'title' && val) title = val
       else if (key === 'weather' && val) weather = val
       else if (key === 'mood' && val) mood = val
@@ -396,9 +315,16 @@ export function parseDraftMarkdown(raw: string): ParsedDraftMarkdown {
     }
   }
 
+  body = body.trim()
+  const heading = body.match(/^#\s+([^\n]*?)\s*(?:\n|$)/)
+  if (heading && (!title || heading[1] === title.trim())) {
+    title = heading[1] || title
+    body = body.slice(heading[0].length).trim()
+  }
+
   return {
     title,
-    content: body.trim(),
+    content: body,
     weather,
     mood,
     tags
@@ -438,10 +364,10 @@ export interface StoredTrackPoint {
 }
 
 /**
- * GSync 위치 트랙 JSONL(LocationLog.kt) 파싱
+ * GTrace 위치 트랙 JSONL(LocationLog.kt) 파싱
  * - 한 줄 예: {"id":"a1b2c3d4-1766761800000","time":"2026-12-26T15:10:00Z","lat":37.566512,"lng":126.978012,"acc":15,"alt":42,"speed":4,"battery":85}
  */
-export function parseGsyncTrackJsonl(text: string, fallbackDevice = 'gsync'): StoredTrackPoint[] {
+export function parseTrackJsonl(text: string, fallbackDevice = 'gtrace'): StoredTrackPoint[] {
   const out: StoredTrackPoint[] = []
   for (const line of text.split(/\r?\n/)) {
     const trimmed = line.trim()

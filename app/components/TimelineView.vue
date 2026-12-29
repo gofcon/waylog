@@ -458,7 +458,7 @@ const triggerPhotoAttach = (ev: TimelineEvent) => {
 }
 
 const { uploadPhotos } = usePhotoUpload()
-// gsync 연결(읽기 전용)이면 사진은 gsync 앱이 올리므로 첨부 버튼을 숨김
+// 저장소에 쓸 수 없으면(미등록 · 읽기 전용 키) 첨부 버튼을 숨김
 const { canUpload: canUploadPhotos } = useUserStorage()
 
 const handlePhotoFilesSelected = async (event: Event) => {

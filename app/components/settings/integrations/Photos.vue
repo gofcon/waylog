@@ -15,7 +15,7 @@
           :color="mode === 'none' ? 'neutral' : 'success'"
           variant="subtle"
           size="sm"
-          :icon="mode === 'gsync' ? 'i-lucide-link' : mode === 'manual' ? 'i-lucide-hard-drive' : undefined"
+          :icon="mode === 'connected' ? 'i-lucide-hard-drive' : undefined"
         >
           {{ $t(`settings.integrations.photos.modeBadge.${mode}`) }}
         </UBadge>
@@ -54,10 +54,10 @@
     </GBlockSettingRow>
 
     <template v-else>
-      <!-- 저장소 사진 폴더 조회 (gsync · 직접 등록 공통) -->
+      <!-- 저장소 사진 폴더 조회 -->
       <GBlockSettingRow
         :label="$t('settings.integrations.photos.folderLabel')"
-        :description="mode === 'gsync' ? $t('settings.integrations.photos.folderDescGsync') : $t('settings.integrations.photos.folderDescManual')"
+        :description="$t('settings.integrations.photos.folderDesc')"
         icon="i-lucide-folder-search"
         :ui="{ label: 'text-xs font-medium text-default', description: 'text-[11px] text-muted' }"
       >
@@ -77,7 +77,7 @@
         </div>
       </GBlockSettingRow>
 
-      <!-- 직접 업로드: 읽기/쓰기 키가 등록된 저장소만. gsync 읽기 전용 키면 휴대폰의 gsync 앱이 올림 -->
+      <!-- 직접 업로드: 읽기/쓰기 키가 등록된 저장소만. -->
       <GBlockSettingRow
         v-if="canUpload"
         :label="$t('settings.integrations.photos.localUploadLabel')"
@@ -106,6 +106,6 @@
 <script setup lang="ts">
 const { openPhotoUploadModal, triggerS3PhotoScan, isSyncingPhotos } = useActivitySync()
 
-// 사진은 개인 저장소의 사진 폴더에서 읽음. gsync 연결이면 조회만, 직접 등록이면 조회 + 앱에서 올리기
+// 사진은 개인 저장소의 사진 폴더에서 읽고, 쓸 수 있는 키면 앱에서도 올림
 const { state, pending, mode, canUpload } = useUserStorage()
 </script>

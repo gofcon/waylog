@@ -42,7 +42,7 @@ function memoTitle(memo: StoredMemo): { title: string, description: string } {
 }
 
 /**
- * 개인 저장소 메모 폴더(gsync 메시지 형식)의 건별 json · 하루치 jsonl 을 읽어 메모/지출로 가져온다
+ * 개인 저장소 메모 폴더(GTrace 메시지 형식)의 건별 json · 하루치 jsonl 을 읽어 메모/지출로 가져온다
  * - 같은 건이 건별 파일과 jsonl 에 모두 있어도 id 가 같아 한 번만 들어감
  * - 첨부 사진은 저장소 사진 참조(s3_ref)로 메모에 붙임
  * - 메모는 본인만 보임 (공유 안 함이 기본)

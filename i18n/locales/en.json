@@ -17,7 +17,7 @@
     "calendar": "Calendar",
     "doc": "Docs",
     "userGuide": "User Guide",
-    "userGuideDesc": "Getting started, personal storage (GSync), and daily usage",
+    "userGuideDesc": "Getting started, personal storage (GTrace), and daily usage",
     "techDoc": "Tech Doc",
     "techDocDesc": "System architecture, pipelines, API reference, and deployment",
     "settings": "Settings"
@@ -66,20 +66,14 @@
     "memoStorage": "Import storage memos",
     "memoStorageSuccess": "Memo import",
     "memoStorageFailed": "Memo import failed",
-    "sectionGsyncApp": "GSync App (This Phone)",
-    "gsyncAppSync": "Trigger GSync App Sync",
-    "gsyncAppShort": "GSync",
-    "gsyncAppTooltip": "Run GSync app folder sync (gsync://sync) in the background on this phone",
-    "gsyncAppAndroidOnly": "Android only",
-    "gsyncAppAndroidOnlyTooltip": "Available only on Android phones with the GSync app installed",
-    "gsyncAppTriggered": "GSync Sync Requested",
-    "gsyncAppTriggeredDesc": "Starting folder sync in the GSync app on this phone (works on Android with GSync installed).",
     "sectionGtraceApp": "GTrace App (This Phone)",
     "gtraceAppSync": "Trigger GTrace Export",
     "gtraceAppShort": "GTrace",
     "gtraceAppTooltip": "Run GTrace storage export (gtrace://sync) in the background on this phone",
     "gtraceAppTriggered": "GTrace Export Requested",
-    "gtraceAppTriggeredDesc": "Starting storage export in the GTrace app on this phone (works on Android with GTrace installed)."
+    "gtraceAppTriggeredDesc": "Starting storage export in the GTrace app on this phone (works on Android with GTrace installed).",
+    "gtraceAppAndroidOnly": "Android only",
+    "gtraceAppAndroidOnlyTooltip": "Available only on Android phones with the GTrace app installed"
   },
   "date": {
     "groupLabel": "Global date selector",
@@ -173,25 +167,9 @@
       "saving": "Saving...",
       "saved": "Saved",
       "save": "Save",
-      "toolbar": {
-        "heading": "Heading (H2)",
-        "bold": "Bold",
-        "boldSnippet": "**bold**",
-        "italic": "Italic",
-        "italicSnippet": "*italic*",
-        "list": "List",
-        "inlineCode": "Inline code",
-        "codeSnippet": "`code`"
-      },
-      "insertSummaryTooltip": "Insert today's visited places and expenses as a Markdown table",
+      "insertSummaryTooltip": "Add today's places and an expense table to the end",
       "insertSummary": "Insert Activity Summary",
-      "viewMode": {
-        "split": "Split",
-        "editor": "Editor",
-        "preview": "Preview"
-      },
-      "contentPlaceholder": "What happened today? Write your thoughts and feelings freely in Markdown...",
-      "previewEmpty": "Your writing will be rendered here in real time.",
+      "contentPlaceholder": "What happened today? Write down your thoughts and feelings...",
       "tagsPlaceholder": "Enter tags (comma-separated, e.g. daily, reading, cafe)",
       "toast": {
         "saveSuccessTitle": "Journal Saved",
@@ -199,7 +177,11 @@
         "saveFailTitle": "Failed to Save Journal",
         "unknownError": "Unknown error",
         "noTimelineTitle": "No Timeline Events",
-        "noTimelineDesc": "There are no timeline events recorded for today."
+        "noTimelineDesc": "There are no timeline events recorded for today.",
+        "saveSuccessWithFile": "Saved the {date} diary, and a markdown file in your storage.",
+        "fileFailTitle": "Not written to your storage",
+        "fileReadOnly": "Your diary is saved, but the storage key is read-only, so no markdown file was written. Change the key in Settings > Personal storage.",
+        "fileFailed": "Your diary is saved, but the markdown file could not be written to your storage. Saving again retries it."
       },
       "summary": {
         "placesHeading": "📍 Today's Visited Places",
@@ -210,6 +192,37 @@
         "tableAmount": "Amount",
         "amountUnit": "{amount} KRW",
         "noExpenses": "No expense records"
+      },
+      "draft": {
+        "badge": "Draft",
+        "badgeTooltip": "This is a draft from your storage. It becomes your diary once you save.",
+        "load": "Load draft",
+        "loadTooltip": "Put the draft from your storage into the text (added below anything you have written)",
+        "none": "There is no draft for this date.",
+        "loaded": "Draft added.",
+        "failed": "Could not load the draft."
+      },
+      "source": {
+        "show": "Edit as markdown",
+        "hide": "Back to the editor"
+      },
+      "toolbar": {
+        "undo": "Undo",
+        "redo": "Redo",
+        "textStyle": "Text style",
+        "paragraph": "Text",
+        "heading2": "Heading",
+        "heading3": "Subheading",
+        "bold": "Bold",
+        "italic": "Italic",
+        "strike": "Strikethrough",
+        "bulletList": "Bullet list",
+        "orderedList": "Numbered list",
+        "taskList": "Task list",
+        "blockquote": "Quote",
+        "link": "Link",
+        "linkPrompt": "Enter the link address",
+        "horizontalRule": "Divider"
       }
     },
     "timeline": {
@@ -870,8 +883,6 @@
         "export": "Markdown Export",
         "database": "Database & Backup",
         "storage": "Personal storage",
-        "gsync": "gsync server",
-        "syncWebhook": "Sync webhook",
         "photos": "Photos",
         "placesImport": "Import map places",
         "exportApi": "Data export API"
@@ -1155,63 +1166,10 @@
     },
     "integrations": {
       "title": "Photos",
-      "description": "Reads the photo folder in your storage and links photos to your timeline. With gsync it only reads (the gsync phone app uploads); with your own storage you can also upload here. This menu appears once a personal storage is registered.",
+      "description": "Reads the photo folder in your storage and links photos to your timeline. With a key that can write, you can also upload here. This menu appears once a personal storage is registered.",
       "copy": "Copy",
       "syncFromActivity": "Sync from Activity",
       "unknownError": "Unknown error",
-      "syncWebhook": {
-        "title": "Sync webhook",
-        "tooltip": "When another app (such as gsync) calls this URL to say new data has arrived, GPS and personal-storage timeline, photo and memo sync run automatically.",
-        "enabledLabel": "Enable webhook",
-        "createLabel": "Create a webhook URL",
-        "createDesc": "Create your own address to register in your storage or another app. It is created automatically when you link gsync.",
-        "createButton": "Create URL",
-        "urlLabel": "Webhook URL (POST)",
-        "urlHelp": "Anyone with this URL can start a sync, so do not post it publicly.",
-        "sourceHint": "To run only one sync, add &source=gps, &source=timeline, &source=photos or &source=memos to the URL. GPS is processed at most every 10 minutes.",
-        "testButton": "Test connection",
-        "regenerateButton": "Regenerate",
-        "deleteButton": "Delete",
-        "lastReceived": "Last call",
-        "receivedCount": "{count} calls",
-        "running": "Sync running",
-        "neverReceived": "Not called yet.",
-        "stepLabel": "{source} · {status}",
-        "sources": {
-          "gps": "GPS",
-          "timeline": "Timeline",
-          "photos": "Photos",
-          "test": "Test",
-          "memos": "Memos"
-        },
-        "status": {
-          "ok": "{count} updated",
-          "skipped": "not applicable",
-          "waiting": "waiting",
-          "failed": "failed",
-          "received": "received"
-        },
-        "toast": {
-          "created": "Webhook URL created.",
-          "enabled": "Webhook turned on.",
-          "paused": "Webhook turned off.",
-          "regenerated": "New URL issued.",
-          "deleted": "Webhook URL deleted.",
-          "tested": "The test notification arrived.",
-          "testFailed": "Webhook call failed",
-          "saveFailed": "Could not save the webhook"
-        },
-        "confirm": {
-          "regenerateTitle": "Regenerate webhook URL",
-          "regenerateMessage": "The current URL stops working immediately. Update it in every app where you registered it.",
-          "deleteTitle": "Delete webhook URL",
-          "deleteMessage": "Apps using this URL will no longer be able to start a sync."
-        },
-        "gsyncBadge": "Used by gsync",
-        "gsyncManaged": "This address was registered in gsync automatically when you linked it. When new files arrive from your phone, gsync calls it so they are imported at once. Nothing to set up; regenerate, delete and turning it off are blocked so notifications keep working.",
-        "manualHint": "Only needed when your own storage or another app notifies about new data. Without it, import from the sync menu or the buttons in Personal storage.",
-        "cardTitle": "Webhook address"
-      },
       "places": {
         "title": "Import External Map Places",
         "description": "Batch-register shared Naver MY Place folders/places, Google Maps links, and Google Takeout or CSV files as shared system saved locations.",
@@ -1238,24 +1196,22 @@
       },
       "photos": {
         "localSectionTitle": "Storage photos",
-        "localSectionDesc": "Reads the photo folder in your storage and links photos to your timeline. With gsync, the gsync phone app uploads photos; with a storage you registered yourself, you can also upload here.",
+        "localSectionDesc": "Reads the photo folder in your storage and links photos to your timeline. With a key that can write, you can also upload here.",
         "s3NotConfiguredTitle": "No personal storage registered",
         "s3NotConfiguredDesc": "Register your R2 / S3 storage and photo folder in Settings > Personal storage.",
         "uploadNowButton": "Upload Photos Now",
         "goToActivityPhotos": "View in Activity",
         "localUploadLabel": "Direct Upload",
         "localUploadDesc": "Pick photos on this device, upload them to the photo folder of your personal storage and link them to the timeline.",
-        "readOnlyUpload": "A gsync-linked storage uses a read-only key, so photos cannot be uploaded here. The gsync phone app uploads them.",
-        "modeBadge": {
-          "none": "No storage",
-          "gsync": "GSync · read only",
-          "manual": "Own storage · read + upload"
-        },
+        "readOnlyUpload": "The saved key is missing or read-only, so photos cannot be uploaded here. Enter a read/write key in Settings > Personal storage.",
         "goToStorage": "Storage settings",
         "folderLabel": "Scan storage photos",
-        "folderDescGsync": "Links photos uploaded by gsync to your timeline by the time taken. New photos are scanned automatically when gsync notifies.",
-        "folderDescManual": "Links photos in the photo folder to your timeline by the time taken. Use this button or the sync webhook if your storage does not notify.",
-        "scanButton": "Scan photos"
+        "scanButton": "Scan photos",
+        "modeBadge": {
+          "none": "No storage",
+          "connected": "Storage connected"
+        },
+        "folderDesc": "Links photos in your storage to your timeline by the time taken."
       },
       "chrome": {
         "title": "Chrome Browser History",
@@ -1548,7 +1504,7 @@
       },
       "folders": {
         "title": "Folders",
-        "tooltip": "Folder paths inside the bucket. With a root folder, the timeline, photo and memo folders sit under it. Leave empty to start from the top of the bucket. Match the folders you set in gsync.",
+        "tooltip": "Folder paths inside the bucket. With a root folder, the timeline, photo and memo folders sit under it. Leave empty to start from the top of the bucket. Match the folders you set in the GTrace app.",
         "root": {
           "label": "Root folder",
           "description": "Top folder for everything this app uses. For example, with waylog/ the timeline is read from waylog/timeline/.",
@@ -1559,9 +1515,9 @@
         "track": {
           "label": "GPS Track",
           "shortLabel": "GPS Track",
-          "description": "Reads GSync location logs (.jsonl) into visits, routes, and elevation charts without OwnTracks device registration.",
-          "help": "GSync location JSONL folder (one path per line)",
-          "placeholder": "e.g. files/track/",
+          "description": "Reads GTrace location logs (.jsonl) into visits, routes, and elevation charts without OwnTracks device registration.",
+          "help": "GTrace location JSONL folder (one path per line)",
+          "placeholder": "e.g. gps/",
           "syncButton": "Import GPS track"
         },
         "timeline": {
@@ -1583,14 +1539,14 @@
         "memos": {
           "label": "Memos",
           "shortLabel": "Memos",
-          "description": "Imports per-message json and daily jsonl files (gsync message format) as memos, with attached photos. Memos are private to you.",
-          "help": "GSync / GTrace messages & memos folder",
+          "description": "Imports per-message json and daily jsonl files (GTrace message format) as memos, with attached photos. Memos are private to you.",
+          "help": "GTrace messages & memos folder",
           "placeholder": "e.g. messages/ or message/",
           "syncButton": "Import memos"
         },
         "drafts": {
           "label": "AI Diary Drafts",
-          "help": "Loads drafts/YYYY-MM-DD.md automatically when no diary exists yet (leave empty to disable)",
+          "help": "When a day has no diary, the draft YYYY/MM/YYYY-MM-DD.md in this folder is loaded automatically (leave empty to turn off)",
           "placeholder": "e.g. drafts/"
         },
         "latestTitle": "Latest files",
@@ -1599,14 +1555,10 @@
       "mapping": {
         "title": "Folder role mapping",
         "tooltip": "Explicitly assign storage folders to GPS track, timeline, photos, or memos. Enter one path per line for multiple folders.",
-        "refreshGsyncButton": "Refresh GSync folders",
-        "gsyncListTitle": "GSync folders ({count}) — click a role to toggle",
         "rootHint": "Paths are saved relative to root folder ({root}).",
         "saveButton": "Save folder mapping",
         "toastSaved": "Folder mapping saved.",
-        "toastSaveFailed": "Could not save folder mapping.",
-        "toastRefreshed": "Loaded {count} folders from GSync.",
-        "toastRefreshFailed": "Could not load folders from GSync."
+        "toastSaveFailed": "Could not save folder mapping."
       },
       "saveButton": "Save",
       "removeButton": "Disconnect",
@@ -1614,8 +1566,7 @@
       "unsavedHint": "You have unsaved changes. Save before checking or importing.",
       "removeConfirm": {
         "title": "Disconnect personal storage?",
-        "description": "Files in the storage and imported records are kept. Photos in the storage are hidden until you connect again.",
-        "gsyncDescription": "The link in gsync is removed too. Files in the storage and imported records are kept."
+        "description": "Files in the storage and imported records are kept. Photos in the storage are hidden until you connect again."
       },
       "toast": {
         "saved": "Personal storage saved.",
@@ -1625,82 +1576,35 @@
         "removed": "Personal storage disconnected.",
         "removeFailed": "Could not disconnect."
       },
-      "provider": {
-        "title": "Storage sync app",
-        "tooltip": "Choose which app uploads your lifelog data. Defaults to GSync.",
-        "gsyncLabel": "GSync (Default · Link code)",
-        "gtraceLabel": "GTrace (Standalone · Direct R2/S3)",
-        "gsyncHint": "Connect storage, folders, and webhook notifications with a GSync link code (gsc_).",
-        "gtraceHint": "Connect directly to the R2/S3 bucket used by GTrace. Default folders (gtrace/gps, message, folders, drafts) are applied automatically."
-      },
       "gtrace": {
-        "title": "GTrace Direct Storage (R2 · S3)",
+        "title": "Storage connection (R2 · S3)",
         "tooltip": "Enter the same bucket and key configured in GTrace Settings > Storage.",
         "steps": "Save your Endpoint, Bucket, and Access Key to automatically map the default gtrace folders (gps/, folders/, message/, drafts/).",
-        "saveButton": "Save GTrace storage"
-      },
-      "gsync": {
-        "title": "Connect with gsync",
-        "tooltip": "Paste a link code made in gsync (register a notification). Storage details, a read-only key and new-file notifications are set up at once. A code works only once.",
-        "codeLabel": "Link code",
-        "linkButton": "Connect",
-        "relinkButton": "Reconnect",
-        "linked": "Linked to {url}",
-        "readOnly": "Read-only",
-        "readWrite": "Read / Write",
-        "saveKeyButton": "Save read/write key",
-        "keyMissing": "gsync did not send a storage key. Reconnect with a new code that allows sharing the key, or enter a read key below.",
-        "toast": {
-          "linked": "Linked with gsync. New files will be imported automatically.",
-          "linkedNoKey": "Linked with gsync, but no storage key was received.",
-          "linkedTestFailed": "Linked, but the test notification failed. ({error})",
-          "linkFailed": "Could not link with gsync."
-        },
-        "lockedHint": "This storage is linked with gsync, so its endpoint and folders follow gsync. If you need upload or edit permissions, enter a read/write Access Key ID and Secret Access Key below.",
-        "notAvailable": "The administrator has not set a gsync address yet. You can register your storage directly in Advanced.",
-        "steps": "Make a link code in gsync (register a notification, allow sharing the read key) and paste it below. Storage, folders and new-file notifications are set up at once.",
-        "replacesManual": "You have a storage registered directly. Linking with gsync replaces it.",
-        "relinkTitle": "Reconnect with a new code",
-        "cancelButton": "Cancel",
-        "infoTitle": "Connection",
-        "info": {
-          "server": "gsync",
-          "key": "Storage key",
-          "keyReadOnly": "Read-only (…{id})",
-          "keyReadWrite": "Read / Write (custom · …{id})",
-          "keyMissing": "Not received",
-          "linkedAt": "Linked at"
-        }
-      },
-      "tabs": {
-        "gsync": "GSync",
-        "advanced": "Advanced"
+        "saveButton": "Save storage"
       },
       "result": {
         "title": "Storage contents",
         "tooltip": "Shows the file count and latest files in each folder. Use the import buttons to import now.",
         "refreshButton": "Refresh",
         "notChecked": "Not checked yet."
-      }
-    },
-    "gsyncAdmin": {
-      "title": "gsync server",
-      "description": "Set the gsync address this GLog connects to, so users only paste a link code in Personal storage > GSync.",
-      "ready": "Ready",
-      "notSet": "Not set",
-      "urlTitle": "gsync address",
-      "urlLabel": "gsync site URL",
-      "urlHelp": "Site URL starting with https://. Save it empty to turn off GSync linking.",
-      "fromEnv": "Using the GSYNC_URL environment variable ({url}). A value here takes priority.",
-      "saveButton": "Save",
-      "toast": {
-        "saved": "gsync address saved.",
-        "saveFailed": "Could not save the gsync address."
+      },
+      "keyMissing": "There is no storage key. Enter an Access Key below and save.",
+      "readOnlyTitle": "The current key is read-only",
+      "readOnlyDesc": "This key came from an earlier GSync link, so diaries and photos cannot be written to your storage. Enter an Access Key ID and Secret Access Key with read and write access below, then save.",
+      "journals": {
+        "title": "Diary files",
+        "tooltip": "When you save a diary, it is also written to your storage as a markdown (.md) file, in a folder separate from drafts.",
+        "uploadAllLabel": "Upload the diaries written so far",
+        "path": "Location: {path}YYYY/MM/YYYY-MM-DD.md (a file for the same date is overwritten)",
+        "uploadAllButton": "Upload all",
+        "toastDone": "Uploaded {count} diaries to your storage.",
+        "toastPartial": "Uploaded {saved}; {failed} could not be uploaded.",
+        "toastFailed": "Could not upload diaries to your storage."
       }
     },
     "exportApi": {
       "title": "Data export API",
-      "description": "An address other apps (such as gsync) can call to fetch your OwnTracks locations. Issue an API key for the receiving app and add conditions such as period, device and format to the address.",
+      "description": "An address other apps can use to receive your OwnTracks locations. Issue an API key for the receiving app, and add conditions such as period, device and format to the address.",
       "status": {
         "ready": "Key issued",
         "count": "{count} keys",
@@ -1710,7 +1614,7 @@
       "key": {
         "title": "API keys",
         "tooltip": "Issue a separate key per receiving app so deleting one key does not affect others. The receiving app sends it in the Authorization header as \"Bearer\" plus the key.",
-        "namePlaceholder": "Key label (e.g., gsync, backup script · optional)",
+        "namePlaceholder": "Key name (e.g. backup script, optional)",
         "unnamed": "Unnamed key",
         "newTitle": "New API key issued",
         "newTitleWithName": "New API key ({name})",
