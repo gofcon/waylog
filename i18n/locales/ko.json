@@ -1898,5 +1898,16 @@
       "timeout": "위치 확인 시간이 초과되었습니다. 잠시 후 다시 시도해 주세요.",
       "unknown": "현재 위치를 가져오는 중 오류가 발생했습니다."
     }
+  },
+  "map": {
+    "baseLabel": "지도 종류",
+    "base": {
+      "osm": "기본",
+      "vworld": "일반 (VWorld)",
+      "vworldSatellite": "위성 (VWorld)"
+    },
+    "vworldAttribution": "VWorld 오픈플랫폼을 이용하여 만듦",
+    "vworldUnavailableTitle": "VWorld 지도를 불러오지 못했습니다",
+    "vworldUnavailableDescription": "기본 지도로 바꿨습니다. 계속되면 관리자에게 VWorld 키 확인을 요청하세요."
   }
 }

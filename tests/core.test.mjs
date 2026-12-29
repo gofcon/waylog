@@ -52,6 +52,7 @@ import { isEventVisibleInJournal } from '../server/utils/journalVisibility.ts'
 import { matchItemToNode, nodeNameKeys } from '../server/utils/nodeLinkMatcher.ts'
 import { parsePlaceTag } from '../shared/utils/placeTag.ts'
 import { formatExportPoints, resolveExportRange, zonedStartOfDay } from '../shared/utils/exportData.ts'
+import { isInVworldRegion, osmTileUrl, parseMapBase, usesVworldTile, vworldTileUrl } from '../app/utils/mapLayers.ts'
 import { handleMcpBody, McpToolError, toolText } from '../shared/utils/mcpProtocol.ts'
 import { cleanGpsPoints, clusterGpsSegments, removeGpsSpikes } from '../server/utils/gpsSegments.ts'
 import { parseStoredGpsEvent, planGpsEventChanges } from '../server/utils/gpsReconcile.ts'
@@ -1993,4 +1994,25 @@ test('mcp: initialize, tools, errors and notifications follow JSON-RPC', async (
     { jsonrpc: '2.0', method: 'notifications/initialized' }
   ], server)
   assert.deepEqual(batch, [{ jsonrpc: '2.0', id: 8, result: {} }])
+})
+
+test('mapLayers: tile address order, coverage region and zoom limits', () => {
+  const tile = { x: 1746, y: 793, z: 11 }
+  // VWorld 안내서의 예시 주소 (y 먼저)
+  assert.equal(vworldTileUrl('KEY', 'Base', tile), 'https://api.vworld.kr/req/wmts/1.0.0/KEY/Base/11/793/1746.png')
+  assert.match(vworldTileUrl('KEY', 'Satellite', tile), /\.jpeg$/)
+  assert.match(osmTileUrl(tile), /^https:\/\/[abc]\.tile\.openstreetmap\.org\/11\/1746\/793\.png$/)
+
+  const inside = { seoul: [37.57, 126.98], busan: [35.1, 129.04], jeju: [33.5, 126.53], marado: [33.118, 126.267], ulleung: [37.48, 130.9], dokdo: [37.24, 131.87], baengnyeong: [37.97, 124.66], homigot: [36.08, 129.57], gageodo: [34.07, 125.12], goseong: [38.6, 128.35], pyongyang: [39.03, 125.75] }
+  for (const [name, [lat, lng]] of Object.entries(inside)) assert.equal(isInVworldRegion(lat, lng), true, name)
+  const outside = { tsushima: [34.2, 129.29], tsushimaNorth: [34.68, 129.45], fukuoka: [33.59, 130.4], tokyo: [35.68, 139.77], shenyang: [41.8, 123.43], paris: [48.86, 2.35] }
+  for (const [name, [lat, lng]] of Object.entries(outside)) assert.equal(isInVworldRegion(lat, lng), false, name)
+
+  assert.equal(usesVworldTile({ x: 27, y: 12, z: 5 }), false)
+  assert.equal(usesVworldTile({ x: 54, y: 24, z: 6 }), true)
+  assert.equal(usesVworldTile(tile), true)
+  assert.equal(usesVworldTile({ x: 3637, y: 1612, z: 12 }), false) // 도쿄
+
+  assert.equal(parseMapBase('vworldSatellite'), 'vworldSatellite')
+  assert.equal(parseMapBase('nope'), 'osm')
 })
