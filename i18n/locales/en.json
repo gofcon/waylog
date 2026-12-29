@@ -1216,7 +1216,7 @@
         "title": "Import External Map Places",
         "description": "Batch-register shared Naver MY Place folders/places, Google Maps links, and Google Takeout or CSV files as shared system saved locations.",
         "fileRowLabel": "File Upload",
-        "fileRowDesc": "Supported: Google Takeout (Saved Places.json · .geojson) or CSV (name,lat,lng,address)",
+        "fileRowDesc": "Supported: Google Takeout (saved places .json / .geojson) or CSV. CSV columns are found by their titles (name, latitude, longitude, address).",
         "fileTemplateButton": "Download Template",
         "urlRowLabel": "URL Input",
         "urlRowDesc": "Paste a Naver MY Place share link (naver.me) or Google Maps link to import places.",
@@ -1229,7 +1229,12 @@
         "tipMyPlacePath": "[MY Place > Saved]",
         "tipSharePath": "[Share] ➡️ [Copy Link]",
         "tipGeocodingLink": "System places",
-        "cardTitle": "Import from a file or link"
+        "cardTitle": "Import from a file or link",
+        "groupLabel": "Group name (optional)",
+        "groupHelp": "With a name, the group can be turned on and off on maps. If empty, Naver folders use the folder name and files are not grouped.",
+        "groupPlaceholder": "e.g. Temples",
+        "radiusLabel": "Radius (m)",
+        "radiusHelp": "Use 100 m for large sites such as temples."
       },
       "photos": {
         "localSectionTitle": "Storage photos",
@@ -1304,7 +1309,10 @@
         "sourceTooltipTitle": "Saved Place Source Filter",
         "sourceTooltipDesc": "Filter places by source such as Custom, Naver, Kakao, Google, or OSM.",
         "pageLimitAria": "Items per page",
-        "countOption": "{count}"
+        "countOption": "{count}",
+        "groupAria": "Group filter",
+        "groupNone": "Ungrouped places",
+        "groupAll": "All, including groups"
       },
       "sources": {
         "all": "All",
@@ -1358,7 +1366,8 @@
         "cancel": "Cancel",
         "delete": "Delete",
         "duplicate": "Duplicate",
-        "save": "Save"
+        "save": "Save",
+        "deleteGroup": "Delete group"
       },
       "manualForm": {
         "title": "Add Saved Place Manually (Custom)",
@@ -1412,7 +1421,9 @@
         "bulkDeleteTitle": "Delete Selected Places",
         "bulkDeleteMessage": "Are you sure you want to delete the {count} selected saved places?",
         "singleDeleteTitle": "Delete Saved Place",
-        "singleDeleteMessage": "Delete #{id} \"{title}\" from saved places?"
+        "singleDeleteMessage": "Delete #{id} \"{title}\" from saved places?",
+        "groupDeleteTitle": "Delete place group",
+        "groupDeleteMessage": "All {count} places in '{name}' will be deleted, including renamed ones and places that existed before the import and joined this group. This cannot be undone."
       },
       "toast": {
         "titleRequiredTitle": "Name Required",
@@ -1436,7 +1447,8 @@
         "exportSuccessTitle": "OwnTracks Geofences Exported",
         "exportSuccessDesc": "Downloaded {count} places as {filename}.",
         "reGeocodeSuccessTitle": "Place Names Applied",
-        "reGeocodeFailedTitle": "Failed to Apply Place Names"
+        "reGeocodeFailedTitle": "Failed to Apply Place Names",
+        "groupDeleteSuccessDesc": "Deleted {count} places in '{name}'."
       }
     },
     "geofenceMap": {

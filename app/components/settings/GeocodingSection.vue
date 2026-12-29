@@ -106,6 +106,30 @@
             </div>
           </div>
 
+          <!-- 가져온 묶음(전통사찰 등). 평소에는 묶음 장소를 숨겨 내 장소를 찾기 쉽게 함 -->
+          <USelect
+            v-if="placeGroups.length"
+            v-model="cacheGroupFilter"
+            :items="groupFilterItems"
+            size="xs"
+            icon="i-lucide-layers"
+            :aria-label="$t('settings.geocoding.filter.groupAria')"
+            class="flex-1 lg:flex-initial min-w-28 lg:max-w-48"
+            @update:model-value="cacheCurrentPage = 1"
+          />
+          <UButton
+            v-if="isAdmin && selectedGroup"
+            size="xs"
+            color="error"
+            variant="outline"
+            icon="i-lucide-layers-2"
+            class="shrink-0"
+            :loading="isDeletingGroup"
+            @click="deleteSelectedGroup"
+          >
+            {{ $t('settings.geocoding.actions.deleteGroup') }}
+          </UButton>
+
           <div class="relative group/sourcefilter flex-1 lg:flex-initial min-w-0">
             <USelect
               v-model="cacheSourceFilter"
@@ -1028,7 +1052,7 @@
 
 <script setup lang="ts">
 import type { DropdownMenuItem, TabsItem } from '@nuxt/ui'
-import type { LocationCacheItem, LocationCachePageResponse, LocationCacheStats } from '#shared/types/domain'
+import type { LocationCacheItem, LocationCachePageResponse, LocationCacheStats, PlaceGroupSummary } from '#shared/types/domain'
 import { getTodayKst } from '#shared/utils/date'
 import { DEFAULT_RADIUS_METERS, usePlaceTableRows } from '~/composables/usePlaceTableRows'
 
@@ -1067,6 +1091,22 @@ const { refresh: refreshCacheStats } = useLazyFetch<LocationCacheStats>('/api/se
 const cacheSearchQuery = ref('')
 const cacheSourceFilter = ref('all')
 const cacheScopeFilter = ref<'all' | 'personal' | 'system'>('all')
+
+/** 'none'(묶음 없는 장소) · 'all' · 'name:<묶음 이름>' */
+const cacheGroupFilter = ref('none')
+const isDeletingGroup = ref(false)
+const { invalidatePlaceGroups } = useMapBase()
+const { data: placeGroupsData, refresh: refreshPlaceGroups } = useLazyFetch<{ groups: PlaceGroupSummary[] }>('/api/settings/place-groups')
+const placeGroups = computed(() => placeGroupsData.value?.groups ?? [])
+const groupFilterItems = computed(() => [
+  { value: 'none', label: t('settings.geocoding.filter.groupNone') },
+  { value: 'all', label: t('settings.geocoding.filter.groupAll') },
+  ...placeGroups.value.map(({ name, count }) => ({ value: `name:${name}`, label: `${name} (${f.number(count)})` }))
+])
+const selectedGroup = computed(() => placeGroups.value.find(({ name }) => cacheGroupFilter.value === `name:${name}`))
+// 검색할 때는 묶음에 든 장소도 찾음
+const cacheGroupQuery = computed(() => (cacheSearchQuery.value.trim() && cacheGroupFilter.value === 'none' ? 'all' : cacheGroupFilter.value))
+
 const viewMode = ref<'table' | 'map'>('table')
 const viewModeTabItems = computed<TabsItem[]>(() => [
   {
@@ -1104,10 +1144,11 @@ const { data: cacheTableData, pending: isCacheLoading, refresh: refreshCacheTabl
       search: cacheSearchQuery,
       source: cacheSourceFilter,
       scope: cacheScopeFilter,
+      group: cacheGroupQuery,
       page: cacheCurrentPage,
       limit: cachePageLimit
     },
-    watch: [cacheSearchQuery, cacheSourceFilter, cacheScopeFilter, cacheCurrentPage, cachePageLimit]
+    watch: [cacheSearchQuery, cacheSourceFilter, cacheScopeFilter, cacheGroupQuery, cacheCurrentPage, cachePageLimit]
   }
 )
 
@@ -1121,6 +1162,7 @@ const {
     search: cacheSearchQuery,
     source: cacheSourceFilter,
     scope: cacheScopeFilter,
+    group: cacheGroupQuery,
     grouped: 'false',
     limit: 'all'
   },
@@ -1181,7 +1223,7 @@ const handleMapDataRefresh = async () => {
   syncEditableFromList(cacheTableData.value?.list, true)
 }
 
-watch([cacheSearchQuery, cacheSourceFilter, cacheScopeFilter], () => {
+watch([cacheSearchQuery, cacheSourceFilter, cacheScopeFilter, cacheGroupQuery], () => {
   if (viewMode.value === 'map') {
     fetchMapLocations()
   }
@@ -1388,6 +1430,33 @@ const deleteSelectedCacheRows = async () => {
     notify.fromError(err, t('settings.geocoding.toast.deleteFailedTitle'))
   } finally {
     isDeletingSelectedCache.value = false
+  }
+}
+
+const deleteSelectedGroup = async () => {
+  const group = selectedGroup.value
+  if (!group) return
+  const ok = await confirm({
+    title: t('settings.geocoding.confirm.groupDeleteTitle'),
+    description: t('settings.geocoding.confirm.groupDeleteMessage', { name: group.name, count: f.number(group.count) }),
+    confirmLabel: t('settings.geocoding.actions.delete'),
+    destructive: true
+  })
+  if (!ok) return
+
+  isDeletingGroup.value = true
+  try {
+    const res = await $fetch<{ deletedCount: number }>('/api/settings/place-groups', { method: 'DELETE', body: { name: group.name } })
+    notify.success(t('settings.geocoding.toast.deleteSuccessTitle'), t('settings.geocoding.toast.groupDeleteSuccessDesc', { name: group.name, count: f.number(res.deletedCount) }))
+    selectedCacheIds.value = []
+    cacheGroupFilter.value = 'none'
+    cacheCurrentPage.value = 1
+    invalidatePlaceGroups()
+    await Promise.all([refreshPlaceGroups(), refreshCacheStats(), refreshCacheTable()])
+  } catch (err) {
+    notify.fromError(err, t('settings.geocoding.toast.deleteFailedTitle'))
+  } finally {
+    isDeletingGroup.value = false
   }
 }
 

@@ -239,6 +239,8 @@ export interface LocationCacheItem {
   radius?: number
   user_id?: string
   organization_id?: string | null
+  /** 함께 가져온 장소 묶음 (예: 전통사찰) */
+  group_name?: string | null
   owner_admin_yn?: 'Y' | 'N'
   scope?: 'personal' | 'org' | 'system'
   owntracks_export?: number
@@ -248,6 +250,18 @@ export interface LocationCacheItem {
   distance_from_parent?: number
   children?: LocationCacheItem[]
   group_size?: number
+}
+
+/** 장소 묶음과 장소 수 (관리 화면) */
+export interface PlaceGroupSummary {
+  name: string
+  count: number
+}
+
+/** 지도에 겹쳐 보는 장소 묶음 */
+export interface MapPlaceGroup {
+  name: string
+  places: [title: string, lat: number, lng: number][]
 }
 
 export interface LocationCacheStats {

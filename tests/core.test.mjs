@@ -53,7 +53,7 @@ import { matchItemToNode, nodeNameKeys } from '../server/utils/nodeLinkMatcher.t
 import { parsePlaceTag } from '../shared/utils/placeTag.ts'
 import { formatExportPoints, resolveExportRange, zonedStartOfDay } from '../shared/utils/exportData.ts'
 import { isInVworldRegion, osmTileUrl, parseMapBase, usesVworldTile, vworldTileUrl } from '../app/utils/mapLayers.ts'
-import { ATTRACTION_ICONS, attractionsNearRoutes, parseMapOverlays, usesWmsTile, vworldWmsTileUrl } from '../app/utils/mapOverlays.ts'
+import { ATTRACTION_ICONS, parseHiddenGroups, parseMapOverlays, placesNearRoutes, usesWmsTile, vworldWmsTileUrl } from '../app/utils/mapOverlays.ts'
 import { handleMcpBody, McpToolError, toolText } from '../shared/utils/mcpProtocol.ts'
 import { cleanGpsPoints, clusterGpsSegments, removeGpsSpikes } from '../server/utils/gpsSegments.ts'
 import { parseStoredGpsEvent, planGpsEventChanges } from '../server/utils/gpsReconcile.ts'
@@ -1277,6 +1277,23 @@ test('placeImportParser: parses GeoJSON, JSON arrays, CSV and Google Maps URLs',
   )
   assert.throws(() => parsePlacesFile('{not json'))
 
+  // 공공데이터: 영문·한글 제목 두 줄, 이름·주소 열 이름이 제각각, 따옴표 안의 쉼표
+  const temples = [
+    '"VESTION_CD","VESTION_NM","LOTNO_ADDR","LOTNO_DADDR","ROAD_ADDR","RONA_DADDR","LOT","LAT"',
+    '"사찰코드","사찰명","지번주소","지번상세주소","도로명주소","도로명상세주소","경도","위도"',
+    '"911","마곡사","충청남도 공주시 사곡면 운암리 567","","","","127.0123055","36.5590782"',
+    '"912","갑사, 본당","지번","","도로명","","127.18","36.36"',
+    '"913","좌표 없음","주소","","","","",""'
+  ]
+  const expected = [
+    { title: '마곡사', lat: 36.5590782, lng: 127.0123055, address: '충청남도 공주시 사곡면 운암리 567', source: 'csv' },
+    { title: '갑사, 본당', lat: 36.36, lng: 127.18, address: '도로명', source: 'csv' }
+  ]
+  assert.deepEqual(parsePlacesFile(temples.join('\r\n')), expected)
+  assert.deepEqual(parsePlacesFile(temples.filter((_, i) => i !== 1).join('\n')), expected)
+  assert.deepEqual(parsePlacesFile('장소명,위도,경도,주소\n역,37.4,127.0,서울')[0].title, '역')
+  assert.throws(() => parsePlacesFile('구분,시도,상세주소,사찰명\n1,서울,서울 강남구,봉은사'), /위도·경도/)
+
   assert.deepEqual(
     parseGoogleMapsUrl('https://www.google.com/maps/place/Seoul+Station/@37.5547,126.9707,17z'),
     { title: 'Seoul Station', address: '', lat: 37.5547, lng: 126.9707, source: 'google' }
@@ -2001,11 +2018,18 @@ test('mapOverlays: near-route attractions, WMS tile box and saved choice', () =>
   const seoul = [[37.5665, 126.978], [37.4979, 127.0276]]
   const at = (name, lat, lng) => [name, '', lat, lng, 1, 'landmark']
   const list = [at('경로 중간', 37.532, 127.003), at('5km 밖', 37.6584, 126.9779), at('부산', 35.16, 129.16)]
-  assert.deepEqual(attractionsNearRoutes(list, [seoul]).map(a => a[0]), ['경로 중간'])
-  assert.deepEqual(attractionsNearRoutes(list, []), [])
+  assert.deepEqual(placesNearRoutes(list, [], [seoul]).map(a => a.name), ['경로 중간'])
+  assert.deepEqual(placesNearRoutes(list, [], []), [])
   // 30km 넘는 구간은 직선 중간을 "주위"로 보지 않음
   const far = [[37.5665, 126.978], [35.1796, 129.0756]]
-  assert.deepEqual(attractionsNearRoutes([at('중간', 36.373, 128.027), at('끝', 35.16, 129.1)], [far]).map(a => a[0]), ['끝'])
+  assert.deepEqual(placesNearRoutes([at('중간', 36.373, 128.027), at('끝', 35.16, 129.1)], [], [far]).map(a => a.name), ['끝'])
+
+  // 묶음: 관광지와 같은 곳은 묶음 쪽만 남고 유명한 정도를 물려받음
+  const temples = { name: '전통사찰', places: [['가까운 절', 37.56, 126.98], ['조계사', 37.574, 126.9818], ['먼 절', 35.16, 129.16]] }
+  const merged = placesNearRoutes([['조계사', 'Jogyesa', 37.5739, 126.9817, 12, 'temple']], [temples], [seoul])
+  assert.deepEqual(merged.map(p => [p.name, p.overlay, p.rank]), [['조계사', 'group:전통사찰', 12], ['가까운 절', 'group:전통사찰', 0]])
+  assert.deepEqual(parseHiddenGroups('["전통사찰",1]'), ['전통사찰'])
+  assert.deepEqual(parseHiddenGroups('{bad'), [])
 
   const url = new URL(vworldWmsTileUrl('KEY', 'lt_l_frstclimb', { x: 0, y: 0, z: 1 }))
   const [west, south, east, north] = url.searchParams.get('BBOX').split(',').map(Number)

@@ -14,15 +14,15 @@ import {
   type VworldLayer
 } from '~/utils/mapLayers'
 import {
-  ATTRACTION_ICONS,
   MAP_OVERLAY_IDS,
   WMS_OVERLAYS,
-  attractionsNearRoutes,
+  placesNearRoutes,
   usesWmsTile,
   vworldWmsTileUrl,
   type Attraction,
   type LatLngPair,
-  type MapOverlayId,
+  type NearbyPlace,
+  type OverlayId,
   type WmsOverlayId
 } from '~/utils/mapOverlays'
 import type * as LType from 'leaflet'
@@ -42,8 +42,8 @@ export function escapeMapHtml(str?: string | null): string {
 /** 두 위경도 좌표 간 거리 (km) — shared/utils/geo.ts */
 export const calcDistanceKm = distanceKm
 
-/** 한 화면에 표시하는 관광지 수 (유명한 순. 확대하면 나머지도 나옴) */
-const MAX_VISIBLE_ATTRACTIONS = 30
+/** 한 화면에 종류(관광지·묶음)마다 표시하는 장소 수 (유명한 순. 확대하면 나머지도 나옴) */
+const MAX_VISIBLE_PLACES = 30
 /** 이만큼 확대하면 관광지 이름도 항상 표시 */
 const ATTRACTION_LABEL_ZOOM = 14
 /** 더 유명한 곳과 이 픽셀 안에서 겹치면 아이콘 또는 이름을 숨김 (확대하면 나옴) */
@@ -51,7 +51,7 @@ const ATTRACTION_ICON_GAP = 24
 const ATTRACTION_LABEL_GAP = { x: 96, y: 34 }
 
 interface LeafletMapOptions {
-  /** 지도에 그린 경로들 (방문 순서대로). 넘기면 등산로·국립공원·주위 관광지를 겹쳐 볼 수 있음 */
+  /** 지도에 그린 경로들 (방문 순서대로). 넘기면 등산로·국립공원·주위 관광지·장소 묶음을 겹쳐 볼 수 있음 */
   routes?: () => LatLngPair[][]
 }
 
@@ -70,8 +70,8 @@ export function useLeafletMap(defaultZoom = 12, options: LeafletMapOptions = {})
   let baseLayers: Partial<Record<MapBaseId, LType.Layer>> = {}
   let shownBase: MapBaseId | null = null
   let layersControl: LType.Control.Layers | null = null
-  let overlayLayers: Partial<Record<MapOverlayId, LType.Layer>> = {}
-  let nearbyAttractions: Attraction[] = []
+  let overlayLayers: Partial<Record<OverlayId, LType.Layer>> = {}
+  let nearbyPlaces: NearbyPlace[] = []
 
   const osmAttribution = '© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors'
   const vworldAttribution = () => `<a href="https://www.vworld.kr" target="_blank" rel="noopener">${escapeMapHtml(t('map.vworldAttribution'))}</a>`
@@ -150,17 +150,23 @@ export function useLeafletMap(defaultZoom = 12, options: LeafletMapOptions = {})
     return layer
   }
 
-  /** 지금 화면에 들어오는 경로 주위 관광지를 유명한 순으로 그림 */
-  const renderAttractions = () => {
-    const group = overlayLayers.attractions as LType.LayerGroup | undefined
-    if (!mapInstance || !leafletModule || !group || !mapInstance.hasLayer(group)) return
+  const isPlaceOverlay = (id: OverlayId) => id === 'attractions' || id.startsWith('group:')
+
+  /** 지금 화면에 들어오는 경로 주위 장소를 유명한 순으로 그림 */
+  const renderPlaces = () => {
+    if (!mapInstance || !leafletModule || !options.routes) return
     const L = leafletModule
     const bounds = mapInstance.getBounds()
     const labelZoom = mapInstance.getZoom() >= ATTRACTION_LABEL_ZOOM
     const placed: { point: LType.Point, labelled: boolean }[] = []
-    group.clearLayers()
-    for (const [name, nameEn, lat, lng, rank, kind] of nearbyAttractions) {
-      if (placed.length >= MAX_VISIBLE_ATTRACTIONS) break
+    const counts = new Map<OverlayId, number>()
+    for (const [id, layer] of Object.entries(overlayLayers)) {
+      if (isPlaceOverlay(id as OverlayId)) (layer as LType.LayerGroup).clearLayers()
+    }
+    for (const { overlay, name, nameEn, lat, lng, rank, icon } of nearbyPlaces) {
+      const group = overlayLayers[overlay] as LType.LayerGroup | undefined
+      const count = counts.get(overlay) ?? 0
+      if (!group || !mapInstance.hasLayer(group) || count >= MAX_VISIBLE_PLACES) continue
       if (!bounds.contains([lat, lng])) continue
       const point = mapInstance.latLngToContainerPoint([lat, lng])
       if (placed.some(other => other.point.distanceTo(point) < ATTRACTION_ICON_GAP)) continue
@@ -168,6 +174,7 @@ export function useLeafletMap(defaultZoom = 12, options: LeafletMapOptions = {})
         && Math.abs(other.point.x - point.x) < ATTRACTION_LABEL_GAP.x
         && Math.abs(other.point.y - point.y) < ATTRACTION_LABEL_GAP.y)
       placed.push({ point, labelled: showLabel })
+      counts.set(overlay, count + 1)
       const label = escapeMapHtml(locale.value === 'ko' ? name : nameEn || name)
       L.marker([lat, lng], {
         pane: 'attractions',
@@ -175,7 +182,7 @@ export function useLeafletMap(defaultZoom = 12, options: LeafletMapOptions = {})
         alt: label,
         // 포커스·클릭이 지도를 움직이거나 지도 클릭(위치 옮기기)으로 처리되지 않게 함
         autoPanOnFocus: false,
-        icon: L.divIcon({ className: 'map-attraction', html: ATTRACTION_ICONS[kind], iconSize: [22, 22], iconAnchor: [11, 11] })
+        icon: L.divIcon({ className: 'map-attraction', html: icon, iconSize: [22, 22], iconAnchor: [11, 11] })
       })
         .bindTooltip(label, { direction: 'bottom', offset: [0, 10], permanent: showLabel, className: 'map-attraction-label' })
         .on('click', e => L.DomEvent.stopPropagation(e))
@@ -183,34 +190,36 @@ export function useLeafletMap(defaultZoom = 12, options: LeafletMapOptions = {})
     }
   }
 
-  const updateNearbyAttractions = async () => {
-    if (!options.routes || !mapBase.overlays.value.includes('attractions')) return
-    const { default: list } = await import('~/assets/data/attractions.json')
+  const updateNearbyPlaces = async () => {
+    if (!options.routes) return
+    const list = mapBase.isOverlayOn('attractions') ? (await import('~/assets/data/attractions.json')).default : []
     if (disposed) return
-    nearbyAttractions = attractionsNearRoutes(list as unknown as Attraction[], options.routes())
-    renderAttractions()
+    const groups = mapBase.placeGroups.value.filter(({ name }) => mapBase.isOverlayOn(`group:${name}`))
+    nearbyPlaces = placesNearRoutes(list as unknown as Attraction[], groups, options.routes())
+    renderPlaces()
   }
 
-  const getOverlayLayer = (L: typeof import('leaflet'), id: MapOverlayId): LType.Layer =>
-    overlayLayers[id] ||= id === 'attractions' ? L.layerGroup() : createWmsLayer(L, id)
+  const getOverlayLayer = (L: typeof import('leaflet'), id: OverlayId): LType.Layer =>
+    overlayLayers[id] ||= isPlaceOverlay(id) ? L.layerGroup() : createWmsLayer(L, id as WmsOverlayId)
 
-  /** VWorld 를 못 쓰면 관광지만 고를 수 있음 */
-  const availableOverlays = (): MapOverlayId[] => {
+  /** VWorld 를 못 쓰면 관광지와 장소 묶음만 고를 수 있음 */
+  const availableOverlays = (): OverlayId[] => {
     if (!options.routes) return []
-    return mapBase.vworldEnabled.value ? [...MAP_OVERLAY_IDS] : ['attractions']
+    const groups = mapBase.placeGroups.value.map(({ name }): OverlayId => `group:${name}`)
+    return [...(mapBase.vworldEnabled.value ? MAP_OVERLAY_IDS : ['attractions'] as const), ...groups]
   }
 
   const syncOverlays = () => {
     if (!mapInstance || !leafletModule || !options.routes) return
     const available = availableOverlays()
-    for (const id of MAP_OVERLAY_IDS) {
-      const shown = available.includes(id) && mapBase.overlays.value.includes(id)
+    for (const id of new Set([...available, ...Object.keys(overlayLayers) as OverlayId[]])) {
+      const shown = available.includes(id) && mapBase.isOverlayOn(id)
       const layer = shown ? getOverlayLayer(leafletModule, id) : overlayLayers[id]
       if (!layer || mapInstance.hasLayer(layer) === shown) continue
       if (shown) layer.addTo(mapInstance)
       else layer.remove()
     }
-    void updateNearbyAttractions()
+    void updateNearbyPlaces()
   }
 
   /** 배경·겹쳐 보기 선택 버튼. 고를 것이 없으면 숨김 */
@@ -223,8 +232,11 @@ export function useLeafletMap(defaultZoom = 12, options: LeafletMapOptions = {})
     const items = mapBase.vworldEnabled.value
       ? Object.fromEntries(MAP_BASE_IDS.map(id => [t(`map.base.${id}`), getBaseLayer(L, id)]))
       : undefined
-    const overlayItems = Object.fromEntries(overlayIds.map(id => [t(`map.overlay.${id}`), getOverlayLayer(L, id)]))
-    layersControl = L.control.layers(items, overlayItems, { position: 'topright', autoZIndex: false }).addTo(mapInstance)
+    layersControl = L.control.layers(items, undefined, { position: 'topright', autoZIndex: false })
+    for (const id of overlayIds) {
+      layersControl.addOverlay(getOverlayLayer(L, id), id.startsWith('group:') ? escapeMapHtml(id.slice(6)) : t(`map.overlay.${id}`))
+    }
+    layersControl.addTo(mapInstance)
     const toggle = layersControl.getContainer()?.querySelector('.leaflet-control-layers-toggle')
     toggle?.setAttribute('title', t('map.baseLabel'))
     toggle?.setAttribute('aria-label', t('map.baseLabel'))
@@ -233,6 +245,7 @@ export function useLeafletMap(defaultZoom = 12, options: LeafletMapOptions = {})
   const setupBase = async () => {
     // 저장된 선택이 VWorld 면 키를 받은 뒤 붙여 OSM 을 먼저 받는 낭비를 줄임
     if (mapBase.selected.value === DEFAULT_MAP_BASE) showBase(DEFAULT_MAP_BASE)
+    if (options.routes) void mapBase.loadPlaceGroups()
     await mapBase.loadConfig()
     if (disposed || !mapInstance) return
     showBase(mapBase.activeBase.value)
@@ -247,10 +260,17 @@ export function useLeafletMap(defaultZoom = 12, options: LeafletMapOptions = {})
     syncOverlays()
     renderLayersControl()
   })
-  watch(mapBase.overlays, () => syncOverlays())
+  watch([mapBase.overlays, mapBase.hiddenGroups], () => syncOverlays())
+  watch(mapBase.placeGroups, () => {
+    if (!options.routes) return
+    layersControl?.remove()
+    layersControl = null
+    syncOverlays()
+    renderLayersControl()
+  })
   // 경로는 이 함수보다 나중에 선언된 값을 읽을 수 있어 mounted 뒤부터 지켜봄
   onMounted(() => {
-    if (options.routes) watch(options.routes, () => void updateNearbyAttractions())
+    if (options.routes) watch(options.routes, () => void updateNearbyPlaces())
   })
   watch(locale, () => {
     if (!mapInstance) return
@@ -260,7 +280,7 @@ export function useLeafletMap(defaultZoom = 12, options: LeafletMapOptions = {})
     if (shownBase) baseLayers[shownBase]?.remove()
     baseLayers = {}
     shownBase = null
-    for (const layer of Object.values(overlayLayers)) layer.remove()
+    for (const layer of Object.values(overlayLayers)) layer?.remove()
     overlayLayers = {}
     showBase(mapBase.activeBase.value)
     syncOverlays()
@@ -297,10 +317,10 @@ export function useLeafletMap(defaultZoom = 12, options: LeafletMapOptions = {})
         mapInstance.createPane('attractions').style.zIndex = '450'
         mapInstance.on('overlayadd overlayremove', (e) => {
           const { type, layer } = e as LType.LayersControlEvent
-          const id = MAP_OVERLAY_IDS.find(key => overlayLayers[key] === layer)
+          const id = (Object.keys(overlayLayers) as OverlayId[]).find(key => overlayLayers[key] === layer)
           if (id) mapBase.setOverlay(id, type === 'overlayadd')
         })
-        mapInstance.on('moveend', renderAttractions)
+        mapInstance.on('moveend', renderPlaces)
       }
       void setupBase()
 
