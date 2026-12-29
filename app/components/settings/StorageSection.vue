@@ -539,6 +539,17 @@ const gtraceForm = reactive({
 })
 const gtraceFormInitialized = ref(false)
 const isSavingGtrace = ref(false)
+let stateMutationSeq = 0
+
+const syncGtraceForm = (s: UserStorageState) => {
+  gtraceForm.endpoint = s.endpoint || ''
+  gtraceForm.bucket = s.bucket || ''
+  gtraceForm.region = s.region || 'auto'
+  gtraceForm.accessKeyId = s.accessKeyId || ''
+  gtraceForm.secretAccessKey = ''
+  gtraceForm.rootFolder = s.provider === 'gtrace' ? (s.rootFolder ?? '') : GTRACE_DEFAULT_FOLDERS.root
+  gtraceFormInitialized.value = true
+}
 
 const isLinked = computed(() => Boolean(state.value?.gsync))
 const gsyncAvailable = ref(false)
@@ -550,13 +561,8 @@ watch(state, (s) => {
     providerInitialized.value = true
   }
   if (!gtraceFormInitialized.value) {
-    gtraceForm.endpoint = s.endpoint || ''
-    gtraceForm.bucket = s.bucket || ''
-    gtraceForm.region = s.region || 'auto'
-    gtraceForm.accessKeyId = s.accessKeyId || ''
-    gtraceForm.secretAccessKey = ''
-    gtraceForm.rootFolder = s.provider === 'gtrace' ? (s.rootFolder || GTRACE_DEFAULT_FOLDERS.root) : GTRACE_DEFAULT_FOLDERS.root
-    if (s.configured) gtraceFormInitialized.value = true
+    syncGtraceForm(s)
+    if (!s.configured) gtraceFormInitialized.value = false
   }
 }, { immediate: true })
 
@@ -593,8 +599,11 @@ const saveGtraceStorage = async () => {
             })
       }
     })
+    stateMutationSeq += 1
     state.value = { ...updated, gsyncAvailable: state.value?.gsyncAvailable }
-    gtraceForm.secretAccessKey = ''
+    selectedProvider.value = updated.provider || 'gtrace'
+    providerInitialized.value = true
+    syncGtraceForm(updated)
     syncFolderForm(updated)
     saved = true
     notify.success(t('settings.storage.toast.saved'))
@@ -667,6 +676,7 @@ const linkGsync = async () => {
       '/api/user/storage/gsync',
       { method: 'POST', body: { code: gsyncCode.value } }
     )
+    stateMutationSeq += 1
     state.value = { ...res.state, gsyncAvailable: state.value?.gsyncAvailable }
     syncFolderForm(res.state)
     gsyncCode.value = ''
@@ -781,6 +791,7 @@ const saveFolders = async () => {
         draftsFolder: folderForm.draftsFolder
       }
     })
+    stateMutationSeq += 1
     state.value = { ...updated, gsyncAvailable: state.value?.gsyncAvailable }
     syncFolderForm(updated)
     saved = true
@@ -803,6 +814,7 @@ const refreshGsyncFolders = async () => {
     const res = await $fetch<{ state: UserStorageState, folders: unknown[] }>('/api/user/storage/gsync-folders', {
       method: 'POST'
     })
+    stateMutationSeq += 1
     state.value = { ...res.state, gsyncAvailable: state.value?.gsyncAvailable }
     syncFolderForm(res.state)
     notify.success(t('settings.storage.mapping.toastRefreshed', { count: res.folders.length }))
@@ -822,16 +834,19 @@ const isRemoving = ref(false)
 
 /** quiet: 화면을 열 때 · 연결 직후 자동 조회 (성공 알림 없음) */
 const check = async (options: { quiet?: boolean } = {}) => {
+  const seq = stateMutationSeq
   isChecking.value = true
   try {
-    checkResult.value = await $fetch<UserStorageCheckResult>('/api/user/storage/check', { method: 'POST' })
-    if (!checkResult.value.ok) notify.warning(t('settings.storage.toast.checkFailed'))
+    const result = await $fetch<UserStorageCheckResult>('/api/user/storage/check', { method: 'POST' })
+    if (seq !== stateMutationSeq) return
+    checkResult.value = result
+    if (!result.ok) notify.warning(t('settings.storage.toast.checkFailed'))
     else if (!options.quiet) notify.success(t('settings.storage.toast.checkOk'))
     await refresh()
   } catch (err) {
-    if (!options.quiet) notify.fromError(err, t('settings.storage.toast.checkFailed'))
+    if (seq === stateMutationSeq && !options.quiet) notify.fromError(err, t('settings.storage.toast.checkFailed'))
   } finally {
-    isChecking.value = false
+    if (seq === stateMutationSeq) isChecking.value = false
   }
 }
 
