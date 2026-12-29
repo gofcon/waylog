@@ -1423,7 +1423,7 @@
         "singleDeleteTitle": "Delete Saved Place",
         "singleDeleteMessage": "Delete #{id} \"{title}\" from saved places?",
         "groupDeleteTitle": "Delete place group",
-        "groupDeleteMessage": "All {count} places in '{name}' will be deleted, including renamed ones and places that existed before the import and joined this group. This cannot be undone."
+        "groupDeleteMessage": "The group '{name}' ({count} places) will be deleted. Places added by this group are deleted even if renamed; places that existed before or belong to another group are kept. This cannot be undone."
       },
       "toast": {
         "titleRequiredTitle": "Name Required",
@@ -1448,7 +1448,7 @@
         "exportSuccessDesc": "Downloaded {count} places as {filename}.",
         "reGeocodeSuccessTitle": "Place Names Applied",
         "reGeocodeFailedTitle": "Failed to Apply Place Names",
-        "groupDeleteSuccessDesc": "Deleted {count} places in '{name}'."
+        "groupDeleteSuccessDesc": "Deleted the group '{name}' and {count} places."
       }
     },
     "geofenceMap": {

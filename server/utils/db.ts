@@ -179,7 +179,7 @@ export async function getDb(): Promise<WaylogDb> {
 }
 
 // 테이블/컬럼/인덱스 추가 시 반드시 버전을 올려야 기존 DB(Turso 포함)가 fast-path를 통과하지 않고 DDL을 적용함
-const SCHEMA_FAST_VERSION = '20261229_place_groups_v1'
+const SCHEMA_FAST_VERSION = '20261229_place_groups_v2'
 
 async function initializeSchema(db: WaylogDb) {
   // Fast-path: 최신 스키마 버전이 이미 적용된 DB(특히 Turso Cloud 콜드 스타트)는
@@ -291,6 +291,17 @@ async function initializeSchema(db: WaylogDb) {
       created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
       updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
     );
+
+    -- 장소 묶음 (예: 네이버 저장, 재난_사찰). 한 장소가 여러 묶음에 들 수 있음
+    -- is_origin = 1: 이 묶음을 가져오면서 새로 생긴 장소 (묶음을 지울 때 함께 지움)
+    CREATE TABLE IF NOT EXISTS location_cache_groups (
+      location_id INTEGER NOT NULL,
+      group_name TEXT NOT NULL,
+      is_origin INTEGER NOT NULL DEFAULT 0,
+      created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+      PRIMARY KEY (location_id, group_name)
+    );
+    CREATE INDEX IF NOT EXISTS idx_location_cache_groups_name ON location_cache_groups(group_name);
 
     CREATE INDEX IF NOT EXISTS idx_location_cache_coords ON location_cache(lat, lng);
     CREATE INDEX IF NOT EXISTS idx_location_cache_coord_key ON location_cache(coord_key);
@@ -543,7 +554,7 @@ async function initializeSchema(db: WaylogDb) {
     { table: 'location_cache', column: 'radius', definition: 'INTEGER DEFAULT 30' },
     { table: 'location_cache', column: 'user_id', definition: 'TEXT NOT NULL DEFAULT \'system\'' },
     { table: 'location_cache', column: 'organization_id', definition: 'TEXT DEFAULT NULL' },
-    // 함께 가져온 장소 묶음 이름 (예: 전통사찰). NULL = 묶음 없음. 지도에서 묶음별로 켜고 끔
+    // 더 이상 쓰지 않음: location_cache_groups 로 옮김. 옮기기 전 DB 를 읽으려고 남겨 둠
     { table: 'location_cache', column: 'group_name', definition: 'TEXT DEFAULT NULL' },
     { table: 'user_owntracks_places', column: 'enabled', definition: 'INTEGER NOT NULL DEFAULT 1' },
     { table: 'event_photos', column: 'storage_type', definition: 'TEXT DEFAULT \'local_upload\'' },
@@ -802,6 +813,16 @@ async function initializeSchema(db: WaylogDb) {
   }
   await db.exec('CREATE INDEX IF NOT EXISTS idx_user_export_keys_user ON user_export_keys(user_id, created_at DESC);')
   await db.exec('CREATE UNIQUE INDEX IF NOT EXISTS idx_owntracks_points_user_ext ON owntracks_points(user_id, external_id) WHERE external_id IS NOT NULL;')
+
+  // location_cache.group_name 을 연결 테이블로 복사. 새로 생긴 장소인지 확실한 CSV 만 is_origin = 1
+  await runMigrationOnce('20261229_location_cache_groups_v1', async () => {
+    await db.run(`
+      INSERT OR IGNORE INTO location_cache_groups (location_id, group_name, is_origin)
+      SELECT id, group_name, CASE WHEN source = 'csv' THEN 1 ELSE 0 END
+      FROM location_cache
+      WHERE group_name IS NOT NULL AND group_name != ''
+    `)
+  })
 
   await db.run('INSERT OR IGNORE INTO schema_migrations (id) VALUES (?)', [SCHEMA_FAST_VERSION])
 }

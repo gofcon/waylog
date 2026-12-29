@@ -54,6 +54,9 @@ export default defineEventHandler(async (event) => {
       })
     }
 
+    if (deletedCount > 0) {
+      await db.run('DELETE FROM location_cache_groups WHERE location_id NOT IN (SELECT id FROM location_cache)')
+    }
     clearMemoryCache()
 
     return {

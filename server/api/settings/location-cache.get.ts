@@ -83,9 +83,9 @@ export default defineEventHandler(async (event) => {
     }
 
     if (group === 'none') {
-      whereClause += ' AND (lc.group_name IS NULL OR lc.group_name = \'\')'
+      whereClause += ' AND lc.id NOT IN (SELECT location_id FROM location_cache_groups)'
     } else if (group.startsWith('name:')) {
-      whereClause += ' AND lc.group_name = ?'
+      whereClause += ' AND lc.id IN (SELECT location_id FROM location_cache_groups WHERE group_name = ?)'
       params.push(group.slice(5))
     }
 
@@ -128,7 +128,7 @@ export default defineEventHandler(async (event) => {
         const rawAll = await db.all<SavedLocationCandidate & { created_at?: string, updated_at?: string }>(
           `
           SELECT lc.id, lc.coord_key, lc.lat, lc.lng, lc.title, lc.address, lc.source,
-                 COALESCE(lc.radius, ?) as radius, lc.user_id, lc.organization_id, lc.group_name,
+                 COALESCE(lc.radius, ?) as radius, lc.user_id, lc.organization_id,
                  UPPER(COALESCE(u.admin_yn, 'N')) as owner_admin_yn,
                  lc.created_at, lc.updated_at
           FROM location_cache lc
@@ -167,7 +167,7 @@ export default defineEventHandler(async (event) => {
       const rawList = await db.all<SavedLocationCandidate & { created_at?: string, updated_at?: string }>(
         `
         SELECT lc.id, lc.coord_key, lc.lat, lc.lng, lc.title, lc.address, lc.source,
-               COALESCE(lc.radius, ?) as radius, lc.user_id, lc.organization_id, lc.group_name,
+               COALESCE(lc.radius, ?) as radius, lc.user_id, lc.organization_id,
                UPPER(COALESCE(u.admin_yn, 'N')) as owner_admin_yn,
                lc.created_at, lc.updated_at
         FROM location_cache lc
@@ -202,7 +202,7 @@ export default defineEventHandler(async (event) => {
     const rawRows = await db.all<SavedLocationCandidate & { created_at?: string, updated_at?: string }>(
       `
       SELECT lc.id, lc.coord_key, lc.lat, lc.lng, lc.title, lc.address, lc.source,
-             COALESCE(lc.radius, ?) as radius, lc.user_id, lc.organization_id, lc.group_name,
+             COALESCE(lc.radius, ?) as radius, lc.user_id, lc.organization_id,
              UPPER(COALESCE(u.admin_yn, 'N')) as owner_admin_yn,
              lc.created_at, lc.updated_at
       FROM location_cache lc

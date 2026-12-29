@@ -10,7 +10,7 @@ interface PlaceRow {
 }
 
 /**
- * 지도에 겹쳐 볼 장소 묶음 (시스템 장소 가운데 묶음 이름이 있는 것)
+ * 지도에 겹쳐 볼 장소 묶음 (시스템 장소). 여러 묶음에 든 장소는 묶음마다 줌
  * - 경로는 받지 않음. 경로 주위의 장소는 브라우저가 고름
  * - 사용자가 자기만의 이름으로 고친 장소는 그 이름으로 줌
  */
@@ -19,11 +19,12 @@ export default defineEventHandler(async (event) => {
   const db = await getDb()
   const [rows, personalRows] = await Promise.all([
     db.all<PlaceRow & { group_name: string }>(
-      `SELECT lc.group_name, lc.title, lc.lat, lc.lng
-       FROM location_cache lc
+      `SELECT g.group_name, lc.title, lc.lat, lc.lng
+       FROM location_cache_groups g
+       JOIN location_cache lc ON lc.id = g.location_id
        LEFT JOIN user u ON lc.user_id = u.id
-       WHERE lc.group_name IS NOT NULL AND lc.group_name != '' AND ${SYSTEM_LOCATION_SQL_EXPR}
-       ORDER BY lc.group_name, lc.id`
+       WHERE ${SYSTEM_LOCATION_SQL_EXPR}
+       ORDER BY g.group_name, lc.id`
     ),
     actor.isAdmin
       ? []
