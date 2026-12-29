@@ -209,7 +209,6 @@
       "toolbar": {
         "undo": "Undo",
         "redo": "Redo",
-        "textStyle": "Text style",
         "paragraph": "Text",
         "heading2": "Heading",
         "heading3": "Subheading",
@@ -222,8 +221,43 @@
         "blockquote": "Quote",
         "link": "Link",
         "linkPrompt": "Enter the link address",
-        "horizontalRule": "Divider"
-      }
+        "horizontalRule": "Divider",
+        "turnInto": "Turn into",
+        "codeBlock": "Code block",
+        "code": "Code",
+        "groupStyle": "Style",
+        "groupInsert": "Insert",
+        "photo": "Photo",
+        "table": "Table",
+        "emoji": "Emoji",
+        "linkApply": "Apply link",
+        "linkRemove": "Remove link",
+        "rowAbove": "Add row above",
+        "rowBelow": "Add row below",
+        "columnLeft": "Add column left",
+        "columnRight": "Add column right",
+        "deleteRow": "Delete row",
+        "deleteColumn": "Delete column",
+        "deleteTable": "Delete table",
+        "duplicate": "Duplicate",
+        "moveUp": "Move up",
+        "moveDown": "Move down",
+        "delete": "Delete",
+        "insertBelow": "Insert below",
+        "handle": "Drag to move, click for menu"
+      },
+      "photo": {
+        "title": "Insert photo",
+        "description": "Pick a photo linked to a place on this day, or upload a new one.",
+        "empty": "No photos are linked to places on this day.",
+        "upload": "Upload a photo",
+        "uploading": "Uploading...",
+        "choosePlace": "Choose the place to link '{name}' to",
+        "placePlaceholder": "Select a place",
+        "insert": "Insert",
+        "failed": "Could not insert the photo"
+      },
+      "slashPlaceholder": "Write, or type '/' for tables, photos and lists"
     },
     "timeline": {
       "dateFormat": "MMM D, YYYY (ddd)",

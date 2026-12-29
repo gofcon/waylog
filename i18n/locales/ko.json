@@ -209,7 +209,6 @@
       "toolbar": {
         "undo": "실행 취소",
         "redo": "다시 실행",
-        "textStyle": "글자 종류",
         "paragraph": "본문",
         "heading2": "큰 제목",
         "heading3": "작은 제목",
@@ -222,8 +221,43 @@
         "blockquote": "인용",
         "link": "링크",
         "linkPrompt": "링크 주소를 입력하세요",
-        "horizontalRule": "구분선"
-      }
+        "horizontalRule": "구분선",
+        "turnInto": "종류 바꾸기",
+        "codeBlock": "코드 블록",
+        "code": "코드",
+        "groupStyle": "글 종류",
+        "groupInsert": "넣기",
+        "photo": "사진",
+        "table": "표",
+        "emoji": "이모지",
+        "linkApply": "링크 적용",
+        "linkRemove": "링크 풀기",
+        "rowAbove": "위에 줄 추가",
+        "rowBelow": "아래에 줄 추가",
+        "columnLeft": "왼쪽에 칸 추가",
+        "columnRight": "오른쪽에 칸 추가",
+        "deleteRow": "줄 삭제",
+        "deleteColumn": "칸 삭제",
+        "deleteTable": "표 삭제",
+        "duplicate": "복제",
+        "moveUp": "위로 옮기기",
+        "moveDown": "아래로 옮기기",
+        "delete": "삭제",
+        "insertBelow": "아래에 넣기",
+        "handle": "끌어서 옮기기 · 눌러서 메뉴"
+      },
+      "photo": {
+        "title": "사진 넣기",
+        "description": "이날 장소에 연결된 사진을 고르거나 새로 올립니다.",
+        "empty": "이날 장소에 연결된 사진이 없습니다.",
+        "upload": "새 사진 올리기",
+        "uploading": "올리는 중...",
+        "choosePlace": "'{name}' 사진을 연결할 장소를 골라 주세요",
+        "placePlaceholder": "장소 선택",
+        "insert": "넣기",
+        "failed": "사진을 넣지 못했습니다"
+      },
+      "slashPlaceholder": "내용을 적거나 '/' 를 눌러 표 · 사진 · 목록을 넣으세요"
     },
     "timeline": {
       "dateFormat": "YYYY년 M월 D일 (ddd)",

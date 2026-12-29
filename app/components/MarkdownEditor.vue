@@ -132,17 +132,87 @@
         v-else
         :key="editorKey"
         ref="editorRef"
+        v-slot="{ editor: ed, handlers }"
         :model-value="editorContent"
         content-type="markdown"
-        :placeholder="{ placeholder: $t('diary.editor.contentPlaceholder'), mode: 'firstLine' }"
+        :placeholder="{ placeholder: $t('diary.editor.slashPlaceholder'), mode: 'firstLine' }"
         :image="{ inline: true }"
         :mention="false"
+        :starter-kit="{ underline: false }"
         :extensions="diaryEditorExtensions"
         :handlers="editorHandlers"
-        class="flex-1 min-h-0 flex flex-col overflow-y-auto custom-scrollbar"
-        :ui="{ base: 'min-h-full px-1 py-2 sm:px-3 *:my-3 text-sm [&_h1]:text-2xl [&_h2]:text-xl [&_h3]:text-lg [&_img]:max-h-96' }"
+        class="relative flex-1 min-h-0 flex flex-col overflow-y-auto custom-scrollbar"
+        :ui="{ content: 'flex-1', base: 'min-h-full px-1 py-2 lg:px-16 *:my-3 text-sm [&_h1]:text-2xl [&_h2]:text-xl [&_h3]:text-lg [&_img]:max-h-96' }"
         @update:model-value="onEditorUpdate"
-      />
+      >
+        <!-- 글자를 고르면 뜨는 도구 -->
+        <UEditorToolbar
+          :editor="ed"
+          :items="bubbleItems"
+          layout="bubble"
+          plugin-key="diaryBubble"
+          :should-show="showBubble"
+        >
+          <template #link>
+            <DiaryLinkPopover :editor="ed" />
+          </template>
+        </UEditorToolbar>
+        <!-- 표 안에 있으면 뜨는 도구 -->
+        <UEditorToolbar
+          :editor="ed"
+          :items="getTableItems(ed)"
+          layout="bubble"
+          plugin-key="diaryTable"
+          :should-show="showTableTools"
+          :get-referenced-virtual-element="() => tableElement(ed)"
+          :options="{ placement: 'top-start' }"
+        />
+        <UEditorSuggestionMenu
+          :editor="ed"
+          :items="suggestionItems"
+          :filter-fields="['label', 'keywords']"
+          v-bind="floatingMenu"
+        />
+        <UEditorEmojiMenu :editor="ed" :items="emojiItems" v-bind="floatingMenu" />
+        <!-- 문단 왼쪽 손잡이: 넣기 · 끌어 옮기기 · 메뉴 (마우스가 있는 넓은 화면) -->
+        <UEditorDragHandle
+          v-slot="{ ui, onClick }"
+          :editor="ed"
+          class="hidden lg:flex"
+          @node-change="handleNode = $event as never"
+        >
+          <UButton
+            icon="i-lucide-plus"
+            color="neutral"
+            variant="ghost"
+            size="xs"
+            :title="$t('diary.editor.toolbar.insertBelow')"
+            :aria-label="$t('diary.editor.toolbar.insertBelow')"
+            :class="ui.handle()"
+            @click.stop="handlers.suggestion?.execute(ed, { pos: onClick()?.pos }).run()"
+          />
+          <UDropdownMenu
+            v-slot="{ open }"
+            :modal="false"
+            :items="getHandleItems(ed)"
+            :content="{ side: 'left' }"
+            :ui="{ content: 'w-44' }"
+            @update:open="ed.chain().setMeta('lockDragHandle', $event).run()"
+          >
+            <UButton
+              icon="i-lucide-grip-vertical"
+              color="neutral"
+              variant="ghost"
+              active-variant="soft"
+              size="xs"
+              :active="open"
+              :title="$t('diary.editor.toolbar.handle')"
+              :aria-label="$t('diary.editor.toolbar.handle')"
+              :class="ui.handle()"
+            />
+          </UDropdownMenu>
+        </UEditorDragHandle>
+      </UEditor>
     </div>
 
     <!-- 하단 태그 입력 영역 -->
@@ -158,16 +228,26 @@
         @update:model-value="markDirty"
       />
     </div>
+
+    <DiaryPhotoPicker
+      v-model:open="isPhotoOpen"
+      :events="events"
+      :date="currentDate"
+      @select="insertPhoto"
+      @uploaded="emit('saved')"
+    />
   </div>
 </template>
 
 <script setup lang="ts">
 import type { Editor } from '@tiptap/core'
+import { CellSelection } from '@tiptap/pm/tables'
 import type { EditorCustomHandlers, EditorToolbarItem } from '@nuxt/ui'
-import type { Journal, TimelineEvent } from '#shared/types/domain'
+import type { EventPhoto, Journal, TimelineEvent } from '#shared/types/domain'
 import { fromEditorMarkdown, toEditorMarkdown } from '#shared/utils/editorMarkdown'
 import type { ParsedDraftMarkdown } from '#shared/utils/storageFolders'
 import { diaryEditorExtensions } from '~/utils/diaryEditor'
+import { getDiaryEmojis } from '~/utils/diaryEmojis'
 
 const props = defineProps<{
   journal: Partial<Journal>
@@ -179,7 +259,8 @@ const emit = defineEmits<{
   (e: 'saved'): void
 }>()
 
-const { t } = useI18n()
+const { t, locale } = useI18n()
+const emojiItems = computed(() => getDiaryEmojis(locale.value))
 const notify = useNotify()
 const f = useFormat()
 
@@ -271,48 +352,93 @@ const appendContent = (markdown: string) => {
   markDirty()
 }
 
-const toolbarButton = (key: string, item: EditorToolbarItem) => {
-  const label = t(`diary.editor.toolbar.${key}`)
-  return { ...item, 'title': label, 'aria-label': label } as EditorToolbarItem
-}
-const toolbarItems = computed<EditorToolbarItem[][]>(() => [
-  [
-    toolbarButton('undo', { kind: 'undo', icon: 'i-lucide-undo-2' }),
-    toolbarButton('redo', { kind: 'redo', icon: 'i-lucide-redo-2' })
-  ],
-  [
-    toolbarButton('heading2', { kind: 'heading', level: 2, icon: 'i-lucide-heading-2' }),
-    toolbarButton('heading3', { kind: 'heading', level: 3, icon: 'i-lucide-heading-3' }),
-    toolbarButton('bold', { kind: 'mark', mark: 'bold', icon: 'i-lucide-bold' }),
-    toolbarButton('italic', { kind: 'mark', mark: 'italic', icon: 'i-lucide-italic' }),
-    toolbarButton('strike', { kind: 'mark', mark: 'strike', icon: 'i-lucide-strikethrough' })
-  ],
-  [
-    toolbarButton('bulletList', { kind: 'bulletList', icon: 'i-lucide-list' }),
-    toolbarButton('orderedList', { kind: 'orderedList', icon: 'i-lucide-list-ordered' }),
-    toolbarButton('taskList', { kind: 'taskList', icon: 'i-lucide-list-checks' }),
-    toolbarButton('blockquote', { kind: 'blockquote', icon: 'i-lucide-text-quote' })
-  ],
-  [
-    toolbarButton('link', { kind: 'diaryLink', icon: 'i-lucide-link' } as unknown as EditorToolbarItem),
-    toolbarButton('horizontalRule', { kind: 'horizontalRule', icon: 'i-lucide-separator-horizontal' })
-  ]
-])
+// 도구 모음(늘 보임): 실행 취소 · 넣기. 서식은 글자를 고르거나 `/` 를 쳐서 바꿈
+const toolbarItems = computed<EditorToolbarItem[][]>(() => {
+  const label = (key: string) => t(`diary.editor.toolbar.${key}`)
+  const run = (kind: string, options: Record<string, unknown> = {}) => {
+    const instance = editor.value
+    if (instance) editorHandlers[kind as keyof typeof editorHandlers]?.execute(instance, options as never).run()
+  }
+  return [
+    [
+      { kind: 'undo', icon: 'i-lucide-undo-2', tooltip: { text: label('undo') } },
+      { kind: 'redo', icon: 'i-lucide-redo-2', tooltip: { text: label('redo') } }
+    ],
+    [
+      { icon: 'i-lucide-image', tooltip: { text: label('photo') }, onClick: () => run('photo') },
+      { icon: 'i-lucide-table', tooltip: { text: label('table') }, onClick: () => run('table') },
+      { kind: 'taskList', icon: 'i-lucide-list-checks', tooltip: { text: label('taskList') } }
+    ]
+  ] as EditorToolbarItem[][]
+})
 
-/** 고른 글자에 링크 걸기 · 풀기 */
+const isPhotoOpen = ref(false)
+
+/** `/` · `:` 메뉴는 편집 칸에 잘리지 않게 화면 위에 띄움 */
+const floatingMenu = { appendTo: () => document.body, options: { strategy: 'fixed' as const } }
+
+/** 기본 명령에 더하는 것 (`/` 메뉴의 사진 · 표 · 활동 요약) */
 const editorHandlers = {
-  diaryLink: {
-    canExecute: (ed: Editor) => !ed.state.selection.empty || ed.isActive('link'),
+  photo: {
+    canExecute: () => true,
     execute: (ed: Editor) => {
-      const chain = ed.chain().focus()
-      if (ed.isActive('link')) return chain.extendMarkRange('link').unsetLink()
-      const href = window.prompt(t('diary.editor.toolbar.linkPrompt'), 'https://')?.trim()
-      return href && href !== 'https://' ? chain.setLink({ href }) : chain
+      isPhotoOpen.value = true
+      return ed.chain()
     },
-    isActive: (ed: Editor) => ed.isActive('link'),
+    isActive: () => false,
+    isDisabled: undefined
+  },
+  table: {
+    canExecute: (ed: Editor) => ed.can().insertTable({ rows: 3, cols: 3, withHeaderRow: true }),
+    execute: (ed: Editor) => ed.chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }),
+    isActive: (ed: Editor) => ed.isActive('table'),
+    isDisabled: undefined
+  },
+  summary: {
+    canExecute: () => true,
+    execute: (ed: Editor) => {
+      // 본문 끝에 붙이며 편집기를 새로 만들므로 지금 명령이 끝난 뒤에
+      void nextTick(() => insertTimelineSummary())
+      return ed.chain()
+    },
+    isActive: () => false,
     isDisabled: undefined
   }
 } satisfies EditorCustomHandlers
+
+const { suggestionItems, bubbleItems, getTableItems, handleNode, getHandleItems } = useDiaryEditorMenus(editorHandlers)
+
+const insertPhoto = (photo: EventPhoto) => {
+  const alt = (photo.caption || photo.original_name || '').replace(/[[\]\n]/g, ' ').trim()
+  const instance = editor.value
+  if (!instance) return
+  const image = { type: 'image', attrs: { src: `/api/photos/${photo.id}`, alt } }
+  const { doc, selection } = instance.state
+  const { $from } = selection
+  if ($from.depth === 1 && !$from.parent.content.size) {
+    instance.chain().focus().insertContent(image).run()
+    return
+  }
+  // 글 사이에 끼지 않게 지금 문단 아래에 따로. 커서를 둔 적이 없으면(맨 앞) 글 끝에
+  const at = $from.depth && selection.from > 1 ? $from.after(1) : doc.content.size
+  instance.chain().focus().insertContentAt(at, { type: 'paragraph', content: [image] }).run()
+}
+
+type MenuContext = { editor: Editor, view: { hasFocus: () => boolean } }
+const showBubble = ({ editor: ed, view }: MenuContext) => {
+  const { selection } = ed.state
+  return view.hasFocus() && !selection.empty && !('node' in selection) && !(selection instanceof CellSelection)
+}
+const showTableTools = ({ editor: ed, view }: MenuContext) => {
+  const { selection } = ed.state
+  return view.hasFocus() && ed.isActive('table') && (selection.empty || selection instanceof CellSelection)
+}
+/** 표 도구를 커서가 아니라 표 위에 띄우기 */
+const tableElement = (ed: Editor) => {
+  const { node } = ed.view.domAtPos(ed.state.selection.from)
+  const element = node instanceof Element ? node : node.parentElement
+  return element?.closest('table') ?? null
+}
 
 const markDirty = () => {
   isSaved.value = false
