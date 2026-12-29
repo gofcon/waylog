@@ -13,7 +13,7 @@
 
     <!-- Main 영역: 일자 요약 + 마크다운 일기 에디터 -->
     <GLoading
-      v-if="pending"
+      v-if="pending && journalData.date !== currentDate"
       variant="block"
       :label="$t('diary.home.loading')"
       class="flex-1"

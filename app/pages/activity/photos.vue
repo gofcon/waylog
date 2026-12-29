@@ -349,7 +349,7 @@ const { t } = useI18n()
 const notify = useNotify()
 const { selectedDate: sharedDate, setDate, rangeFrom, isRange } = useSelectedDate()
 const { openPhotoUploadModal, syncVersion, notifySyncCompleted } = useActivitySync()
-// gsync 연결(읽기 전용)이면 사진은 gsync 앱이 올리므로 올리기 버튼을 숨김
+// 저장소에 쓸 수 없으면(미등록 · 읽기 전용 키) 올리기 버튼을 숨김
 const { canUpload: canUploadPhotos } = useUserStorage()
 
 const isLoading = ref(false)

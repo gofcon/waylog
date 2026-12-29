@@ -3,6 +3,7 @@ import { getDb } from '../../utils/db'
 import { reverseGeocode } from '../../utils/geocoding'
 import { requireModifiableEvent, resolveDataScope } from '../../utils/dataScope'
 import { resolveJournalOwner, updateJournalContent } from '../../utils/journalStore'
+import { writeJournalFilesInBackground } from '../../utils/journalStorage'
 import { updateEventLocationSchema } from '#shared/schemas/events'
 import { readBodyWith } from '../../utils/validation'
 
@@ -50,9 +51,10 @@ export default defineEventHandler(async (event) => {
       // 본인 일기만 동기화 (다른 구성원 일기는 수정하지 않음)
       const owner = await resolveJournalOwner(db, scope.userId)
       const oldTitle = existing.title
-      await updateJournalContent(db, owner, existing.journal_date, content =>
+      const changed = await updateJournalContent(db, owner, existing.journal_date, content =>
         content.includes(oldTitle) ? content.split(oldTitle).join(newTitle) : null
       )
+      if (changed) await writeJournalFilesInBackground(db, scope.userId, [existing.journal_date])
     } catch (jErr: unknown) {
       console.warn('[update-location] 일기 본문 장소명 동기화 중 오류:', getErrorMessage(jErr))
     }

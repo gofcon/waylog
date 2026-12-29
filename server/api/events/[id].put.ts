@@ -3,6 +3,7 @@ import { getDb } from '../../utils/db'
 import { requireModifiableEvent, resolveDataScope } from '../../utils/dataScope'
 import { ORG_SHARED_EVENT_SOURCES, PRIVATE_EVENT_SOURCES } from '../../utils/dataScopeRules'
 import { resolveJournalOwner, updateJournalContent } from '../../utils/journalStore'
+import { writeJournalFilesInBackground } from '../../utils/journalStorage'
 import { updateEventSchema } from '#shared/schemas/events'
 import { readBodyWith } from '../../utils/validation'
 import { apiError } from '../../utils/apiError'
@@ -60,9 +61,10 @@ export default defineEventHandler(async (event) => {
     try {
       // 본인 일기만 동기화 (다른 구성원 일기는 수정하지 않음)
       const owner = await resolveJournalOwner(db, scope.userId)
-      await updateJournalContent(db, owner, existing.journal_date, content =>
+      const changed = await updateJournalContent(db, owner, existing.journal_date, content =>
         content.includes(oldDisplayName) ? content.split(oldDisplayName).join(newDisplayName) : null
       )
+      if (changed) await writeJournalFilesInBackground(db, scope.userId, [existing.journal_date])
     } catch (jErr: unknown) {
       console.warn('[events.put] 일기 본문 제목 동기화 오류:', getErrorMessage(jErr))
     }

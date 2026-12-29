@@ -1,7 +1,5 @@
 import { apiError } from '../../utils/apiError'
 import { getDb } from '../../utils/db'
-import { verifyGsyncSignature } from '../../utils/gsyncSignature'
-import { openSecret } from '../../utils/secretBox'
 import { runInBackground } from '../../utils/runInBackground'
 import { drainSyncWebhook, enqueueSyncWebhook, recordSyncWebhookTest } from '../../utils/syncWebhook'
 import { isTestNotification, resolveSyncWebhookSources } from '../../utils/syncWebhookSources'
@@ -14,7 +12,6 @@ import { joinStorageFolderList } from '#shared/utils/storageFolders'
  * - 바로 성공으로 응답하고 동기화는 뒤에서 실행 (결과는 설정 화면에서 확인)
  * - 시험 알림(isTestNotification)은 동기화 없이 성공만 응답
  * - 토큰: ?token= · Authorization: Bearer · X-Webhook-Token
- * - gsync 연결 코드로 등록했으면 X-Gsync-Signature 서명도 확인 (틀리면 401)
  * - ?source=gps|photos|timeline 으로 한정 (없으면 본문의 파일 경로로 판단, 그것도 없으면 전부)
  */
 export default defineEventHandler(async (event) => {
@@ -37,13 +34,6 @@ export default defineEventHandler(async (event) => {
 
   const storageRow = await getUserStorageRow(db, webhook.user_id)
   const raw = (await readRawBody(event, 'utf8').catch(() => undefined)) || ''
-  const signature = getHeader(event, 'x-gsync-signature')
-  if (signature) {
-    const secret = storageRow?.gsync_secret_enc ? openSecret(storageRow.gsync_secret_enc) : null
-    if (secret && !verifyGsyncSignature(secret, getHeader(event, 'x-gsync-timestamp'), raw, signature)) {
-      throw apiError(401, 'UNAUTHORIZED', 'gsync 서명이 맞지 않습니다.')
-    }
-  }
   const body = parseJsonBody(raw)
   if (isTestNotification(query.test, getHeader(event, 'x-github-event'), body)) {
     await recordSyncWebhookTest(db, webhook.user_id)

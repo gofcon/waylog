@@ -151,7 +151,6 @@ const overviewTool = defineTool({
       storage: storage
         ? {
             connected: true,
-            via: storageRow?.gsync_url ? 'gsync' : 'manual',
             rootFolder: storage.rootFolder,
             folders: Object.fromEntries(FOLDER_KINDS.map(kind => [kind, storage.folderLists[kind].map(f => relativeKey(storage, f))]))
           }

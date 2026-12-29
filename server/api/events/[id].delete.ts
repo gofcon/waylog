@@ -3,6 +3,7 @@ import { removeEventsFromJournalContent } from '../../utils/journalSync'
 import { deletePhotosForEventIds } from '../../utils/photoStorage'
 import { assertCanModifyEvents, resolveDataScope } from '../../utils/dataScope'
 import { resolveJournalOwner, unmarkEventsApplied, updateJournalContent } from '../../utils/journalStore'
+import { writeJournalFilesInBackground } from '../../utils/journalStorage'
 import { recordDeletedMemoEventIds } from '../../utils/userStorage'
 
 export default defineEventHandler(async (event) => {
@@ -29,6 +30,7 @@ export default defineEventHandler(async (event) => {
 
   const owner = await resolveJournalOwner(db, scope.userId)
 
+  let journalChanged = false
   await db.transaction(async (tx) => {
     // 2. 완전 삭제(permanent) 또는 수동 입력은 DB에서 실제 삭제, 기본 타임라인 제외는 is_hidden = 1 처리
     if (isPermanent) {
@@ -41,10 +43,11 @@ export default defineEventHandler(async (event) => {
     }
 
     // 3. 본인 일기 본문에서 자동 반영된 라인만 안전하게 제거 (사용자 작성 문장 보호)
-    await updateJournalContent(tx, owner, ev.journal_date, content =>
+    journalChanged = await updateJournalContent(tx, owner, ev.journal_date, content =>
       content ? removeEventsFromJournalContent(content, [ev]) : null
     )
   })
+  if (journalChanged) await writeJournalFilesInBackground(db, scope.userId, [ev.journal_date])
 
   return {
     success: true,

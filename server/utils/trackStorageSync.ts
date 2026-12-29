@@ -1,5 +1,5 @@
 import { relaySyncSchema } from '#shared/schemas/settings'
-import { isOwnedByFolderKind, parseGsyncTrackJsonl, type StoredTrackPoint } from '#shared/utils/storageFolders'
+import { isOwnedByFolderKind, parseTrackJsonl, type StoredTrackPoint } from '#shared/utils/storageFolders'
 import type { SqlArg, WaylogDb } from './db'
 import { syncGpsPoints } from './gpsSync'
 import { getS3ObjectText, listS3Objects, type S3ListedObject } from './s3Client'
@@ -12,7 +12,7 @@ function fallbackDeviceFromKey(key: string): string {
   // 예: files/track/2026/12/2026-12-26-a1b2c3d4.jsonl → a1b2c3d4
   const base = key.split('/').pop() || ''
   const m = base.match(/^\d{4}-\d{2}-\d{2}-([^.]+)\.jsonl$/i)
-  return m?.[1] || 'gsync'
+  return m?.[1] || 'gtrace'
 }
 
 export interface TrackStorageSyncOptions {
@@ -36,7 +36,7 @@ export interface TrackStorageSyncResult {
 }
 
 /**
- * 개인 저장소의 GPS 트랙 폴더(files/track 등)에서 GSync 위치 JSONL 파일을 읽어
+ * 개인 저장소의 GPS 트랙 폴더(files/track 등)에서 GTrace 위치 JSONL 파일을 읽어
  * owntracks_points 에 중복 없이(external_id 기준) 적재하고, 필요 시 방문/이동 타임라인까지 정제한다.
  * - OwnTracks 기기 등록 없이 user_id 만으로 소유자를 확정한다.
  */
@@ -131,7 +131,7 @@ export async function syncTrackFromStorage(
     }
 
     const fallbackDevice = fallbackDeviceFromKey(file.key)
-    const points: StoredTrackPoint[] = parseGsyncTrackJsonl(text, fallbackDevice)
+    const points: StoredTrackPoint[] = parseTrackJsonl(text, fallbackDevice)
     parsedPoints += points.length
 
     for (let i = 0; i < points.length; i += INSERT_BATCH_SIZE) {

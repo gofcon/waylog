@@ -5,7 +5,7 @@ import { deleteS3Object } from './s3Client'
 import { getUserStorage } from './userStorage'
 
 /**
- * 개인 저장소 사진 폴더 안의 새 사진 경로: {사진 폴더}{yyyy}/{MM}/{id}.{ext} (gsync 사진 폴더와 같은 정리)
+ * 개인 저장소 사진 폴더 안의 새 사진 경로: {사진 폴더}{yyyy}/{MM}/{id}.{ext}
  */
 export function buildUserPhotoKey(photosFolder: string, id: string, dateStr: string, ext: string): string {
   const yyyy = /^\d{4}/.test(dateStr) ? dateStr.slice(0, 4) : 'misc'

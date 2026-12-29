@@ -302,3 +302,11 @@ PR 5·7은 서버 작업(1~4)과 파일이 겹치지 않아 병렬 진행 가능
 - 데이터 내보내기 API: 다른 앱(gsync 등)이 내 OwnTracks 위치를 받아 감. `GET /api/export/locations` (Bearer `glog_ex_` 키, 해시만 저장) + 조건 from · to | days · after(이어받기) · device · maxAccuracy · format(json · jsonl · geojson · csv) · limit · tz. 안내는 `GET /api/export`. 설정 > 동기화 및 연동 > 데이터 내보내기 API 에서 키 발급 · 조건별 주소 만들기 · 미리보기.
 - 공용 OwnTracks 토큰 제거: 위치 수신(`/api/owntracks/push`)과 Automate 타임라인 동기화는 기기 토큰만 받음. 설정 키 `owntracks_ingest_token` · `owntracks_shared_token_enabled`, 환경변수 `OWNTRACKS_INGEST_TOKEN` 은 더 이상 쓰지 않음. 공용 토큰으로 들어온 `owntracks_points`(`user_id` 없음)는 삭제.
 - AI 연결(MCP): `POST /api/mcp` (Streamable HTTP, 세션 없이 JSON 응답). 인증은 데이터 내보내기 API 키만 받음. 도구 7개 모두 읽기 전용, 키 주인 본인 기록만 (조직 구성원 기록 제외). 설정 > 데이터 내보내기 API 에 연결 안내.
+
+## GSync 제거 · 일기 md 저장 · 편집기 교체 (2026-12-30)
+
+- GSync 연결 방식 제거: 연결 코드 · 폴더 새로고침 · 관리자 주소 · `X-Gsync-Signature` 확인을 없애고 R2 · S3 직접 등록만 둠. `user_storages.gsync_*` 열은 남겨 두고 쓰지 않음(추가만 하는 스키마 규칙).
+- 예전 GSync 가 준 키는 `read_only = 1` 로 남아 있어, 읽기 · 쓰기 키를 다시 넣을 때까지 저장소에 쓰지 못함(화면에 안내).
+- 일기 저장 시 `{루트}journals/YYYY/MM/YYYY-MM-DD.md` 도 씀(`server/utils/journalStorage.ts`). 활동 반영 · 취소로 본문이 바뀔 때도 뒤에서 맞춤. DB 저장은 파일 쓰기 실패와 상관없이 성공.
+- 초안은 `{초안 폴더}YYYY/MM/YYYY-MM-DD.md` 를 먼저 읽고 없으면 폴더 바로 아래를 읽음.
+- 편집기는 Nuxt UI `UEditor`(저장 형식은 마크다운 그대로). 변환은 `shared/utils/editorMarkdown.ts`.

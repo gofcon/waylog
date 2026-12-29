@@ -9,6 +9,8 @@ export interface Journal {
   created_at?: string
   updated_at?: string
   isNew?: boolean
+  /** 저장된 일기가 없어 저장소의 초안을 보여 주는 중 */
+  fromDraft?: boolean
 }
 
 export interface EventPhoto {
@@ -337,18 +339,8 @@ export interface SyncWebhookState {
 }
 
 /** 개인 저장소 (설정 > 개인 저장소). 비밀 키는 내려주지 않음 */
-export interface GsyncStoredFolder {
-  id?: string | null
-  name: string
-  kind: string
-  category?: string | null
-  path?: string | null
-}
-
 export interface UserStorageState {
   configured: boolean
-  /** 연동 저장소 앱 방식 (기본 gsync, 독립 앱 gtrace) */
-  provider: 'gsync' | 'gtrace'
   endpoint: string
   bucket: string
   region: string
@@ -356,14 +348,8 @@ export interface UserStorageState {
   hasSecret: boolean
   /** 비밀 키를 열 수 없음 (서버 비밀이 바뀜) → 다시 입력 필요 */
   secretUnreadable: boolean
-  /** 읽기 전용 키 (gsync 에서 받음): 앱에서 사진을 올리지 못함 */
+  /** 읽기 전용으로 받은 예전 키: 사진 · 일기를 저장소에 쓰지 못함 (새 키를 넣으면 풀림) */
   readOnly: boolean
-  /** gsync 연결 코드로 등록했으면 그 gsync 주소 */
-  gsync: { url: string, linkedAt: string | null } | null
-  /** GSync 가 내려준 원본 폴더 목록 캐시 */
-  gsyncFolders: GsyncStoredFolder[]
-  /** 관리자가 gsync 주소를 등록했는지 (GET /api/user/storage 에서만) */
-  gsyncAvailable?: boolean
   /** 버킷 안의 루트 폴더 ('' = 버킷 맨 위). 아래 폴더들은 이 아래 경로 */
   rootFolder: string
   trackFolder: string
@@ -372,7 +358,7 @@ export interface UserStorageState {
   memosFolder: string
   draftsFolder: string
   /** 루트 폴더까지 붙인 실제 경로 */
-  paths: { track: string, timeline: string, photos: string, memos: string, drafts: string }
+  paths: { track: string, timeline: string, photos: string, memos: string, drafts: string, journals: string }
   lastCheckedAt: string | null
   lastError: string | null
 }
@@ -526,7 +512,7 @@ export interface HereHistoryResponse {
 /** 데이터 내보내기 API 키 항목 (키 자체는 발급할 때 한 번만 보여 줌) */
 export interface ExportKeyItem {
   id: string
-  /** 사용자가 붙인 용도 이름 (예: gsync, 백업 스크립트) */
+  /** 사용자가 붙인 용도 이름 (예: 백업 스크립트) */
   name: string
   /** 키 끝 4자리 */
   hint: string

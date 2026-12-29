@@ -1,4 +1,4 @@
-import { classifyGsyncFolderKind, matchStorageFolderKind, type GsyncFolderInfo, type StorageFolderKind } from '../../shared/utils/storageFolders.ts'
+import { matchStorageFolderKind, type StorageFolderKind } from '../../shared/utils/storageFolders.ts'
 
 /** 동기화 웹훅이 실행할 수 있는 작업 (실행 순서: 트랙 적재 → GPS 정제 → 타임라인 → 사진 → 메모) */
 export const SYNC_WEBHOOK_SOURCES = ['track', 'gps', 'timeline', 'photos', 'memos'] as const
@@ -17,7 +17,7 @@ export function parsePendingSources(pending?: string | null): SyncWebhookSource[
   return inOrder((pending || '').split(',').filter(isSource))
 }
 
-/** S3 호환 알림({ Records: [{ s3: { object: { key } } }] }), R2 알림({ object: { key } }), gsync 알림({ objects: [{ key }] }), { key } 의 파일 경로 */
+/** S3 호환 알림({ Records: [{ s3: { object: { key } } }] }), R2 알림({ object: { key } }), { objects: [{ key }] }, { key } 의 파일 경로 */
 function extractObjectKeys(body: unknown): string[] {
   if (!body || typeof body !== 'object') return []
   const { key, object, objects, Records } = body as { key?: unknown, object?: { key?: unknown }, objects?: unknown, Records?: unknown }
@@ -52,30 +52,14 @@ function hasAnyFolder(folders?: Partial<Record<StorageFolderKind, string | strin
   })
 }
 
-function extractWebhookFolder(body: unknown): GsyncFolderInfo | null {
-  if (!body || typeof body !== 'object') return null
-  const folder = (body as { folder?: unknown }).folder
-  if (!folder || typeof folder !== 'object' || Array.isArray(folder)) return null
-  const f = folder as Record<string, unknown>
-  if (typeof f.kind !== 'string' && typeof f.category !== 'string') return null
-  return {
-    id: typeof f.id === 'string' ? f.id : null,
-    name: typeof f.name === 'string' ? f.name : '',
-    kind: typeof f.kind === 'string' ? f.kind : '',
-    category: typeof f.category === 'string' ? f.category : null,
-    path: typeof f.path === 'string' ? f.path : null
-  }
-}
-
 /**
  * 웹훅 요청이 무엇을 동기화할지 결정
  * 1. ?source=gps|photos|timeline|memos (쉼표로 여러 개, 모르는 값이면 null)
- * 2. gsync 알림 본문에 folder({ kind, category, path })가 있으면 그 분류를 최우선 적용 (미지원 category/일반파일은 [])
- * 3. 본문에 파일 경로가 있으면:
+ * 2. 본문에 파일 경로가 있으면:
  *    - 사용자 저장소 폴더(folders)가 주어지면 최장 경로 우선(Longest Prefix Match)으로 식별 (미지원 폴더 파일만 있으면 [])
  *    - 폴더 정보가 없으면 경로 · 확장자로 판단
- *      (gsync 메모 형식: …/2026/12/22/131536-id.json, …/2026/12/2026-12-22.jsonl, …/files/… → 메모)
- * 4. 알 수 없으면 전부
+ *      (메모 형식: …/2026/12/22/131536-id.json, …/2026/12/2026-12-22.jsonl, …/files/… → 메모)
+ * 3. 알 수 없으면 전부
  */
 export function resolveSyncWebhookSources(
   querySource: unknown,
@@ -88,11 +72,6 @@ export function resolveSyncWebhookSources(
     return requested.every(isSource) ? inOrder(requested as SyncWebhookSource[]) : null
   }
   if (requested.length === 0) {
-    const webhookFolder = extractWebhookFolder(body)
-    if (webhookFolder) {
-      const fromFolder = classifyGsyncFolderKind(webhookFolder)
-      return fromFolder ? [fromFolder] : []
-    }
     const keys = extractObjectKeys(body)
     if (keys.length > 0) {
       const hasFolderConfig = hasAnyFolder(folders)

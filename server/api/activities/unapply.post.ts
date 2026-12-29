@@ -3,6 +3,7 @@ import type { TimelineEvent } from '#shared/types/domain'
 import { getDb } from '../../utils/db'
 import { removeEventsFromJournalContent } from '../../utils/journalSync'
 import { resolveJournalOwner, unmarkEventsApplied, updateJournalContent } from '../../utils/journalStore'
+import { writeJournalFilesInBackground } from '../../utils/journalStorage'
 import { applyEventsBodySchema } from '#shared/schemas/events'
 import { readBodyWith } from '../../utils/validation'
 
@@ -76,6 +77,7 @@ export default defineEventHandler(async (event) => {
       unappliedCount += evList.length
     }
   })
+  await writeJournalFilesInBackground(db, scope.userId, updatedDates)
 
   return {
     success: true,

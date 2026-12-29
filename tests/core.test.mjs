@@ -42,10 +42,10 @@ import { chunkAiExportRecords, parseAiExportJson, toAiExportRecords } from '../s
 import { readZipTextEntries } from '../shared/utils/zipReader.ts'
 import { isTestNotification, parsePendingSources, resolveSyncWebhookSources } from '../server/utils/syncWebhookSources.ts'
 import { PUBLIC_API_ROUTES } from '../shared/utils/publicApiRoutes.ts'
-import { classifyMemoObjectKey, collapseNestedFolders, extractMemoSubfolder, isOwnedByFolderKind, joinStorageFolder, matchStorageFolderKind, normalizeStorageEndpoint, normalizeStorageFolder, parseDraftMarkdown, parseGsyncTrackJsonl, parseMemoJsonl, resolveFolderListsFromGsync, resolveFoldersFromGsync, resolveMemoAttachmentKey, toKstLocal, toStoredMemo } from '../shared/utils/storageFolders.ts'
+import { fromEditorMarkdown, toEditorMarkdown } from '../shared/utils/editorMarkdown.ts'
+import { buildJournalMarkdown, classifyMemoObjectKey, collapseNestedFolders, datedMarkdownKey, extractMemoSubfolder, isOwnedByFolderKind, joinStorageFolder, matchStorageFolderKind, normalizeStorageEndpoint, normalizeStorageFolder, parseDraftMarkdown, parseTrackJsonl, parseMemoJsonl, resolveMemoAttachmentKey, toKstLocal, toStoredMemo } from '../shared/utils/storageFolders.ts'
 import { parseExpenseFromStoredMemo } from '../shared/utils/memoExpenseParser.ts'
 import { openSecret, sealSecret } from '../server/utils/secretBox.ts'
-import { signGsyncWebhook, verifyGsyncSignature } from '../server/utils/gsyncSignature.ts'
 import { canModifyEvent, canModifyPhoto, eventScopeCondition } from '../server/utils/dataScopeRules.ts'
 import { DatabaseSync } from 'node:sqlite'
 import { isEventVisibleInJournal } from '../server/utils/journalVisibility.ts'
@@ -1724,7 +1724,7 @@ test('personal storage: folders, endpoint and sealed secrets', () => {
   assert.equal(openSecret('garbage', 'server-secret'), null)
 })
 
-test('personal storage: gsync memo folder format', () => {
+test('personal storage: memo folder format', () => {
   const folder = 'messages/'
   assert.equal(classifyMemoObjectKey('messages/2026/12/22/131536-abc.json', folder), 'item')
   assert.equal(classifyMemoObjectKey('messages/2026-12-22/abc.json', folder), 'item')
@@ -1748,46 +1748,16 @@ test('personal storage: gsync memo folder format', () => {
   assert.equal(toKstLocal('2026-12-22T04:15:36.000Z'), '2026-12-22T13:15:36')
 })
 
-test('gsync link: notification signature and file paths', () => {
+test('storage notifications: file paths, tracks, drafts', () => {
   const body = JSON.stringify({ event: 'sync.completed', objects: [{ key: 'waylog/messages/2026/12/22/131536-a.json' }, { key: 'waylog/photos/2026/12/IMG_1.jpg' }] })
-  const now = 1_800_000_000
-  const sig = signGsyncWebhook('whsec_x', String(now), body)
-  assert.equal(verifyGsyncSignature('whsec_x', String(now), body, sig, now), true)
-  assert.equal(verifyGsyncSignature('whsec_x', String(now), body, sig.toUpperCase(), now + 10), true)
-  assert.equal(verifyGsyncSignature('other', String(now), body, sig, now), false)
-  assert.equal(verifyGsyncSignature('whsec_x', String(now), `${body} `, sig, now), false)
-  assert.equal(verifyGsyncSignature('whsec_x', String(now - 600), body, signGsyncWebhook('whsec_x', String(now - 600), body), now), false)
-  assert.equal(verifyGsyncSignature('whsec_x', undefined, body, sig, now), false)
-
   assert.deepEqual(resolveSyncWebhookSources(undefined, JSON.parse(body)), ['photos', 'memos'])
   assert.equal(isTestNotification(undefined, undefined, { event: 'webhook.test' }), true)
   assert.equal(isTestNotification(undefined, undefined, { event: 'sync.completed' }), false)
 
-  // gsync folders 메타 기반 폴더 자동 식별 (path 가 있을 때만 S3 경로로 반영, name 은 표시명이므로 덮어쓰지 않음)
-  assert.deepEqual(
-    resolveFoldersFromGsync([
-      { id: 'f0', name: '트랙', kind: 'files', category: '', path: 'files/track' },
-      { id: 'f1', name: '사진', kind: 'photos', category: '', path: 'cam' },
-      { id: 'f2', name: '타임라인', kind: 'files', category: 'timeline', path: 'files/timeline' },
-      { id: 'f3', name: '메시지', kind: 'messages', category: null },
-      { id: 'f4', name: '가계부', kind: 'files', category: 'account', path: 'files/account' }
-    ]),
-    { track: 'files/track/', timeline: 'files/timeline/', photos: 'cam/', memos: 'messages/' }
-  )
-
-  // path 에 basePath(ui/)가 이미 포함된 경우 중복 결합되지 않고 상대 경로로 정규화
-  assert.deepEqual(
-    resolveFolderListsFromGsync([
-      { id: 'f1', name: '사진', kind: 'photos', category: '', path: 'ui/photos/' },
-      { id: 'f2', name: '타임라인', kind: 'files', category: 'timeline', path: 'ui/files/timeline/' },
-      { id: 'f3', name: '위치', kind: 'location', category: null, path: 'ui/files/track/' }
-    ], undefined, 'ui/'),
-    { track: ['files/track/'], timeline: ['files/timeline/'], photos: ['photos/'], memos: ['messages/'] }
-  )
   assert.equal(joinStorageFolder('ui/', 'ui/files/timeline/'), 'ui/files/timeline/')
 
-  // GSync 위치 트랙 JSONL(LocationLog.kt) 파싱 검증
-  const parsedTrack = parseGsyncTrackJsonl([
+  // GTrace 위치 트랙 JSONL(LocationLog.kt) 파싱 검증
+  const parsedTrack = parseTrackJsonl([
     JSON.stringify({ id: 'a1b2c3d4-1766761800000', time: '2026-12-26T15:10:00Z', lat: 37.566512, lng: 126.978012, acc: 15, alt: 42, speed: 4, battery: 85 }),
     '{broken json',
     JSON.stringify({ id: 'a1b2c3d4-1766761860000', time: '2026-12-26T15:11:00Z', lat: 0, lng: 0 })
@@ -1822,22 +1792,18 @@ test('gsync link: notification signature and file paths', () => {
   assert.equal(draft.tags, '산책, 커피')
   assert.equal(draft.content, '## 1. 공원 [10:00]\n산책했다.')
 
+  // GTrace 초안: 본문 첫 줄의 `# 제목` 은 제목과 겹치므로 뗌
+  const gtraceDraft = parseDraftMarkdown('---\ndate: 2026-12-28\ntitle: 겨울 산책\nstatus: draft\n---\n\n# 겨울 산책\n\n본문')
+  assert.equal(gtraceDraft.title, '겨울 산책')
+  assert.equal(gtraceDraft.content, '본문')
+  assert.equal(parseDraftMarkdown('---\ntitle: 하루\n---\n# 다른 제목\n글').content, '# 다른 제목\n글')
+
+  // 완성된 일기 md: 경로와 되읽기
+  assert.equal(datedMarkdownKey('gtrace/journals/', '2026-12-28'), 'gtrace/journals/2026/12/2026-12-28.md')
+  const diary = { date: '2026-12-28', title: '그는 "안녕" 했다', content: '## 1. 공원 [10:00]\n글', weather: 'rain', mood: 'tired', tags: '산책, 커피' }
+  assert.deepEqual({ date: diary.date, ...parseDraftMarkdown(buildJournalMarkdown(diary)) }, diary)
+
   // 다중 폴더 수집 + 같은 분류 중첩 합치기 + 다른 분류 중첩 시 최장 경로 우선(Longest Prefix Match)
-  assert.deepEqual(
-    resolveFolderListsFromGsync([
-      { name: '로그', kind: 'messages', category: null, path: 'logs' },
-      { name: '타임라인1', kind: 'files', category: 'timeline', path: 'logs/timeline' },
-      { name: '타임라인2', kind: 'files', category: 'timeline', path: 'timeline-backup' },
-      { name: '타임라인2-2026', kind: 'files', category: 'timeline', path: 'timeline-backup/2026' },
-      { name: '사진', kind: 'photos', category: null, path: 'cam' }
-    ]),
-    {
-      track: [],
-      timeline: ['logs/timeline/', 'timeline-backup/'],
-      photos: ['cam/'],
-      memos: ['logs/']
-    }
-  )
   assert.deepEqual(collapseNestedFolders(['a/b/', 'a/', 'c/']), ['a/', 'c/'])
   const nestedFolders = {
     timeline: ['waylog/logs/timeline/', 'waylog/timeline-backup/'],
@@ -1851,32 +1817,6 @@ test('gsync link: notification signature and file paths', () => {
   assert.deepEqual(
     resolveSyncWebhookSources(undefined, { objects: [{ key: 'waylog/logs/timeline/2026.json' }] }, nestedFolders),
     ['timeline']
-  )
-
-  // gsync sync.success 알림의 folder({ kind, category, path }) 기반 최우선 라우팅
-  assert.deepEqual(
-    resolveSyncWebhookSources(undefined, {
-      event: 'sync.success',
-      folder: { id: 'f45', kind: 'files', name: '가계부', category: 'account', path: 'ui/files/account/' },
-      objects: [{ key: 'ui/files/account/2026/가계부.xlsx', size: 40100 }]
-    }),
-    []
-  )
-  assert.deepEqual(
-    resolveSyncWebhookSources(undefined, {
-      event: 'sync.success',
-      folder: { id: 'f46', kind: 'files', name: '타임라인', category: 'timeline', path: 'ui/files/timeline/' },
-      objects: [{ key: 'ui/files/timeline/2026.json', size: 1200 }]
-    }),
-    ['timeline']
-  )
-  assert.deepEqual(
-    resolveSyncWebhookSources(undefined, {
-      event: 'sync.success',
-      folder: { id: 'f47', kind: 'photos', name: '사진', category: '', path: 'ui/photos/' },
-      objects: [{ key: 'ui/photos/2026/12/a.jpg', size: 1200 }]
-    }),
-    ['photos']
   )
 
   // 사용자 폴더 prefix 기반 웹훅 소스 식별 및 일반폴더 무시
@@ -2067,4 +2007,29 @@ test('mapLayers: tile address order, coverage region and zoom limits', () => {
 
   assert.equal(parseMapBase('vworldSatellite'), 'vworldSatellite')
   assert.equal(parseMapBase('nope'), 'osm')
+})
+
+test('diary editor: markdown stays readable and keeps reflected lines matchable', () => {
+  // 편집기가 내보내는 이스케이프 → 저장 형식
+  assert.equal(
+    fromEditorMarkdown('## 1. 카페 \\[09:15\\]\n\n- \\[09:20\\] **커피** &lt;!-- id:a\\_1 --&gt;\n\n\n\n가격 &lt; 100 &amp; \\~3시'),
+    '## 1. 카페 [09:15]\n\n- [09:20] **커피** <!-- id:a_1 -->\n\n가격 < 100 & ~3시'
+  )
+  // 풀면 뜻이 바뀌는 것 · 코드 안은 그대로
+  assert.equal(fromEditorMarkdown('\\[글\\](주소)'), '\\[글\\](주소)')
+  assert.equal(fromEditorMarkdown('\\[x\\] 할일'), '\\[x\\] 할일')
+  assert.equal(fromEditorMarkdown('&amp;lt;'), '&amp;lt;')
+  assert.equal(fromEditorMarkdown('```\n&lt; \\[a\\]\n```'), '```\n&lt; \\[a\\]\n```')
+  // 편집기가 버리는 HTML · 주석은 글자로 넣고, 비교 기호 · 주소 · 코드는 그대로
+  assert.equal(toEditorMarkdown('집 <!-- id:1 --> <b>a</b> 1 < 2 <https://a.com> `<i>`'), '집 &lt;!-- id:1 --> &lt;b>a&lt;/b> 1 < 2 <https://a.com> `<i>`')
+
+  // 편집기가 저장한 본문(제목 · 사진 · 목록 사이 빈 줄)에서도 연결 항목이 그 장소 아래로 모임
+  const place = { id: 'p1', timestamp: '2026-12-28T09:15:00', category: 'location', title: '카페' }
+  const pay = { id: 'e1', timestamp: '2026-12-28T09:18:00', source: 'card', title: '커피', amount: 5000 }
+  const nested = nestLinkedEventLines(
+    '## 1. 카페 [09:15]\n\n![a](/api/photos/1)\n\n- [09:20] **메모**\n\n글\n\n- [09:18] **커피** (5,000원)',
+    new Map([['e1', 'p1']]),
+    new Map([['p1', place], ['e1', pay]])
+  )
+  assert.equal(nested, '## 1. 카페 [09:15]\n\n![a](/api/photos/1)\n\n- [09:18] **커피** (5,000원)\n- [09:20] **메모**\n\n글')
 })

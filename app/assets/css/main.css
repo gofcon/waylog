@@ -310,3 +310,34 @@ button[disabled] {
 .dark .text-primary-strong {
   color: var(--ui-color-primary-400);
 }
+
+/* 일기 편집기(UEditor)의 표 · 할 일 목록 (Nuxt UI 기본 스타일에 없음) */
+.ProseMirror table {
+  width: 100%;
+  font-size: 0.825rem;
+  border-collapse: collapse;
+}
+.ProseMirror :is(th, td) {
+  padding: 0.4rem 0.65rem;
+  text-align: left;
+  border: 1px solid var(--ui-border);
+}
+.ProseMirror th {
+  font-weight: 700;
+  background-color: var(--ui-bg-muted);
+}
+.ProseMirror ul[data-type='taskList'] {
+  padding-inline-start: 0;
+  list-style: none;
+}
+.ProseMirror ul[data-type='taskList'] li {
+  display: flex;
+  gap: 0.5rem;
+}
+.ProseMirror ul[data-type='taskList'] li > label {
+  line-height: 1.75rem;
+}
+.ProseMirror ul[data-type='taskList'] li > div {
+  flex: 1;
+  min-width: 0;
+}

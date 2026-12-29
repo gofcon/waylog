@@ -12,6 +12,7 @@ import {
 } from '../../utils/journalSync'
 import { loadJournalNodeLinks } from '../../utils/nodeLinks'
 import { markEventsApplied, resolveJournalOwner, updateJournalContent } from '../../utils/journalStore'
+import { writeJournalFilesInBackground } from '../../utils/journalStorage'
 import { applyEventsBodySchema } from '#shared/schemas/events'
 import { readBodyWith } from '../../utils/validation'
 
@@ -173,6 +174,7 @@ export default defineEventHandler(async (event) => {
       updatedDates.push(date)
     }
   })
+  await writeJournalFilesInBackground(db, scope.userId, updatedDates)
 
   return {
     success: true,

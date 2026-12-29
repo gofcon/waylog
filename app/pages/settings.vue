@@ -67,8 +67,6 @@
 
       <SettingsStorageSection v-else-if="activeSection === 'storage'" />
 
-      <SettingsGsyncAdminSection v-else-if="activeSection === 'gsync' && isAdmin" />
-
       <SettingsGeocodingSection v-else-if="activeSection === 'geocoding'" />
 
       <SettingsPhotosSection v-else-if="activeSection === 'photos'" />
@@ -102,7 +100,6 @@ const router = useRouter()
 const { t } = useI18n()
 const notify = useNotify()
 
-const { user: currentUser } = useAuth()
 const org = useOrganization()
 
 onMounted(() => {
@@ -110,10 +107,8 @@ onMounted(() => {
 })
 
 // 설정 섹션 상태 및 URL 쿼리 연동 (?tab= 호환 유지, legacy ?tab=devices|relay는 storage로 안내)
-const validSections = ['family', 'appearance', 'storage', 'photos', 'locationSync', 'geocoding', 'places', 'placesImport', 'gsync', 'database', 'exportApi'] as const
+const validSections = ['family', 'appearance', 'storage', 'photos', 'locationSync', 'geocoding', 'places', 'placesImport', 'database', 'exportApi'] as const
 type SectionId = typeof validSections[number]
-
-const ADMIN_ONLY_SECTIONS = new Set<SectionId>(['gsync'])
 
 const resolveSectionId = (raw: unknown): SectionId | null => {
   if (raw === 'export') return 'database'
@@ -136,11 +131,6 @@ watch(
 )
 
 const setSection = (sectionId: SectionId) => {
-  if (ADMIN_ONLY_SECTIONS.has(sectionId) && !isAdmin.value) {
-    activeSection.value = 'locationSync'
-    router.replace({ query: { ...route.query, tab: 'locationSync' } })
-    return
-  }
   if (sectionId === 'photos' && !canUpload.value) {
     activeSection.value = 'storage'
     router.replace({ query: { ...route.query, tab: 'storage' } })
@@ -156,7 +146,6 @@ interface NavItem {
   icon: string
   badge?: string
   tag?: string
-  adminOnly?: boolean
   /** 개인 저장소를 등록해야 보임 (읽기 전용이면 비활성화) */
   requiresStorage?: boolean
   /** 쓰기 가능한 저장소에서만 활성화 */
@@ -228,12 +217,6 @@ const rawNavGroups = computed<{ title: string, items: NavItem[] }[]>(() => [
     title: t('settings.nav.groups.system'),
     items: [
       {
-        id: 'gsync',
-        label: t('settings.nav.items.gsync'),
-        icon: 'i-lucide-link',
-        adminOnly: true
-      },
-      {
         id: 'database',
         label: t('settings.nav.items.database'),
         icon: 'i-lucide-database'
@@ -263,8 +246,7 @@ const navGroups = computed(() =>
     .map(group => ({
       ...group,
       items: group.items.filter(item =>
-        (!item.adminOnly || isAdmin.value)
-        && (!item.requiresStorage || storageMode.value !== 'none' || activeSection.value === item.id))
+        !item.requiresStorage || storageMode.value !== 'none' || activeSection.value === item.id)
     }))
     .filter(group => group.items.length > 0)
 )
@@ -311,24 +293,6 @@ const { data: initialSettings } = useLazyFetch<{
 }>('/api/settings', {
   key: 'waylog-settings'
 })
-
-const isAdmin = computed(() => {
-  if (typeof initialSettings.value?.isAdmin === 'boolean') {
-    return initialSettings.value.isAdmin
-  }
-  const userAdminYn = currentUser.value?.admin_yn as string | null | undefined
-  return userAdminYn?.toUpperCase() === 'Y'
-})
-
-watch(
-  [() => initialSettings.value, isAdmin, activeSection],
-  ([loaded, admin, section]) => {
-    if (loaded && !admin && ADMIN_ONLY_SECTIONS.has(section)) {
-      setSection('locationSync')
-    }
-  },
-  { immediate: true }
-)
 
 watch(
   initialSettings,

@@ -1,7 +1,7 @@
 import type { WaylogDb } from './db'
 import type { S3Config } from './s3Client'
 import { openSecret } from './secretBox'
-import { joinStorageFolderList, type StorageFolderKind } from '#shared/utils/storageFolders'
+import { JOURNALS_FOLDER, joinStorageFolder, joinStorageFolderList, type StorageFolderKind } from '#shared/utils/storageFolders'
 
 /**
  * 개인 저장소 (사용자마다 자기 S3 호환 버킷 · R2). 시스템 공용 저장소는 없음
@@ -18,18 +18,11 @@ export interface UserStorageRow {
   root_folder: string
   /** 1 = 읽기 전용 키 (앱에서 올리기 · 저장소 파일 삭제 안 함) */
   read_only: number
-  gsync_url: string | null
-  gsync_link_id: string | null
-  gsync_token_enc: string | null
-  gsync_secret_enc: string | null
-  gsync_linked_at: string | null
-  storage_provider?: string | null
   track_folder: string
   timeline_folder: string
   photos_folder: string
   memos_folder: string
   drafts_folder?: string | null
-  gsync_folders_json: string | null
   last_checked_at: string | null
   last_error: string | null
   updated_at: string | null
@@ -43,6 +36,8 @@ export interface UserStorage {
   folders: Record<StorageFolderKind, string>
   /** 루트 폴더까지 붙인 일기 초안(drafts) 폴더 경로 (미설정 시 '') */
   draftsFolder: string
+  /** 루트 폴더까지 붙인 완성된 일기(.md) 폴더 */
+  journalsFolder: string
   /** 루트 폴더까지 붙인 전체 경로 목록 (다중 폴더 스캔 · 최장 경로 우선 매칭용) */
   folderLists: Record<StorageFolderKind, string[]>
   readOnly: boolean
@@ -78,6 +73,7 @@ export function toUserStorage(row: UserStorageRow): UserStorage | null {
       memos: folderLists.memos[0] || ''
     },
     draftsFolder: draftsList[0] || '',
+    journalsFolder: joinStorageFolder(row.root_folder, JOURNALS_FOLDER),
     folderLists,
     readOnly: Number(row.read_only) === 1
   }
@@ -86,7 +82,7 @@ export function toUserStorage(row: UserStorageRow): UserStorage | null {
 /** 앱에서 저장소에 쓰려는 곳 (사진 올리기). 읽기 전용 키면 409 */
 export function assertWritableStorage(storage: UserStorage): void {
   if (storage.readOnly) {
-    throw createError({ statusCode: 409, statusMessage: 'gsync 에서 받은 읽기 전용 키라 앱에서 저장소에 올릴 수 없습니다. 사진은 gsync 로 올려 주세요.' })
+    throw createError({ statusCode: 409, statusMessage: '저장된 키가 읽기 전용이라 저장소에 올릴 수 없습니다. 설정 > 개인 저장소에서 읽기 · 쓰기 권한이 있는 Access Key 를 다시 입력해 주세요.' })
   }
 }
 
