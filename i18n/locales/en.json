@@ -1900,11 +1900,16 @@
     }
   },
   "map": {
-    "baseLabel": "Map type",
+    "baseLabel": "Map type and overlays",
     "base": {
       "osm": "Default",
       "vworld": "Standard (VWorld)",
       "vworldSatellite": "Satellite (VWorld)"
+    },
+    "overlay": {
+      "trails": "Hiking trails",
+      "parks": "National parks",
+      "attractions": "Nearby attractions"
     },
     "vworldAttribution": "Made with the VWorld open platform",
     "vworldUnavailableTitle": "Could not load the VWorld map",

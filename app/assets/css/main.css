@@ -77,6 +77,26 @@ body:has([data-app-fixed]) {
 .dark .leaflet-control-layers-toggle {
   filter: invert(1) brightness(1.8);
 }
+.leaflet-container .map-attraction {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 13px;
+  line-height: 1;
+  background: var(--ui-bg);
+  border: 1px solid var(--ui-border-accented);
+  border-radius: 9999px;
+}
+.leaflet-container .map-attraction-label {
+  padding: 1px 6px;
+  font-size: 11px;
+  color: var(--ui-text);
+  background: var(--ui-bg);
+  border-color: var(--ui-border);
+}
+.leaflet-container .map-attraction-label::before {
+  display: none;
+}
 .leaflet-container .leaflet-control-attribution {
   background: color-mix(in srgb, var(--ui-bg) 85%, transparent);
   color: var(--ui-text-toned);

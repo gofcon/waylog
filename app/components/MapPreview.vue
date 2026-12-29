@@ -53,7 +53,17 @@ import { DEFAULT_MAP_CENTER, escapeMapHtml, useLeafletMap } from '~/composables/
 
 const { t, locale } = useI18n()
 const { currentColor } = useActivityTheme()
-const { mapContainerRef, ensureMap, getMap, fitPoints } = useLeafletMap(13)
+const { mapContainerRef, ensureMap, getMap, fitPoints } = useLeafletMap(13, {
+  routes: () => {
+    const byOwner = new Map<string, [number, number][]>()
+    for (const p of locationPoints.value) {
+      const key = p.user_id || 'unassigned'
+      if (!byOwner.has(key)) byOwner.set(key, [])
+      byOwner.get(key)!.push([p.lat as number, p.lng as number])
+    }
+    return [...byOwner.values()]
+  }
+})
 
 const props = defineProps<{
   events: TimelineEvent[]

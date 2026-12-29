@@ -32,7 +32,9 @@ const emit = defineEmits<{
 
 const MOVE_DEBOUNCE_MS = 700
 
-const { mapContainerRef, ensureMap, getMap } = useLeafletMap(16)
+const { mapContainerRef, ensureMap, getMap } = useLeafletMap(16, {
+  routes: () => [[[props.lat, props.lng]]]
+})
 const isMoving = ref(false)
 
 let visitsGroup: LType.LayerGroup | null = null
