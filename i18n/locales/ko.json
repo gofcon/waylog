@@ -1423,7 +1423,7 @@
         "singleDeleteTitle": "저장된 위치 삭제",
         "singleDeleteMessage": "#{id} \"{title}\" 항목을 저장된 위치에서 삭제하시겠습니까?",
         "groupDeleteTitle": "장소 묶음 삭제",
-        "groupDeleteMessage": "'{name}' 묶음의 장소 {count}개를 모두 삭제합니다. 이름을 고친 장소와, 가져오기 전부터 있다가 이 묶음에 들어간 장소도 함께 지워지며 되돌릴 수 없습니다."
+        "groupDeleteMessage": "'{name}' 묶음(장소 {count}개)을 삭제합니다. 이 묶음으로 새로 들어온 장소는 이름을 고쳤더라도 지워지고, 원래 있던 장소와 다른 묶음에도 든 장소는 남습니다. 되돌릴 수 없습니다."
       },
       "toast": {
         "titleRequiredTitle": "표시명 입력 필요",
@@ -1448,7 +1448,7 @@
         "exportSuccessDesc": "{count}개 장소가 {filename} 파일로 다운로드되었습니다.",
         "reGeocodeSuccessTitle": "장소명 일괄 반영 완료",
         "reGeocodeFailedTitle": "장소명 반영 오류",
-        "groupDeleteSuccessDesc": "'{name}' 묶음의 장소 {count}개를 삭제했습니다."
+        "groupDeleteSuccessDesc": "'{name}' 묶음을 지웠습니다. 장소 {count}개가 삭제되었습니다."
       }
     },
     "geofenceMap": {

@@ -88,7 +88,7 @@ export default defineEventHandler(async (event) => {
     ? await db.all<SavedLocationCandidate>(
         `
         SELECT lc.id, lc.coord_key, lc.lat, lc.lng, lc.title, lc.address, lc.source,
-               COALESCE(lc.radius, ?) as radius, lc.user_id, lc.group_name,
+               COALESCE(lc.radius, ?) as radius, lc.user_id,
                UPPER(COALESCE(u.admin_yn, 'N')) as owner_admin_yn
         FROM location_cache lc
         LEFT JOIN user u ON lc.user_id = u.id
@@ -99,11 +99,18 @@ export default defineEventHandler(async (event) => {
       )
     : []
 
+  if (groupName) {
+    const members = await db.all<{ location_id: number }>('SELECT location_id FROM location_cache_groups WHERE group_name = ?', [groupName])
+    const memberIds = new Set(members.map(m => Number(m.location_id)))
+    for (const row of existingPool) row.groups = memberIds.has(Number(row.id)) ? [groupName] : []
+  }
+
   const savedPlaces: Record<string, unknown>[] = []
   let newCount = 0
   let existingCount = 0
   let groupedCount = 0
-  const writeStatements: { sql: string, args: SqlArg[] }[] = []
+  // 함께 실행해야 하는 문장끼리 묶음 (장소를 넣은 바로 다음에 last_insert_rowid() 로 묶음에 연결)
+  const writes: { sql: string, args: SqlArg[] }[][] = []
 
   for (const p of places) {
     const coordKey = formatCoordKey(p.lat, p.lng, 5)
@@ -119,20 +126,20 @@ export default defineEventHandler(async (event) => {
       existingCount++
       // 주소 보완은 관리자이거나 본인 소유 장소일 때만 (일반 사용자가 시스템 공용 장소를 수정하지 않도록)
       if (p.address && !dup.address && dup.id !== undefined && isSystemLocationCandidate(dup)) {
-        writeStatements.push({
+        writes.push([{
           sql: `UPDATE location_cache SET address = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ? AND (address IS NULL OR address = '')`,
           args: [p.address, dup.id]
-        })
+        }])
         dup.address = p.address
       }
-      // 이미 있던 장소는 이름·반경을 그대로 두고 묶음만 붙임 (다른 묶음에 든 장소는 유지)
-      if (groupName && !dup.group_name && dup.id !== undefined) {
+      // 이미 있던 장소는 이름·반경을 그대로 두고 이 묶음에도 넣음 (다른 묶음은 유지)
+      if (groupName && dup.id !== undefined && !dup.groups?.includes(groupName)) {
         groupedCount++
-        writeStatements.push({
-          sql: `UPDATE location_cache SET group_name = ? WHERE id = ? AND (group_name IS NULL OR group_name = '')`,
-          args: [groupName, dup.id]
-        })
-        dup.group_name = groupName
+        writes.push([{
+          sql: 'INSERT OR IGNORE INTO location_cache_groups (location_id, group_name) VALUES (?, ?)',
+          args: [dup.id, groupName]
+        }])
+        dup.groups = [groupName]
       }
       savedPlaces.push({
         id: dup.id,
@@ -146,11 +153,18 @@ export default defineEventHandler(async (event) => {
       })
     } else {
       newCount++
-      writeStatements.push({
-        sql: `INSERT INTO location_cache (coord_key, lat, lng, title, address, source, radius, user_id, group_name, created_at, updated_at)
-              VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)`,
-        args: [coordKey, p.lat, p.lng, p.title, p.address || '', p.source, radius, targetUserId, groupName || null]
-      })
+      const insert = [{
+        sql: `INSERT INTO location_cache (coord_key, lat, lng, title, address, source, radius, user_id, created_at, updated_at)
+              VALUES (?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)`,
+        args: [coordKey, p.lat, p.lng, p.title, p.address || '', p.source, radius, targetUserId]
+      }]
+      if (groupName) {
+        insert.push({
+          sql: 'INSERT INTO location_cache_groups (location_id, group_name, is_origin) VALUES (last_insert_rowid(), ?, 1)',
+          args: [groupName]
+        })
+      }
+      writes.push(insert)
       // 같은 임포트 묶음 내부 중복 방지를 위해 풀에도 즉시 추가
       existingPool.push({
         coord_key: coordKey,
@@ -161,7 +175,7 @@ export default defineEventHandler(async (event) => {
         source: p.source,
         radius,
         user_id: targetUserId,
-        group_name: groupName || null
+        groups: groupName ? [groupName] : []
       })
       savedPlaces.push({
         coord_key: coordKey,
@@ -178,8 +192,8 @@ export default defineEventHandler(async (event) => {
 
   // 100건 단위 write batch로 한 번에 커밋 (281건도 3번의 왕복으로 ~200ms 내 완료)
   const WRITE_CHUNK = 100
-  for (let i = 0; i < writeStatements.length; i += WRITE_CHUNK) {
-    await db.batch(writeStatements.slice(i, i + WRITE_CHUNK))
+  for (let i = 0; i < writes.length; i += WRITE_CHUNK) {
+    await db.batch(writes.slice(i, i + WRITE_CHUNK).flat())
   }
 
   clearMemoryCache()

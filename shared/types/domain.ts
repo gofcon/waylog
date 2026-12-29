@@ -239,8 +239,6 @@ export interface LocationCacheItem {
   radius?: number
   user_id?: string
   organization_id?: string | null
-  /** 함께 가져온 장소 묶음 (예: 전통사찰) */
-  group_name?: string | null
   owner_admin_yn?: 'Y' | 'N'
   scope?: 'personal' | 'org' | 'system'
   owntracks_export?: number

@@ -15,7 +15,8 @@ export interface SavedLocationCandidate {
   radius?: number | null
   user_id?: string | null
   organization_id?: string | null
-  group_name?: string | null
+  /** 장소가 든 묶음 (가져오기에서만 채움) */
+  groups?: string[]
   owner_admin_yn?: 'Y' | 'N' | string | null
   scope?: 'personal' | 'org' | 'system'
 }
@@ -266,7 +267,7 @@ export function findRenamedGroupPlace(
   return candidates.find(row =>
     row.id !== undefined
     && row.source === 'custom'
-    && row.group_name === groupName
+    && row.groups?.includes(groupName)
     && calculateDistanceMeters(lat, lng, row.lat, row.lng) <= 2
   ) ?? null
 }
