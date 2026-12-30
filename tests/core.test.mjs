@@ -40,14 +40,17 @@ import { aiPreviewText, parseAiConversation } from '../shared/utils/aiConversati
 import { aiEventCondition } from '../server/utils/aiEvents.ts'
 import { chunkAiExportRecords, parseAiExportJson, toAiExportRecords } from '../shared/utils/aiExport.ts'
 import { readZipTextEntries } from '../shared/utils/zipReader.ts'
+import { buildPlaceFile, isAppPlaceFile, mergePlaceFile, parsePlaceFile } from '../shared/utils/placeSync.ts'
 import { isTestNotification, parsePendingSources, resolveSyncWebhookSources } from '../server/utils/syncWebhookSources.ts'
 import { PUBLIC_API_ROUTES } from '../shared/utils/publicApiRoutes.ts'
 import { fromEditorMarkdown, toEditorMarkdown } from '../shared/utils/editorMarkdown.ts'
-import { buildJournalMarkdown, classifyMemoObjectKey, collapseNestedFolders, datedMarkdownKey, extractMemoSubfolder, isOwnedByFolderKind, joinStorageFolder, joinStorageFolderList, matchStorageFolderKind, normalizeStorageEndpoint, normalizeStorageFolder, parseDraftMarkdown, parseTrackJsonl, parseMemoJsonl, resolveMemoAttachmentKey, toKstLocal, toStoredMemo } from '../shared/utils/storageFolders.ts'
+import { buildJournalMarkdown, classifyMemoObjectKey, collapseNestedFolders, datedMarkdownKey, extractMemoSubfolder, isOwnedByFolderKind, joinStorageFolder, joinStorageFolderList, matchStorageFolderKind, normalizeStorageEndpoint, normalizeStorageFolder, parseDraftMarkdown, parseTrackJsonl, parseMemoJsonl, resolveMemoAttachmentKey, toStoredMemo } from '../shared/utils/storageFolders.ts'
 import { parseExpenseFromStoredMemo } from '../shared/utils/memoExpenseParser.ts'
 import { openSecret, sealSecret } from '../server/utils/secretBox.ts'
 import { canModifyEvent, canModifyPhoto, eventScopeCondition } from '../server/utils/dataScopeRules.ts'
 import { DatabaseSync } from 'node:sqlite'
+import { COMMON_SCHEMA_SQL, COMMON_TABLE_MARKERS, COMMON_TABLES } from '../server/utils/commonSchema.ts'
+import { resolveAppMessageSource } from '../shared/utils/eventSources.ts'
 import { isEventVisibleInJournal } from '../server/utils/journalVisibility.ts'
 import { matchItemToNode, nodeNameKeys } from '../server/utils/nodeLinkMatcher.ts'
 import { parsePlaceTag } from '../shared/utils/placeTag.ts'
@@ -73,7 +76,6 @@ import {
   getJournal,
   listJournals,
   markEventsApplied,
-  resolveJournalOwner,
   saveJournal,
   unmarkEventsApplied,
   updateJournalContent
@@ -84,6 +86,9 @@ import {
   formatKstKorean,
   getTodayKst,
   isValidDateStr,
+  kstToMs,
+  normalizeKstTimestamp,
+  toKstIso,
   toKstLocalIso,
   toKstTime
 } from '../shared/utils/date.ts'
@@ -246,7 +251,7 @@ test('journalSync preserves user-written prose while removing auto-reflected lin
   const addedLine = formatJournalEventLine({
     id: 'evt-3',
     timestamp: '2026-12-07T18:00:00',
-    source: 'owntracks',
+    source: 'gps_tracker',
     category: 'location',
     title: '교보문고',
     description: '강남대로',
@@ -280,7 +285,7 @@ test('timelineRefiner deduplicates identical nodes and absorbs path breadcrumbs'
       id: 'v1',
       journal_date: '2026-12-07',
       timestamp: '2026-12-07T09:00:00',
-      source: 'owntracks',
+      source: 'gps_tracker',
       category: 'location',
       title: '카페',
       lat: 37.5,
@@ -293,7 +298,7 @@ test('timelineRefiner deduplicates identical nodes and absorbs path breadcrumbs'
       id: 'v1-dup',
       journal_date: '2026-12-07',
       timestamp: '2026-12-07T09:00:00',
-      source: 'owntracks',
+      source: 'gps_tracker',
       category: 'location',
       title: '카페',
       lat: 37.5,
@@ -306,7 +311,7 @@ test('timelineRefiner deduplicates identical nodes and absorbs path breadcrumbs'
       id: 'p1',
       journal_date: '2026-12-07',
       timestamp: '2026-12-07T09:30:00',
-      source: 'timeline',
+      source: 'google',
       category: 'location',
       title: '경로점',
       lat: 37.5001,
@@ -330,7 +335,7 @@ test('timelineRefiner filters GPS-bounce/wrapping activities while keeping genui
       id: 'home-1',
       journal_date: '2026-12-12',
       timestamp: '2026-12-12T01:08:45',
-      source: 'owntracks',
+      source: 'gps_tracker',
       category: 'location',
       title: '새솔동 일대',
       lat: 37.2725767,
@@ -344,7 +349,7 @@ test('timelineRefiner filters GPS-bounce/wrapping activities while keeping genui
       id: 'act-bounce',
       journal_date: '2026-12-12',
       timestamp: '2026-12-12T01:08:45',
-      source: 'owntracks',
+      source: 'gps_tracker',
       category: 'location',
       title: '차량 이동',
       lat: 37.2725767,
@@ -364,7 +369,7 @@ test('timelineRefiner filters GPS-bounce/wrapping activities while keeping genui
       id: 'home-2',
       journal_date: '2026-12-12',
       timestamp: '2026-12-12T09:02:26',
-      source: 'owntracks',
+      source: 'gps_tracker',
       category: 'location',
       title: '새솔동 일대',
       lat: 37.2725834,
@@ -379,7 +384,7 @@ test('timelineRefiner filters GPS-bounce/wrapping activities while keeping genui
       id: 'act-coarse-wrap',
       journal_date: '2026-12-12',
       timestamp: '2026-12-12T09:02:26',
-      source: 'owntracks',
+      source: 'gps_tracker',
       category: 'location',
       title: '차량 이동',
       lat: 37.2725834,
@@ -399,7 +404,7 @@ test('timelineRefiner filters GPS-bounce/wrapping activities while keeping genui
       id: 'act-jitter',
       journal_date: '2026-12-12',
       timestamp: '2026-12-12T09:15:00',
-      source: 'owntracks',
+      source: 'gps_tracker',
       category: 'location',
       title: '도보 이동',
       lat: 37.2726,
@@ -414,7 +419,7 @@ test('timelineRefiner filters GPS-bounce/wrapping activities while keeping genui
       id: 'act-real-trip',
       journal_date: '2026-12-12',
       timestamp: '2026-12-12T12:13:55',
-      source: 'timeline',
+      source: 'google',
       category: 'location',
       title: '차량 이동',
       lat: 37.2727105,
@@ -434,7 +439,7 @@ test('timelineRefiner filters GPS-bounce/wrapping activities while keeping genui
       id: 'dest-visit',
       journal_date: '2026-12-12',
       timestamp: '2026-12-12T12:35:54',
-      source: 'timeline',
+      source: 'google',
       category: 'location',
       title: '본오동 해안로',
       lat: 37.2891962,
@@ -449,7 +454,7 @@ test('timelineRefiner filters GPS-bounce/wrapping activities while keeping genui
       id: 'act-applied',
       journal_date: '2026-12-12',
       timestamp: '2026-12-12T13:20:00',
-      source: 'timeline',
+      source: 'google',
       category: 'location',
       title: '도보 이동',
       lat: 37.2892,
@@ -1036,7 +1041,7 @@ test('photoMatcher infers open-ended stay windows for OwnTracks visits without e
       title: '회사',
       lat: 37.2757,
       lng: 126.8259,
-      source: 'owntracks'
+      source: 'gps_tracker'
     },
     {
       id: 'ev-home',
@@ -1045,7 +1050,7 @@ test('photoMatcher infers open-ended stay windows for OwnTracks visits without e
       title: '우리집',
       lat: 37.2725,
       lng: 126.8281,
-      source: 'owntracks'
+      source: 'gps_tracker'
     }
   ]
 
@@ -1121,11 +1126,11 @@ test('dataScope: event visibility follows sharing rules', () => {
     INSERT INTO member VALUES ('org1', 'A', 'owner'), ('org1', 'B', 'member'), ('org2', 'C', 'owner');
     INSERT INTO user_devices VALUES ('A', NULL, 'phoneA', ''), ('B', 'org1', 'phoneB', 'TB'), ('C', 'org2', 'phoneC', 'TC');
     INSERT INTO timeline_events VALUES
-      ('aVisit', 'A', NULL, 'owntracks', NULL), ('aChrome', 'A', NULL, 'chrome', NULL), ('aMemo', 'A', NULL, 'telegram', NULL),
-      ('bVisit', 'B', NULL, 'timeline', NULL), ('bMemo', 'B', NULL, 'whatsapp', NULL), ('bCardShared', 'B', NULL, 'card', 1),
-      ('bChromeShared', 'B', NULL, 'chrome', 1), ('bTrackVisit', NULL, 'tb', 'owntracks', NULL),
-      ('cVisit', 'C', NULL, 'owntracks', NULL), ('cDevVisit', NULL, 'phoneC', 'owntracks', NULL),
-      ('legacyVisit', NULL, NULL, 'timeline', NULL), ('legacyChrome', NULL, NULL, 'chrome', NULL);
+      ('aVisit', 'A', NULL, 'gps_tracker', NULL), ('aChrome', 'A', NULL, 'chrome', NULL), ('aMemo', 'A', NULL, 'telegram', NULL),
+      ('bVisit', 'B', NULL, 'google', NULL), ('bMemo', 'B', NULL, 'whatsapp', NULL), ('bCardShared', 'B', NULL, 'card', 1),
+      ('bChromeShared', 'B', NULL, 'chrome', 1), ('bTrackVisit', NULL, 'tb', 'gps_tracker', NULL),
+      ('cVisit', 'C', NULL, 'gps_tracker', NULL), ('cDevVisit', NULL, 'phoneC', 'gps_tracker', NULL),
+      ('legacyVisit', NULL, NULL, 'google', NULL), ('legacyChrome', NULL, NULL, 'chrome', NULL);
   `)
   const visible = (scope) => {
     const cond = eventScopeCondition('e', scope)
@@ -1172,20 +1177,15 @@ test('dataScope: only owners can modify events and photos', () => {
   assert.equal(canModifyPhoto({ user_id: null }, memberB, false), false)
 })
 
-test('journalStore: journals are private per user with legacy fallback for the legacy owner', async () => {
+test('journalStore: journals are private per user', async () => {
   const sqlite = new DatabaseSync(':memory:')
+  sqlite.exec(COMMON_SCHEMA_SQL)
   sqlite.exec(`
-    CREATE TABLE user (id TEXT PRIMARY KEY, admin_yn TEXT DEFAULT 'N', createdAt TEXT);
-    CREATE TABLE journals (date TEXT PRIMARY KEY, title TEXT DEFAULT '', content TEXT DEFAULT '', weather TEXT DEFAULT 'sunny',
-      mood TEXT DEFAULT 'good', tags TEXT DEFAULT '', user_id TEXT, created_at TEXT, updated_at TEXT);
-    CREATE TABLE user_journals (user_id TEXT NOT NULL, date TEXT NOT NULL, title TEXT DEFAULT '', content TEXT DEFAULT '',
-      weather TEXT DEFAULT 'sunny', mood TEXT DEFAULT 'good', tags TEXT DEFAULT '', created_at TEXT, updated_at TEXT,
-      PRIMARY KEY (user_id, date));
     CREATE TABLE journal_applied_events (user_id TEXT NOT NULL, event_id TEXT NOT NULL, journal_date TEXT NOT NULL,
       created_at TEXT, PRIMARY KEY (user_id, event_id));
-    CREATE TABLE timeline_events (id TEXT PRIMARY KEY, user_id TEXT, is_applied INTEGER DEFAULT 0);
-    INSERT INTO user VALUES ('member', 'N', '2026-01-01'), ('admin', 'Y', '2026-02-01');
-    INSERT INTO journals (date, title, content) VALUES ('2026-12-01', '옛 일기', '레거시 본문'), ('2026-12-02', '', '');
+    INSERT INTO timeline_events (id, user_id, journal_date, timestamp, source, category, title, is_applied) VALUES
+      ('ev1', 'admin', '2026-12-01', '2026-12-01T10:00:00+09:00', 'memo', 'memo', 'a', 1),
+      ('ev2', 'member', '2026-12-01', '2026-12-01T11:00:00+09:00', 'memo', 'memo', 'b', 0);
   `)
   const db = {
     get: async (sql, args = []) => sqlite.prepare(sql).get(...args),
@@ -1196,40 +1196,67 @@ test('journalStore: journals are private per user with legacy fallback for the l
     }
   }
 
-  const admin = await resolveJournalOwner(db, 'admin')
-  const member = await resolveJournalOwner(db, 'member')
-  // 레거시 소유자는 관리자 우선 (가입 순서보다 admin_yn 우선)
-  assert.equal(admin.ownsLegacy, true)
-  assert.equal(member.ownsLegacy, false)
-
-  // 레거시 본문은 레거시 소유자에게만 보임
-  assert.equal((await getJournal(db, admin, '2026-12-01'))?.content, '레거시 본문')
-  assert.equal(await getJournal(db, member, '2026-12-01'), undefined)
-  // 목록에는 내용 있는 레거시 일기만 포함 (빈 날짜 행 제외)
-  assert.deepEqual((await listJournals(db, admin)).map(j => j.date), ['2026-12-01'])
-  assert.deepEqual(await listJournals(db, member), [])
-
   // 같은 날짜에 각자 일기 작성 가능 (서로 덮어쓰지 않음)
-  await saveJournal(db, member, '2026-12-01', { content: '구성원 일기' })
-  await updateJournalContent(db, admin, '2026-12-01', c => `${c}\n추가`)
-  assert.equal((await getJournal(db, member, '2026-12-01'))?.content, '구성원 일기')
-  const adminJournal = await getJournal(db, admin, '2026-12-01')
-  assert.equal(adminJournal?.content, '레거시 본문\n추가')
-  assert.equal(adminJournal?.title, '옛 일기')
+  await saveJournal(db, 'admin', '2026-12-01', { title: '제목', content: '관리자 일기' })
+  assert.equal(await getJournal(db, 'member', '2026-12-01'), undefined)
+  assert.deepEqual(await listJournals(db, 'member'), [])
+  await saveJournal(db, 'member', '2026-12-01', { content: '구성원 일기' })
+  await updateJournalContent(db, 'admin', '2026-12-01', c => `${c}\n추가`)
+  assert.equal((await getJournal(db, 'member', '2026-12-01'))?.content, '구성원 일기')
+  const saved = await getJournal(db, 'admin', '2026-12-01')
+  assert.equal(saved?.content, '관리자 일기\n추가')
+  assert.equal(saved?.title, '제목')
+  assert.equal(typeof saved?.updated_at, 'number')
+  assert.deepEqual((await listJournals(db, 'admin')).map(j => j.date), ['2026-12-01'])
 
-  // 반영 상태는 사용자별, 레거시 is_applied 는 기록 소유자에게만 유효
-  sqlite.exec(`INSERT INTO timeline_events VALUES ('ev1', 'admin', 1), ('ev2', 'member', 0), ('ev3', NULL, 1)`)
+  // 반영 상태는 사용자별
   await markEventsApplied(db, 'member', [{ id: 'ev2', journal_date: '2026-12-01' }])
   const rows = () => sqlite.prepare('SELECT * FROM timeline_events ORDER BY id').all().map(r => ({ ...r }))
-  const appliedFor = async owner => (await applyViewerAppliedState(db, owner, rows())).map(r => r.is_applied)
-  assert.deepEqual(await appliedFor(admin), [1, 0, 1])
-  assert.deepEqual(await appliedFor(member), [0, 1, 0])
+  const appliedFor = async userId => (await applyViewerAppliedState(db, userId, rows())).map(r => Number(r.is_applied))
+  assert.deepEqual((await appliedFor('admin'))[1], 0)
+  assert.deepEqual((await appliedFor('member'))[1], 1)
+  await unmarkEventsApplied(db, 'admin', ['ev1', 'ev2'])
+  assert.deepEqual((await appliedFor('admin')), [0, 0])
+  assert.deepEqual((await appliedFor('member'))[1], 1)
+})
 
-  await unmarkEventsApplied(db, admin, ['ev1', 'ev2'])
-  assert.deepEqual(await appliedFor(admin), [0, 0, 1])
-  // 다른 사용자의 반영 기록과 기록 자체는 건드리지 않음
-  assert.deepEqual(await appliedFor(member), [0, 1, 0])
-  assert.equal(sqlite.prepare('SELECT is_applied FROM timeline_events WHERE id = \'ev2\'').get().is_applied, 0)
+test('common schema: web tables have the same columns and types as docs/common-schema.sql', () => {
+  const columnsOf = (sql) => {
+    const db = new DatabaseSync(':memory:')
+    db.exec(sql)
+    return Object.fromEntries(COMMON_TABLES.map(table => [
+      table,
+      db.prepare(`PRAGMA table_info(${table})`).all().map(c => `${c.name} ${c.type} ${c.notnull} ${c.dflt_value} ${c.pk}`)
+    ]))
+  }
+  const shared = readFileSync(join(fileURLToPath(new URL('..', import.meta.url)), 'docs/common-schema.sql'), 'utf8')
+  const web = columnsOf(COMMON_SCHEMA_SQL)
+  assert.deepEqual(web, columnsOf(shared))
+  for (const table of COMMON_TABLES) assert.ok(web[table].length > 0, table)
+  for (const [table, column] of Object.entries(COMMON_TABLE_MARKERS)) {
+    assert.ok(web[table].some(c => c.startsWith(`${column} `)), table)
+  }
+})
+
+test('common values: KST timestamps, app message sources and default diary visibility', () => {
+  assert.equal(normalizeKstTimestamp('2026-12-30T14:30'), '2026-12-30T14:30:00+09:00')
+  assert.equal(normalizeKstTimestamp('2026-12-30T14:30:00+09:00'), '2026-12-30T14:30:00+09:00')
+  assert.equal(normalizeKstTimestamp('2026-12-30T05:30:00.000Z'), '2026-12-30T14:30:00+09:00')
+  assert.equal(kstToMs('2026-12-30T14:30:00+09:00'), Date.parse('2026-12-30T05:30:00Z'))
+  assert.equal(kstToMs('2026-12-30T14:30:00'), Date.parse('2026-12-30T05:30:00Z'))
+  assert.equal(toKstIso(Date.parse('2026-12-30T05:30:00Z')), '2026-12-30T14:30:00+09:00')
+
+  assert.equal(resolveAppMessageSource('sms'), 'sms')
+  assert.equal(resolveAppMessageSource('문자 · 알림 전달 앱', 'sms'), 'sms')
+  assert.equal(resolveAppMessageSource('Tele', 'telegram'), 'memo')
+
+  // 문자와 알림은 지출일 때만 일기 타임라인에 기본으로 나옴
+  const shown = item => isEventVisibleInJournal({ category: 'memo', node_event_id: null, metadata_json: null, is_applied: 0, title: 'x', ...item }, '')
+  assert.equal(shown({ source: 'sms', amount: 0 }), false)
+  assert.equal(shown({ source: 'notification', amount: 0 }), false)
+  assert.equal(shown({ source: 'sms', amount: 5500 }), true)
+  assert.equal(shown({ source: 'sms', amount: -5500 }), true)
+  assert.equal(shown({ source: 'manual', amount: 0 }), true)
 })
 
 test('schemas: event inputs are coerced and validated', () => {
@@ -1240,7 +1267,7 @@ test('schemas: event inputs are coerced and validated', () => {
   assert.equal(created.lat, null)
   assert.equal(created.lng, null)
   assert.equal(createEventSchema.safeParse({ journal_date: '2026/12/18', title: 'x' }).success, false)
-  assert.equal(createEventSchema.safeParse({ journal_date: '2026-12-18', title: 'x', source: 'owntracks' }).success, false)
+  assert.equal(createEventSchema.safeParse({ journal_date: '2026-12-18', title: 'x', source: 'gps_tracker' }).success, false)
   assert.equal(createEventSchema.safeParse({ journal_date: '2026-12-18', title: 'x', lat: 91 }).success, false)
 
   // 부분 수정: 보내지 않은 필드는 undefined, amount 는 null 로 비우기 가능
@@ -1365,11 +1392,11 @@ test('journal visibility: per-user diary rules for own and family records', () =
   assert.equal(isEventVisibleInJournal({ ...base, source: 'card', can_modify: false }, ''), false)
   assert.equal(isEventVisibleInJournal({ ...base, source: 'card', can_modify: false, is_applied: 1 }, ''), true)
   // 방문: 반영했거나 본문에 ID가 있을 때
-  assert.equal(isEventVisibleInJournal({ ...base, source: 'owntracks', can_modify: false }, ''), false)
-  assert.equal(isEventVisibleInJournal({ ...base, source: 'owntracks', can_modify: false, is_applied: 1 }, ''), true)
-  assert.equal(isEventVisibleInJournal({ ...base, source: 'owntracks' }, 'x <!-- id:e1 -->'), true)
+  assert.equal(isEventVisibleInJournal({ ...base, source: 'gps_tracker', can_modify: false }, ''), false)
+  assert.equal(isEventVisibleInJournal({ ...base, source: 'gps_tracker', can_modify: false, is_applied: 1 }, ''), true)
+  assert.equal(isEventVisibleInJournal({ ...base, source: 'gps_tracker' }, 'x <!-- id:e1 -->'), true)
   // 소유자가 숨겨도 내가 반영한 항목은 내 일기에 유지
-  assert.equal(isEventVisibleInJournal({ ...base, source: 'owntracks', is_hidden: 1, is_applied: 1 }, ''), true)
+  assert.equal(isEventVisibleInJournal({ ...base, source: 'gps_tracker', is_hidden: 1, is_applied: 1 }, ''), true)
   assert.equal(isEventVisibleInJournal({ ...base, source: 'manual', can_modify: true, is_hidden: 1 }, ''), false)
 })
 
@@ -1440,7 +1467,7 @@ test('node link: place hint wins over time, and partial names match', () => {
 
 test('refiner: merged visits keep the merged node ids for linked records', () => {
   const row = (id, ts) => ({
-    id, journal_date: '2026-12-18', timestamp: ts, source: 'owntracks', category: 'location',
+    id, journal_date: '2026-12-18', timestamp: ts, source: 'gps_tracker', category: 'location',
     title: '우리집', lat: 37.5, lng: 127.0, user_id: 'me',
     metadata_json: JSON.stringify({ endTime: ts, durationMinutes: 1 })
   })
@@ -1451,8 +1478,8 @@ test('refiner: merged visits keep the merged node ids for linked records', () =>
 })
 
 test('journal: linked messages and card records nest under their place line', () => {
-  const home = { id: 'home', timestamp: '2026-12-18T02:11:00', source: 'owntracks', category: 'location', title: '우리집', nodeNumber: 1, photos: [{ id: 'ph-1', alt: '아침' }] }
-  const cafe = { id: 'cafe', timestamp: '2026-12-18T15:00:00', source: 'owntracks', category: 'location', title: '카페', nodeNumber: 2 }
+  const home = { id: 'home', timestamp: '2026-12-18T02:11:00', source: 'gps_tracker', category: 'location', title: '우리집', nodeNumber: 1, photos: [{ id: 'ph-1', alt: '아침' }] }
+  const cafe = { id: 'cafe', timestamp: '2026-12-18T15:00:00', source: 'gps_tracker', category: 'location', title: '카페', nodeNumber: 2 }
   const memo = { id: 'memo', timestamp: '2026-12-18T18:08:00', source: 'telegram', category: 'memo', title: '빨래' }
   const card = { id: 'card', timestamp: '2026-12-18T09:30:00', source: 'card', category: 'expense', title: '편의점', amount: 3000 }
   const links = new Map([['memo', 'home'], ['card', 'home']])
@@ -1593,7 +1620,7 @@ test('AI 내보내기: Claude · ChatGPT 대화 → 날짜별 기록', () => {
   ])
 
   const first = records.find(r => r.key === 'claude:c-1:2026-12-17')
-  assert.equal(first.timestamp, '2026-12-17T23:00:00')
+  assert.equal(first.timestamp, '2026-12-17T23:00:00+09:00')
   assert.equal(first.title, 'Nuxt 질문')
   assert.ok(first.description.startsWith('https://claude.ai/chat/c-1\n\n[Q]\n질문 하나\n\n📎 a.txt'))
   assert.ok(!first.description.includes('...'))
@@ -1680,7 +1707,7 @@ test('gps: late points fix existing visits/trips instead of duplicating them', (
 })
 
 test('sync webhook: decides what to sync from the query, then the file path, else everything', () => {
-  const all = ['track', 'gps', 'timeline', 'photos', 'memos']
+  const all = ['places', 'track', 'gps', 'timeline', 'photos', 'memos']
   assert.deepEqual(resolveSyncWebhookSources(undefined, null), all)
   assert.deepEqual(resolveSyncWebhookSources('all', null), all)
   assert.deepEqual(resolveSyncWebhookSources('photos, GPS', null), ['gps', 'photos'])
@@ -1745,7 +1772,7 @@ test('personal storage: memo folder format', () => {
   assert.equal(memos[0].attachments.length, 1)
   assert.deepEqual(memos[0].location, { latitude: 37.5, longitude: 127 })
   assert.equal(toStoredMemo({ ...line, text: '', attachments: [] }), null)
-  assert.equal(toKstLocal('2026-12-22T04:15:36.000Z'), '2026-12-22T13:15:36')
+  assert.equal(normalizeKstTimestamp('2026-12-22T04:15:36.000Z'), '2026-12-22T13:15:36+09:00')
 })
 
 test('storage notifications: file paths, tracks, drafts', () => {
@@ -1785,10 +1812,10 @@ test('storage notifications: file paths, tracks, drafts', () => {
   assert.equal(gtraceMemo.folder, 'pay')
   assert.equal(gtraceMemo.title, '스타벅스')
 
-  const draft = parseDraftMarkdown('---\ntitle: "겨울 산책"\nweather: cloudy\nmood: excited\ntags: [산책, 커피]\n---\n\n## 1. 공원 [10:00]\n산책했다.')
+  const draft = parseDraftMarkdown('---\ntitle: "겨울 산책"\nweather: cloudy\ntags: [산책, 커피]\n---\n\n## 1. 공원 [10:00]\n산책했다.')
   assert.equal(draft.title, '겨울 산책')
-  assert.equal(draft.weather, 'cloudy')
-  assert.equal(draft.mood, 'excited')
+  // 예전 파일에 적힌 날씨는 무시
+  assert.equal('weather' in draft, false)
   assert.equal(draft.tags, '산책, 커피')
   assert.equal(draft.content, '## 1. 공원 [10:00]\n산책했다.')
 
@@ -1800,7 +1827,7 @@ test('storage notifications: file paths, tracks, drafts', () => {
 
   // 완성된 일기 md: 경로와 되읽기
   assert.equal(datedMarkdownKey('gtrace/journals/', '2026-12-28'), 'gtrace/journals/2026/12/2026-12-28.md')
-  const diary = { date: '2026-12-28', title: '그는 "안녕" 했다', content: '## 1. 공원 [10:00]\n글', weather: 'rain', mood: 'tired', tags: '산책, 커피' }
+  const diary = { date: '2026-12-28', title: '그는 "안녕" 했다', content: '## 1. 공원 [10:00]\n글', tags: '산책, 커피' }
   assert.deepEqual({ date: diary.date, ...parseDraftMarkdown(buildJournalMarkdown(diary)) }, diary)
 
   // 다중 폴더 수집 + 같은 분류 중첩 합치기 + 다른 분류 중첩 시 최장 경로 우선(Longest Prefix Match)
@@ -2039,4 +2066,130 @@ test('diary editor: markdown stays readable and keeps reflected lines matchable'
     new Map([['p1', place], ['e1', pay]])
   )
   assert.equal(nested, '## 1. 카페 [09:15]\n\n![a](/api/photos/1)\n\n- [09:18] **커피** (5,000원)\n- [09:20] **메모**\n\n글')
+})
+
+const syncState = ({ mine = [], others = [], groups = [] } = {}) => {
+  const byUid = items => new Map(items.map(item => [item.uid, item]))
+  return { mine: byUid(mine), others: byUid(others), groups: byUid(groups), merged: new Map() }
+}
+const syncPlace = (uid, name, over = {}) =>
+  ({ uid, baseUid: null, name, address: '', lat: 37.5, lng: 127, radius: 30, source: 'custom', editedAt: 100, deleted: false, ...over })
+const placeFile = (places, groups = []) => parsePlaceFile(JSON.stringify({ v: 1, writer: 'app', places, groups }))
+const changeTypes = changes => changes.map(c => `${c.type}:${(c.place || c.group || c).uid}`)
+const SYNC_NOW = 1_798_617_600_000
+
+test('place sync: reads the example shared with the app, ignoring its scope', () => {
+  const file = parsePlaceFile(readFileSync(new URL('../docs/place-sync-example.json', import.meta.url), 'utf8'))
+  assert.deepEqual(file.places.map(p => p.uid), ['sys-book', 'sys-park', 'my-book', 'my-home', 'web-cafe', 'old-gym', 'app-cafe'])
+  assert.equal(file.skipped, 1)
+  assert.equal(file.uids.size, 8)
+  const state = syncState()
+  const changes = mergePlaceFile(state, file, SYNC_NOW)
+  assert.deepEqual(changeTypes(changes), ['insertPlace:sys-book', 'insertPlace:sys-park', 'insertPlace:my-book', 'insertPlace:my-home', 'insertPlace:web-cafe', 'insertGroup:web-group'])
+  // 볼 수 없는 원본에는 연결하지 않음
+  assert.equal(state.mine.get('my-book').baseUid, null)
+  assert.deepEqual(mergePlaceFile(state, file, SYNC_NOW), [])
+})
+
+test('place sync: rejects unknown files and skips wrong items only', () => {
+  for (const raw of ['', '[]', 'null', '<html>', '{"places":[]}', '{"v":2,"places":[]}']) assert.equal(parsePlaceFile(raw), null, raw)
+  const ok = { uid: 'u', name: '집', lat: 37, lng: 127, radius: 30, editedAt: 1 }
+  assert.equal(placeFile([ok]).places.length, 1)
+  for (const wrong of [{ uid: '' }, { name: ' ' }, { name: '가'.repeat(201) }, { lat: 137 }, { lat: null }, { lng: '127' }, { radius: 5 }, { radius: 2000 }]) {
+    const file = placeFile([{ ...ok, ...wrong }, { ...ok, uid: 'v' }])
+    assert.deepEqual([file.places.map(p => p.uid), file.skipped], [['v'], 1], JSON.stringify(wrong))
+  }
+})
+
+test('place sync: the later edit wins, and GLog wins a tie', () => {
+  const merge = (row, item) => {
+    const state = syncState({ mine: [row] })
+    return [changeTypes(mergePlaceFile(state, placeFile([item]), SYNC_NOW)), state.mine.get('a')]
+  }
+  assert.equal(merge(syncPlace('a', '집'), syncPlace('a', '우리 집', { editedAt: 101 }))[1].name, '우리 집')
+  assert.deepEqual(merge(syncPlace('a', '집'), syncPlace('a', '우리 집'))[0], [])
+  assert.deepEqual(merge(syncPlace('a', '집'), syncPlace('a', '우리 집', { editedAt: 99 }))[0], [])
+  // 삭제도 나중 것을 씀
+  assert.deepEqual(merge(syncPlace('a', '집'), { uid: 'a', editedAt: 99, deleted: true })[0], [])
+  assert.deepEqual(merge(syncPlace('a', '집'), { uid: 'a', editedAt: 101, deleted: true })[0], ['deletePlace:a'])
+  assert.equal(merge(syncPlace('a', '집', { deleted: true }), syncPlace('a', '집', { editedAt: 101 }))[1].deleted, false)
+  assert.deepEqual(merge(syncPlace('a', '집', { deleted: true }), syncPlace('a', '집', { editedAt: 99 }))[0], [])
+  // 5분 넘게 앞선 시계는 지금으로
+  assert.equal(merge(syncPlace('a', '집'), syncPlace('a', '새 이름', { editedAt: SYNC_NOW + 10 * 60_000 }))[1].editedAt, SYNC_NOW)
+  assert.equal(merge(syncPlace('a', '집'), syncPlace('a', '새 이름', { editedAt: SYNC_NOW + 60_000 }))[1].editedAt, SYNC_NOW + 60_000)
+  // 파일에 없다고 지우지 않음
+  assert.deepEqual(mergePlaceFile(syncState({ mine: [syncPlace('a', '집')] }), placeFile([]), SYNC_NOW), [])
+})
+
+test('place sync: the same place made on both sides becomes one with GLog\'s number', () => {
+  const state = syncState({ mine: [syncPlace('web', '카페')], others: [syncPlace('sys', '공원', { lat: 37.6 })] })
+  const file = placeFile([
+    syncPlace('x', '카페', { lat: 37.5001 }), syncPlace('y', '공원', { lat: 37.6 }), syncPlace('z', '카페', { lat: 37.7 }), syncPlace('sys', '남의 번호', { editedAt: 999 })
+  ], [{ uid: 'g', name: '묶음', items: ['x', 'y', 'z', 'nope'], editedAt: 5 }])
+  assert.deepEqual(changeTypes(mergePlaceFile(state, file, SYNC_NOW)), ['mergePlace:x', 'mergePlace:y', 'insertPlace:z', 'insertGroup:g'])
+  assert.deepEqual(state.groups.get('g').items, ['web', 'sys', 'z'])
+  assert.deepEqual(mergePlaceFile(state, file, SYNC_NOW), [])
+
+  const out = buildPlaceFile(state, { sharedUids: [] })
+  assert.deepEqual(out.places.filter(p => p.mergedInto).map(p => [p.uid, p.mergedInto, p.deleted]), [['x', 'web', true], ['y', 'sys', true]])
+  // 합친 자리의 시스템 장소는 고르지 않았어도 보냄
+  assert.deepEqual(out.places.filter(p => p.scope === 'system').map(p => p.uid), ['sys'])
+})
+
+test('place sync: a renamed original keeps one rename, taken from the later edit', () => {
+  const sys = syncPlace('sys', '교보문고')
+  const added = syncState({ others: [sys] })
+  assert.deepEqual(changeTypes(mergePlaceFile(added, placeFile([syncPlace('app', '교보', { baseUid: 'sys' })]), SYNC_NOW)), ['insertPlace:app'])
+  assert.equal(added.mine.get('app').baseUid, 'sys')
+
+  const both = syncState({ others: [sys], mine: [syncPlace('web', '교보점', { baseUid: 'sys' })] })
+  const changes = mergePlaceFile(both, placeFile([syncPlace('app', '교보', { baseUid: 'sys', editedAt: 200 })]), SYNC_NOW)
+  assert.deepEqual(changeTypes(changes), ['mergePlace:app', 'updatePlace:web'])
+  assert.deepEqual([both.mine.get('web').name, both.mine.get('web').baseUid], ['교보', 'sys'])
+
+  // 원래 이름으로 또 넣어도 고쳐 둔 내 장소로 봄
+  const again = syncState({ others: [sys], mine: [syncPlace('web', '교보점', { baseUid: 'sys', editedAt: 300 })] })
+  assert.deepEqual(changeTypes(mergePlaceFile(again, placeFile([syncPlace('app', '교보문고')]), SYNC_NOW)), ['mergePlace:app'])
+  assert.equal(again.mine.get('web').name, '교보점')
+})
+
+test('place sync: groups are taken whole, and same-named groups are joined', () => {
+  const group = (uid, name, items, editedAt = 100, deleted = false) => ({ uid, name, items, editedAt, deleted })
+  const places = [syncPlace('a', '가'), syncPlace('b', '나', { lat: 38 })]
+  const merge = (rows, incoming) => {
+    const state = syncState({ mine: places, groups: rows })
+    const changes = mergePlaceFile(state, placeFile(places, incoming), SYNC_NOW)
+    return [changeTypes(changes), state.groups]
+  }
+  assert.deepEqual(merge([group('g', '묶음', ['a'])], [group('g', '새 이름', ['b'], 101)])[1].get('g').items, ['b'])
+  assert.deepEqual(merge([group('g', '묶음', ['a'])], [group('g', '새 이름', ['b'], 100)])[0], [])
+  assert.deepEqual(merge([group('g', '묶음', ['a'])], [group('g', '', [], 101, true)])[1].get('g').deleted, true)
+  const [types, groups] = merge([group('web', '묶음', ['a'])], [group('app', '묶음', ['b'], 50)])
+  assert.deepEqual(types, ['updateGroup:web'])
+  assert.deepEqual(groups.get('web').items, ['a', 'b'])
+  // 지운 묶음의 이름은 새 묶음이 쓸 수 있음
+  assert.deepEqual(merge([group('old', '묶음', ['a'])], [group('new', '묶음', ['b']), group('old', '', [], 101, true)])[0], ['updateGroup:old', 'insertGroup:new'])
+})
+
+test('place sync: glog.json holds my places, chosen shared places and their originals only', () => {
+  const state = syncState({
+    mine: [syncPlace('b', '교보', { baseUid: 'sys1', lat: 37.12345678 }), syncPlace('a', '지운 곳', { deleted: true })],
+    others: [syncPlace('sys1', '교보문고'), syncPlace('sys2', '공원'), syncPlace('sys3', '역'), syncPlace('sys4', '절')],
+    groups: [{ uid: 'g', name: '묶음', items: ['sys3', 'b'], editedAt: 7, deleted: false }]
+  })
+  const out = buildPlaceFile(state, { sharedUids: ['sys2'] })
+  assert.deepEqual(out.places.map(p => `${p.scope}:${p.uid}`), ['system:sys1', 'system:sys2', 'system:sys3', 'personal:a', 'personal:b'])
+  assert.deepEqual(out.places[3], { uid: 'a', scope: 'personal', editedAt: 100, deleted: true })
+  assert.equal(out.places[4].lat, 37.123457)
+  assert.deepEqual(out.groups, [{ uid: 'g', scope: 'personal', name: '묶음', items: ['b', 'sys3'], editedAt: 7 }])
+  // 앱도 이 파일을 읽을 수 있고, 자기 파일만 앱 파일로 봄
+  assert.equal(parsePlaceFile(JSON.stringify(out)).skipped, 0)
+  assert.deepEqual(['app-14f53158.json', 'glog.json', 'old/app-1.json', 'x-app-1.json'].map(name => isAppPlaceFile(`gtrace/places/${name}`, 'gtrace/places/')), [true, false, false, false])
+})
+
+test('sync webhook: app place files start a place sync, glog.json does not', () => {
+  const folders = { track: ['gtrace/gps/'], photos: ['gtrace/photos/'], memos: ['gtrace/message/'] }
+  const resolve = keys => resolveSyncWebhookSources(undefined, { objects: keys.map(key => ({ key })) }, folders, 'gtrace/places/')
+  assert.deepEqual(resolve(['gtrace/places/app-14f53158.json', 'gtrace/gps/2026/12/a.jsonl']), ['places', 'track'])
+  assert.deepEqual(resolve(['gtrace/places/glog.json']), [])
 })

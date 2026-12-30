@@ -1,3 +1,4 @@
+import { VISIT_SOURCES } from '../../shared/utils/eventSources.ts'
 import type { SqlArg } from './db'
 
 /**
@@ -28,7 +29,7 @@ const deviceMatchSql = (alias: string, devicesWhere: string) => `(
     )`
 
 /** 조직 구성원에게 항상 공유되는 방문/위치 기록 소스 */
-export const ORG_SHARED_EVENT_SOURCES = ['timeline', 'owntracks'] as const
+export const ORG_SHARED_EVENT_SOURCES = VISIT_SOURCES
 /** 본인만 볼 수 있고 공유할 수 없는 소스 (웹기록) */
 export const PRIVATE_EVENT_SOURCES = ['chrome'] as const
 
@@ -41,7 +42,7 @@ const unattributedSql = (alias: string) => `(${alias}.user_id IS NULL AND COALES
  * timeline_events 조회 범위 WHERE 조건 (alias 예: 'e')
  * - 본인 기록·본인 기기 기록: 전부
  * - 시스템 관리자: 사용자·기기 미지정 레거시 기록 전부 (단일 사용자 시절 데이터)
- * - 조직 구성원·조직 기기·레거시 기록: 방문 기록(timeline/owntracks)은 항상,
+ * - 조직 구성원·조직 기기·레거시 기록: 방문 기록(gps_tracker/google)은 항상,
  *   메모·지출 등은 작성자가 공유(is_shared = 1)한 경우만, 웹기록(chrome)은 제외
  */
 export function eventScopeCondition(alias: string, scope: DataScope): { sql: string, args: SqlArg[] } {

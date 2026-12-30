@@ -1,0 +1,18 @@
+{
+  "v": 1,
+  "writer": "glog",
+  "writtenAt": 1798617600000,
+  "places": [
+    { "uid": "sys-book", "scope": "system", "name": "교보문고", "address": "서울 종로구 종로 1", "lat": 37.570000, "lng": 126.980000, "radius": 40, "source": "naver", "editedAt": 1798610000000 },
+    { "uid": "sys-park", "scope": "system", "name": "시민공원", "address": "", "lat": 37.580000, "lng": 126.980000, "radius": 40, "source": "naver", "editedAt": 1798610000000 },
+    { "uid": "my-book", "scope": "personal", "baseUid": "sys-book", "name": "교보", "address": "서울 종로구 종로 1", "lat": 37.570000, "lng": 126.980000, "radius": 40, "source": "custom", "editedAt": 1798615000000 },
+    { "uid": "my-home", "scope": "personal", "name": "우리 집", "address": "", "lat": 37.500000, "lng": 127.000000, "radius": 50, "source": "custom", "editedAt": 1798615000000 },
+    { "uid": "web-cafe", "scope": "personal", "name": "달빛카페", "address": "", "lat": 37.600000, "lng": 127.000000, "radius": 40, "source": "naver", "editedAt": 1798615000000 },
+    { "uid": "old-gym", "scope": "personal", "editedAt": 1798616000000, "deleted": true },
+    { "uid": "app-cafe", "scope": "personal", "editedAt": 1798616000000, "deleted": true, "mergedInto": "web-cafe" },
+    { "uid": "bad-radius", "scope": "personal", "name": "반경이 틀림", "lat": 37.0, "lng": 127.0, "radius": 5, "source": "custom", "editedAt": 1798615000000 }
+  ],
+  "groups": [
+    { "uid": "web-group", "scope": "personal", "name": "약속 장소", "items": ["sys-park", "web-cafe"], "editedAt": 1798615000000 }
+  ]
+}

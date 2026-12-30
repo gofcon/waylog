@@ -6,7 +6,7 @@ import type { StorageFolderKind } from '#shared/utils/storageFolders'
 import type { WaylogDb, SqlArg } from './db'
 import { eventScopeCondition, type DataScope } from './dataScopeRules'
 import { queryUserLocations } from './exportLocations'
-import { listJournals, resolveJournalOwner } from './journalStore'
+import { listJournals } from './journalStore'
 import { getS3ObjectRangeWithMeta, listS3Objects } from './s3Client'
 import { getUserStorage, getUserStorageRow, type UserStorage } from './userStorage'
 
@@ -102,6 +102,8 @@ interface ToolDef<S extends z.ZodType> {
 
 const defineTool = <S extends z.ZodType>(def: ToolDef<S>) => def
 
+const toIso = (ms?: number | null) => (ms ? new Date(ms).toISOString() : null)
+
 const overviewTool = defineTool({
   name: 'glog_overview',
   title: 'GLog overview',
@@ -118,8 +120,8 @@ const overviewTool = defineTool({
          GROUP BY e.source ORDER BY cnt DESC`,
         cond.args
       ),
-      ctx.db.get<{ cnt: number, first: string | null, last: string | null }>(
-        'SELECT COUNT(*) AS cnt, MIN(timestamp) AS first, MAX(timestamp) AS last FROM owntracks_points WHERE user_id = ?',
+      ctx.db.get<{ cnt: number, first: number | null, last: number | null }>(
+        'SELECT COUNT(*) AS cnt, MIN(timestamp) AS first, MAX(timestamp) AS last FROM gps_points WHERE user_id = ?',
         [ctx.userId]
       ),
       ctx.db.all<{ device_name: string | null, device_id: string | null }>(
@@ -127,7 +129,7 @@ const overviewTool = defineTool({
         [ctx.userId]
       ),
       getUserStorageRow(ctx.db, ctx.userId),
-      resolveJournalOwner(ctx.db, ctx.userId).then(owner => listJournals(ctx.db, owner))
+      listJournals(ctx.db, ctx.userId)
     ])
     const storage = storageRow ? await getUserStorage(ctx.db, ctx.userId) : null
     return toolText({
@@ -136,17 +138,21 @@ const overviewTool = defineTool({
       timezone: 'Asia/Seoul (dates are KST calendar days)',
       records: sources.map(s => ({ source: s.source, count: Number(s.cnt), firstDate: s.first, lastDate: s.last })),
       sourceGuide: {
-        timeline: 'Google Timeline visits and moves',
-        owntracks: 'visits/moves built from phone GPS',
-        memo: 'memos (from storage or the app)',
-        card: 'card payment / expense',
+        gps_tracker: 'visits/moves built from phone GPS',
+        google: 'Google Timeline visits and moves',
+        sms: 'text messages (from the phone app)',
+        notification: 'app notifications (from the phone app)',
+        memo: 'memos',
+        share: 'things shared to the phone app',
+        card: 'card payment entered by hand',
         manual: 'manually written records',
         whatsapp: 'messages', telegram: 'messages',
         chrome: 'web browsing history',
         ai: 'saved AI conversations'
       },
+      expenseGuide: 'A record is an expense when it has an amount (KRW, negative = cancelled), whatever its source',
       diaries: { count: journals.length, firstDate: journals.at(-1)?.date || null, lastDate: journals[0]?.date || null },
-      locationPoints: { count: Number(points?.cnt || 0), first: points?.first || null, last: points?.last || null },
+      locationPoints: { count: Number(points?.cnt || 0), first: toIso(points?.first), last: toIso(points?.last) },
       devices: devices.map(d => d.device_name || d.device_id || ''),
       storage: storage
         ? {
@@ -166,7 +172,7 @@ const listEventsTool = defineTool({
   schema: z.object({
     from: dateStr.optional().describe('First day, YYYY-MM-DD (KST)'),
     to: dateStr.optional().describe('Last day, YYYY-MM-DD (KST), inclusive'),
-    sources: z.array(z.string().min(1).max(40)).max(20).optional().describe('e.g. ["timeline","owntracks"] for visits, ["memo"], ["card"]'),
+    sources: z.array(z.string().min(1).max(40)).max(20).optional().describe('e.g. ["gps_tracker","google"] for visits, ["memo"], ["sms"]'),
     query: z.string().trim().min(1).max(100).optional().describe('Text to find in the title or description'),
     limit: z.number().int().min(1).max(500).default(200)
   }),
@@ -249,7 +255,7 @@ const listEventsTool = defineTool({
           category: r.category,
           title: r.custom_title || r.title,
           ...(r.description ? { description: clip(r.description) } : {}),
-          ...(r.amount !== null && r.amount !== undefined ? { amount: r.amount } : {}),
+          ...(r.amount ? { amount: r.amount } : {}),
           ...(r.lat !== null && r.lng !== null ? { lat: r.lat, lng: r.lng } : {}),
           ...(photosByEvent.has(r.id) ? { photos: photosByEvent.get(r.id) } : {})
         }
@@ -261,15 +267,14 @@ const listEventsTool = defineTool({
 const journalsTool = defineTool({
   name: 'glog_get_diaries',
   title: 'Read diary entries',
-  description: 'Returns the user\'s diary entries (title, content, mood, weather, tags) for a date range (KST, at most 31 days; default today).',
+  description: 'Returns the user\'s diary entries (title, content, tags) for a date range (KST, at most 31 days; default today).',
   schema: z.object({
     from: dateStr.optional(),
     to: dateStr.optional()
   }),
   async run(ctx, args) {
     const range = resolveDateRange(args.from, args.to)!
-    const owner = await resolveJournalOwner(ctx.db, ctx.userId)
-    const entries = (await listJournals(ctx.db, owner))
+    const entries = (await listJournals(ctx.db, ctx.userId))
       .filter(j => j.date >= range.from && j.date <= range.to && (j.title?.trim() || j.content?.trim()))
       .sort((a, b) => a.date.localeCompare(b.date))
     return toolText({
@@ -279,8 +284,6 @@ const journalsTool = defineTool({
         date: j.date,
         title: j.title || '',
         content: clip(j.content, 8000),
-        mood: j.mood || '',
-        weather: j.weather || '',
         tags: j.tags || ''
       }))
     })

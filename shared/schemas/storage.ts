@@ -26,4 +26,10 @@ export const userStorageFoldersSchema = z.object({
   draftsFolder: z.string().trim().max(2000).optional()
 })
 
+/** 앱에 보낼 시스템 장소 고르기 */
+export const placeSendSelectionSchema = z.object({
+  groups: z.array(z.string().trim().min(1).max(64)).max(200),
+  ungrouped: z.boolean()
+})
+
 export type UserStorageInput = z.output<typeof userStorageSchema>

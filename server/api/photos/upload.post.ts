@@ -3,10 +3,10 @@ import { randomUUID } from 'node:crypto'
 import { getDb } from '../../utils/db'
 import { detectImageMimeFromMagicBytes, extractExifFromJpeg } from '../../utils/exifParser'
 import { matchPhotoToEvent, type PhotoMatchEventCandidate } from '../../utils/photoMatcher'
-import { buildUserPhotoKey, createPhotoCandidateLoader, resolvePhotoClientUrl } from '../../utils/photoStorage'
+import { buildUserPhotoKey, createPhotoCandidateLoader, insertPhotoStatement, resolvePhotoClientUrl } from '../../utils/photoStorage'
 import { putS3Object } from '../../utils/s3Client'
 import { assertWritableStorage, requireUserStorage } from '../../utils/userStorage'
-import { toKstLocalIso } from '#shared/utils/date'
+import { normalizeKstTimestamp, toKstIso } from '#shared/utils/date'
 
 const MAX_PHOTO_SIZE_BYTES = 15 * 1024 * 1024
 const MAX_FILES_PER_REQUEST = 30
@@ -103,9 +103,9 @@ export default defineEventHandler(async (event) => {
 
     const clientMs = lastModifiedMap[file.filename]
     const fallbackTakenAt = !exif.takenAt && typeof clientMs === 'number' && Number.isFinite(clientMs) && clientMs > 0
-      ? toKstLocalIso(clientMs)
+      ? toKstIso(clientMs)
       : null
-    const effectiveTakenAt = exif.takenAt || fallbackTakenAt
+    const effectiveTakenAt = normalizeKstTimestamp(exif.takenAt) || fallbackTakenAt
 
     if (directEvent) {
       const photoId = randomUUID()
@@ -113,29 +113,22 @@ export default defineEventHandler(async (event) => {
       const lat = exif.lat ?? directEvent.lat ?? null
       const lng = exif.lng ?? directEvent.lng ?? null
 
-      await db.run(
-        `
-        INSERT INTO event_photos (
-          id, event_id, journal_date, file_path, original_name, mime_type, file_size, lat, lng, taken_at, caption, storage_type, user_id
-        )
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-      `,
-        [
-          photoId,
-          directEvent.id,
-          directEvent.journal_date,
-          stored.filePath,
-          file.filename.slice(0, 255),
-          detected.mime,
-          file.data.length,
-          lat,
-          lng,
-          effectiveTakenAt,
-          caption,
-          stored.storageType,
-          scope.userId
-        ]
-      )
+      const row = insertPhotoStatement({
+        id: photoId,
+        userId: scope.userId,
+        eventId: directEvent.id,
+        journalDate: directEvent.journal_date,
+        filePath: stored.filePath,
+        originalName: file.filename.slice(0, 255),
+        mimeType: detected.mime,
+        fileSize: file.data.length,
+        lat,
+        lng,
+        takenAt: effectiveTakenAt,
+        caption,
+        storageType: 's3'
+      })
+      await db.run(row.sql, row.args)
 
       attached.push({
         fileName: file.filename,
@@ -203,29 +196,22 @@ export default defineEventHandler(async (event) => {
     const lat = exif.lat ?? match.event.lat ?? null
     const lng = exif.lng ?? match.event.lng ?? null
 
-    await db.run(
-      `
-      INSERT INTO event_photos (
-        id, event_id, journal_date, file_path, original_name, mime_type, file_size, lat, lng, taken_at, caption, storage_type, user_id
-      )
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-    `,
-      [
-        photoId,
-        match.event.id,
-        match.event.journal_date,
-        stored.filePath,
-        file.filename.slice(0, 255),
-        detected.mime,
-        file.data.length,
-        lat,
-        lng,
-        effectiveTakenAt,
-        caption,
-        stored.storageType,
-        scope.userId
-      ]
-    )
+    const row = insertPhotoStatement({
+      id: photoId,
+      userId: scope.userId,
+      eventId: match.event.id,
+      journalDate: match.event.journal_date,
+      filePath: stored.filePath,
+      originalName: file.filename.slice(0, 255),
+      mimeType: detected.mime,
+      fileSize: file.data.length,
+      lat,
+      lng,
+      takenAt: effectiveTakenAt,
+      caption,
+      storageType: 's3'
+    })
+    await db.run(row.sql, row.args)
 
     attached.push({
       fileName: file.filename,

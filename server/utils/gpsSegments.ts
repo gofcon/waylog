@@ -21,6 +21,12 @@ export interface RawLocationPoint {
   user_device_id?: string | null
 }
 
+/** gps_points 행 (timestamp 는 ms 정수) */
+export type GpsPointRow = Omit<RawLocationPoint, 'timestamp'> & { timestamp: number }
+
+/** DB 의 ms 시각을 중계기 좌표와 같은 UTC ISO 문자열로 */
+export const toRawPoint = (row: GpsPointRow): RawLocationPoint => ({ ...row, timestamp: new Date(row.timestamp).toISOString() })
+
 export interface GpsSegment<P extends RawLocationPoint = RawLocationPoint> {
   type: 'visit' | 'activity'
   points: P[]

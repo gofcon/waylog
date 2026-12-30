@@ -3,9 +3,11 @@ import { eventScopeCondition } from '../../utils/dataScopeRules'
 import { attachDeviceMetaToEvents } from '../../utils/deviceMatcher'
 import { attachPhotosToEvents, resolvePhotoClientUrl } from '../../utils/photoStorage'
 import { buildNodeAliasMap, NODE_LINKABLE_SOURCES } from '../../utils/nodeLinks'
-import { selectBestSavedLocation, type SavedLocationCandidate } from '../../utils/locationMatcher'
+import { selectBestSavedLocation } from '../../utils/locationMatcher'
+import { loadVisiblePlacesInBox } from '../../utils/placeStore'
 import { refineTimelineEvents, type RawTimelineRow } from '../../utils/timelineRefiner'
 import { apiError } from '../../utils/apiError'
+import { sourceListSql, VISIT_SOURCES } from '#shared/utils/eventSources'
 import { distanceMeters } from '#shared/utils/geo'
 import type {
   EventPhoto,
@@ -72,15 +74,7 @@ export default defineEventHandler(async (event): Promise<HereHistoryResponse> =>
 
   // 1. 저장된 장소 후보, 반경 내 방문 이벤트, 좌표가 있는 인근 메모/지출, EXIF 좌표가 있는 인근 사진을 병렬 조회
   const [cacheRows, rawLocationRows, rawNearbyItemRows, rawNearbyPhotoRows] = await Promise.all([
-    db.all<SavedLocationCandidate>(
-      `SELECT lc.id, lc.coord_key, lc.lat, lc.lng, lc.title, lc.address, lc.source, lc.radius,
-              lc.user_id, lc.organization_id, u.admin_yn as owner_admin_yn
-       FROM location_cache lc
-       LEFT JOIN user u ON lc.user_id = u.id
-       WHERE lc.lat BETWEEN ? AND ?
-         AND lc.lng BETWEEN ? AND ?`,
-      [cacheBox.minLat, cacheBox.maxLat, cacheBox.minLng, cacheBox.maxLng]
-    ),
+    loadVisiblePlacesInBox(db, { userId: scope.userId, orgIds: scope.orgId ? [scope.orgId] : [] }, cacheBox),
     db.all<RawTimelineRow>(
       `SELECT e.*,
               u.name as user_name,
@@ -90,7 +84,7 @@ export default defineEventHandler(async (event): Promise<HereHistoryResponse> =>
        LEFT JOIN user u ON e.user_id = u.id
        WHERE e.lat BETWEEN ? AND ?
          AND e.lng BETWEEN ? AND ?
-         AND e.source IN ('timeline', 'owntracks', 'manual')
+         AND e.source IN ${sourceListSql([...VISIT_SOURCES, 'manual'])}
          AND e.category = 'location'
          AND (e.is_hidden IS NULL OR e.is_hidden = 0)
          AND ${rowScope.sql}
@@ -139,7 +133,7 @@ export default defineEventHandler(async (event): Promise<HereHistoryResponse> =>
          AND p.lng BETWEEN ? AND ?
          AND (p.user_id = ? OR COALESCE(p.is_shared, 1) = 1)
          AND ${rowScope.sql}
-       ORDER BY COALESCE(p.taken_at, p.created_at) DESC
+       ORDER BY p.taken_at DESC, p.created_at DESC
        LIMIT 500`,
       [searchBox.minLat, searchBox.maxLat, searchBox.minLng, searchBox.maxLng, scope.userId, ...rowScope.args]
     )
@@ -290,7 +284,7 @@ export default defineEventHandler(async (event): Promise<HereHistoryResponse> =>
   }
 
   const photos = Array.from(photoMap.values()).sort((a, b) =>
-    String(b.taken_at || b.created_at || b.journal_date).localeCompare(String(a.taken_at || a.created_at || a.journal_date))
+    String(b.taken_at || b.journal_date).localeCompare(String(a.taken_at || a.journal_date))
   )
 
   // 방문 노드에 이미 연결되지 않은 인근 메모·지출 항목
@@ -364,7 +358,7 @@ export default defineEventHandler(async (event): Promise<HereHistoryResponse> =>
   const uniqueDays = new Set(visits.map(v => v.journal_date)).size
   const totalDurationMinutes = visits.reduce((sum, v) => sum + (v.duration_minutes || 0), 0)
   const allLinked = [...visits.flatMap(v => v.linked_items), ...nearbyItems]
-  const totalAmount = allLinked.reduce((sum, item) => sum + (typeof item.amount === 'number' && item.amount > 0 ? item.amount : 0), 0)
+  const totalAmount = allLinked.reduce((sum, item) => sum + (Number(item.amount) || 0), 0)
   const firstVisitAt = visits.length > 0 ? visits[visits.length - 1]!.timestamp : null
   const lastVisitAt = visits.length > 0 ? visits[0]!.timestamp : null
 

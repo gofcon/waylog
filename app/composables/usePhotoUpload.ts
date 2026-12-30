@@ -1,5 +1,5 @@
 import { extractExifFromJpegBytes } from '#shared/utils/exifParser'
-import { toKstLocalIso } from '#shared/utils/date'
+import { toKstIso } from '#shared/utils/date'
 import type { EventPhoto } from '#shared/types/domain'
 
 export interface UploadedPhotoAttachment {
@@ -36,7 +36,7 @@ export interface PhotoUploadResponse {
 }
 
 async function readClientExif(file: File): Promise<{ lat: number | null, lng: number | null, takenAt: string | null }> {
-  const fallbackTakenAt = file.lastModified > 0 ? toKstLocalIso(file.lastModified) : null
+  const fallbackTakenAt = file.lastModified > 0 ? toKstIso(file.lastModified) : null
   if (!file.type.includes('jpeg') && !file.type.includes('jpg') && !/\.jpe?g$/i.test(file.name)) {
     return { lat: null, lng: null, takenAt: fallbackTakenAt }
   }

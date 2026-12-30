@@ -3,7 +3,7 @@
 // - ChatGPT: 설정 > 데이터 제어 > 데이터 내보내기 → zip 안의 conversations.json (mapping 트리)
 // - 본문은 [Q] / [A] 표시 줄로 질문 · 답변을 나눠 저장 (shared/utils/aiConversation.ts 가 읽음)
 
-import { toKstLocalIso } from './date.ts'
+import { toKstIso } from './date.ts'
 
 export type AiExportService = 'claude' | 'chatgpt'
 
@@ -205,7 +205,7 @@ export function toAiExportRecords(conversations: ExportConversation[]): AiExport
       const at = message.at || lastAt
       if (!at) continue
       lastAt = at
-      const date = toKstLocalIso(at).slice(0, 10)
+      const date = toKstIso(at).slice(0, 10)
       const bucket = byDate.get(date) ?? []
       bucket.push({ ...message, at })
       byDate.set(date, bucket)
@@ -217,7 +217,7 @@ export function toAiExportRecords(conversations: ExportConversation[]): AiExport
         service: conversation.service,
         conversationId: conversation.id,
         date,
-        timestamp: toKstLocalIso(messages[0]!.at),
+        timestamp: toKstIso(messages[0]!.at),
         title: titleOf(conversation, messages),
         description: buildDescription(conversation.url, messages),
         url: conversation.url,

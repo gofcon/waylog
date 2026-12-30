@@ -1,9 +1,10 @@
+import { isVisitSource } from '#shared/utils/eventSources'
 import type { Journal } from '#shared/types/domain'
 import { attachDeviceMetaToEvents } from '../../utils/deviceMatcher'
 import { attachPhotosToEvents } from '../../utils/photoStorage'
 import { markModifiableEvents, resolveDataScope } from '../../utils/dataScope'
 import { eventScopeCondition } from '../../utils/dataScopeRules'
-import { applyViewerAppliedState, getJournal, resolveJournalOwner } from '../../utils/journalStore'
+import { applyViewerAppliedState, getJournal } from '../../utils/journalStore'
 import { isEventVisibleInJournal } from '../../utils/journalVisibility'
 import { buildNodeAliasMap } from '../../utils/nodeLinks'
 import { readJournalDraft } from '../../utils/journalStorage'
@@ -35,13 +36,12 @@ export default defineEventHandler(async (event) => {
   eventsSql += ` ORDER BY e.timestamp ASC`
 
   // 본인 일기(개인 전용) 조회와 당일 타임라인 이벤트 조회를 병렬 실행
-  const owner = await resolveJournalOwner(db, scope.userId)
   const [journalRow, rawEvents] = await Promise.all([
-    getJournal(db, owner, date),
+    getJournal(db, scope.userId, date),
     db.all<RawTimelineRow>(eventsSql, eventParams)
   ])
   // 일기 반영 상태는 요청 사용자 기준
-  const events = await applyViewerAppliedState(db, owner, rawEvents)
+  const events = await applyViewerAppliedState(db, scope.userId, rawEvents)
   // 본인 기록 여부(can_modify): 아래 일기 노출 규칙과 화면 버튼에 함께 사용
   await markModifiableEvents(db, scope, events)
 
@@ -55,8 +55,6 @@ export default defineEventHandler(async (event) => {
         date,
         title: draft?.title || '',
         content: draft?.content || '',
-        weather: draft?.weather || 'sunny',
-        mood: draft?.mood || 'good',
         tags: draft?.tags || '',
         isNew: true,
         ...(draft ? { fromDraft: true } : {})
@@ -67,7 +65,7 @@ export default defineEventHandler(async (event) => {
   // 해당 일자의 전체 위치 활동 순번 맵 (Activity 화면 및 전체 지도와 100% 동일한 순번 — 이미 조회한 events 재사용)
   const allDayLocationRows = events.filter(
     e =>
-      (e.source === 'timeline' || e.source === 'owntracks')
+      isVisitSource(e.source)
       && e.lat != null
       && e.lng != null
       && Number(e.lat) !== 0
@@ -109,7 +107,7 @@ export default defineEventHandler(async (event) => {
 
   // JSON 파싱 및 activity 반영 여부 필터링
   // - 수동 등록(manual) 및 결제 내역(card 등)은 항상 타임라인에 표시
-  // - 외부 수집 활동(timeline, owntracks, chrome 등)은:
+  // - 외부 수집 활동(방문 · 메시지 · 웹 기록)은:
   //   1) 아직 일기 본문이 비어있는 날(!journalContent)은 당일 전체 활동을 보여주어 일기 작성 및 활동 요약 삽입을 지원
   //   2) 일기 본문이 작성된 날은 본문에 언급/반영된 항목만 깔끔하게 노출
   const appliedEvents = events

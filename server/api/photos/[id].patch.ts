@@ -15,7 +15,7 @@ export default defineEventHandler(async (event) => {
   const existing = await requirePhotoAccess(
     db,
     scope,
-    await db.get<{ id: string, event_id: string, journal_date: string, caption: string, user_id: string | null, is_shared: number | null }>('SELECT * FROM event_photos WHERE id = ?', [id]),
+    await db.get<{ id: string, event_id: string | null, journal_date: string, caption: string, user_id: string | null, is_shared: number | null }>('SELECT * FROM event_photos WHERE id = ?', [id]),
     'modify'
   )
 

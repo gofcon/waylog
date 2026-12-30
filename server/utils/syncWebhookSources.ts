@@ -1,7 +1,8 @@
+import { isAppPlaceFile } from '../../shared/utils/placeSync.ts'
 import { matchStorageFolderKind, type StorageFolderKind } from '../../shared/utils/storageFolders.ts'
 
-/** 동기화 웹훅이 실행할 수 있는 작업 (실행 순서: 트랙 적재 → GPS 정제 → 타임라인 → 사진 → 메모) */
-export const SYNC_WEBHOOK_SOURCES = ['track', 'gps', 'timeline', 'photos', 'memos'] as const
+/** 동기화 웹훅이 실행할 수 있는 작업 (실행 순서: 장소 맞추기 → 트랙 적재 → GPS 정제 → 타임라인 → 사진 → 메모) */
+export const SYNC_WEBHOOK_SOURCES = ['places', 'track', 'gps', 'timeline', 'photos', 'memos'] as const
 export type SyncWebhookSource = typeof SYNC_WEBHOOK_SOURCES[number]
 
 const isSource = (value: string): value is SyncWebhookSource =>
@@ -54,17 +55,19 @@ function hasAnyFolder(folders?: Partial<Record<StorageFolderKind, string | strin
 
 /**
  * 웹훅 요청이 무엇을 동기화할지 결정
- * 1. ?source=gps|photos|timeline|memos (쉼표로 여러 개, 모르는 값이면 null)
+ * 1. ?source=places|gps|photos|timeline|memos (쉼표로 여러 개, 모르는 값이면 null)
  * 2. 본문에 파일 경로가 있으면:
  *    - 사용자 저장소 폴더(folders)가 주어지면 최장 경로 우선(Longest Prefix Match)으로 식별 (미지원 폴더 파일만 있으면 [])
  *    - 폴더 정보가 없으면 경로 · 확장자로 판단
  *      (메모 형식: …/2026/12/22/131536-id.json, …/2026/12/2026-12-22.jsonl, …/files/… → 메모)
+ *    - 장소 파일은 앱이 쓴 것만 봄. GLog 가 쓴 glog.json 의 알림으로 되풀이되지 않게 함
  * 3. 알 수 없으면 전부
  */
 export function resolveSyncWebhookSources(
   querySource: unknown,
   body: unknown,
-  folders?: Partial<Record<StorageFolderKind, string | string[]>>
+  folders?: Partial<Record<StorageFolderKind, string | string[]>>,
+  placesFolder?: string
 ): SyncWebhookSource[] | null {
   const requested = (typeof querySource === 'string' ? querySource : '')
     .split(',').map(s => s.trim().toLowerCase()).filter(Boolean)
@@ -76,6 +79,7 @@ export function resolveSyncWebhookSources(
     if (keys.length > 0) {
       const hasFolderConfig = hasAnyFolder(folders)
       const fromKeys = keys.flatMap((key): SyncWebhookSource[] => {
+        if (placesFolder && key.startsWith(placesFolder)) return isAppPlaceFile(key, placesFolder) ? ['places'] : []
         if (hasFolderConfig && folders) {
           const matched = matchStorageFolderKind(key, folders)
           return matched ? [matched] : []

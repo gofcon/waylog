@@ -29,26 +29,6 @@
           {{ $t('diary.editor.draft.badge') }}
         </UBadge>
 
-        <!-- 날씨 선택 -->
-        <USelect
-          v-model="journalData.weather"
-          :items="weatherOptions"
-          size="xs"
-          :aria-label="$t('diary.editor.weatherLabel')"
-          class="h-7 cursor-pointer"
-          @update:model-value="markDirty"
-        />
-
-        <!-- 기분 선택 -->
-        <USelect
-          v-model="journalData.mood"
-          :items="moodOptions"
-          size="xs"
-          :aria-label="$t('diary.editor.moodLabel')"
-          class="h-7 cursor-pointer"
-          @update:model-value="markDirty"
-        />
-
         <!-- 저장 버튼 -->
         <UButton
           :color="!isSaved || isDraft || isSaving ? 'primary' : 'neutral'"
@@ -272,27 +252,9 @@ const isDraft = ref(false)
 let autoSaveTimer: ReturnType<typeof setTimeout> | null = null
 let loadedDate = props.currentDate
 
-const weatherOptions = computed(() => [
-  { label: t('diary.editor.weather.sunny'), value: 'sunny' },
-  { label: t('diary.editor.weather.cloudy'), value: 'cloudy' },
-  { label: t('diary.editor.weather.rain'), value: 'rain' },
-  { label: t('diary.editor.weather.snow'), value: 'snow' },
-  { label: t('diary.editor.weather.windy'), value: 'windy' }
-])
-
-const moodOptions = computed(() => [
-  { label: t('diary.editor.mood.excited'), value: 'excited' },
-  { label: t('diary.editor.mood.good'), value: 'good' },
-  { label: t('diary.editor.mood.neutral'), value: 'neutral' },
-  { label: t('diary.editor.mood.tired'), value: 'tired' },
-  { label: t('diary.editor.mood.sad'), value: 'sad' }
-])
-
 const journalData = reactive({
   title: '',
   content: '',
-  weather: 'sunny',
-  mood: 'good',
   tags: ''
 })
 
@@ -459,8 +421,6 @@ const saveSnapshotForDate = async (
       body: {
         title: snapshot.title,
         content: snapshot.content,
-        weather: snapshot.weather,
-        mood: snapshot.mood,
         tags: snapshot.tags
       }
     })
@@ -468,8 +428,6 @@ const saveSnapshotForDate = async (
       const unchangedWhileSaving
         = journalData.title === snapshot.title
           && journalData.content === snapshot.content
-          && journalData.weather === snapshot.weather
-          && journalData.mood === snapshot.mood
           && journalData.tags === snapshot.tags
       hasSavedRecord.value = true
       isDraft.value = false
@@ -520,8 +478,6 @@ watch(
     const contentChanged = content !== journalData.content || loadedDate !== props.currentDate
     journalData.title = val.title || ''
     journalData.content = content
-    journalData.weather = val.weather || 'sunny'
-    journalData.mood = val.mood || 'good'
     journalData.tags = val.tags || ''
     isSaved.value = true
     isDraft.value = Boolean(val.fromDraft)
@@ -547,10 +503,6 @@ const loadDraft = async () => {
       return
     }
     if (!journalData.title.trim()) journalData.title = draft.title
-    if (!journalData.content.trim()) {
-      journalData.weather = draft.weather
-      journalData.mood = draft.mood
-    }
     if (!journalData.tags.trim()) journalData.tags = draft.tags
     appendContent(draft.content)
     notify.success(t('diary.editor.draft.loaded'))

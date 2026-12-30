@@ -11,7 +11,7 @@ export default defineEventHandler(async (event) => {
 
   const [db, scope] = await Promise.all([getDb(), resolveDataScope(event)])
   const photo = await db.get<{
-    event_id: string
+    event_id: string | null
     file_path: string
     mime_type: string
     original_name: string

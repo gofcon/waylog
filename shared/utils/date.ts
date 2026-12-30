@@ -23,6 +23,24 @@ export function toKstLocalIso(unixMs: number): string {
   return `${yyyy}-${mm}-${dd}T${hh}:${min}:${ss}`
 }
 
+/** 기록의 시각 형식: 한국 시각 + 시간대 (YYYY-MM-DDTHH:mm:ss+09:00) */
+export function toKstIso(unixMs: number): string {
+  return `${toKstLocalIso(unixMs)}+09:00`
+}
+
+/** 시각 문자열 → ms. 시간대 표시가 없으면 한국 시각으로 읽음 (서버와 브라우저의 시간대와 무관) */
+export function kstToMs(value?: string | null): number {
+  if (!value) return NaN
+  const iso = value.trim().replace(' ', 'T')
+  return Date.parse(/T.*(?:Z|[+-]\d{2}:?\d{2})$/i.test(iso) || !iso.includes('T') ? iso : `${iso}+09:00`)
+}
+
+/** 시각 문자열을 기록의 시각 형식으로. 읽을 수 없으면 null */
+export function normalizeKstTimestamp(value?: string | null): string | null {
+  const ms = kstToMs(value)
+  return Number.isFinite(ms) ? toKstIso(ms) : null
+}
+
 /** ISO 문자열을 KST 로컬 ISO / 날짜 / 표시 문자열로 변환 */
 export function toKstTime(isoStr: string): { localIso: string, dateStr: string, displayStr: string } {
   const d = new Date(isoStr)

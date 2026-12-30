@@ -1,8 +1,9 @@
+import { sourceListSql, VISIT_SOURCES } from '#shared/utils/eventSources'
 import type { EventPhoto } from '#shared/types/domain'
-import type { WaylogDb } from './db'
+import type { SqlArg, WaylogDb } from './db'
 import type { PhotoMatchEventCandidate } from './photoMatcher'
 import { deleteS3Object } from './s3Client'
-import { SYSTEM_LOCATION_SQL_EXPR } from './security'
+import { visiblePlaceCondition } from './placeStore'
 import { getUserStorage } from './userStorage'
 
 /**
@@ -13,6 +14,44 @@ export function buildUserPhotoKey(photosFolder: string, id: string, dateStr: str
   const mm = /^\d{4}-\d{2}/.test(dateStr) ? dateStr.slice(5, 7) : '00'
   const safeExt = ext.replace(/[^a-z0-9]/gi, '').toLowerCase() || 'jpg'
   return `${photosFolder}${yyyy}/${mm}/${id}.${safeExt}`
+}
+
+export interface NewPhoto {
+  id: string
+  userId: string
+  eventId: string | null
+  journalDate: string
+  filePath: string
+  originalName: string
+  mimeType: string
+  fileSize: number
+  lat: number | null
+  lng: number | null
+  /** YYYY-MM-DDTHH:mm:ss+09:00 */
+  takenAt: string | null
+  caption?: string
+  storageType: 's3' | 's3_ref'
+  externalPath?: string | null
+}
+
+/** event_photos 추가 문장. 같은 id 가 있으면 내 사진일 때만 바꿈 (replace) · 그대로 둠 (기본) */
+export function insertPhotoStatement(photo: NewPhoto, options: { replace?: boolean } = {}): { sql: string, args: SqlArg[] } {
+  return {
+    sql: `INSERT INTO event_photos (
+            id, user_id, event_id, journal_date, file_path, original_name, mime_type, file_size,
+            lat, lng, taken_at, caption, storage_type, external_path, created_at
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+          ON CONFLICT(id) DO ${options.replace
+            ? `UPDATE SET event_id = excluded.event_id, journal_date = excluded.journal_date, file_path = excluded.file_path,
+                 original_name = excluded.original_name, mime_type = excluded.mime_type, file_size = excluded.file_size,
+                 lat = excluded.lat, lng = excluded.lng, taken_at = excluded.taken_at, caption = excluded.caption
+               WHERE event_photos.user_id = excluded.user_id`
+            : 'NOTHING'}`,
+    args: [
+      photo.id, photo.userId, photo.eventId, photo.journalDate, photo.filePath, photo.originalName, photo.mimeType, photo.fileSize,
+      photo.lat, photo.lng, photo.takenAt, photo.caption || '', photo.storageType, photo.externalPath ?? null, Date.now()
+    ]
+  }
 }
 
 export async function deleteStoredPhotoBacking(db: WaylogDb, storageType: string, filePath: string, ownerUserId: string | null) {
@@ -34,6 +73,7 @@ export async function deleteStoredPhotoBacking(db: WaylogDb, storageType: string
   }
 }
 
+/** 기록을 지우기 전에 그 기록의 사진도 지움 (앱에서 올린 파일은 저장소에서도) */
 export async function deletePhotosForEventIds(db: WaylogDb, eventIds: string[]) {
   if (!eventIds || eventIds.length === 0) return
   const placeholders = eventIds.map(() => '?').join(',')
@@ -48,6 +88,7 @@ export async function deletePhotosForEventIds(db: WaylogDb, eventIds: string[]) 
   for (const r of rows) {
     await deleteStoredPhotoBacking(db, r.storage_type, r.file_path, r.user_id)
   }
+  await db.run(`DELETE FROM event_photos WHERE event_id IN (${placeholders})`, eventIds)
 }
 
 /** 사진 주소: 항상 앱 경로. 저장소 사진은 이 경로가 올린 사람의 저장소 임시 주소로 넘겨 줌 */
@@ -83,19 +124,19 @@ export async function attachPhotosToEvents<T extends { id: string, photos?: Even
       FROM event_photos
       WHERE event_id IN (${placeholders})
         ${viewerUserId ? 'AND (user_id = ? OR COALESCE(is_shared, 1) = 1)' : ''}
-      ORDER BY COALESCE(taken_at, created_at) ASC
+      ORDER BY taken_at IS NULL, taken_at ASC, created_at ASC
     `,
       viewerUserId ? [...chunk, viewerUserId] : chunk
     )
 
     for (const row of rows) {
       const { file_path, ...rest } = row
-      const list = photoMap.get(row.event_id) || []
+      const list = photoMap.get(row.event_id!) || []
       list.push({
         ...rest,
         url: resolvePhotoClientUrl({ id: row.id })
       })
-      photoMap.set(row.event_id, list)
+      photoMap.set(row.event_id!, list)
     }
   }
 
@@ -107,11 +148,12 @@ export async function attachPhotosToEvents<T extends { id: string, photos?: Even
 
 /** 사진을 방문에 연결할 때 쓰는 장소 반경: 시스템 장소와 내 장소만 (다른 사용자의 장소는 제외) */
 export function loadPhotoMatchRadii(db: WaylogDb, userId?: string | null) {
+  const visible = visiblePlaceCondition({ userId })
   return db.all<{ lat: number, lng: number, radius: number }>(
     `SELECT lc.lat, lc.lng, COALESCE(lc.radius, 30) as radius
      FROM location_cache lc LEFT JOIN user u ON lc.user_id = u.id
-     WHERE lc.lat IS NOT NULL AND lc.lng IS NOT NULL AND (${SYSTEM_LOCATION_SQL_EXPR} OR lc.user_id = ?)`,
-    [userId ?? '']
+     WHERE ${visible.sql}`,
+    visible.args
   )
 }
 
@@ -149,7 +191,7 @@ export function createPhotoCandidateLoader(
         FROM timeline_events e
         WHERE e.journal_date = ?
           AND (e.is_hidden IS NULL OR e.is_hidden = 0)
-          AND e.source IN ('owntracks', 'timeline', 'manual')
+          AND e.source IN ${sourceListSql([...VISIT_SOURCES, 'manual'])}
           ${whereUser}
         ORDER BY e.timestamp ASC
       `,

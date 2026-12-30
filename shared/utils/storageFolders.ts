@@ -251,8 +251,6 @@ export function toStoredMemo(raw: unknown): StoredMemo | null {
 export interface ParsedDraftMarkdown {
   title: string
   content: string
-  weather: string
-  mood: string
   tags: string
 }
 
@@ -269,8 +267,6 @@ export function buildJournalMarkdown(journal: ParsedDraftMarkdown & { date: stri
     '---',
     `date: ${journal.date}`,
     `title: ${text(journal.title)}`,
-    `weather: ${journal.weather || 'sunny'}`,
-    `mood: ${journal.mood || 'good'}`,
     `tags: [${tags.map(text).join(', ')}]`,
     'status: done',
     'source: glog',
@@ -294,8 +290,6 @@ function unquoteYaml(value: string): string {
 export function parseDraftMarkdown(raw: string): ParsedDraftMarkdown {
   const text = (raw || '').replace(/^\uFEFF/, '')
   let title = ''
-  let weather = 'sunny'
-  let mood = 'good'
   let tags = ''
   let body = text
 
@@ -309,8 +303,6 @@ export function parseDraftMarkdown(raw: string): ParsedDraftMarkdown {
       const key = m[1]!.toLowerCase()
       const val = unquoteYaml(m[2]!.trim())
       if (key === 'title' && val) title = val
-      else if (key === 'weather' && val) weather = val
-      else if (key === 'mood' && val) mood = val
       else if (key === 'tags' && val) tags = val.replace(/^\[|\]$/g, '').replace(/['"]/g, '').trim()
     }
   }
@@ -325,8 +317,6 @@ export function parseDraftMarkdown(raw: string): ParsedDraftMarkdown {
   return {
     title,
     content: body,
-    weather,
-    mood,
     tags
   }
 }
@@ -342,12 +332,6 @@ export function parseMemoJsonl(text: string): StoredMemo[] {
     } catch { /* 깨진 줄 */ }
   }
   return out
-}
-
-/** ISO 시각 → 한국 시각 'YYYY-MM-DDTHH:mm:ss' (타임라인 timestamp 형식) */
-export function toKstLocal(iso: string): string {
-  const ms = Date.parse(iso)
-  return new Date((Number.isFinite(ms) ? ms : Date.now()) + 9 * 3600_000).toISOString().slice(0, 19)
 }
 
 export interface StoredTrackPoint {

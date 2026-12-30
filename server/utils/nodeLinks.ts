@@ -1,14 +1,13 @@
+import { isVisitSource, MESSAGE_SOURCES, sourceListSql, VISIT_SOURCES } from '#shared/utils/eventSources'
 import type { SqlArg, WaylogDb } from './db'
 import { matchItemToNode, type LinkableItem, type NodeCandidate } from './nodeLinkMatcher'
 import { refineTimelineEvents, type RawTimelineRow } from './timelineRefiner'
 
 /** 방문 노드에 연결할 수 있는 기록 출처 (메시지 · 카드내역 · 직접 입력 메모) */
-export const NODE_LINKABLE_SOURCES = ['memo', 'whatsapp', 'telegram', 'card', 'manual'] as const
-const NODE_SOURCES = ['owntracks', 'timeline'] as const
+export const NODE_LINKABLE_SOURCES = MESSAGE_SOURCES
+const NODE_SOURCES = VISIT_SOURCES
 
 type Executor = Pick<WaylogDb, 'all' | 'run' | 'batch'>
-
-const sqlList = (values: readonly string[]) => values.map(v => `'${v}'`).join(', ')
 
 export interface AutoLinkOptions {
   /** 이 사용자의 기록만 연결 (설정 화면의 '다시 연결' 버튼) */
@@ -43,7 +42,7 @@ export async function autoLinkNodesForDates(db: Executor, dates: Iterable<string
         `SELECT id, journal_date, timestamp, title, custom_title, metadata_json, user_id
          FROM timeline_events
          WHERE journal_date IN (${placeholders})
-           AND source IN (${sqlList(NODE_SOURCES)})
+           AND source IN ${sourceListSql(NODE_SOURCES)}
            AND category = 'location'
            AND (is_hidden IS NULL OR is_hidden = 0)`,
         chunk
@@ -52,7 +51,7 @@ export async function autoLinkNodesForDates(db: Executor, dates: Iterable<string
         `SELECT id, journal_date, timestamp, title, description, user_id, node_event_id, metadata_json
          FROM timeline_events
          WHERE journal_date IN (${placeholders})
-           AND source IN (${sqlList(NODE_LINKABLE_SOURCES)})
+           AND source IN ${sourceListSql(NODE_LINKABLE_SOURCES)}
            AND category NOT IN ('location', 'browse')
            AND ${linkFilter}
            ${userFilter}`,
@@ -123,7 +122,7 @@ export async function attachNodeLinks(
   scopeArgs: SqlArg[]
 ): Promise<void> {
   // 화면에 남은 노드 ID + 그 노드에 병합된 원본 노드 ID → 표시할 노드
-  const displayNodeOf = buildNodeAliasMap(events.filter(e => NODE_SOURCES.includes(e.source as typeof NODE_SOURCES[number])))
+  const displayNodeOf = buildNodeAliasMap(events.filter(e => isVisitSource(e.source)))
   const nodeIds = [...displayNodeOf.keys()]
   const targetNodeIds = [...new Set(events.map(e => e.node_event_id).filter((v): v is string => !!v))]
   if (nodeIds.length === 0 && targetNodeIds.length === 0) return
@@ -189,7 +188,7 @@ export async function loadJournalNodeLinks(db: Pick<WaylogDb, 'all'>, date: stri
   const [locationRows, linkedRows] = await Promise.all([
     db.all<RawTimelineRow>(
       `SELECT * FROM timeline_events
-       WHERE journal_date = ? AND source IN (${sqlList(NODE_SOURCES)})
+       WHERE journal_date = ? AND source IN ${sourceListSql(NODE_SOURCES)}
          AND lat IS NOT NULL AND lng IS NOT NULL`,
       [date]
     ),

@@ -1,4 +1,5 @@
 import { getDb } from '../../utils/db'
+import { findPlaceById } from '../../utils/placeStore'
 import { isSystemLocationCandidate } from '../../utils/locationMatcher'
 import { resolveLocationActor } from '../../utils/security'
 import { readBodyWith } from '../../utils/validation'
@@ -10,21 +11,7 @@ export default defineEventHandler(async (event) => {
   const actor = await resolveLocationActor(event)
   const db = await getDb()
 
-  const targetRow = await db.get<{
-    id: number
-    source: string
-    user_id?: string | null
-    organization_id?: string | null
-    owner_admin_yn?: string | null
-  }>(
-    `
-    SELECT lc.id, lc.source, lc.user_id, lc.organization_id, UPPER(COALESCE(u.admin_yn, 'N')) as owner_admin_yn
-    FROM location_cache lc
-    LEFT JOIN user u ON lc.user_id = u.id
-    WHERE lc.id = ?
-  `,
-    [rawId]
-  )
+  const targetRow = await findPlaceById(db, rawId)
 
   if (!targetRow) {
     throw createError({

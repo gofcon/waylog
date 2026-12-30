@@ -1,4 +1,5 @@
 import type { RefinedTimelineEvent } from '#shared/types/domain'
+import { kstToMs } from '../../shared/utils/date.ts'
 import { distanceMeters } from '../../shared/utils/geo.ts'
 
 /**
@@ -90,8 +91,8 @@ export function refineTimelineEvents(rawRows: RawTimelineRow[]): RefinedTimeline
       } catch { /* ignore */ }
     }
 
-    const startTime = new Date(r.timestamp).getTime()
-    const endTime = meta.endTime ? new Date(meta.endTime).getTime() : null
+    const startTime = kstToMs(r.timestamp)
+    const endTime = meta.endTime ? kstToMs(meta.endTime) : null
     const isActivity = Boolean(meta.activityType)
     const isPath = Boolean(meta.pathCount)
     const isVisit = Boolean(meta.placeId || meta.semanticType || (!isActivity && !isPath && r.category === 'location'))

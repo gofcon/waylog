@@ -6,6 +6,7 @@ export const MAX_LOCATION_RADIUS_METERS = 1000
 
 export interface SavedLocationCandidate {
   id?: number
+  uid?: string | null
   coord_key: string
   lat: number
   lng: number
@@ -91,7 +92,7 @@ export const calculateDistanceMeters = distanceMeters
 
 /**
  * 저장된 위치(location_cache) 후보들 중 주어진 GPS 좌표와 일치하는 최적 항목 선택
- * - 타인의 개인 설정(row.user_id !== currentUserId)은 제외하고 시스템 공용(user_id IS NULL) + 본인 설정만 대상
+ * - 타인의 개인 설정(row.user_id !== currentUserId)은 제외하고 시스템 공용(system 또는 관리자 소유) + 본인 설정만 대상
  * - 저장된 radius(기본 30m, 10~1000m) 반경 이내인 항목만 대상
  * - Kakao API 키가 설정되어 있으면 시스템 저품질 소스(osm/fallback)는 업그레이드 대상이므로 스킵
  * - 우선순위: 본인 개별 설정(user_id 일치) > 시스템 커스텀(admin) > 시스템 외부 임포트 > 카카오 > OSM, 동순위 시 가장 가까운 거리 우선
@@ -276,7 +277,7 @@ export interface GroupedLocationNode<T extends SavedLocationCandidate> {
   parent: T
   children: (T & { distance_from_parent: number })[]
   group_size: number
-  latestUpdatedAt: string
+  latestUpdatedAt: number
 }
 
 /**
@@ -285,7 +286,7 @@ export interface GroupedLocationNode<T extends SavedLocationCandidate> {
  * - 앵커(부모) 기준 반경(Math.max(parent.radius, row.radius)) 이내 항목들을 자식으로 편입 (연쇄 확장 방지)
  */
 export function groupLocationsByRadius<
-  T extends SavedLocationCandidate & { id?: number, updated_at?: string, created_at?: string }
+  T extends SavedLocationCandidate & { id?: number, updated_at?: number, created_at?: number }
 >(rows: T[], currentUserId?: string | null, activeOrgId?: string | null): GroupedLocationNode<T>[] {
   if (!rows || rows.length === 0) return []
 
@@ -297,9 +298,9 @@ export function groupLocationsByRadius<
     const prioA = getLocationSourcePriority(a.source, personalA, orgA)
     const prioB = getLocationSourcePriority(b.source, personalB, orgB)
     if (prioB !== prioA) return prioB - prioA
-    const tsA = a.updated_at || a.created_at || ''
-    const tsB = b.updated_at || b.created_at || ''
-    if (tsA !== tsB) return tsB.localeCompare(tsA)
+    const tsA = a.updated_at || a.created_at || 0
+    const tsB = b.updated_at || b.created_at || 0
+    if (tsA !== tsB) return tsB - tsA
     return (a.id ?? 0) - (b.id ?? 0)
   })
 
@@ -326,7 +327,7 @@ export function groupLocationsByRadius<
       }
     }
 
-    const rowTs = row.updated_at || row.created_at || ''
+    const rowTs = row.updated_at || row.created_at || 0
     if (bestGroup) {
       bestGroup.children.push({
         ...row,
@@ -359,7 +360,7 @@ export function groupLocationsByRadius<
   // 그룹은 최근 갱신 순으로 정렬
   groups.sort((a, b) => {
     if (a.latestUpdatedAt !== b.latestUpdatedAt) {
-      return b.latestUpdatedAt.localeCompare(a.latestUpdatedAt)
+      return b.latestUpdatedAt - a.latestUpdatedAt
     }
     return (b.parent.id ?? 0) - (a.parent.id ?? 0)
   })

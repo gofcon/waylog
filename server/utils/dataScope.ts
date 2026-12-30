@@ -136,10 +136,10 @@ export async function assertCanViewEvent(db: WaylogQueryRunner, scope: DataScope
 
 /**
  * 사진 접근 권한 검사
- * - view: 연결된 이벤트 조회 범위 안이고, 본인 사진이거나 공유(is_shared) 사진
+ * - view: 연결된 기록이 없는 사진은 본인만. 연결된 이벤트 조회 범위 안이고, 본인 사진이거나 공유(is_shared) 사진
  * - modify: 사진 소유자 본인 (소유자 미지정 레거시 사진은 이벤트 수정 권한)
  */
-export async function requirePhotoAccess<T extends { event_id: string, user_id?: string | null, is_shared?: number | null }>(
+export async function requirePhotoAccess<T extends { event_id: string | null, user_id?: string | null, is_shared?: number | null }>(
   db: WaylogQueryRunner,
   scope: DataScope,
   photo: T | undefined,
@@ -151,7 +151,7 @@ export async function requirePhotoAccess<T extends { event_id: string, user_id?:
   const isOwner = Boolean(photo.user_id) && photo.user_id === scope.userId
   if (mode === 'view') {
     if (isOwner) return photo
-    if (photo.is_shared === 0) {
+    if (photo.is_shared === 0 || !photo.event_id) {
       throw apiError(404, 'PHOTO_NOT_FOUND', '사진을 찾을 수 없습니다.')
     }
     await assertCanViewEvent(db, scope, photo.event_id)

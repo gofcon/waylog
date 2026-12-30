@@ -6,7 +6,7 @@ import { createRequire } from 'node:module'
 import { createHash } from 'node:crypto'
 import type { Client } from '@libsql/client/http'
 import { getDb, isVercelEnvironment } from '../../utils/db'
-import { getTodayKst, isValidDateStr, toKstLocalIso } from '#shared/utils/date'
+import { getTodayKst, isValidDateStr, toKstIso } from '#shared/utils/date'
 
 const CHROMIUM_EPOCH_OFFSET_SEC = BigInt('11644473600')
 const MICROSECONDS_PER_SEC = BigInt(1000000)
@@ -98,8 +98,6 @@ export default defineEventHandler(async (event) => {
     })
 
     await db.transaction(async (tx) => {
-      await tx.run('INSERT OR IGNORE INTO journals (date, title, content) VALUES (?, ?, ?)', [targetDate, '', ''])
-
       for (const row of rs.rows) {
         const url = String(row.url ?? row[0] ?? '')
         const title = String(row.title ?? row[1] ?? '')
@@ -107,7 +105,7 @@ export default defineEventHandler(async (event) => {
         const lastVisitRaw = row.last_visit_time ?? row[3] ?? 0
 
         const unixSec = Number((BigInt(String(lastVisitRaw)) / MICROSECONDS_PER_SEC) - CHROMIUM_EPOCH_OFFSET_SEC)
-        const kstTime = toKstLocalIso(unixSec * 1000)
+        const kstTime = toKstIso(unixSec * 1000)
         const eventId = generateChromeEventId(kstTime, url)
 
         let domain: string
@@ -119,8 +117,8 @@ export default defineEventHandler(async (event) => {
 
         const res = await tx.run(
           `
-          INSERT OR IGNORE INTO timeline_events (id, journal_date, timestamp, source, category, title, description, amount, lat, lng, metadata_json, user_id)
-          VALUES (?, ?, ?, 'chrome', 'browse', ?, ?, null, null, null, ?, ?)
+          INSERT OR IGNORE INTO timeline_events (id, journal_date, timestamp, source, category, title, description, metadata_json, user_id)
+          VALUES (?, ?, ?, 'chrome', 'browse', ?, ?, ?, ?)
         `,
           [
             eventId,

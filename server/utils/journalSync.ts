@@ -72,9 +72,6 @@ export function formatJournalEventLine(ev: JournalSyncEvent): string {
   if (ev.amount) {
     return `- ${timeBadge}**${displayTitle}** (${ev.amount.toLocaleString()}원)\n`
   }
-  if (ev.source === 'whatsapp' || ev.source === 'memo' || ev.source === 'telegram') {
-    return `- ${timeBadge}**${displayTitle}**${ev.description ? ` (${ev.description})` : ''}\n`
-  }
   return `- ${timeBadge}**${displayTitle}**${ev.description ? ` (${ev.description})` : ''}\n`
 }
 

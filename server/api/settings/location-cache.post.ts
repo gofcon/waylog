@@ -1,61 +1,26 @@
 import { getDb } from '../../utils/db'
 import { clearMemoryCache } from '../../utils/geocoding'
-import {
-  DEFAULT_LOCATION_RADIUS_METERS,
-  findRadiusDuplicate,
-  formatCoordKey,
-  normalizeLocationRadius,
-  type SavedLocationCandidate
-} from '../../utils/locationMatcher'
-import { getPrimaryAdminUserId, resolveLocationActor, SYSTEM_LOCATION_SQL_EXPR } from '../../utils/security'
+import { DEFAULT_LOCATION_RADIUS_METERS, findRadiusDuplicate, formatCoordKey, normalizeLocationRadius } from '../../utils/locationMatcher'
+import { boxAround, findPlaceById, insertPlaceStatement, loadPlacesForDuplicateCheck, resolvePlaceOwnerId } from '../../utils/placeStore'
+import { writePlaceFileInBackground } from '../../utils/placeFileSync'
+import { resolveLocationActor } from '../../utils/security'
 import { readBodyWith } from '../../utils/validation'
 import { createPlaceSchema } from '#shared/schemas/settings'
 
+/** 장소 등록: 일반 계정은 내 장소, 관리자는 시스템 공용 장소 */
 export default defineEventHandler(async (event) => {
   const { title, address, lat, lng, radius: rawRadius } = await readBodyWith(event, createPlaceSchema)
   const radius = normalizeLocationRadius(rawRadius, DEFAULT_LOCATION_RADIUS_METERS)
 
-  await resolveLocationActor(event)
-  // 장소 등록은 누구나 가능하며 항상 시스템 공용 장소(대표 관리자 소유)로 저장
-  // (개인 표시명 변경은 location-cache.put 에서 개인 커스텀 행으로 별도 관리)
+  const actor = await resolveLocationActor(event)
   const db = await getDb()
-  const targetUserId = await getPrimaryAdminUserId(db)
-  const effectiveScope = 'system' as const
 
-  // 시스템 공용 장소 내 완전 중복만 차단
-  const latDelta = 0.012
-  const cosLat = Math.max(0.2, Math.cos((lat * Math.PI) / 180))
-  const lngDelta = latDelta / cosLat
-
-  const scopeSql = `AND ${SYSTEM_LOCATION_SQL_EXPR}`
-  const queryArgs: SqlArg[] = [
-    DEFAULT_LOCATION_RADIUS_METERS,
-    lat - latDelta,
-    lat + latDelta,
-    lng - lngDelta,
-    lng + lngDelta
-  ]
-
-  const nearby = await db.all<SavedLocationCandidate>(
-    `
-    SELECT lc.id, lc.coord_key, lc.lat, lc.lng, lc.title, lc.address, lc.source,
-           COALESCE(lc.radius, ?) as radius, lc.user_id,
-           UPPER(COALESCE(u.admin_yn, 'N')) as owner_admin_yn
-    FROM location_cache lc
-    LEFT JOIN user u ON lc.user_id = u.id
-    WHERE lc.lat BETWEEN ? AND ? AND lc.lng BETWEEN ? AND ?
-      ${scopeSql}
-  `,
-    queryArgs
-  )
-
-  const dup = findRadiusDuplicate(nearby, lat, lng, {
+  const dup = findRadiusDuplicate(await loadPlacesForDuplicateCheck(db, actor.userId, boxAround(lat, lng)), lat, lng, {
     mode: 'namedPlace',
     title,
     address,
     radiusMeters: radius
   })
-
   if (dup) {
     throw createError({
       statusCode: 409,
@@ -63,44 +28,25 @@ export default defineEventHandler(async (event) => {
     })
   }
 
-  const coordKey = formatCoordKey(lat, lng, 5)
-  const res = await db.run(
-    `
-    INSERT INTO location_cache (coord_key, lat, lng, title, address, source, radius, user_id, created_at, updated_at)
-    VALUES (?, ?, ?, ?, ?, 'custom', ?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
-  `,
-    [coordKey, lat, lng, title, address, radius, targetUserId]
-  )
-
+  const insert = insertPlaceStatement({
+    userId: await resolvePlaceOwnerId(db, actor),
+    coordKey: formatCoordKey(lat, lng, 5),
+    lat,
+    lng,
+    title,
+    address,
+    source: 'custom',
+    radius
+  })
+  const res = await db.run(insert.sql, insert.args)
   clearMemoryCache()
+  await writePlaceFileInBackground(db, actor)
 
-  const newId = res.lastInsertRowid !== undefined ? Number(res.lastInsertRowid) : 0
-  const created = newId
-    ? await db.get<Record<string, unknown>>(
-        `SELECT id, coord_key, lat, lng, title, address, source, COALESCE(radius, ?) as radius, user_id, created_at, updated_at
-         FROM location_cache WHERE id = ?`,
-        [DEFAULT_LOCATION_RADIUS_METERS, newId]
-      )
-    : null
-
-  const scopeLabel = '시스템 공용'
+  const newId = Number(res.lastInsertRowid ?? 0)
+  const created = await findPlaceById(db, newId)
   return {
     success: true,
-    message: `[${scopeLabel}] 저장된 위치 #${newId} "${title}" (반경 ${radius}m)가 등록되었습니다.`,
-    item: created
-      ? { ...created, owner_admin_yn: 'Y', scope: effectiveScope }
-      : {
-          id: newId,
-          coord_key: coordKey,
-          lat,
-          lng,
-          title,
-          address,
-          source: 'custom',
-          radius,
-          user_id: targetUserId,
-          owner_admin_yn: 'Y',
-          scope: effectiveScope
-        }
+    message: `[${actor.isAdmin ? '시스템 공용' : '내 장소'}] 저장된 위치 #${newId} "${title}" (반경 ${radius}m)가 등록되었습니다.`,
+    item: created && { ...created, scope: actor.isAdmin ? 'system' as const : 'personal' as const }
   }
 })

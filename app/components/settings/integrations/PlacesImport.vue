@@ -12,7 +12,6 @@
     <!-- 공통: 묶음 이름 · 반경 -->
     <div class="grid gap-3 py-3 lg:grid-cols-[1fr_10rem]">
       <UFormField
-        v-if="canGroup"
         :label="$t('settings.integrations.places.groupLabel')"
         :help="$t('settings.integrations.places.groupHelp')"
         size="sm"
@@ -159,9 +158,6 @@ const isImportingPlaceFile = ref(false)
 const placeFileInputRef = ref<HTMLInputElement | null>(null)
 const placeImportMsg = ref('')
 const groupName = ref('')
-// 묶음은 모든 사용자의 지도에 나오므로 관리자만 만듦
-const { data: groupAccess } = useLazyFetch<{ isAdmin: boolean }>('/api/settings/place-groups')
-const canGroup = computed(() => Boolean(groupAccess.value?.isAdmin))
 const importRadius = ref(DEFAULT_RADIUS_METERS)
 
 const groupOptions = () => ({

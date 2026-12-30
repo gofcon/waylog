@@ -3,7 +3,7 @@ import { buildZipBuffer } from '../../utils/zipBuilder'
 import { getTodayKst } from '#shared/utils/date'
 import { resolveDataScope } from '../../utils/dataScope'
 import { eventScopeCondition } from '../../utils/dataScopeRules'
-import { listJournals, resolveJournalOwner } from '../../utils/journalStore'
+import { listJournals } from '../../utils/journalStore'
 
 function escapeYamlString(val: unknown): string {
   return String(val ?? '')
@@ -18,9 +18,8 @@ export default defineEventHandler(async (event) => {
   const [db, scope] = await Promise.all([getDb(), resolveDataScope(event)])
 
   // 내보내기는 본인 일기 + 본인 기록만 (조직 공유 기록·다른 사용자 일기 제외)
-  const owner = await resolveJournalOwner(db, scope.userId)
-  const ownScope = eventScopeCondition('e', { ...scope, orgId: null, isAdmin: owner.ownsLegacy })
-  const journals: Journal[] = await listJournals(db, owner)
+  const ownScope = eventScopeCondition('e', { ...scope, orgId: null, isAdmin: false })
+  const journals: Journal[] = await listJournals(db, scope.userId)
   const allEvents = await db.all<TimelineEvent>(
     `
     SELECT e.* FROM timeline_events e
@@ -51,8 +50,6 @@ export default defineEventHandler(async (event) => {
     let md = `---\n`
     md += `date: "${escapeYamlString(j.date)}"\n`
     md += `title: "${escapeYamlString(j.title || '')}"\n`
-    md += `weather: "${escapeYamlString(j.weather || 'sunny')}"\n`
-    md += `mood: "${escapeYamlString(j.mood || 'good')}"\n`
     if (typeof j.tags === 'string' && j.tags.trim()) {
       const tagsList = j.tags
         .split(',')

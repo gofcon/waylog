@@ -1,5 +1,6 @@
 import { getDb } from '../../utils/db'
 import { clearMemoryCache } from '../../utils/geocoding'
+import { findPlaceById, PRIVATE_ORG_ID } from '../../utils/placeStore'
 import { isSystemLocationCandidate } from '../../utils/locationMatcher'
 import { resolveLocationActor } from '../../utils/security'
 import { readBodyWith } from '../../utils/validation'
@@ -18,21 +19,7 @@ export default defineEventHandler(async (event) => {
   }
 
   const db = await getDb()
-  const targetRow = await db.get<{
-    id: number
-    source: string
-    user_id?: string | null
-    organization_id?: string | null
-    owner_admin_yn?: string | null
-  }>(
-    `
-    SELECT lc.id, lc.source, lc.user_id, lc.organization_id, UPPER(COALESCE(u.admin_yn, 'N')) as owner_admin_yn
-    FROM location_cache lc
-    LEFT JOIN user u ON lc.user_id = u.id
-    WHERE lc.id = ?
-  `,
-    [rawId]
-  )
+  const targetRow = await findPlaceById(db, rawId)
 
   if (!targetRow) {
     throw createError({
@@ -48,9 +35,11 @@ export default defineEventHandler(async (event) => {
     throw apiError(403, 'PLACE_SHARE_NOT_OWNER', '본인이 등록한 장소만 조직에 공유할 수 있습니다.')
   }
 
+  // 공유를 바꿔도 edited_at 은 그대로 둠 (앱과 맞추는 것은 이름·주소·좌표·반경뿐)
+  const organizationId = shared ? actor.activeOrgId : PRIVATE_ORG_ID
   await db.run(
-    'UPDATE location_cache SET organization_id = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?',
-    [shared ? actor.activeOrgId : null, rawId]
+    'UPDATE location_cache SET organization_id = ?, updated_at = ? WHERE id = ?',
+    [organizationId, Date.now(), rawId]
   )
 
   clearMemoryCache()
@@ -58,7 +47,7 @@ export default defineEventHandler(async (event) => {
   return {
     success: true,
     id: rawId,
-    organization_id: shared ? actor.activeOrgId : null,
+    organization_id: organizationId,
     shared
   }
 })

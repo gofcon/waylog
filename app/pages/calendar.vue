@@ -166,8 +166,6 @@ watch(selectedDate, (newDate) => {
 interface CalendarSummaryItem {
   date: string
   title: string
-  mood: string
-  weather: string
   has_content: boolean
   event_count: number
   total_expense: number

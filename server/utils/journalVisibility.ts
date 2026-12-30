@@ -1,3 +1,5 @@
+import { hasAmount } from '../../shared/utils/eventSources.ts'
+
 /**
  * 일기 타임라인 노출 규칙 (순수 함수, 테스트 대상)
  * - 일기는 사람마다 따로: is_applied 는 조회자 기준, can_modify 는 조회자 소유 여부
@@ -8,24 +10,23 @@ export interface JournalVisibilityEvent {
   title: string
   custom_title?: string | null
   timestamp: string
+  amount?: number | null
   is_hidden?: number | null
   is_applied?: number | null
   can_modify?: boolean
 }
 
+/** 반영하지 않아도 내 일기에 나오는 기록인지. 모르는 출처는 나오지 않음 */
+export const isShownByDefault = (ev: { source: string, amount?: number | null }) =>
+  hasAmount(ev) || ['manual', 'card', 'ai'].includes(ev.source)
+
 export function isEventVisibleInJournal(ev: JournalVisibilityEvent, journalContent: string): boolean {
   // 숨김은 원래 소유자 기준 — 내가 직접 반영한 항목은 내 일기에 유지
   if (ev.is_hidden === 1 && ev.is_applied !== 1) return false
 
-  // 수동 입력 항목 및 결제 내역은 타임라인에 기본 표시 (WhatsApp·GPS·크롬은 활동 내역에서 선택 반영 시 노출)
+  // 직접 적은 기록과 지출은 기본으로 표시 (방문 · 메시지 · 웹 기록은 활동에서 반영했을 때만)
   // - 단, 다른 구성원이 공유한 항목은 내가 반영했을 때만 (일기는 사람마다 따로)
-  if (
-    ev.source !== 'timeline'
-    && ev.source !== 'owntracks'
-    && ev.source !== 'chrome'
-    && ev.source !== 'whatsapp'
-    && ev.source !== 'memo'
-  ) {
+  if (isShownByDefault(ev)) {
     return ev.can_modify !== false || ev.is_applied === 1
   }
 

@@ -2,10 +2,11 @@ import { randomUUID } from 'node:crypto'
 import { getDb } from './db'
 import { detectImageMimeFromMagicBytes, extractExifFromJpeg } from './exifParser'
 import { matchPhotoToEvent, type PhotoMatchEventCandidate } from './photoMatcher'
-import { loadPhotoMatchRadii, resolvePhotoClientUrl } from './photoStorage'
+import { insertPhotoStatement, loadPhotoMatchRadii, resolvePhotoClientUrl } from './photoStorage'
 import { getS3ObjectRangeWithMeta, listS3Objects, type S3ListedObject } from './s3Client'
 import { requireUserStorage } from './userStorage'
-import { toKstLocalIso } from '#shared/utils/date'
+import { normalizeKstTimestamp, toKstIso } from '#shared/utils/date'
+import { sourceListSql, VISIT_SOURCES } from '#shared/utils/eventSources'
 import { isOwnedByFolderKind } from '#shared/utils/storageFolders'
 import type { z } from 'zod'
 import type { scanS3PhotosSchema } from '#shared/schemas/photos'
@@ -117,6 +118,7 @@ export async function scanUserS3Photos(userId: string, body: z.output<typeof sca
     `SELECT file_path
      FROM event_photos
      WHERE COALESCE(storage_type, 'local_upload') IN ('s3', 's3_ref')
+       AND event_id IS NOT NULL
        AND user_id = ?`,
     [userId]
   )
@@ -164,7 +166,7 @@ export async function scanUserS3Photos(userId: string, body: z.output<typeof sca
       FROM timeline_events e
       WHERE e.journal_date = ?
         AND (e.is_hidden IS NULL OR e.is_hidden = 0)
-        AND e.source IN ('owntracks', 'timeline', 'manual')
+        AND e.source IN ${sourceListSql([...VISIT_SOURCES, 'manual'])}
         AND (e.user_id = ? OR e.user_id IS NULL)
       ORDER BY e.timestamp ASC
     `,
@@ -212,7 +214,7 @@ export async function scanUserS3Photos(userId: string, body: z.output<typeof sca
           const effectiveLastMod = obj.lastModified || lastModified
           const effectiveSize = obj.size > 0 ? obj.size : totalSize
           const lastModMs = effectiveLastMod ? Date.parse(effectiveLastMod) : NaN
-          const fallbackTakenAt = Number.isFinite(lastModMs) ? toKstLocalIso(lastModMs) : null
+          const fallbackTakenAt = Number.isFinite(lastModMs) ? toKstIso(lastModMs) : null
           return {
             obj: {
               key: obj.key,
@@ -222,7 +224,7 @@ export async function scanUserS3Photos(userId: string, body: z.output<typeof sca
             mime: detected.mime,
             lat: exif.lat,
             lng: exif.lng,
-            takenAt: exif.takenAt || fallbackTakenAt
+            takenAt: normalizeKstTimestamp(exif.takenAt) || fallbackTakenAt
           }
         } catch (err: unknown) {
           failedReadCount++
@@ -345,31 +347,25 @@ export async function scanUserS3Photos(userId: string, body: z.output<typeof sca
   }
 
   if (pendingInserts.length > 0) {
-    await db.batch(
-      pendingInserts.map(item => ({
-        sql: `
-          INSERT INTO event_photos (
-            id, event_id, journal_date, file_path, original_name, mime_type, file_size,
-            lat, lng, taken_at, caption, storage_type, external_path, user_id
-          )
-          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '', 's3_ref', ?, ?)
-        `,
-        args: [
-          item.id,
-          item.eventId,
-          item.journalDate,
-          item.filePath,
-          item.fileName,
-          item.mime,
-          item.size,
-          item.lat,
-          item.lng,
-          item.takenAt,
-          item.externalPath,
-          userId
-        ]
-      }))
-    )
+    await db.batch(pendingInserts.flatMap(item => [
+      // 연결된 기록 없이 남아 있던 같은 사진은 새 연결로 바꿈
+      { sql: 'DELETE FROM event_photos WHERE user_id = ? AND file_path = ? AND event_id IS NULL', args: [userId, item.filePath] },
+      insertPhotoStatement({
+        id: item.id,
+        userId,
+        eventId: item.eventId,
+        journalDate: item.journalDate,
+        filePath: item.filePath,
+        originalName: item.fileName,
+        mimeType: item.mime,
+        fileSize: item.size,
+        lat: item.lat,
+        lng: item.lng,
+        takenAt: item.takenAt,
+        storageType: 's3_ref',
+        externalPath: item.externalPath
+      })
+    ]))
 
     for (const item of pendingInserts) {
       newlyLinkedCount++

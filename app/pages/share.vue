@@ -88,7 +88,7 @@
 
 <script setup lang="ts">
 import { parsePlaceTag } from '#shared/utils/placeTag'
-import { getTodayKst, toKstLocalIso } from '#shared/utils/date'
+import { getTodayKst, toKstIso } from '#shared/utils/date'
 import { composeSharedText, detectShareKind, sharedTitleFrom, type ShareKind } from '#shared/utils/sharedText'
 
 // 휴대폰 공유 목록 → /share?title=&text=&url= (manifest share_target)
@@ -163,7 +163,7 @@ const save = async () => {
       method: 'POST',
       body: {
         journal_date: date,
-        timestamp: toKstLocalIso(now),
+        timestamp: toKstIso(now),
         source: 'manual',
         // AI 대화는 category 로 서비스까지 구분 (아이콘·라벨에 사용)
         category: kind.value === 'memo' ? 'memo' : `ai-${kind.value}`,

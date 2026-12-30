@@ -3,6 +3,7 @@ import { getDb } from '../../utils/db'
 import { runInBackground } from '../../utils/runInBackground'
 import { drainSyncWebhook, enqueueSyncWebhook, recordSyncWebhookTest } from '../../utils/syncWebhook'
 import { isTestNotification, resolveSyncWebhookSources } from '../../utils/syncWebhookSources'
+import { placesFolderOf } from '../../utils/placeFileSync'
 import { getUserStorageRow } from '../../utils/userStorage'
 import { joinStorageFolderList } from '#shared/utils/storageFolders'
 
@@ -12,7 +13,7 @@ import { joinStorageFolderList } from '#shared/utils/storageFolders'
  * - 바로 성공으로 응답하고 동기화는 뒤에서 실행 (결과는 설정 화면에서 확인)
  * - 시험 알림(isTestNotification)은 동기화 없이 성공만 응답
  * - 토큰: ?token= · Authorization: Bearer · X-Webhook-Token
- * - ?source=gps|photos|timeline 으로 한정 (없으면 본문의 파일 경로로 판단, 그것도 없으면 전부)
+ * - ?source=places|gps|photos|timeline 으로 한정 (없으면 본문의 파일 경로로 판단, 그것도 없으면 전부)
  */
 export default defineEventHandler(async (event) => {
   const query = getQuery(event)
@@ -48,8 +49,8 @@ export default defineEventHandler(async (event) => {
         memos: joinStorageFolderList(storageRow.root_folder, storageRow.memos_folder)
       }
     : undefined
-  const sources = resolveSyncWebhookSources(query.source, body, folders)
-  if (!sources) throw apiError(400, 'INVALID_INPUT', 'source 는 track, gps, photos, timeline, memos 중에서 지정해 주세요.')
+  const sources = resolveSyncWebhookSources(query.source, body, folders, storageRow && placesFolderOf(storageRow.root_folder))
+  if (!sources) throw apiError(400, 'INVALID_INPUT', 'source 는 places, track, gps, photos, timeline, memos 중에서 지정해 주세요.')
   if (sources.length === 0) return { success: true, accepted: [] }
 
   await enqueueSyncWebhook(db, webhook.user_id, sources)

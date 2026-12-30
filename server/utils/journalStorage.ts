@@ -1,7 +1,7 @@
 import type { Journal } from '#shared/types/domain'
 import { buildJournalMarkdown, datedMarkdownKey, parseDraftMarkdown, type ParsedDraftMarkdown } from '#shared/utils/storageFolders'
 import type { WaylogDb } from './db'
-import { getJournal, resolveJournalOwner } from './journalStore'
+import { getJournal } from './journalStore'
 import { runInBackground } from './runInBackground'
 import { getS3ObjectText, putS3Object } from './s3Client'
 import { getUserStorage, type UserStorage } from './userStorage'
@@ -26,12 +26,11 @@ export async function writeJournalFiles(db: WaylogDb, userId: string, dates: str
     if (!storage) return done('none')
     if (storage.readOnly) return done('readOnly')
 
-    const owner = await resolveJournalOwner(db, userId)
     let savedCount = 0
     let failedCount = 0
     for (let i = 0; i < dates.length; i += 5) {
       const results = await Promise.allSettled(dates.slice(i, i + 5).map(async (date) => {
-        const journal = await getJournal(db, owner, date)
+        const journal = await getJournal(db, userId, date)
         if (journal) await putJournalFile(storage, journal)
       }))
       for (const r of results) {

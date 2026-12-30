@@ -1,3 +1,4 @@
+import { kstToMs } from '../../shared/utils/date.ts'
 import { distanceMeters } from '../../shared/utils/geo.ts'
 
 export interface PhotoMatchEventCandidate {
@@ -31,10 +32,7 @@ export interface PhotoMatchResult {
 
 const haversineMeters = distanceMeters
 
-function parseMs(ts?: string | null): number {
-  if (!ts) return NaN
-  return Date.parse(ts.includes('T') ? ts : ts.replace(' ', 'T'))
-}
+const parseMs = kstToMs
 
 function parseMeta(raw?: string | null): { activityType?: unknown, pathCount?: unknown, endTime?: string } {
   if (!raw) return {}

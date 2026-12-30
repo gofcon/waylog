@@ -2,12 +2,10 @@ export interface Journal {
   date: string
   title: string
   content: string
-  weather: string
-  mood: string
   tags: string
   user_id?: string | null
-  created_at?: string
-  updated_at?: string
+  created_at?: number
+  updated_at?: number
   isNew?: boolean
   /** 저장된 일기가 없어 저장소의 초안을 보여 주는 중 */
   fromDraft?: boolean
@@ -15,7 +13,7 @@ export interface Journal {
 
 export interface EventPhoto {
   id: string
-  event_id: string
+  event_id: string | null
   journal_date: string
   url: string
   original_name: string
@@ -27,7 +25,7 @@ export interface EventPhoto {
   caption?: string
   storage_type?: 's3' | 's3_ref' | string
   external_path?: string | null
-  created_at?: string
+  created_at?: number
   /** 사진 소유자 (NULL = 레거시) */
   user_id?: string | null
   /** 조직 공유 여부 (1 = 공유, 기본값) */
@@ -243,10 +241,14 @@ export interface LocationCacheItem {
   organization_id?: string | null
   owner_admin_yn?: 'Y' | 'N'
   scope?: 'personal' | 'org' | 'system'
+  /** 이 행을 바로 고치고 지울 수 있음 (아니면 고칠 때 내 장소로 따로 저장됨) */
+  editable?: boolean
   owntracks_export?: number
   owntracks_export_inherited?: boolean
-  created_at?: string
-  updated_at?: string
+  uid?: string | null
+  base_uid?: string | null
+  created_at?: number
+  updated_at?: number
   distance_from_parent?: number
   children?: LocationCacheItem[]
   group_size?: number
@@ -254,8 +256,11 @@ export interface LocationCacheItem {
 
 /** 장소 묶음과 장소 수 (관리 화면) */
 export interface PlaceGroupSummary {
+  uid: string
   name: string
   count: number
+  scope: 'system' | 'personal'
+  editable: boolean
 }
 
 /** 지도에 겹쳐 보는 장소 묶음 */
@@ -325,7 +330,38 @@ export interface SyncWebhookStepResult {
   count?: number
 }
 
-export type SyncWebhookResults = Partial<Record<'gps' | 'timeline' | 'photos' | 'memos' | 'test', SyncWebhookStepResult>>
+export type SyncWebhookResults = Partial<Record<'places' | 'track' | 'gps' | 'timeline' | 'photos' | 'memos' | 'test', SyncWebhookStepResult>>
+
+/** 앱과 장소를 맞춘 결과 */
+export interface PlaceSyncReport {
+  /** readOnly: 앱에서 받기만 함. admin: 관리자 계정은 내 장소를 가질 수 없어 하지 않음 */
+  status: 'ok' | 'readOnly' | 'failed' | 'admin' | 'noStorage'
+  at: number
+  added: number
+  updated: number
+  removed: number
+  merged: number
+  groups: number
+  /** 값이 틀려 건너뛴 항목 */
+  skipped: number
+  /** 읽지 못한 파일 */
+  badFiles: number
+  /** 앱이 읽을 파일을 새로 썼는지 */
+  written: boolean
+}
+
+/** 설정 > 개인 저장소 > 앱과 장소 맞추기 */
+export interface PlaceSyncState {
+  isAdmin: boolean
+  path: string
+  /** 고를 수 있는 시스템 묶음 */
+  groups: { uid: string, name: string, count: number }[]
+  /** 앱에 보낼 시스템 묶음의 uid */
+  selected: string[]
+  /** 묶음에 없는 시스템 장소도 보냄 */
+  ungrouped: boolean
+  report: PlaceSyncReport | null
+}
 
 export interface SyncWebhookState {
   configured: boolean
@@ -573,6 +609,5 @@ export interface DashboardApiResponse {
   dailySeries: DashboardDailyPoint[]
   topPlaces: DashboardTopPlace[]
   expenseByCategory: DashboardCategoryExpense[]
-  moodCounts: { mood: string, count: number }[]
   recentActivities: DashboardRecentActivity[]
 }

@@ -1,3 +1,4 @@
+import { isAppMessageSource } from '#shared/utils/eventSources'
 import { detectAiService } from '#shared/utils/aiService'
 
 /** 메시지 출처별 아이콘 (Telegram · WhatsApp 은 브랜드 로고) */
@@ -7,6 +8,9 @@ export const MESSAGE_SOURCE_ICONS = {
   card: 'i-lucide-credit-card',
   memo: 'i-lucide-sticky-note',
   storageMemo: 'i-lucide-message-square-text',
+  sms: 'i-lucide-message-circle',
+  notification: 'i-lucide-bell',
+  share: 'i-lucide-share-2',
   others: 'i-lucide-inbox',
   folder: 'i-lucide-folder'
 } as const
@@ -34,7 +38,7 @@ export function getMessageFolderKey(item: {
     } catch { /* ignore */ }
   }
   if (item.source === 'card' || item.amount) return 'pay'
-  if (item.source === 'memo') {
+  if (isAppMessageSource(item.source)) {
     const cat = (item.category || '').trim().toLowerCase()
     return cat || 'memo'
   }
@@ -54,8 +58,9 @@ export function getMessageSourceIcon(item: {
   // AI 대화: 공유 저장(category) 또는 본문의 대화 주소 (웹 기록 · 메신저로 보낸 링크)
   const ai = detectAiService(item)
   if (ai) return AI_CATEGORY_ICONS[`ai-${ai}`]!
-  if (item.source === 'memo') {
+  if (isAppMessageSource(item.source)) {
     const folder = getMessageFolderKey(item)
+    if (item.source === 'sms' || item.source === 'notification' || item.source === 'share') return MESSAGE_SOURCE_ICONS[item.source]
     if (folder === 'memo') return MESSAGE_SOURCE_ICONS.storageMemo
     if (folder === 'others') return MESSAGE_SOURCE_ICONS.others
     return MESSAGE_SOURCE_ICONS.folder

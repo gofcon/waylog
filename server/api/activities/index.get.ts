@@ -1,6 +1,7 @@
 import { markModifiableEvents, resolveDataScope } from '../../utils/dataScope'
 import { eventScopeCondition } from '../../utils/dataScopeRules'
-import { applyViewerAppliedState, journalJoinSql, resolveJournalOwner } from '../../utils/journalStore'
+import { applyViewerAppliedState, journalJoinSql } from '../../utils/journalStore'
+import { sourceListSql, VISIT_SOURCES } from '#shared/utils/eventSources'
 import { getTodayKst } from '#shared/utils/date'
 import type { FamilyMember } from '#shared/types/domain'
 import { attachDeviceMetaToEvents } from '../../utils/deviceMatcher'
@@ -31,8 +32,7 @@ export default defineEventHandler(async (event) => {
   ])
 
   const activeOrgId = scope.orgId
-  const owner = await resolveJournalOwner(db, scope.userId)
-  const journalJoin = journalJoinSql('e', owner)
+  const journalJoin = journalJoinSql('e', scope.userId)
   const dateScope = eventScopeCondition('timeline_events', scope)
   const rowScope = eventScopeCondition('e', scope)
 
@@ -50,7 +50,7 @@ export default defineEventHandler(async (event) => {
   const typeCondition = (alias: string) => {
     const p = alias ? `${alias}.` : ''
     const ai = aiEventCondition(alias)
-    if (type === 'timeline') return ` AND ${p}source IN ('timeline', 'owntracks')`
+    if (type === 'timeline') return ` AND ${p}source IN ${sourceListSql(VISIT_SOURCES)}`
     if (type === 'messages') return ` AND ${p}source IN ${MESSAGE_SOURCES_SQL} AND NOT ${ai}`
     if (type === 'browse') return ` AND (${p}source = 'chrome' OR ${p}category = 'browse') AND NOT ${ai}`
     if (type === 'ai') return ` AND (${p}source IN ${MESSAGE_SOURCES_SQL} OR ${p}source IN ('chrome', 'ai') OR ${p}category = 'browse') AND ${ai}`
@@ -106,7 +106,7 @@ export default defineEventHandler(async (event) => {
 
     sql += ` ORDER BY e.timestamp ASC LIMIT ${rangeFrom ? 5000 : 1000}`
     // 일기 반영 상태는 요청 사용자 기준으로 다시 계산
-    return db.all<RawTimelineRow>(sql, params).then(rows => applyViewerAppliedState(db, owner, rows))
+    return db.all<RawTimelineRow>(sql, params).then(rows => applyViewerAppliedState(db, scope.userId, rows))
   }
 
   // 3. 구성원 목록 조회 헬퍼 (활성 조직이 있으면 조직 멤버, 없으면 본인만)

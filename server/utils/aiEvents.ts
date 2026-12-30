@@ -1,3 +1,5 @@
+import { MESSAGE_SOURCES, sourceListSql } from '../../shared/utils/eventSources.ts'
+
 // 활동 목록에서 AI 서비스 사용 기록을 가려내는 SQL 조건
 // 화면 쪽 판별(shared/utils/aiService.ts)과 같은 기준 — 주소 규칙을 바꾸면 양쪽을 함께 고칠 것
 
@@ -20,4 +22,4 @@ export function aiEventCondition(alias = ''): string {
 }
 
 /** 메시지 화면이 다루는 출처 (AI 화면은 여기에 웹 기록 · 'ai'(내보내기 가져오기)를 더함) */
-export const MESSAGE_SOURCES_SQL = `('memo', 'whatsapp', 'telegram', 'card', 'manual')`
+export const MESSAGE_SOURCES_SQL = sourceListSql(MESSAGE_SOURCES)
