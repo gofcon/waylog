@@ -103,13 +103,11 @@
             </p>
           </div>
 
-          <!-- 앱과 같이 내용 전체를 줄바꿈 그대로. 세 줄이 넘으면 눌러서 펼침 -->
-          <p
+          <ActivityExpandableText
             v-if="previewOf(item) && previewOf(item) !== (item.custom_title || item.title)"
-            :class="['text-xs text-toned mt-1 whitespace-pre-line break-words', focusedItemId === item.id ? '' : 'line-clamp-3']"
-          >
-            {{ previewOf(item) }}
-          </p>
+            :text="previewOf(item)"
+            class="text-xs text-toned mt-1"
+          />
 
           <!-- 첨부 일반 파일 (메모 서브폴더 files/ 등, 본인 개인 저장소에서 바로 열기) -->
           <div

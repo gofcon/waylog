@@ -558,6 +558,8 @@
       "moveDuration": "{minutes}분 이동"
     },
     "messageList": {
+      "expand": "더 보기",
+      "collapse": "접기",
       "emptyTitle": "해당 조건의 메시지·지출 기록이 없습니다.",
       "emptyDesc": "저장소 메모와 지난 메시지 · 결제 기록이 이곳에 모입니다.",
       "currencyAmount": "{amount}원",

@@ -155,6 +155,8 @@
             />
           </div>
 
+          <USeparator v-if="isMessage && (isShareable || isNodeLinkable)" />
+
           <!-- 7. 조직 공유 (메모·지출 등 개인 항목만, 기본 비공유) -->
           <UFormField
             v-if="isShareable"

@@ -558,6 +558,8 @@
       "moveDuration": "{minutes} min move"
     },
     "messageList": {
+      "expand": "Show more",
+      "collapse": "Show less",
       "emptyTitle": "No messages or expense records match the current filter.",
       "emptyDesc": "Storage memos and earlier messages and payments appear here.",
       "currencyAmount": "₩{amount}",
