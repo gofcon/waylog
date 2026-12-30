@@ -60,7 +60,7 @@ export function useTimelineRoute(list: Ref<RefinedTimelineEvent[]>, options: { s
           item.activity_type,
           item.distance_meters,
           currentColor.value,
-          item.device_color
+          item.owner_color
         )
 
         map.set(item.id, {
@@ -92,7 +92,7 @@ export function useTimelineRoute(list: Ref<RefinedTimelineEvent[]>, options: { s
         item.activity_type,
         item.distance_meters,
         currentColor.value,
-        item.device_color
+        item.owner_color
       )
       map.set(item.id, {
         index: null,

@@ -132,7 +132,7 @@ const initAndRender = async (shouldFit: boolean) => {
       radius: isFocused ? 8 : 5.5,
       color: '#ffffff',
       weight: isFocused ? 2.5 : 1.5,
-      fillColor: visit.device_color || '#16a34a',
+      fillColor: visit.owner_color || '#16a34a',
       fillOpacity: isFocused ? 1 : 0.85
     }).addTo(visitsGroup)
 

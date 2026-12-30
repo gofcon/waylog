@@ -151,7 +151,7 @@ const overviewTool = defineTool({
       expenseGuide: 'A record is an expense when it has an amount (KRW, negative = cancelled), whatever its source',
       diaries: { count: journals.length, firstDate: journals.at(-1)?.date || null, lastDate: journals[0]?.date || null },
       locationPoints: { count: Number(points?.cnt || 0), first: toIso(points?.first), last: toIso(points?.last) },
-      devices: devices.map(d => d.name),
+      devices: devices,
       storage: storage
         ? {
             connected: true,

@@ -26,7 +26,7 @@
         <span class="w-7 h-5 flex items-center justify-center shrink-0">
           <span
             class="w-4 h-4 rounded-sm rotate-45 flex items-center justify-center text-white"
-            :style="{ backgroundColor: routeIndexMap.get(item.id)?.color || item.device_color || '#4f46e5' }"
+            :style="{ backgroundColor: routeIndexMap.get(item.id)?.color || item.owner_color || '#4f46e5' }"
           >
             <UIcon :name="routeIndexMap.get(item.id)?.icon || 'i-lucide-navigation'" class="-rotate-45 size-2.5" />
           </span>
@@ -64,7 +64,7 @@
           class="w-7 h-7 flex items-center justify-center shrink-0 mt-0.5"
           :title="[
             routeIndexMap.get(item.id)?.index != null ? `#${routeIndexMap.get(item.id)?.index} ${routeIndexMap.get(item.id)?.desc}` : routeIndexMap.get(item.id)?.desc,
-            item.user_name || item.device_name
+            item.user_name
           ].filter(Boolean).join(' · ')"
         >
           <span

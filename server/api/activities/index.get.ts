@@ -4,7 +4,7 @@ import { applyViewerAppliedState, journalJoinSql } from '../../utils/journalStor
 import { sourceListSql, VISIT_SOURCES } from '#shared/utils/eventSources'
 import { getTodayKst } from '#shared/utils/date'
 import type { FamilyMember } from '#shared/types/domain'
-import { attachDeviceMetaToEvents } from '../../utils/deviceMatcher'
+import { attachOwnerColorToEvents } from '../../utils/eventOwnerColor'
 import { attachPhotosToEvents } from '../../utils/photoStorage'
 import { attachNodeLinks } from '../../utils/nodeLinks'
 import { MESSAGE_SOURCES_SQL, aiEventCondition } from '../../utils/aiEvents'
@@ -20,7 +20,7 @@ export default defineEventHandler(async (event) => {
         ? new Date(Date.parse(dateFilter) - 30 * 86400000).toISOString().slice(0, 10)
         : fromRaw)
     : ''
-  const userFilter = query.userId as string // 'all' | 'unassigned' | specific userId
+  const userFilter = query.userId as string // 'all' | specific userId
   const onlyUnreflected = query.unreflected === 'true'
   const sortParam = (query.sort as string) || 'asc'
   const sortDirection = sortParam.toLowerCase() === 'desc' ? 'DESC' : 'ASC'
@@ -59,12 +59,8 @@ export default defineEventHandler(async (event) => {
 
   dateQuerySql += typeCondition('')
   if (userFilter && userFilter !== 'all') {
-    if (userFilter === 'unassigned') {
-      dateQuerySql += ` AND user_id IS NULL`
-    } else {
-      dateQuerySql += ` AND user_id = ?`
-      dateParams.push(userFilter)
-    }
+    dateQuerySql += ` AND user_id = ?`
+    dateParams.push(userFilter)
   }
   dateQuerySql += ` GROUP BY journal_date ORDER BY journal_date DESC`
 
@@ -96,12 +92,8 @@ export default defineEventHandler(async (event) => {
     }
 
     if (userFilter && userFilter !== 'all') {
-      if (userFilter === 'unassigned') {
-        sql += ` AND e.user_id IS NULL`
-      } else {
-        sql += ` AND e.user_id = ?`
-        params.push(userFilter)
-      }
+      sql += ` AND e.user_id = ?`
+      params.push(userFilter)
     }
 
     sql += ` ORDER BY e.timestamp ASC LIMIT ${rangeFrom ? 5000 : 1000}`
@@ -119,13 +111,10 @@ export default defineEventHandler(async (event) => {
           u.email, 
           u.image,
           m.role,
-          ${PERSONAL_COLOR_SQL} as color,
-          d.device_name
+          NULLIF(TRIM(u.color), '') as color
         FROM member m
         JOIN user u ON m.userId = u.id
-        LEFT JOIN user_devices d ON u.id = d.user_id AND (d.organization_id = ? OR d.organization_id IS NULL)
         WHERE m.organizationId = ?
-        GROUP BY u.id
         ORDER BY 
           CASE m.role 
             WHEN 'owner' THEN 1 
@@ -133,7 +122,7 @@ export default defineEventHandler(async (event) => {
             ELSE 3 
           END,
           u.createdAt ASC
-      `, [activeOrgId, activeOrgId])
+      `, [activeOrgId])
     }
     return db.all<FamilyMember>(`
       SELECT 
@@ -142,12 +131,9 @@ export default defineEventHandler(async (event) => {
         u.email, 
         u.image,
         'owner' as role,
-        ${PERSONAL_COLOR_SQL} as color,
-        d.device_name
+        NULLIF(TRIM(u.color), '') as color
       FROM user u
-      LEFT JOIN user_devices d ON u.id = d.user_id
       WHERE u.id = ?
-      GROUP BY u.id
     `, [scope.userId])
   }
 
@@ -201,9 +187,9 @@ export default defineEventHandler(async (event) => {
     ? activities.filter(a => !a.isIncludedInJournal)
     : activities
 
-  // 기기 메타데이터와 사진 메타데이터를 병렬 결합
+  // 주인 색과 사진 메타데이터를 병렬 결합
   await Promise.all([
-    attachDeviceMetaToEvents(db, filtered),
+    attachOwnerColorToEvents(db, filtered),
     attachPhotosToEvents(db, filtered, scope.userId),
     markModifiableEvents(db, scope, filtered),
     attachNodeLinks(db, filtered, rowScope.sql, rowScope.args)

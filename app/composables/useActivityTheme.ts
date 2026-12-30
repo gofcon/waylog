@@ -1,6 +1,6 @@
 /**
  * 지도 · 목록에서 쓰는 내 개인 색 (nuxtbase useUserColor, 서버 user.color)
- * - 기록은 서버가 붙여 보내는 주인 색(device_color)을 쓰고, 이 값은 대체 색 · 설정 화면용
+ * - 기록은 서버가 붙여 보내는 주인 색(owner_color)을 쓰고, 이 값은 대체 색 · 설정 화면용
  */
 export function useActivityTheme() {
   const { color } = useUserColor()

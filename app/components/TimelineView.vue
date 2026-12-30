@@ -84,7 +84,7 @@
                       borderColor: getNodeColor(ev).color + '40',
                       backgroundColor: getNodeColor(ev).color + '15'
                     }"
-                    :title="[getNodeColor(ev).desc, ev.user_name || ev.device_name].filter(Boolean).join(' · ')"
+                    :title="[getNodeColor(ev).desc, ev.user_name].filter(Boolean).join(' · ')"
                   >
                     {{ getNodeColor(ev).badgeText }}
                   </GIconText>
@@ -299,7 +299,7 @@ const getNodeColor = (ev: TimelineEvent) => {
     ev.activity_type,
     ev.distance_meters,
     currentColor.value,
-    ev.device_color
+    ev.owner_color
   )
 }
 

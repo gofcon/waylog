@@ -605,7 +605,6 @@
       "selectAllFull": "전체 선택 (총 {count}건)",
       "memberFilterAria": "구성원 필터",
       "allMembers": "전체 구성원",
-      "unassignedDevice": "미지정 기기",
       "applyCompact": "선택 반영",
       "applyFull": "선택한 {count}개 항목 일기 반영",
       "menuAria": "필터 · 정렬 · 선택 작업 메뉴",
@@ -908,8 +907,7 @@
       "previewSample": "내 배지"
     },
     "organization": {
-      "description": "GitHub 스타일로 최대 3개의 조직을 생성하고, 이메일로 구성원을 초대하여 위치 기기 및 타임라인을 공유합니다.",
-      "deviceCount": "등록 기기 {count}대"
+      "description": "GitHub 스타일로 최대 3개의 조직을 생성하고, 이메일로 구성원을 초대하여 타임라인을 공유합니다."
     },
     "export": {
       "downloadButton": "내려받기",
@@ -1363,7 +1361,7 @@
           "to": "끝. YYYY-MM-DD(그날 포함) 또는 ISO 시각(미포함)",
           "days": "오늘 포함 최근 N일 (1~366). 기간 · after 가 모두 없으면 오늘",
           "after": "마지막으로 받은 id. 그 뒤에 들어온 위치만 (이어받기)",
-          "device": "기기 이름 · ID 를 쉼표로",
+          "device": "기기 이름을 쉼표로",
           "maxAccuracy": "이 오차(m) 이하인 위치만",
           "format": "json(기본) · jsonl · geojson · csv",
           "limit": "한 번에 살펴볼 줄 수 (1~5000, 기본 1000)",
@@ -1424,10 +1422,6 @@
     "PHOTO_NOT_OWNER": "본인 사진만 수정할 수 있습니다.",
     "WEB_HISTORY_NOT_SHAREABLE": "웹기록은 공유할 수 없습니다.",
     "PLACE_SHARE_NOT_OWNER": "본인이 등록한 장소만 조직에 공유할 수 있습니다.",
-    "DEVICE_ORG_NOT_MEMBER": "소속되지 않은 조직에는 기기를 등록할 수 없습니다.",
-    "DEVICE_NOT_MANAGER": "다른 사용자의 기기를 등록하거나 수정할 권한이 없습니다.",
-    "DEVICE_ID_TAKEN": "이미 다른 사용자가 등록한 기기 ID입니다. ({deviceId})",
-    "DEVICE_NOT_FOUND": "해당 기기를 찾을 수 없습니다.",
     "NODE_LINK_INVALID": "이 기록은 같은 날짜의 방문 장소에만 연결할 수 있습니다.",
     "PLACE_NOT_FOUND": "해당 장소를 찾을 수 없습니다.",
     "PLACE_GROUP_NOT_FOUND": "고칠 수 있는 장소 묶음을 찾을 수 없습니다.",

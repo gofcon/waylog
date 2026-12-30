@@ -27,7 +27,7 @@
 import type { RefinedTimelineEvent } from '#shared/types/domain'
 
 const props = defineProps<{
-  item: Pick<RefinedTimelineEvent, 'user_name' | 'device_color' | 'metadata_json'>
+  item: Pick<RefinedTimelineEvent, 'user_name' | 'owner_color' | 'metadata_json'>
 }>()
 
 /** WhatsApp 단체방처럼 GLog 사용자가 없는 글은 보낸 사람 이름 */
@@ -43,5 +43,5 @@ function senderOf(metadataJson?: string | null): string {
 
 const name = computed(() => (props.item.user_name || senderOf(props.item.metadata_json)).trim())
 // 서버가 기록마다 붙여 보내는 주인의 개인 색 (nuxtbase resolvePersonalColor)
-const color = computed(() => props.item.device_color || DEFAULT_PERSONAL_COLOR)
+const color = computed(() => props.item.owner_color || DEFAULT_PERSONAL_COLOR)
 </script>

@@ -1,6 +1,5 @@
 import type { ExportPoint, ExportRange } from '#shared/utils/exportData'
 import type { WaylogQueryRunner, SqlArg } from './db'
-import { loadGpsDevices } from './gpsDevices'
 import { toRawPoint, type GpsPointRow } from './gpsSegments'
 
 export interface UserLocationQuery {
@@ -22,10 +21,8 @@ export async function queryUserLocations(
   userId: string,
   query: UserLocationQuery
 ): Promise<{ points: ExportPoint[], hasMore: boolean, next: number | null }> {
-  const deviceNames = new Map((await loadGpsDevices(db, userId)).map(d => [d.id, d.name]))
   const wanted = (query.device || '').split(',').map(v => v.trim().toLowerCase()).filter(Boolean)
-  const deviceMatches = (deviceId: string) => !wanted.length
-    || [deviceId, deviceNames.get(deviceId) || ''].some(v => v && wanted.includes(v.toLowerCase()))
+  const deviceMatches = (deviceId: string) => !wanted.length || wanted.includes(deviceId.toLowerCase())
 
   const where = ['user_id = ?']
   const args: SqlArg[] = [userId]
@@ -65,7 +62,7 @@ export async function queryUserLocations(
       altitude: row.altitude ?? null,
       speed: row.speed ?? null,
       battery: row.battery ?? null,
-      device: deviceNames.get(deviceId) || deviceId
+      device: deviceId
     })
   }
   points.sort((a, b) => a.time.localeCompare(b.time) || a.id - b.id)

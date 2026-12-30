@@ -39,32 +39,18 @@ export async function resolveDataScope(event: H3Event, requestedOrgId?: string |
   }
 }
 
-async function loadOwnDeviceKeys(db: WaylogQueryRunner, userId: string): Promise<Set<string>> {
-  const rows = await db.all<{ device_id: string, tracker_id: string | null }>(
-    'SELECT device_id, tracker_id FROM user_devices WHERE user_id = ?',
-    [userId]
-  )
-  const keys = new Set<string>()
-  for (const d of rows) {
-    if (d.device_id) keys.add(d.device_id.toLowerCase())
-    if (d.tracker_id) keys.add(d.tracker_id.toLowerCase())
-  }
-  return keys
-}
-
 /**
  * 목록 응답용: 각 이벤트에 can_modify(수정·삭제·위치 이동·공유 설정 가능 여부) 표시
  * - 판단 규칙은 assertCanModifyEvents 와 동일 (화면은 이 값으로 버튼을 끄고, 서버는 다시 검사)
  */
-export async function markModifiableEvents<T extends { user_id?: string | null, device_id?: string | null }>(
+export async function markModifiableEvents<T extends { user_id?: string | null }>(
   db: WaylogQueryRunner,
   scope: DataScope,
   events: T[]
 ): Promise<void> {
   if (events.length === 0) return
-  const ownDeviceKeys = await loadOwnDeviceKeys(db, scope.userId)
   for (const ev of events) {
-    (ev as T & { can_modify: boolean }).can_modify = canModifyEvent(ev, scope, ownDeviceKeys)
+    (ev as T & { can_modify: boolean }).can_modify = canModifyEvent(ev, scope)
   }
 }
 
@@ -74,11 +60,10 @@ export async function markModifiableEvents<T extends { user_id?: string | null, 
 export async function assertCanModifyEvents(
   db: WaylogQueryRunner,
   scope: DataScope,
-  events: { user_id?: string | null, device_id?: string | null }[]
+  events: { user_id?: string | null }[]
 ): Promise<void> {
   if (events.length === 0) return
-  const ownDeviceKeys = await loadOwnDeviceKeys(db, scope.userId)
-  if (!events.every(ev => canModifyEvent(ev, scope, ownDeviceKeys))) {
+  if (!events.every(ev => canModifyEvent(ev, scope))) {
     throw apiError(403, 'RECORD_NOT_OWNER', '본인 기록만 수정할 수 있습니다.')
   }
 }
@@ -86,7 +71,7 @@ export async function assertCanModifyEvents(
 /**
  * 단일 이벤트 조회 + 수정 권한 검사 (없으면 404, 권한 없으면 403)
  */
-export async function requireModifiableEvent<T extends { user_id?: string | null, device_id?: string | null }>(
+export async function requireModifiableEvent<T extends { user_id?: string | null }>(
   db: WaylogQueryRunner,
   scope: DataScope,
   eventId: string
@@ -160,11 +145,11 @@ export async function requirePhotoAccess<T extends { event_id: string | null, us
 
   let eventModifiable = false
   if (!photo.user_id) {
-    const ev = await db.get<{ user_id?: string | null, device_id?: string | null }>(
-      'SELECT user_id, device_id FROM timeline_events WHERE id = ?',
+    const ev = await db.get<{ user_id?: string | null }>(
+      'SELECT user_id FROM timeline_events WHERE id = ?',
       [photo.event_id]
     )
-    eventModifiable = Boolean(ev) && canModifyEvent(ev!, scope, await loadOwnDeviceKeys(db, scope.userId))
+    eventModifiable = Boolean(ev) && canModifyEvent(ev!, scope)
   }
   if (!canModifyPhoto(photo, scope, eventModifiable)) {
     throw apiError(403, 'PHOTO_NOT_OWNER', '본인 사진만 수정할 수 있습니다.')

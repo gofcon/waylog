@@ -55,8 +55,7 @@ export interface RawTimelineRow {
   device_id?: string | null
   user_name?: string | null
   user_image?: string | null
-  device_name?: string | null
-  device_color?: string | null
+  owner_color?: string | null
 }
 
 interface ParsedTimelineMeta {
@@ -74,7 +73,6 @@ interface ParsedTimelineMeta {
     deviceId?: string
     name?: string
     image?: string
-    deviceName?: string
     color?: string
   }
 }
@@ -166,8 +164,7 @@ export function refineTimelineEvents(rawRows: RawTimelineRow[]): RefinedTimeline
       device_id: r.device_id || meta.user?.deviceId || null,
       user_name: r.user_name || meta.user?.name || null,
       user_image: r.user_image || meta.user?.image || null,
-      device_name: r.device_name || meta.user?.deviceName || null,
-      device_color: r.device_color || meta.user?.color || null,
+      owner_color: r.owner_color || meta.user?.color || null,
       /** 이 노드에 병합·중복 제거된 원본 노드 ID (메시지·카드 연결을 표시할 때 사용) */
       merged_node_ids: [] as string[],
       _startTime: startTime,
