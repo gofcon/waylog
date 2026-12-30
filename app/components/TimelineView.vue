@@ -175,7 +175,7 @@
               <!-- 카드 우측 액션 버튼들 (사진 첨부 / 수정 / 삭제) -->
               <div class="flex items-center gap-0.5 opacity-0 group-hover:opacity-100 transition-opacity">
                 <UButton
-                  v-if="canUploadPhotos"
+                  v-if="canUploadPhotos && ev.category === 'location'"
                   size="xs"
                   color="neutral"
                   variant="ghost"
@@ -246,6 +246,7 @@
       :event-data="editingEvent"
       @close="isEditModalOpen = false"
       @updated="$emit('refresh')"
+      @changed="$emit('refresh')"
     />
 
     <!-- 사진 직접 첨부용 숨겨진 파일 입력 -->

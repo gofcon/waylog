@@ -141,17 +141,23 @@
 
           <!-- 이 장소에 연결된 메시지 · 카드내역 · 메모 -->
           <ul v-if="item.linked_items && item.linked_items.length > 0" class="mt-1.5 space-y-0.5" @click.stop>
-            <li
-              v-for="linked in item.linked_items"
-              :key="linked.id"
-              class="flex items-center gap-1.5 text-[11px] min-w-0"
-              :title="linked.node_link_source === 'manual' ? $t('activity.nodeLink.manualTooltip') : $t('activity.nodeLink.appTooltip')"
-            >
-              <UIcon :name="linkedItemIcon(linked)" class="size-3 shrink-0 text-muted" />
-              <span class="min-w-0 flex-1 truncate text-toned" :title="linked.title">{{ linked.title }}</span>
-              <span v-if="linked.amount" class="ml-auto shrink-0 font-mono font-semibold text-warning">
-                {{ $t('activity.messageList.currencyAmount', { amount: f.number(Number(linked.amount)) }) }}
-              </span>
+            <li v-for="linked in item.linked_items" :key="linked.id">
+              <!-- 누르면 장소 수정 창에서 메시지 전체 내용을 봄 -->
+              <UButton
+                color="neutral"
+                variant="ghost"
+                size="xs"
+                class="w-full gap-1.5 px-1 py-0.5 text-[11px] font-normal"
+                :disabled="item.can_modify === false"
+                :title="linked.node_link_source === 'manual' ? $t('activity.nodeLink.manualTooltip') : $t('activity.nodeLink.appTooltip')"
+                @click="emit('edit', item)"
+              >
+                <UIcon :name="linkedItemIcon(linked)" class="size-3 shrink-0 text-muted" />
+                <span class="min-w-0 flex-1 truncate text-left text-toned">{{ linked.title }}</span>
+                <span v-if="linked.amount" class="ml-auto shrink-0 font-mono font-semibold text-warning">
+                  {{ $t('activity.messageList.currencyAmount', { amount: f.number(Number(linked.amount)) }) }}
+                </span>
+              </UButton>
             </li>
           </ul>
 

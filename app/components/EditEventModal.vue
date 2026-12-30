@@ -9,7 +9,7 @@
             icon-class="text-primary"
             class="font-bold text-base gap-2"
           >
-            {{ isMessage ? $t('diary.editModal.messageTitle') : $t('diary.editModal.title') }}
+            {{ isMessage ? $t('diary.editModal.messageTitle') : isVisit ? $t('diary.editModal.placeTitle') : $t('diary.editModal.title') }}
           </GIconText>
           <UButton
             type="button"
@@ -107,32 +107,8 @@
             />
           </div>
 
-          <!-- 4. 카테고리 선택 (메시지는 앱의 분류를 따름) -->
-          <div v-if="!isMessage">
-            <label class="block text-xs font-semibold text-toned mb-1">{{ $t('diary.editModal.categoryLabel') }}</label>
-            <div class="grid grid-cols-3 lg:grid-cols-6 gap-1.5">
-              <UButton
-                v-for="cat in categories"
-                :key="cat.id"
-                type="button"
-                color="neutral"
-                variant="ghost"
-                :class="[
-                  'flex flex-col items-center justify-center gap-0 p-2 rounded-xl border text-xs font-medium transition-all cursor-pointer',
-                  form.category === cat.id
-                    ? 'border-primary bg-primary-50 hover:bg-primary-50 dark:bg-primary-950/50 dark:hover:bg-primary-950/50 text-primary-strong font-bold shadow-2xs'
-                    : 'border-default bg-muted hover:bg-muted text-toned hover:border-accented'
-                ]"
-                @click="form.category = cat.id"
-              >
-                <UIcon :name="cat.icon" class="text-base mb-1" />
-                {{ cat.label }}
-              </UButton>
-            </div>
-          </div>
-
-          <!-- 5. 금액 (지출/식사일 때 표시) -->
-          <div v-if="!isAppMessage && (isMessage ? eventData.amount : form.category === 'expense' || form.category === 'meal')">
+          <!-- 4. 금액 (금액이 있는 기록만) -->
+          <div v-if="!isAppMessage && eventData.amount">
             <label class="block text-xs font-semibold text-toned mb-1">{{ $t('diary.editModal.amountLabel') }}</label>
             <UInput
               v-model.number="form.amount"
@@ -142,10 +118,10 @@
             />
           </div>
 
-          <!-- 6. 상세 메모 / 주소 -->
+          <!-- 5. 상세 메모 / 주소 -->
           <div v-if="!isAppMessage">
             <label class="block text-xs font-semibold text-toned mb-1">
-              {{ form.category === 'location' ? $t('diary.editModal.addressLabel') : $t('diary.editModal.memoLabel') }}
+              {{ eventData.category === 'location' ? $t('diary.editModal.addressLabel') : $t('diary.editModal.memoLabel') }}
             </label>
             <UTextarea
               v-model="form.description"
@@ -157,7 +133,7 @@
 
           <USeparator v-if="isMessage && (isShareable || isNodeLinkable)" />
 
-          <!-- 7. 조직 공유 (메모·지출 등 개인 항목만, 기본 비공유) -->
+          <!-- 6. 조직 공유 (메모·지출 등 개인 항목만, 기본 비공유) -->
           <UFormField
             v-if="isShareable"
             :label="$t('diary.editModal.shareLabel')"
@@ -167,7 +143,7 @@
             <USwitch v-model="form.is_shared" />
           </UFormField>
 
-          <!-- 8. 방문 장소 연결 (메시지·카드내역·메모만, 같은 날 방문지) -->
+          <!-- 7. 방문 장소 연결 (메시지·카드내역·메모만, 같은 날 방문지) -->
           <UFormField
             v-if="isNodeLinkable"
             :label="$t('activity.nodeLink.fieldLabel')"
@@ -182,6 +158,17 @@
               class="w-full"
             />
           </UFormField>
+
+          <!-- 8. 이 장소의 메시지 · 사진 -->
+          <template v-if="isVisit">
+            <USeparator />
+            <ActivityPlaceContents
+              :key="eventData.id"
+              :place="eventData"
+              :readonly="isReadonly"
+              @changed="emit('changed')"
+            />
+          </template>
 
           <!-- 하단 액션 버튼 -->
           <div class="flex items-center justify-end gap-2 pt-3 border-t border-default">
@@ -210,7 +197,7 @@
 </template>
 
 <script setup lang="ts">
-import { isAppMessageSource, MESSAGE_SOURCES, VISIT_SOURCES } from '#shared/utils/eventSources'
+import { isAppMessageSource, isVisitSource, MESSAGE_SOURCES, VISIT_SOURCES } from '#shared/utils/eventSources'
 import dayjs from 'dayjs'
 import type { RefinedTimelineEvent, TimelineEvent } from '#shared/types/domain'
 
@@ -222,22 +209,14 @@ const props = defineProps<{
 }>()
 
 const emit = defineEmits<{
-  (e: 'close'): void
   (e: 'updated', updatedEvent?: RefinedTimelineEvent): void
+  /** changed: 장소에 붙은 메시지 · 사진이 바뀜 (창은 열려 있음) */
+  (e: 'close' | 'changed'): void
 }>()
 
 const { t } = useI18n()
 const f = useFormat()
 const isSubmitting = ref(false)
-
-const categories = computed(() => [
-  { id: 'location', label: t('diary.editModal.categories.location'), icon: 'i-lucide-map-pin' },
-  { id: 'expense', label: t('diary.editModal.categories.expense'), icon: 'i-lucide-credit-card' },
-  { id: 'meal', label: t('diary.editModal.categories.meal'), icon: 'i-lucide-utensils' },
-  { id: 'browse', label: t('diary.editModal.categories.browse'), icon: 'i-lucide-globe' },
-  { id: 'media', label: t('diary.editModal.categories.media'), icon: 'i-lucide-music' },
-  { id: 'custom', label: t('diary.editModal.categories.custom'), icon: 'i-lucide-check-circle' }
-])
 
 // USelect 는 빈 값을 고를 수 없어 '연결 안 함'을 별도 값으로 표시
 const NO_NODE = '__none__'
@@ -246,7 +225,6 @@ const form = reactive({
   custom_title: '',
   title: '',
   description: '',
-  category: 'custom',
   time: '12:00',
   amount: null as number | null,
   is_shared: false,
@@ -263,6 +241,9 @@ const isMessage = computed(() =>
   && !['location', 'browse'].includes(String(props.eventData?.category || ''))
 )
 const isAppMessage = computed(() => isMessage.value && isAppMessageSource(props.eventData?.source))
+const isVisit = computed(() =>
+  isVisitSource(props.eventData?.source) && props.eventData?.category === 'location' && !props.eventData?.is_activity
+)
 const isNodeLinkable = computed(() => isMessage.value && !isReadonly.value)
 
 // 같은 날 방문 장소 목록 (이동·경로 노드 제외)
@@ -328,7 +309,6 @@ watch(() => props.eventData, (newVal) => {
     form.custom_title = newVal.custom_title || newVal.title || ''
     form.title = newVal.title || ''
     form.description = newVal.description || ''
-    form.category = newVal.category || 'custom'
     form.amount = newVal.amount || null
     form.is_shared = Number(newVal.is_shared) === 1
     form.node_event_id = newVal.node_event_id || NO_NODE
@@ -371,7 +351,6 @@ const submit = async () => {
               timestamp: newTimestamp,
               amount: form.amount
             }),
-        ...(isMessage.value ? {} : { category: form.category }),
         ...(isShareable.value ? { is_shared: form.is_shared } : {})
       }
     })

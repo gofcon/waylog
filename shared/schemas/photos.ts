@@ -3,7 +3,8 @@ import { idSchema } from './common.ts'
 
 export const updatePhotoSchema = z.object({
   caption: z.string().trim().max(300).optional(),
-  eventId: idSchema.optional(),
+  /** 붙일 장소. null 이면 장소에서 뗌 (사진은 남음) */
+  eventId: idSchema.nullable().optional(),
   isShared: z.boolean().optional()
 })
 

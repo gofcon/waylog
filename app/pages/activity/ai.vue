@@ -93,12 +93,12 @@
             v-model:selected-ids="selectedIds"
             :show-owner="hasMultipleMembers"
             compact
+            show-journal
             :items="displayedList"
             :focused-item-id="focusedItemId"
             :applying-item-id="applyingItemId"
             :unapplying-item-id="unapplyingItemId"
             :deleting-item-id="deletingItemId"
-            :uploading-photo-item-id="uploadingPhotoItemId"
             empty-icon="i-lucide-sparkles"
             :empty-title="$t('activity.ai.emptyTitle')"
             :empty-description="$t('activity.ai.emptyDesc')"
@@ -107,7 +107,6 @@
             @unapply="unapplySingleItem"
             @edit="openEditModal"
             @delete="deleteSingleItem"
-            @attach-photo="triggerDirectPhotoUpload"
             @open-photo="openPhotoLightbox"
             @go-to-journal="goToJournal"
           />
@@ -188,7 +187,6 @@ const {
   unapplyingItemId,
   isDeleting,
   deletingItemId,
-  uploadingPhotoItemId,
   applySingleItem,
   applySelectedToJournal,
   unapplySingleItem,
@@ -196,7 +194,6 @@ const {
   deleteSingleItem,
   deleteSelectedItems,
   openEditModal,
-  triggerDirectPhotoUpload,
   openPhotoLightbox,
   goToJournal,
   bulkContextMenuItems

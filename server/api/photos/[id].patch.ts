@@ -24,7 +24,9 @@ export default defineEventHandler(async (event) => {
   let nextEventId = existing.event_id
   let nextDate = existing.journal_date
 
-  if (body.eventId && body.eventId !== existing.event_id) {
+  if (body.eventId === null) {
+    nextEventId = null
+  } else if (body.eventId && body.eventId !== existing.event_id) {
     // 이동 대상 이벤트는 조회 가능한 기록이어야 함 (본인 사진을 공유된 방문 기록에 붙이는 경우 포함)
     const targetEv = await requireViewableEvent<{ id: string, journal_date: string }>(db, scope, body.eventId)
     nextEventId = targetEv.id

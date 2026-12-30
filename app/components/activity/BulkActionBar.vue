@@ -29,6 +29,7 @@
 
       <div class="flex items-center gap-1.5 shrink-0">
         <UButton
+          v-if="!noJournal"
           color="primary"
           icon="i-lucide-sparkles"
           :size="compact ? 'xs' : 'sm'"
@@ -78,8 +79,10 @@ const props = defineProps<{
   totalCount: number
   selectedCount: number
   isAllSelected: boolean
-  isApplying: boolean
-  isUnapplying: boolean
+  /** 일기 반영 동작 숨김 (장소를 거쳐 일기에 들어가는 메시지) */
+  noJournal?: boolean
+  isApplying?: boolean
+  isUnapplying?: boolean
   isDeleting: boolean
   onlyUnreflected: boolean
   sortOrder: 'asc' | 'desc'
@@ -114,18 +117,19 @@ const memberSelectItems = computed(() => [
 const contextMenuItems = computed<(ContextMenuItem & DropdownMenuItem)[][]>(
   () => [
     [
-      {
-        label: t('activity.bulk.menuApplySelected', { count: props.selectedCount }),
-        icon: 'i-lucide-sparkles',
-        disabled: props.selectedCount === 0 || props.isApplying,
-        onSelect: () => emit('applySelected')
-      },
-      {
-        label: t('activity.bulk.menuUnapplySelected'),
-        icon: 'i-lucide-undo-2',
-        disabled: props.selectedCount === 0 || props.isUnapplying,
-        onSelect: () => emit('unapplySelected')
-      },
+      ...(props.noJournal
+        ? []
+        : [{
+            label: t('activity.bulk.menuApplySelected', { count: props.selectedCount }),
+            icon: 'i-lucide-sparkles',
+            disabled: props.selectedCount === 0 || props.isApplying,
+            onSelect: () => emit('applySelected')
+          }, {
+            label: t('activity.bulk.menuUnapplySelected'),
+            icon: 'i-lucide-undo-2',
+            disabled: props.selectedCount === 0 || props.isUnapplying,
+            onSelect: () => emit('unapplySelected')
+          }]),
       {
         label: t('activity.bulk.menuDeleteSelected'),
         icon: 'i-lucide-trash-2',
@@ -134,14 +138,14 @@ const contextMenuItems = computed<(ContextMenuItem & DropdownMenuItem)[][]>(
         onSelect: () => emit('deleteSelected')
       }
     ],
-    [
-      {
-        label: t('activity.bulk.menuOnlyUnreflected'),
-        icon: props.onlyUnreflected ? 'i-lucide-check' : 'i-lucide-filter',
-        color: props.onlyUnreflected ? 'primary' : undefined,
-        onSelect: () => emit('toggleUnreflected')
-      }
-    ],
+    ...(props.noJournal
+      ? []
+      : [[{
+          label: t('activity.bulk.menuOnlyUnreflected'),
+          icon: props.onlyUnreflected ? 'i-lucide-check' : 'i-lucide-filter',
+          color: props.onlyUnreflected ? 'primary' as const : undefined,
+          onSelect: () => emit('toggleUnreflected')
+        }]]),
     [
       {
         label: t('activity.bulk.menuSortAsc'),
