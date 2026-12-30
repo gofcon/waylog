@@ -131,5 +131,5 @@ const rows = computed(() => folderRows
     ...row,
     result: props.result?.folders.find(r => r.kind === row.kind)
   }))
-  .filter(row => row.kind !== 'track' || Boolean(row.result)))
+  .filter(row => Boolean(row.result)))
 </script>

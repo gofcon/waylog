@@ -52,7 +52,7 @@ export function toUserStorage(row: UserStorageRow): UserStorage | null {
   if (!secretAccessKey) return null
   const folderLists: Record<StorageFolderKind, string[]> = {
     track: joinStorageFolderList(row.root_folder, row.track_folder, { allowEmpty: true }),
-    timeline: joinStorageFolderList(row.root_folder, row.timeline_folder),
+    timeline: joinStorageFolderList(row.root_folder, row.timeline_folder, { allowEmpty: true }),
     photos: joinStorageFolderList(row.root_folder, row.photos_folder),
     memos: joinStorageFolderList(row.root_folder, row.memos_folder)
   }

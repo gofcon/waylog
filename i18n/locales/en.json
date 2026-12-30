@@ -1558,7 +1558,7 @@
           "label": "Timeline",
           "shortLabel": "Timeline",
           "description": "Reads every Google Timeline JSON in the folder and re-imports only changed files.",
-          "help": "Google Timeline JSON folder",
+          "help": "Google Timeline JSON folder (leave empty to turn off)",
           "placeholder": "e.g. timeline/",
           "syncButton": "Import last 7 days"
         },

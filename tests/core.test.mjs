@@ -43,7 +43,7 @@ import { readZipTextEntries } from '../shared/utils/zipReader.ts'
 import { isTestNotification, parsePendingSources, resolveSyncWebhookSources } from '../server/utils/syncWebhookSources.ts'
 import { PUBLIC_API_ROUTES } from '../shared/utils/publicApiRoutes.ts'
 import { fromEditorMarkdown, toEditorMarkdown } from '../shared/utils/editorMarkdown.ts'
-import { buildJournalMarkdown, classifyMemoObjectKey, collapseNestedFolders, datedMarkdownKey, extractMemoSubfolder, isOwnedByFolderKind, joinStorageFolder, matchStorageFolderKind, normalizeStorageEndpoint, normalizeStorageFolder, parseDraftMarkdown, parseTrackJsonl, parseMemoJsonl, resolveMemoAttachmentKey, toKstLocal, toStoredMemo } from '../shared/utils/storageFolders.ts'
+import { buildJournalMarkdown, classifyMemoObjectKey, collapseNestedFolders, datedMarkdownKey, extractMemoSubfolder, isOwnedByFolderKind, joinStorageFolder, joinStorageFolderList, matchStorageFolderKind, normalizeStorageEndpoint, normalizeStorageFolder, parseDraftMarkdown, parseTrackJsonl, parseMemoJsonl, resolveMemoAttachmentKey, toKstLocal, toStoredMemo } from '../shared/utils/storageFolders.ts'
 import { parseExpenseFromStoredMemo } from '../shared/utils/memoExpenseParser.ts'
 import { openSecret, sealSecret } from '../server/utils/secretBox.ts'
 import { canModifyEvent, canModifyPhoto, eventScopeCondition } from '../server/utils/dataScopeRules.ts'
@@ -1824,6 +1824,13 @@ test('storage notifications: file paths, tracks, drafts', () => {
   assert.deepEqual(resolveSyncWebhookSources(undefined, { objects: [{ key: 'waylog/cam/2026/12/a.jpg' }] }, userFolders), ['photos'])
   assert.deepEqual(resolveSyncWebhookSources(undefined, { objects: [{ key: 'waylog/inbox/files/doc.pdf' }] }, userFolders), ['memos'])
   assert.deepEqual(resolveSyncWebhookSources(undefined, { objects: [{ key: 'waylog/docs/manual.pdf' }] }, userFolders), [])
+
+  // 타임라인 폴더를 지정하지 않으면 다른 폴더의 json 을 타임라인으로 보지 않음
+  const noTimeline = { track: ['gtrace/gps/'], timeline: joinStorageFolderList('gtrace/', '', { allowEmpty: true }), photos: ['gtrace/photos/'], memos: ['gtrace/message/'] }
+  assert.deepEqual(noTimeline.timeline, [])
+  assert.equal(matchStorageFolderKind('gtrace/places/app-14f53158.json', noTimeline), null)
+  assert.deepEqual(resolveSyncWebhookSources(undefined, { key: 'gtrace/places/glog.json' }, noTimeline), [])
+  assert.deepEqual(resolveSyncWebhookSources(undefined, { key: 'gtrace/journals/2026/12/2026-12-28.md' }, noTimeline), [])
 
   // 메모 첨부 파일 key 정규화 (서브폴더 files/ 포함)
   assert.equal(resolveMemoAttachmentKey('files/20261222-a.pdf', 'waylog/', 'waylog/messages/'), 'waylog/messages/files/20261222-a.pdf')

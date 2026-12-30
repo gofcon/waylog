@@ -77,9 +77,11 @@ export async function syncTimelineFromStorage(
       hasMore: false,
       minDate: '',
       maxDate: '',
-      message: jsonFiles.length
-        ? `타임라인 폴더(${folder || '/'})에 바뀐 파일이 없습니다. (파일 ${jsonFiles.length}개)`
-        : `타임라인 폴더(${folder || '/'})에 JSON 파일이 없습니다.`
+      message: !timelineFolders.length
+        ? '타임라인 폴더를 지정하지 않았습니다. 설정 > 개인 저장소 > 폴더 역할 매핑에서 지정해 주세요.'
+        : jsonFiles.length
+          ? `타임라인 폴더(${folder || '/'})에 바뀐 파일이 없습니다. (파일 ${jsonFiles.length}개)`
+          : `타임라인 폴더(${folder})에 JSON 파일이 없습니다.`
     }
   }
 

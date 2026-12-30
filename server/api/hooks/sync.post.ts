@@ -43,7 +43,7 @@ export default defineEventHandler(async (event) => {
   const folders = storageRow
     ? {
         track: joinStorageFolderList(storageRow.root_folder, storageRow.track_folder, { allowEmpty: true }),
-        timeline: joinStorageFolderList(storageRow.root_folder, storageRow.timeline_folder),
+        timeline: joinStorageFolderList(storageRow.root_folder, storageRow.timeline_folder, { allowEmpty: true }),
         photos: joinStorageFolderList(storageRow.root_folder, storageRow.photos_folder),
         memos: joinStorageFolderList(storageRow.root_folder, storageRow.memos_folder)
       }

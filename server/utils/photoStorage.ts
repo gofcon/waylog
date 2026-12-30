@@ -2,6 +2,7 @@ import type { EventPhoto } from '#shared/types/domain'
 import type { WaylogDb } from './db'
 import type { PhotoMatchEventCandidate } from './photoMatcher'
 import { deleteS3Object } from './s3Client'
+import { SYSTEM_LOCATION_SQL_EXPR } from './security'
 import { getUserStorage } from './userStorage'
 
 /**
@@ -104,6 +105,16 @@ export async function attachPhotosToEvents<T extends { id: string, photos?: Even
   return events
 }
 
+/** 사진을 방문에 연결할 때 쓰는 장소 반경: 시스템 장소와 내 장소만 (다른 사용자의 장소는 제외) */
+export function loadPhotoMatchRadii(db: WaylogDb, userId?: string | null) {
+  return db.all<{ lat: number, lng: number, radius: number }>(
+    `SELECT lc.lat, lc.lng, COALESCE(lc.radius, 30) as radius
+     FROM location_cache lc LEFT JOIN user u ON lc.user_id = u.id
+     WHERE lc.lat IS NOT NULL AND lc.lng IS NOT NULL AND (${SYSTEM_LOCATION_SQL_EXPR} OR lc.user_id = ?)`,
+    [userId ?? '']
+  )
+}
+
 /**
  * Turso(libSQL) 호환 날짜별 사진 매칭 후보 로더
  * - 상관 서브쿼리(e.lat 참조) 대신 location_cache를 1회 별도 조회 후 메모리에서 반경 매칭
@@ -117,9 +128,7 @@ export function createPhotoCandidateLoader(
 
   const getLocationRadii = () => {
     if (!locationRadiusRowsPromise) {
-      locationRadiusRowsPromise = db.all<{ lat: number, lng: number, radius: number }>(
-        'SELECT lat, lng, COALESCE(radius, 30) as radius FROM location_cache WHERE lat IS NOT NULL AND lng IS NOT NULL'
-      )
+      locationRadiusRowsPromise = loadPhotoMatchRadii(db, userId)
     }
     return locationRadiusRowsPromise
   }
