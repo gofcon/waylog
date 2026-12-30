@@ -6,6 +6,7 @@ import {
   AUTO_REFLECTED_SECTION_HEADER,
   appendEventLinesToJournalContent,
   formatJournalEventLine,
+  insertLinkedEventLines,
   nestLinkedEventLines,
   removeEventsFromJournalContent,
   stripLocationAddresses
@@ -1362,6 +1363,46 @@ test('refiner: merged visits keep the merged node ids for linked records', () =>
   const visits = refined.filter(e => !e.is_activity)
   assert.equal(visits.length, 1)
   assert.deepEqual(visits[0].merged_node_ids, ['b'])
+})
+
+test('refiner: the same visit from phone GPS and Google becomes one', () => {
+  const visit = (id, source, title, from, to, lat, extra = {}) => ({
+    id, source, title, journal_date: '2026-12-30', category: 'location', user_id: 'u1', lat, lng: 127, is_hidden: 0,
+    timestamp: `2026-12-30T${from}:00+09:00`, metadata_json: JSON.stringify({ semanticType: 'visit', endTime: `2026-12-30T${to}:00+09:00` }), ...extra
+  })
+  const google = visit('g', 'google', 'AK플라자', '11:19', '14:32', 37.26616)
+  const gps = visit('p', 'gps_tracker', 'AK플라자', '11:22', '14:25', 37.26651)
+
+  const [one, ...rest] = refineTimelineEvents([google, gps])
+  assert.equal(rest.length, 0)
+  assert.equal(one.id, 'g')
+  assert.deepEqual(one.merged_node_ids, ['p'])
+  assert.equal(one.duration_minutes, 193)
+
+  // 일기에 반영한 쪽, 이름을 붙인 쪽을 남김
+  assert.equal(refineTimelineEvents([google, { ...gps, is_applied: 1 }])[0].id, 'p')
+  assert.equal(refineTimelineEvents([google, { ...gps, custom_title: '점심' }])[0].id, 'p')
+
+  // 시간이 겹치지 않거나, 멀거나, 다른 사람이거나, 이름을 서로 다르게 붙였으면 그대로
+  const count = (...rows) => refineTimelineEvents(rows).length
+  assert.equal(count(google, visit('p', 'gps_tracker', 'AK플라자', '14:30', '16:00', 37.27)), 2)
+  assert.equal(count(google, { ...gps, lat: 37.268 }), 2)
+  assert.equal(count(google, { ...gps, title: '옆 가게', lat: 37.2668 }), 2)
+  assert.equal(count(google, { ...gps, user_id: 'u2' }), 2)
+  assert.equal(count({ ...google, custom_title: '점심' }, { ...gps, custom_title: '회의' }), 2)
+})
+
+test('journal: applying a place adds its linked records under the heading once', () => {
+  const place = { id: 'p', category: 'location', title: '신라갈비', timestamp: '2026-12-30T15:33:00+09:00' }
+  const msg = (id, time, title, description, amount) => ({ id, category: 'message', source: 'sms', title, description, amount, timestamp: `2026-12-30T${time}:00+09:00` })
+  const items = [msg('a', '15:40', '010', '첫 줄\n둘째 줄'), msg('b', '15:40', '010', '다른 문자'), msg('c', '16:11', '카드', '', 78000)]
+  const content = '## 1. 신라갈비 [15:33]\n![a.jpg](/api/photos/x)\n\n직접 쓴 글\n\n## 2. 집 [18:00]'
+
+  const next = insertLinkedEventLines(content, place, items)
+  assert.equal(next, '## 1. 신라갈비 [15:33]\n![a.jpg](/api/photos/x)\n- [15:40] **010** (첫 줄 둘째 줄)\n- [15:40] **010** (다른 문자)\n- [16:11] **카드** (78,000원)\n\n직접 쓴 글\n\n## 2. 집 [18:00]')
+  assert.equal(insertLinkedEventLines(next, place, items), next)
+  assert.equal(insertLinkedEventLines('직접 쓴 글', place, items), '직접 쓴 글')
+  assert.equal(removeEventsFromJournalContent(next, [place, ...items]), '직접 쓴 글\n\n## 2. 집 [18:00]')
 })
 
 test('journal: linked messages and card records nest under their place line', () => {

@@ -1,5 +1,6 @@
 import { isVisitSource, MESSAGE_SOURCES, sourceListSql, VISIT_SOURCES } from '#shared/utils/eventSources'
 import type { SqlArg, WaylogDb } from './db'
+import { applyViewerAppliedState } from './journalStore'
 import { matchItemToNode, type LinkableItem, type NodeCandidate } from './nodeLinkMatcher'
 import { refineTimelineEvents, type RawTimelineRow } from './timelineRefiner'
 
@@ -183,20 +184,58 @@ export function buildNodeAliasMap(refinedNodes: Array<{ id: string, merged_node_
   return alias
 }
 
-/** 일기 본문 정리용: 그날 장소에 연결된 기록 ID → 표시되는 장소 노드 ID */
-export async function loadJournalNodeLinks(db: Pick<WaylogDb, 'all'>, date: string): Promise<Map<string, string>> {
+/** 하루의 방문 노드와 거기에 연결된 기록 (일기 반영 · 반영 취소용) */
+export interface JournalDayNodes {
+  /** 원본 노드 ID → 화면에 표시되는 노드 ID */
+  alias: Map<string, string>
+  /** 표시되는 노드 ID → 합쳐진 것까지 모든 원본 노드 ID */
+  members: Map<string, string[]>
+  /** 장소의 순번 (활동 화면 · 지도와 같음, 이동은 없음) */
+  numbers: Map<string, number>
+  /** 연결된 기록 ID → 표시되는 노드 ID */
+  itemToNode: Map<string, string>
+}
+
+/**
+ * @param scopeOf eventScopeCondition 을 테이블 이름으로 만든 조건. 볼 수 있는 기록만 다룸
+ * @param applyingIds 지금 반영하려는 기록. 합칠 때 이미 반영한 것처럼 남김
+ */
+export async function loadJournalDayNodes(
+  db: WaylogDb,
+  userId: string,
+  date: string,
+  scopeOf: { sql: string, args: SqlArg[] },
+  applyingIds: Iterable<string> = []
+): Promise<JournalDayNodes> {
   const [locationRows, linkedRows] = await Promise.all([
     db.all<RawTimelineRow>(
       `SELECT * FROM timeline_events
        WHERE journal_date = ? AND source IN ${sourceListSql(NODE_SOURCES)}
-         AND lat IS NOT NULL AND lng IS NOT NULL`,
-      [date]
+         AND lat IS NOT NULL AND lng IS NOT NULL AND ${scopeOf.sql}
+       ORDER BY timestamp ASC`,
+      [date, ...scopeOf.args]
     ),
     db.all<{ id: string, node_event_id: string }>(
-      'SELECT id, node_event_id FROM timeline_events WHERE journal_date = ? AND node_event_id IS NOT NULL',
-      [date]
+      `SELECT id, node_event_id FROM timeline_events
+       WHERE journal_date = ? AND node_event_id IS NOT NULL AND (is_hidden IS NULL OR is_hidden = 0) AND ${scopeOf.sql}
+       ORDER BY timestamp ASC`,
+      [date, ...scopeOf.args]
     )
   ])
-  const alias = buildNodeAliasMap(refineTimelineEvents(locationRows))
-  return new Map(linkedRows.map(row => [row.id, alias.get(row.node_event_id) || row.node_event_id]))
+  await applyViewerAppliedState(db, userId, locationRows)
+  const applying = new Set(applyingIds)
+  for (const row of locationRows) if (applying.has(row.id)) row.is_applied = 1
+
+  const nodes = refineTimelineEvents(locationRows)
+  const alias = buildNodeAliasMap(nodes)
+  return {
+    alias,
+    members: new Map(nodes.map(n => [n.id, [n.id, ...(n.merged_node_ids || [])]])),
+    numbers: new Map(nodes.filter(n => !n.is_activity && !n.is_path).map((n, i) => [n.id, i + 1])),
+    itemToNode: new Map(linkedRows.map(row => [row.id, alias.get(row.node_event_id) || row.node_event_id]))
+  }
 }
+
+/** 고른 장소에 연결된 기록 ID */
+export const linkedItemIds = (day: JournalDayNodes, nodeIds: Set<string>) =>
+  [...day.itemToNode].filter(([, nodeId]) => nodeIds.has(nodeId)).map(([itemId]) => itemId)

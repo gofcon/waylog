@@ -220,6 +220,52 @@ export function removeEventsFromJournalContent(content: string, events: JournalS
   return cleanedLines.join('\n').replace(/\n{3,}/g, '\n\n').trim()
 }
 
+/** 장소 H2 와 사진 줄 바로 아래의 자동 리스트에 줄을 시간순으로 넣음 */
+function insertUnderHeading(lines: string[], headingIdx: number, items: string[]): string[] {
+  const isAutoListLine = (line: string | undefined) =>
+    line !== undefined && /^\s*-\s+/.test(line) && (NEW_LIST_LINE_RE.test(line) || MARKER_ID_RE.test(line))
+  const nextFilled = (from: number) => {
+    let idx = from
+    while (idx < lines.length && !lines[idx]!.trim()) idx++
+    return idx
+  }
+  // H2 아래의 사진 MD 줄 뒤부터 리스트 영역 시작 (편집기가 저장한 본문은 사이에 빈 줄이 있음)
+  let listStart = headingIdx + 1
+  for (let i = nextFilled(listStart); i < lines.length && ANY_PHOTO_MD_LINE_RE.test(lines[i]!.trim()); i = nextFilled(i + 1)) {
+    listStart = i + 1
+  }
+  if (isAutoListLine(lines[nextFilled(listStart)])) listStart = nextFilled(listStart)
+
+  // 기존 자동 리스트 줄 범위 탐색 (`- [HH:mm] ...` 또는 ID 마커가 있는 리스트)
+  let listEnd = listStart
+  while (isAutoListLine(lines[listEnd])) listEnd++
+
+  const listLines = [...lines.slice(listStart, listEnd), ...items.map(line => `- ${line.replace(/^\s*-\s+/, '')}`)]
+    .sort((a, b) => (a.match(TIME_RE)?.[1] || '').localeCompare(b.match(TIME_RE)?.[1] || ''))
+  return [...lines.slice(0, listStart), ...listLines, ...lines.slice(listEnd)]
+}
+
+/**
+ * 장소를 반영할 때 거기 연결된 기록의 줄을 그 장소 아래에 넣음. 이미 있는 줄은 넣지 않음
+ * - 같은 시각에 같은 사람이 보낸 문자처럼 제목과 시각이 같은 기록은 줄 수로 세어 모두 남김
+ * - 본문에 장소 줄이 없으면(사용자가 지웠거나 예전 형식) 그대로 둠
+ */
+export function insertLinkedEventLines(content: string, place: JournalSyncEvent, items: JournalSyncEvent[]): string {
+  const lines = (content || '').split('\n')
+  const headingIdx = lines.findIndex(line => HEADING_LINE_RE.test(line.trim()) && matchesEventLine(line, place))
+  if (headingIdx < 0) return content || ''
+
+  const keyOf = (ev: JournalSyncEvent) => `${extractTime(ev.timestamp)} ${ev.custom_title || ev.title}`
+  const seen = new Map<string, number>()
+  const missing = items.filter((ev) => {
+    const nth = (seen.get(keyOf(ev)) || 0) + 1
+    seen.set(keyOf(ev), nth)
+    return lines.filter(line => !HEADING_LINE_RE.test(line.trim()) && matchesEventLine(line, ev)).length < nth
+  })
+  if (missing.length === 0) return content || ''
+  return insertUnderHeading(lines, headingIdx, missing.map(ev => formatJournalEventLine(ev).trimEnd().replace(/\s*\n\s*/g, ' '))).join('\n').trim()
+}
+
 /**
  * 장소(방문 노드)에 연결된 메시지·카드내역·메모 리스트 줄을 그 장소 아래로 모은다.
  * - 새 형식(장소가 `## ...` H2 헤딩): H2(+사진 MD 줄) 바로 아래에 `- ...` 리스트로 시간순 배치
@@ -259,32 +305,10 @@ export function nestLinkedEventLines(
     const isHeadingNode = HEADING_LINE_RE.test(lines[nodeIdx]!.trim())
 
     if (isHeadingNode) {
-      const normalizedItem = `- ${lines[itemIdx]!.replace(/^\s*-\s+/, '')}`
+      const item = lines[itemIdx]!
       lines = lines.filter((_, idx) => idx !== itemIdx)
       const parentIdx = findNodeIdx(nodeId)
-      if (parentIdx < 0) continue
-
-      // H2 아래의 사진 MD 줄 뒤부터 리스트 영역 시작 (편집기가 저장한 본문은 사이에 빈 줄이 있음)
-      const isAutoListLine = (line: string | undefined) =>
-        line !== undefined && /^\s*-\s+/.test(line) && (NEW_LIST_LINE_RE.test(line) || Boolean(markerOf(line)))
-      const nextFilled = (from: number) => {
-        let idx = from
-        while (idx < lines.length && !lines[idx]!.trim()) idx++
-        return idx
-      }
-      let listStart = parentIdx + 1
-      for (let i = nextFilled(listStart); i < lines.length && ANY_PHOTO_MD_LINE_RE.test(lines[i]!.trim()); i = nextFilled(i + 1)) {
-        listStart = i + 1
-      }
-      if (isAutoListLine(lines[nextFilled(listStart)])) listStart = nextFilled(listStart)
-
-      // 기존 자동 리스트 줄 범위 탐색 (`- [HH:mm] ...` 또는 ID 마커가 있는 리스트)
-      let listEnd = listStart
-      while (isAutoListLine(lines[listEnd])) listEnd++
-
-      const listLines = [...lines.slice(listStart, listEnd), normalizedItem]
-        .sort((a, b) => (a.match(TIME_RE)?.[1] || '').localeCompare(b.match(TIME_RE)?.[1] || ''))
-      lines = [...lines.slice(0, listStart), ...listLines, ...lines.slice(listEnd)]
+      if (parentIdx >= 0) lines = insertUnderHeading(lines, parentIdx, [item])
       continue
     }
 

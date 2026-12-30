@@ -100,14 +100,15 @@ export function resolvePhotoClientUrl(row: { id: string }): string {
  * 이벤트 목록에 사진 첨부
  * - viewerUserId 지정 시 본인 사진 + 공유(is_shared NULL/1) 사진만 첨부
  */
-export async function attachPhotosToEvents<T extends { id: string, photos?: EventPhoto[] }>(
+/** 합쳐진 방문(merged_node_ids)에 연결된 사진은 화면에 남은 방문에 붙임 */
+export async function attachPhotosToEvents<T extends { id: string, photos?: EventPhoto[], merged_node_ids?: string[] }>(
   db: WaylogDb,
   events: T[],
   viewerUserId?: string
 ): Promise<T[]> {
   if (!events || events.length === 0) return events
 
-  const ids = events.map(e => e.id).filter(Boolean)
+  const ids = [...new Set(events.flatMap(e => [e.id, ...(e.merged_node_ids || [])]).filter(Boolean))]
   if (ids.length === 0) return events
 
   const photoMap = new Map<string, EventPhoto[]>()
@@ -141,7 +142,9 @@ export async function attachPhotosToEvents<T extends { id: string, photos?: Even
   }
 
   for (const ev of events) {
-    ev.photos = photoMap.get(ev.id) || []
+    const photos = [ev.id, ...(ev.merged_node_ids || [])].flatMap(id => photoMap.get(id) || [])
+    if (ev.merged_node_ids?.length) photos.sort((a, b) => String(a.taken_at || '9').localeCompare(String(b.taken_at || '9')))
+    ev.photos = photos
   }
   return events
 }
