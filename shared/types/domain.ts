@@ -77,8 +77,7 @@ export interface TimelineEvent {
   user_name?: string | null
   user_email?: string | null
   user_image?: string | null
-  device_name?: string | null
-  device_color?: string | null
+  owner_color?: string | null
   activity_node_number?: number | null
   is_start?: boolean
   is_end?: boolean
@@ -132,8 +131,7 @@ export interface RefinedTimelineEvent {
   device_id?: string | null
   user_name?: string | null
   user_image?: string | null
-  device_name?: string | null
-  device_color?: string | null
+  owner_color?: string | null
   photos?: EventPhoto[]
 }
 
@@ -145,8 +143,6 @@ export interface FamilyMember {
   role?: string
   admin_yn?: 'Y' | 'N'
   color?: string | null
-  device_name?: string | null
-  device_count?: number
 }
 
 export interface ActivitiesApiResponse {
@@ -193,12 +189,6 @@ export interface LocationCacheItem {
   distance_from_parent?: number
   children?: LocationCacheItem[]
   group_size?: number
-}
-
-/** 위치 기록에 나온 내 휴대폰 */
-export interface GpsDevice {
-  id: string
-  name: string
 }
 
 /** 장소 묶음과 장소 수 (관리 화면) */
@@ -418,8 +408,7 @@ export interface HereVisitRecord {
   user_id?: string | null
   user_name?: string | null
   user_image?: string | null
-  device_name?: string | null
-  device_color?: string | null
+  owner_color?: string | null
   photos: EventPhoto[]
   linked_items: HereLinkedItem[]
 }

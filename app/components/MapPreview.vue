@@ -138,7 +138,7 @@ const initOrUpdateMap = async () => {
       p.activity_type,
       p.distance_meters,
       currentColor.value,
-      p.device_color
+      p.owner_color
     )
     const color = colorInfo.color
 
@@ -204,7 +204,7 @@ const initOrUpdateMap = async () => {
   }
   for (const [, ownerPts] of byOwner) {
     if (ownerPts.length < 2) continue
-    const routeLineColor = ownerPts.find(p => p.device_color)?.device_color || currentColor.value.color || '#4f46e5'
+    const routeLineColor = ownerPts.find(p => p.owner_color)?.owner_color || currentColor.value.color || '#4f46e5'
     polylineLayers.push(L.polyline(ownerPts.map(p => [p.lat as number, p.lng as number] as LType.LatLngTuple), {
       color: routeLineColor,
       weight: 4,

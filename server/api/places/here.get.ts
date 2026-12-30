@@ -1,6 +1,6 @@
 import { resolveDataScope } from '../../utils/dataScope'
 import { eventScopeCondition } from '../../utils/dataScopeRules'
-import { attachDeviceMetaToEvents } from '../../utils/deviceMatcher'
+import { attachOwnerColorToEvents } from '../../utils/eventOwnerColor'
 import { attachPhotosToEvents, resolvePhotoClientUrl } from '../../utils/photoStorage'
 import { buildNodeAliasMap, NODE_LINKABLE_SOURCES } from '../../utils/nodeLinks'
 import { selectBestSavedLocation } from '../../utils/locationMatcher'
@@ -163,9 +163,9 @@ export default defineEventHandler(async (event): Promise<HereHistoryResponse> =>
   // 최신 방문 순 정렬
   refinedVisits.sort((a, b) => String(b.timestamp).localeCompare(String(a.timestamp)))
 
-  // 3. 기기/소유자 메타데이터, 사진, 연결된 메모/메시지/지출 첨부
+  // 3. 주인 색, 사진, 연결된 메모/메시지/지출 첨부
   await Promise.all([
-    attachDeviceMetaToEvents(db, refinedVisits),
+    attachOwnerColorToEvents(db, refinedVisits),
     attachPhotosToEvents(db, refinedVisits, scope.userId)
   ])
 
@@ -260,8 +260,7 @@ export default defineEventHandler(async (event): Promise<HereHistoryResponse> =>
       user_id: ev.user_id,
       user_name: ev.user_name,
       user_image: ev.user_image,
-      device_name: ev.device_name,
-      device_color: ev.device_color,
+      owner_color: ev.owner_color,
       photos,
       linked_items: linked
     }

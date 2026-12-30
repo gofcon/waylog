@@ -112,8 +112,7 @@ const memberSelectItems = computed(() => [
     .map(member => ({
       label: member.name || member.email?.split('@')[0] || member.id,
       value: member.id
-    })),
-  { label: t('activity.bulk.unassignedDevice'), value: 'unassigned' }
+    }))
 ])
 
 const contextMenuItems = computed<(ContextMenuItem & DropdownMenuItem)[][]>(

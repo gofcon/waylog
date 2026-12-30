@@ -605,7 +605,6 @@
       "selectAllFull": "Select All ({count} total)",
       "memberFilterAria": "Filter by member",
       "allMembers": "All Members",
-      "unassignedDevice": "Unassigned Device",
       "applyCompact": "Reflect Selected",
       "applyFull": "Reflect {count} Selected to Journal",
       "menuAria": "Filter, sort, and bulk actions menu",
@@ -908,8 +907,7 @@
       "previewSample": "My Badge"
     },
     "organization": {
-      "description": "Create up to 3 organizations and invite members via email to share location devices and timelines.",
-      "deviceCount": "{count} registered devices"
+      "description": "Create up to 3 organizations and invite members via email to share timelines."
     },
     "export": {
       "downloadButton": "Download",
@@ -1363,7 +1361,7 @@
           "to": "End. YYYY-MM-DD (whole day) or ISO time (exclusive)",
           "days": "Last N days including today (1-366). Today when neither a range nor after is given",
           "after": "Last received id. Only locations added after it (resume)",
-          "device": "Device names or ids, comma separated",
+          "device": "Device names, comma separated",
           "maxAccuracy": "Only locations at or under this accuracy (m)",
           "format": "json (default) · jsonl · geojson · csv",
           "limit": "Rows to scan per call (1-5000, default 1000)",
@@ -1424,10 +1422,6 @@
     "PHOTO_NOT_OWNER": "You can only edit your own photos.",
     "WEB_HISTORY_NOT_SHAREABLE": "Web history cannot be shared.",
     "PLACE_SHARE_NOT_OWNER": "You can only share places you registered.",
-    "DEVICE_ORG_NOT_MEMBER": "You cannot register a device in an organization you do not belong to.",
-    "DEVICE_NOT_MANAGER": "You do not have permission to register or edit this member's device.",
-    "DEVICE_ID_TAKEN": "This device ID is already registered by another user. ({deviceId})",
-    "DEVICE_NOT_FOUND": "Device not found.",
     "NODE_LINK_INVALID": "This record can only be linked to a visited place on the same day.",
     "PLACE_NOT_FOUND": "Place not found.",
     "PLACE_GROUP_NOT_FOUND": "No editable place group was found.",

@@ -1,6 +1,6 @@
 import { isVisitSource } from '#shared/utils/eventSources'
 import type { Journal } from '#shared/types/domain'
-import { attachDeviceMetaToEvents } from '../../utils/deviceMatcher'
+import { attachOwnerColorToEvents } from '../../utils/eventOwnerColor'
 import { attachPhotosToEvents } from '../../utils/photoStorage'
 import { markModifiableEvents, resolveDataScope } from '../../utils/dataScope'
 import { eventScopeCondition } from '../../utils/dataScopeRules'
@@ -143,7 +143,7 @@ export default defineEventHandler(async (event) => {
   }
 
   await Promise.all([
-    attachDeviceMetaToEvents(db, appliedEvents),
+    attachOwnerColorToEvents(db, appliedEvents),
     attachPhotosToEvents(db, appliedEvents, scope.userId)
   ])
 

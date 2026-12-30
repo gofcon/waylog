@@ -1049,9 +1049,7 @@ test('dataScope: event visibility follows sharing rules', () => {
   db.exec(`
     CREATE TABLE timeline_events (id TEXT PRIMARY KEY, user_id TEXT, device_id TEXT, source TEXT, is_shared INTEGER);
     CREATE TABLE member (organizationId TEXT, userId TEXT, role TEXT);
-    CREATE TABLE user_devices (user_id TEXT, organization_id TEXT, device_id TEXT, tracker_id TEXT);
     INSERT INTO member VALUES ('org1', 'A', 'owner'), ('org1', 'B', 'member'), ('org2', 'C', 'owner');
-    INSERT INTO user_devices VALUES ('A', NULL, 'phoneA', ''), ('B', 'org1', 'phoneB', 'TB'), ('C', 'org2', 'phoneC', 'TC');
     INSERT INTO timeline_events VALUES
       ('aVisit', 'A', NULL, 'gps_tracker', NULL), ('aChrome', 'A', NULL, 'chrome', NULL), ('aMemo', 'A', NULL, 'telegram', NULL),
       ('bVisit', 'B', NULL, 'google', NULL), ('bMemo', 'B', NULL, 'whatsapp', NULL), ('bCardShared', 'B', NULL, 'card', 1),
@@ -1065,13 +1063,14 @@ test('dataScope: event visibility follows sharing rules', () => {
   }
   const base = { isAdmin: false, isOrgManager: false, canManageLegacy: false }
 
+  // 주인 없이 기기 이름만 있는 기록은 누구에게도 보이지 않음
   // 본인 기록은 전부, 구성원 기록은 방문 기록 + 공유된 메모·지출만 (웹기록은 공유해도 제외)
   assert.deepEqual(
     visible({ ...base, userId: 'A', orgId: 'org1' }),
-    ['aChrome', 'aMemo', 'aVisit', 'bCardShared', 'bTrackVisit', 'bVisit', 'legacyVisit']
+    ['aChrome', 'aMemo', 'aVisit', 'bCardShared', 'bVisit', 'legacyVisit']
   )
   // 다른 조직 기록은 보이지 않음
-  assert.deepEqual(visible({ ...base, userId: 'C', orgId: 'org2' }), ['cDevVisit', 'cVisit', 'legacyVisit'])
+  assert.deepEqual(visible({ ...base, userId: 'C', orgId: 'org2' }), ['cVisit', 'legacyVisit'])
   // 조직이 없으면 본인 기록만
   assert.deepEqual(visible({ ...base, userId: 'A', orgId: null }), ['aChrome', 'aMemo', 'aVisit'])
   // 시스템 관리자는 사용자·기기 미지정 레거시 기록 전부
@@ -1084,18 +1083,16 @@ test('dataScope: event visibility follows sharing rules', () => {
 test('dataScope: only owners can modify events and photos', () => {
   const memberB = { userId: 'B', orgId: 'org1', isAdmin: false, isOrgManager: false, canManageLegacy: false }
   const ownerA = { userId: 'A', orgId: 'org1', isAdmin: false, isOrgManager: true, canManageLegacy: false }
-  const devicesB = new Set(['phoneb', 'tb'])
-  const none = new Set()
 
-  assert.equal(canModifyEvent({ user_id: 'B' }, memberB, devicesB), true)
-  assert.equal(canModifyEvent({ user_id: null, device_id: 'TB' }, memberB, devicesB), true)
-  assert.equal(canModifyEvent({ user_id: 'A' }, memberB, devicesB), false)
-  assert.equal(canModifyEvent({ user_id: null }, memberB, devicesB), false)
+  assert.equal(canModifyEvent({ user_id: 'B' }, memberB), true)
+  assert.equal(canModifyEvent({ user_id: null, device_id: 'TB' }, memberB), false)
+  assert.equal(canModifyEvent({ user_id: 'A' }, memberB), false)
+  assert.equal(canModifyEvent({ user_id: null }, memberB), false)
   // 조직 owner 도 구성원 기록은 수정 불가
-  assert.equal(canModifyEvent({ user_id: 'B' }, ownerA, none), false)
+  assert.equal(canModifyEvent({ user_id: 'B' }, ownerA), false)
   // 레거시(NULL) 기록은 canManageLegacy 일 때만
-  assert.equal(canModifyEvent({ user_id: null }, ownerA, none), false)
-  assert.equal(canModifyEvent({ user_id: null }, { ...ownerA, canManageLegacy: true }, none), true)
+  assert.equal(canModifyEvent({ user_id: null }, ownerA), false)
+  assert.equal(canModifyEvent({ user_id: null }, { ...ownerA, canManageLegacy: true }), true)
 
   // 사진: 소유자 본인만, 레거시 사진은 이벤트 수정 권한을 따름
   assert.equal(canModifyPhoto({ user_id: 'B' }, memberB, false), true)

@@ -217,7 +217,6 @@ export async function syncGpsPoints(options: { date?: string } = {}) {
       id: assignedUserId,
       name: owner?.name || '',
       image: owner?.image || null,
-      deviceName: assignedDeviceId,
       color: resolvePersonalColor([owner?.color])
     }
 

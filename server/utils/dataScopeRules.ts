@@ -21,13 +21,6 @@ export interface DataScope {
   canManageLegacy: boolean
 }
 
-const deviceMatchSql = (alias: string, devicesWhere: string) => `(
-      ${alias}.device_id IS NOT NULL AND ${alias}.device_id != '' AND (
-        ${alias}.device_id IN (SELECT device_id FROM user_devices WHERE ${devicesWhere})
-        OR LOWER(${alias}.device_id) IN (SELECT LOWER(tracker_id) FROM user_devices WHERE ${devicesWhere} AND tracker_id IS NOT NULL AND tracker_id != '')
-      )
-    )`
-
 /** 조직 구성원에게 항상 공유되는 방문/위치 기록 소스 */
 export const ORG_SHARED_EVENT_SOURCES = VISIT_SOURCES
 /** 본인만 볼 수 있고 공유할 수 없는 소스 (웹기록) */
@@ -40,14 +33,14 @@ const unattributedSql = (alias: string) => `(${alias}.user_id IS NULL AND COALES
 
 /**
  * timeline_events 조회 범위 WHERE 조건 (alias 예: 'e')
- * - 본인 기록·본인 기기 기록: 전부
+ * - 본인 기록: 전부
  * - 시스템 관리자: 사용자·기기 미지정 레거시 기록 전부 (단일 사용자 시절 데이터)
- * - 조직 구성원·조직 기기·레거시 기록: 방문 기록(gps_tracker/google)은 항상,
+ * - 조직 구성원·레거시 기록: 방문 기록(gps_tracker/google)은 항상,
  *   메모·지출 등은 작성자가 공유(is_shared = 1)한 경우만, 웹기록(chrome)은 제외
  */
 export function eventScopeCondition(alias: string, scope: DataScope): { sql: string, args: SqlArg[] } {
-  const parts = [`${alias}.user_id = ?`, deviceMatchSql(alias, 'user_id = ?')]
-  const args: SqlArg[] = [scope.userId, scope.userId, scope.userId]
+  const parts = [`${alias}.user_id = ?`]
+  const args: SqlArg[] = [scope.userId]
 
   if (scope.isAdmin) {
     parts.push(unattributedSql(alias))
@@ -57,13 +50,12 @@ export function eventScopeCondition(alias: string, scope: DataScope): { sql: str
     parts.push(`(
       (
         ${alias}.user_id IN (SELECT userId FROM member WHERE organizationId = ?)
-        OR ${deviceMatchSql(alias, 'organization_id = ?')}
         OR ${unattributedSql(alias)}
       )
       AND COALESCE(${alias}.source, '') NOT IN (${sqlList(PRIVATE_EVENT_SOURCES)})
       AND (${alias}.source IN (${sqlList(ORG_SHARED_EVENT_SOURCES)}) OR COALESCE(${alias}.is_shared, 0) = 1)
     )`)
-    args.push(scope.orgId, scope.orgId, scope.orgId)
+    args.push(scope.orgId)
   }
 
   return { sql: `(${parts.join('\n    OR ')})`, args }
@@ -80,21 +72,15 @@ export function photoVisibilityCondition(alias: string, userId: string): { sql: 
   }
 }
 
-type EventOwnership = { user_id?: string | null, device_id?: string | null }
+type EventOwnership = { user_id?: string | null }
 
 /**
  * 이벤트 수정/삭제 가능 여부 (순수 함수) — 본인 소유 항목만
- * - 본인 소유 또는 본인 기기 기록
  * - 소유자 미지정 레거시 기록: scope.canManageLegacy
  */
-export function canModifyEvent(
-  ev: EventOwnership,
-  scope: DataScope,
-  ownDeviceKeys: ReadonlySet<string>
-): boolean {
+export function canModifyEvent(ev: EventOwnership, scope: DataScope): boolean {
   const owner = ev.user_id?.trim() || null
   if (owner === scope.userId) return true
-  if (ev.device_id && ownDeviceKeys.has(ev.device_id.toLowerCase())) return true
   if (!owner) return scope.canManageLegacy
   return false
 }

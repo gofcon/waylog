@@ -409,7 +409,7 @@
 
 <script setup lang="ts">
 import { EXPORT_FORMATS, type ExportFormat } from '#shared/schemas/export'
-import type { ExportKeyItem, ExportKeyListResponse, GpsDevice } from '#shared/types/domain'
+import type { ExportKeyItem, ExportKeyListResponse } from '#shared/types/domain'
 
 const { t } = useI18n()
 const notify = useNotify()
@@ -419,7 +419,7 @@ const f = useFormat()
 const { data: keyListData, pending: keyPending } = useLazyFetch<ExportKeyListResponse>('/api/user/export-key', {
   key: 'waylog-user-export-key'
 })
-const { data: devicesData } = useLazyFetch<GpsDevice[]>('/api/user/devices', {
+const { data: devicesData } = useLazyFetch<string[]>('/api/user/devices', {
   key: 'waylog-gps-devices'
 })
 
@@ -499,7 +499,7 @@ const rangeItems = computed(() => (['today', 'days', 'range', 'after'] as const)
   label: t(`settings.exportApi.builder.range.${value}`)
 })))
 const formatItems = EXPORT_FORMATS.map(value => ({ value, label: value.toUpperCase() }))
-const deviceItems = computed(() => (devicesData.value || []).map(d => ({ value: d.id, label: d.name })))
+const deviceItems = computed(() => devicesData.value || [])
 
 const PARAM_KEYS = ['from', 'to', 'days', 'after', 'device', 'maxAccuracy', 'format', 'limit', 'tz'] as const
 

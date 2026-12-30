@@ -172,7 +172,7 @@ const fallbackActivityPathsByDate = computed(() => {
     if (!map.has(dateKey)) map.set(dateKey, new Map())
     const ownerMap = map.get(dateKey)!
     const ownerKey = item.user_id || 'unassigned'
-    if (!ownerMap.has(ownerKey)) ownerMap.set(ownerKey, { color: item.device_color || null, coords: [] })
+    if (!ownerMap.has(ownerKey)) ownerMap.set(ownerKey, { color: item.owner_color || null, coords: [] })
     ownerMap.get(ownerKey)!.coords.push(...seg)
   }
   return map
@@ -356,9 +356,9 @@ const addClusterMarker = (
       m.point.activity_type,
       m.point.distance_meters,
       currentColor.value,
-      m.point.device_color
+      m.point.owner_color
     )
-    const name = m.point.user_name || m.point.device_name || t('activity.routeMap.unknownMember')
+    const name = m.point.user_name || t('activity.routeMap.unknownMember')
     return { ...m, colorInfo, name }
   })
 
@@ -492,7 +492,7 @@ const initOrUpdateMap = async (shouldFit = true) => {
         p.activity_type,
         p.distance_meters,
         currentColor.value,
-        p.device_color
+        p.owner_color
       )
       const markerBgColor = colorInfo.color
 
@@ -627,7 +627,7 @@ const initOrUpdateMap = async (shouldFit = true) => {
     // 해당 일자의 구성원별 이동 경로선(Polyline) — 각자 자기 장소끼리만 개인 색상으로 연결
     for (const [ownerKey, ownerPts] of groupPointsByOwner(pts)) {
       if (ownerPts.length < 2 || !polylinesLayerGroup) continue
-      const routeLineColor = ownerPts.find(p => p.device_color)?.device_color || currentColor.value.color || '#4f46e5'
+      const routeLineColor = ownerPts.find(p => p.owner_color)?.owner_color || currentColor.value.color || '#4f46e5'
       const polyline = L.polyline(ownerPts.map(p => [p.lat, p.lng] as LType.LatLngTuple), {
         color: routeLineColor,
         weight: 3.5,

@@ -321,21 +321,6 @@ async function initializeSchema(db: WaylogDb) {
     CREATE INDEX IF NOT EXISTS idx_invitation_org ON invitation(organizationId);
     CREATE INDEX IF NOT EXISTS idx_invitation_email ON invitation(email);
 
-    CREATE TABLE IF NOT EXISTS user_devices (
-      id TEXT PRIMARY KEY NOT NULL,
-      user_id TEXT NOT NULL,
-      organization_id TEXT DEFAULT NULL,
-      owntracks_username TEXT NOT NULL,
-      device_id TEXT NOT NULL,
-      tracker_id TEXT DEFAULT '',
-      device_name TEXT NOT NULL,
-      color TEXT DEFAULT '#4f46e5',
-      created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
-      updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
-      FOREIGN KEY (user_id) REFERENCES user(id) ON DELETE CASCADE,
-      FOREIGN KEY (organization_id) REFERENCES organization(id) ON DELETE SET NULL
-    );
-
     -- 동기화 알림 웹훅 (POST /api/hooks/sync): pending 은 대기 중인 작업, lease_until(ms) 은 실행 중 표시
     CREATE TABLE IF NOT EXISTS user_sync_webhooks (
       user_id TEXT PRIMARY KEY NOT NULL,
@@ -411,17 +396,13 @@ async function initializeSchema(db: WaylogDb) {
       applied_at DATETIME DEFAULT CURRENT_TIMESTAMP
     );
 
-    CREATE INDEX IF NOT EXISTS idx_user_devices_user ON user_devices(user_id);
-    CREATE INDEX IF NOT EXISTS idx_user_devices_username ON user_devices(owntracks_username);
-    CREATE INDEX IF NOT EXISTS idx_user_devices_device ON user_devices(device_id);
   `)
 
   // 테이블당 1회씩 병렬로 PRAGMA table_info 조회 (기존 13회 직렬 왕복 제거)
   const requiredColumns: Array<{ table: string, column: string, definition: string }> = [
     { table: 'user', column: 'admin_yn', definition: 'TEXT NOT NULL DEFAULT \'N\'' },
     { table: 'session', column: 'activeOrganizationId', definition: 'TEXT DEFAULT NULL' },
-    { table: 'user_devices', column: 'organization_id', definition: 'TEXT DEFAULT NULL' },
-    // 개인 색 (사용자마다 하나, NULL = 예전 기기 색 → 기본 색)
+    // 개인 색 (사용자마다 하나, NULL = 기본 색)
     { table: 'user', column: 'color', definition: 'TEXT DEFAULT NULL' },
     // 개인 저장소 루트 폴더 (타임라인 · 사진 · 메모 폴더는 이 아래)
     { table: 'user_storages', column: 'root_folder', definition: 'TEXT NOT NULL DEFAULT \'\'' },
@@ -458,10 +439,6 @@ async function initializeSchema(db: WaylogDb) {
   if (alterStatements.length > 0) {
     await db.exec(alterStatements.join('\n'))
   }
-
-  await db.exec(`
-    CREATE INDEX IF NOT EXISTS idx_user_devices_org ON user_devices(organization_id);
-  `)
 
   const defaultChromePath = !db.isVercel && process.env.LOCALAPPDATA
     ? path.join(process.env.LOCALAPPDATA, 'Google', 'Chrome', 'User Data', 'Default', 'History')
