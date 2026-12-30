@@ -68,9 +68,9 @@ export default defineEventHandler(async (event) => {
     }
 
     const tstNum = Number(pkt.tst)
-    const tsIso = Number.isFinite(tstNum) && tstNum > 0
-      ? new Date(tstNum < 1e12 ? tstNum * 1000 : tstNum).toISOString()
-      : (typeof pkt.timestamp === 'string' && pkt.timestamp ? pkt.timestamp : new Date().toISOString())
+    const timestampMs = Number.isFinite(tstNum) && tstNum > 0
+      ? Math.round(tstNum < 1e12 ? tstNum * 1000 : tstNum)
+      : (Date.parse(String(pkt.timestamp || '')) || Date.now())
 
     const tid = typeof pkt.tid === 'string' ? pkt.tid.trim() : ''
     let username = headerUser || (typeof pkt.username === 'string' ? pkt.username.trim() : '')
@@ -90,13 +90,13 @@ export default defineEventHandler(async (event) => {
 
     statements.push({
       sql: `
-        INSERT INTO owntracks_points (
+        INSERT INTO gps_points (
           source, timestamp, lat, lng, accuracy, altitude, speed, battery,
-          device_id, tracker_id, username, raw_json, user_id, user_device_id
-        ) VALUES ('owntracks', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+          device_id, tracker_id, username, raw_json, user_id, user_device_id, created_at
+        ) VALUES ('owntracks', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       `,
       args: [
-        tsIso,
+        timestampMs,
         lat,
         lng,
         Number.isFinite(Number(pkt.acc)) ? Number(pkt.acc) : null,
@@ -108,7 +108,8 @@ export default defineEventHandler(async (event) => {
         username,
         JSON.stringify(enrichedRaw),
         ingestDevice.user_id,
-        ingestDevice.id
+        ingestDevice.id,
+        Date.now()
       ]
     })
   }

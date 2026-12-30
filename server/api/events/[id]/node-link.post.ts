@@ -3,6 +3,7 @@ import { requireModifiableEvent, requireViewableEvent, resolveDataScope } from '
 import { readBodyWith } from '../../../utils/validation'
 import { apiError } from '../../../utils/apiError'
 import { NODE_LINKABLE_SOURCES } from '../../../utils/nodeLinks'
+import { isVisitSource } from '#shared/utils/eventSources'
 import { nodeLinkBodySchema } from '#shared/schemas/events'
 
 interface EventRow {
@@ -36,7 +37,7 @@ export default defineEventHandler(async (event) => {
     try {
       meta = JSON.parse(node.metadata_json || '{}')
     } catch { /* ignore */ }
-    const isVisitNode = ['owntracks', 'timeline'].includes(node.source) && node.category === 'location' && !meta.activityType && !meta.pathCount
+    const isVisitNode = isVisitSource(node.source) && node.category === 'location' && !meta.activityType && !meta.pathCount
     if (!isVisitNode || node.journal_date !== item.journal_date) {
       throw apiError(400, 'NODE_LINK_INVALID', '같은 날짜의 방문 장소에만 연결할 수 있습니다.')
     }

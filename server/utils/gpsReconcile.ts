@@ -5,7 +5,7 @@
  * 저장된 기록을 찾아 시간·경로만 고치고 정말 없던 구간만 새로 만든다. 저장된 기록은 지우지 않는다.
  */
 import { distanceMeters } from '../../shared/utils/geo.ts'
-import { toKstTime } from '../../shared/utils/date.ts'
+import { kstToMs, toKstTime } from '../../shared/utils/date.ts'
 import type { GpsSegment, RawLocationPoint } from './gpsSegments.ts'
 
 /** 다시 계산한 방문의 중심이 저장된 방문과 이 거리 이내면 같은 방문 */
@@ -41,17 +41,12 @@ export function pointMs(p: Pick<RawLocationPoint, 'timestamp'>): number {
   return Math.floor(new Date(p.timestamp).getTime() / 1000) * 1000
 }
 
-/** 시간대 표시가 없는 KST 로컬 시각 → ms */
-export function kstLocalToMs(value: string): number {
-  return Date.parse(/(Z|[+-]\d{2}:?\d{2})$/.test(value) ? value : `${value}+09:00`)
-}
-
 export function parseStoredGpsEvent(row: StoredGpsEventRow): StoredGpsEvent | null {
   try {
     const meta = JSON.parse(row.metadata_json || '{}')
     const type = meta.activityType ? 'activity' : 'visit'
-    const startMs = kstLocalToMs(String(meta.startTime || row.timestamp))
-    const endMs = meta.endTime ? kstLocalToMs(String(meta.endTime)) : startMs
+    const startMs = kstToMs(String(meta.startTime || row.timestamp))
+    const endMs = meta.endTime ? kstToMs(String(meta.endTime)) : startMs
     const lat = Number(meta.rawLocation?.lat ?? row.lat)
     const lng = Number(meta.rawLocation?.lng ?? row.lng)
     if (![startMs, endMs, lat, lng].every(Number.isFinite)) return null
@@ -64,7 +59,7 @@ export function parseStoredGpsEvent(row: StoredGpsEventRow): StoredGpsEvent | nu
       lat,
       lng,
       pointCount: type === 'activity' ? pathLength : Number(meta.pointCount) || 0,
-      timeEdited: Boolean(meta.startTime) && kstLocalToMs(row.timestamp) !== startMs
+      timeEdited: Boolean(meta.startTime) && kstToMs(row.timestamp) !== startMs
     }
   } catch {
     return null

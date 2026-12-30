@@ -37,7 +37,7 @@ export interface TrackStorageSyncResult {
 
 /**
  * 개인 저장소의 GPS 트랙 폴더(files/track 등)에서 GTrace 위치 JSONL 파일을 읽어
- * owntracks_points 에 중복 없이(external_id 기준) 적재하고, 필요 시 방문/이동 타임라인까지 정제한다.
+ * gps_points 에 중복 없이(external_id 기준) 적재하고, 필요 시 방문/이동 타임라인까지 정제한다.
  * - OwnTracks 기기 등록 없이 user_id 만으로 소유자를 확정한다.
  */
 export async function syncTrackFromStorage(
@@ -112,9 +112,10 @@ export async function syncTrackFromStorage(
     }
   }
 
+  const now = Date.now()
   let parsedPoints = 0
   const beforeRow = await db.get<{ cnt: number }>(
-    'SELECT COUNT(*) as cnt FROM owntracks_points WHERE user_id = ? AND source = \'gsync_track\'',
+    'SELECT COUNT(*) as cnt FROM gps_points WHERE user_id = ? AND source = \'tracker\'',
     [userId]
   )
   const beforeCount = Number(beforeRow?.cnt || 0)
@@ -138,13 +139,13 @@ export async function syncTrackFromStorage(
       const chunk = points.slice(i, i + INSERT_BATCH_SIZE)
       const statements: { sql: string, args: SqlArg[] }[] = chunk.map(pt => ({
         sql: `
-          INSERT OR IGNORE INTO owntracks_points (
+          INSERT OR IGNORE INTO gps_points (
             source, timestamp, lat, lng, accuracy, altitude, speed, battery,
-            device_id, raw_json, user_id, user_device_id, external_id
-          ) VALUES ('gsync_track', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?)
+            device_id, raw_json, user_id, external_id, created_at
+          ) VALUES ('tracker', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         `,
         args: [
-          pt.timestamp,
+          Date.parse(pt.timestamp),
           pt.lat,
           pt.lng,
           pt.accuracy,
@@ -154,7 +155,8 @@ export async function syncTrackFromStorage(
           pt.deviceId,
           pt.rawJson,
           userId,
-          pt.externalId
+          pt.externalId,
+          now
         ]
       }))
       await db.batch(statements)
@@ -168,7 +170,7 @@ export async function syncTrackFromStorage(
   }
 
   const afterRow = await db.get<{ cnt: number }>(
-    'SELECT COUNT(*) as cnt FROM owntracks_points WHERE user_id = ? AND source = \'gsync_track\'',
+    'SELECT COUNT(*) as cnt FROM gps_points WHERE user_id = ? AND source = \'tracker\'',
     [userId]
   )
   const insertedPoints = Math.max(0, Number(afterRow?.cnt || 0) - beforeCount)

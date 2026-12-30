@@ -252,7 +252,10 @@
         </GBlockSettingRow>
       </GBlockSection>
 
-      <!-- ── 4. 조회 결과 ───────────────────────────── -->
+      <!-- ── 4. 앱과 장소 맞추기 ─────────────────────── -->
+      <SettingsStoragePlaceSync v-if="state?.configured && state.hasSecret" :key="`${state.bucket}/${state.rootFolder}`" />
+
+      <!-- ── 5. 조회 결과 ───────────────────────────── -->
       <SettingsStorageCheckResult
         v-if="state?.configured"
         :result="checkResult"

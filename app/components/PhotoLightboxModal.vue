@@ -96,7 +96,7 @@
               📄 {{ currentPhoto.original_name }}
             </span>
             <span v-if="currentPhoto.taken_at" class="font-mono">
-              🕒 {{ currentPhoto.taken_at.replace('T', ' ') }}
+              🕒 {{ currentPhoto.taken_at.slice(0, 16).replace('T', ' ') }}
             </span>
             <span v-if="currentPhoto.lat && currentPhoto.lng" class="font-mono">
               📍 {{ currentPhoto.lat.toFixed(4) }}, {{ currentPhoto.lng.toFixed(4) }}

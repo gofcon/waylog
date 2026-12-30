@@ -66,7 +66,7 @@ export default defineEventHandler(async (event) => {
   // 연결된 사진 조회 및 타임라인 이벤트 제목 별도 매칭 (Turso 상관 서브쿼리 회피)
   const linkedRows = await db.all<{
     id: string
-    event_id: string
+    event_id: string | null
     journal_date: string
     file_path: string
     taken_at?: string | null
@@ -78,7 +78,7 @@ export default defineEventHandler(async (event) => {
     [userId]
   )
 
-  const eventIds = Array.from(new Set(linkedRows.map(r => r.event_id).filter(Boolean)))
+  const eventIds = Array.from(new Set(linkedRows.map(r => r.event_id).filter((id): id is string => Boolean(id))))
   const eventTitleMap = new Map<string, string>()
   if (eventIds.length > 0) {
     const placeholders = eventIds.map(() => '?').join(',')
@@ -93,7 +93,7 @@ export default defineEventHandler(async (event) => {
 
   const linkedByPath = new Map<string, {
     photoId: string
-    eventId: string
+    eventId: string | null
     journalDate: string
     eventTitle: string
     takenAt: string | null
@@ -103,7 +103,7 @@ export default defineEventHandler(async (event) => {
       photoId: r.id,
       eventId: r.event_id,
       journalDate: r.journal_date,
-      eventTitle: eventTitleMap.get(r.event_id) || '',
+      eventTitle: eventTitleMap.get(r.event_id || '') || '',
       takenAt: r.taken_at || null
     })
   }
@@ -111,7 +111,7 @@ export default defineEventHandler(async (event) => {
   let linkedCount = 0
   const items = imageObjects.map(({ obj, baseDir }) => {
     const link = linkedByPath.get(obj.key)
-    const linked = Boolean(link)
+    const linked = Boolean(link?.eventId)
     if (linked) linkedCount++
     const fileName = obj.key.split('/').pop() || obj.key
     const relPath = obj.key.startsWith(baseDir) ? obj.key.slice(baseDir.length) : obj.key

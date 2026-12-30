@@ -1,6 +1,6 @@
 import { resolveDataScope } from '../../utils/dataScope'
 import { eventScopeCondition } from '../../utils/dataScopeRules'
-import { listJournals, resolveJournalOwner } from '../../utils/journalStore'
+import { listJournals } from '../../utils/journalStore'
 
 export default defineEventHandler(async (event) => {
   const [db, scope] = await Promise.all([
@@ -14,7 +14,7 @@ export default defineEventHandler(async (event) => {
     SELECT 
       journal_date as date,
       COUNT(id) as event_count,
-      SUM(CASE WHEN amount IS NOT NULL THEN amount ELSE 0 END) as total_expense
+      SUM(amount) as total_expense
     FROM timeline_events
     WHERE (is_hidden IS NULL OR is_hidden = 0)
       AND ${eventScope.sql}
@@ -26,13 +26,10 @@ export default defineEventHandler(async (event) => {
   const [eventStats, journals] = await Promise.all([
     db.all<{ date: string, event_count: number, total_expense: number }>(eventSql, params),
     // 일기 요약은 본인 일기만
-    resolveJournalOwner(db, scope.userId)
-      .then(owner => listJournals(db, owner))
+    listJournals(db, scope.userId)
       .then(list => list.map(j => ({
         date: j.date,
         title: j.title || '',
-        mood: j.mood || 'good',
-        weather: j.weather || 'sunny',
         has_content: String(j.content || '').trim().length > 0 ? 1 : 0
       })))
   ])
@@ -51,12 +48,10 @@ export default defineEventHandler(async (event) => {
   const allDates = new Set<string>([...eventMap.keys(), ...journalMap.keys()])
   const summary = Array.from(allDates).map((date) => {
     const ev = eventMap.get(date) || { event_count: 0, total_expense: 0 }
-    const j = journalMap.get(date) || { title: '', mood: 'good', weather: 'sunny', has_content: 0 }
+    const j = journalMap.get(date) || { title: '', has_content: 0 }
     return {
       date,
       title: j.title,
-      mood: j.mood,
-      weather: j.weather,
       has_content: j.has_content,
       event_count: ev.event_count,
       total_expense: ev.total_expense

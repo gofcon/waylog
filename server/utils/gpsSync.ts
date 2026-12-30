@@ -5,9 +5,8 @@ import { apiError } from './apiError'
 import type { z } from 'zod'
 import type { relaySyncSchema } from '#shared/schemas/settings'
 import { resolveRelayTarget } from './relayTarget'
-import { cleanGpsPoints, clusterGpsSegments, removeGpsSpikes, type RawLocationPoint } from './gpsSegments'
+import { cleanGpsPoints, clusterGpsSegments, removeGpsSpikes, toRawPoint, type GpsPointRow, type RawLocationPoint } from './gpsSegments'
 import {
-  kstLocalToMs,
   parseStoredGpsEvent,
   planGpsEventChanges,
   pointMs,
@@ -16,14 +15,14 @@ import {
   type StoredGpsEventRow
 } from './gpsReconcile'
 import { extractPointIdentity, resolvePointOwner, type PointIdentity } from './gpsDeviceMatch'
-import { markEventsApplied, resolveJournalOwner, updateJournalContent } from './journalStore'
+import { markEventsApplied, updateJournalContent } from './journalStore'
 import { reverseGeocode } from './geocoding'
 import {
   appendEventLinesToJournalContent,
   formatJournalEventLine,
   hasEventInJournalContent
 } from './journalSync'
-import { isValidDateStr, toKstLocalIso, toKstTime } from '#shared/utils/date'
+import { isValidDateStr, kstToMs, toKstIso, toKstTime } from '#shared/utils/date'
 import { distanceMeters } from '#shared/utils/geo'
 import { tryAutoLinkNodes } from './nodeLinks'
 
@@ -45,7 +44,7 @@ export interface GpsSyncActor {
   activeOrgId?: string | null
 }
 
-/** 직접 수신 좌표(owntracks_points)와 중계기 좌표를 방문·이동 기록으로 변환 — 동기화 버튼과 웹훅 공용 */
+/** 직접 수신 좌표(gps_points)와 중계기 좌표를 방문·이동 기록으로 변환 — 동기화 버튼과 웹훅 공용 */
 export async function syncGpsPoints(body: z.output<typeof relaySyncSchema>, actor: GpsSyncActor) {
   const db = await getDb()
   const activeOrgId = actor.activeOrgId || null
@@ -80,14 +79,14 @@ export async function syncGpsPoints(body: z.output<typeof relaySyncSchema>, acto
   const prevPointId = Number(settingsMap.owntracks_last_point_id) || 0
   const kakaoApiKey = (await getKakaoApiKey()) || settingsMap.kakao_api_key
 
-  // 2. GPS 원시 좌표 수집 (직접 수신 DB owntracks_points + OCI 중계기 병합 지원)
+  // 2. GPS 원시 좌표 수집 (직접 수신 DB gps_points + OCI 중계기 병합 지원)
   const PAGE_SIZE = 5000
   const MAX_PAGES = 20
   const rawLocations: RawLocationPoint[] = []
   const seenPointKeys = new Set<string>()
 
-  // 2-A. Vercel 직접 수신(POST /api/owntracks/push)으로 저장된 자체 owntracks_points 조회
-  const maxIdRow = await db.get<{ id: number | null }>('SELECT MAX(id) AS id FROM owntracks_points')
+  // 2-A. Vercel 직접 수신(POST /api/owntracks/push)으로 저장된 자체 gps_points 조회
+  const maxIdRow = await db.get<{ id: number | null }>('SELECT MAX(id) AS id FROM gps_points')
   let directCursorId = Number(maxIdRow?.id) || 0
   let hasMore = false
 
@@ -96,8 +95,8 @@ export async function syncGpsPoints(body: z.output<typeof relaySyncSchema>, acto
   if (targetDate) {
     directFilter += ' AND timestamp >= ? AND timestamp <= ?'
     directParams.push(
-      new Date(`${targetDate}T00:00:00+09:00`).toISOString(),
-      new Date(`${targetDate}T23:59:59.999+09:00`).toISOString()
+      Date.parse(`${targetDate}T00:00:00+09:00`),
+      Date.parse(`${targetDate}T23:59:59.999+09:00`)
     )
   } else if (isIncremental && prevPointId) {
     directFilter += ' AND id > ?'
@@ -105,12 +104,12 @@ export async function syncGpsPoints(body: z.output<typeof relaySyncSchema>, acto
   } else if (body.since || (isIncremental && prevSyncedAt)) {
     // id 커서가 아직 없는 첫 동기화는 예전 기준(측정 시각)으로 이어 받음
     directFilter += ' AND timestamp > ?'
-    directParams.push(body.since || prevSyncedAt)
+    directParams.push(new Date(body.since || prevSyncedAt).getTime() || 0)
   }
-  const directPoints = await db.all<RawLocationPoint>(
-    `SELECT ${DIRECT_POINT_COLUMNS} FROM owntracks_points WHERE ${directFilter} ORDER BY id ASC LIMIT ${DIRECT_POINT_LIMIT}`,
+  const directPoints = (await db.all<GpsPointRow>(
+    `SELECT ${DIRECT_POINT_COLUMNS} FROM gps_points WHERE ${directFilter} ORDER BY id ASC LIMIT ${DIRECT_POINT_LIMIT}`,
     directParams
-  )
+  )).map(toRawPoint)
   if (directPoints.length === DIRECT_POINT_LIMIT) {
     directCursorId = directPoints[directPoints.length - 1]!.id
     hasMore = true
@@ -118,11 +117,11 @@ export async function syncGpsPoints(body: z.output<typeof relaySyncSchema>, acto
 
   // OwnTracks 는 움직임이 없으면 같은 좌표를 다시 보내므로, 이미 처리한 좌표의 반복은 새 좌표로 보지 않음
   if (isIncremental && prevPointId && directPoints.length > 0) {
-    const times = directPoints.map(p => p.timestamp).sort()
-    const processed = await db.all<RawLocationPoint>(
-      'SELECT timestamp, device_id, lat, lng FROM owntracks_points WHERE id <= ? AND timestamp >= ? AND timestamp <= ?',
+    const times = directPoints.map(p => Date.parse(p.timestamp)).sort((a, b) => a - b)
+    const processed = (await db.all<GpsPointRow>(
+      'SELECT timestamp, device_id, lat, lng FROM gps_points WHERE id <= ? AND timestamp >= ? AND timestamp <= ?',
       [prevPointId, times[0], times[times.length - 1]]
-    )
+    )).map(toRawPoint)
     for (const pt of processed) seenPointKeys.add(directPointKey(pt))
   }
   for (const pt of directPoints) {
@@ -314,7 +313,7 @@ export async function syncGpsPoints(body: z.output<typeof relaySyncSchema>, acto
     identity: PointIdentity
     points: RawLocationPoint[]
   }>()
-  // 등록 기기와 매칭되지 않은 좌표: 동기화한 사람에게 붙이지 않고 원본(owntracks_points)에 남김
+  // 등록 기기와 매칭되지 않은 좌표: 동기화한 사람에게 붙이지 않고 원본(gps_points)에 남김
   // (기기를 등록한 뒤 전체 재동기화하면 반영)
   let unassignedPoints = 0
 
@@ -373,26 +372,26 @@ export async function syncGpsPoints(body: z.output<typeof relaySyncSchema>, acto
 
     const before = toStored(await db.all<StoredEventRow>(
       `SELECT ${STORED_EVENT_COLUMNS} FROM timeline_events
-       WHERE source = 'owntracks' AND user_id = ? AND timestamp <= ?
+       WHERE source = 'gps_tracker' AND user_id = ? AND timestamp <= ?
        ORDER BY timestamp DESC LIMIT 50`,
-      [userId, toKstLocalIso(minNewMs)]
+      [userId, toKstIso(minNewMs)]
     ))
     const startMs = before.find(e => e.stored.type === 'visit' && e.stored.startMs <= minNewMs)?.stored.startMs ?? minNewMs
 
     const after = toStored(await db.all<StoredEventRow>(
       `SELECT ${STORED_EVENT_COLUMNS} FROM timeline_events
-       WHERE source = 'owntracks' AND user_id = ? AND timestamp >= ?
+       WHERE source = 'gps_tracker' AND user_id = ? AND timestamp >= ?
        ORDER BY timestamp ASC`,
-      [userId, toKstLocalIso(Math.min(startMs, minNewMs))]
+      [userId, toKstIso(Math.min(startMs, minNewMs))]
     ))
     const endMs = after.find(e => e.stored.type === 'visit' && e.stored.startMs > maxNewMs)?.stored.endMs ?? Infinity
     const events = after.filter(e => e.stored.startMs <= endMs)
 
-    const contextPoints = await db.all<RawLocationPoint>(
-      `SELECT ${DIRECT_POINT_COLUMNS} FROM owntracks_points
+    const contextPoints = (await db.all<GpsPointRow>(
+      `SELECT ${DIRECT_POINT_COLUMNS} FROM gps_points
        WHERE id <= ? AND timestamp >= ? ${Number.isFinite(endMs) ? 'AND timestamp <= ?' : ''}`,
-      [directCursorId, new Date(startMs).toISOString(), ...(Number.isFinite(endMs) ? [new Date(endMs + 999).toISOString()] : [])]
-    )
+      [directCursorId, startMs, ...(Number.isFinite(endMs) ? [endMs + 999] : [])]
+    )).map(toRawPoint)
     const newKeys = new Set(newPoints.map(directPointKey))
     const merged = new Map(newPoints.map(p => [directPointKey(p), p]))
     for (const pt of contextPoints) {
@@ -420,7 +419,8 @@ export async function syncGpsPoints(body: z.output<typeof relaySyncSchema>, acto
     lat: number
     lng: number
     metaJson: string
-    assignedUserId: string | null
+    placeUid?: string | null
+    assignedUserId: string
     assignedDeviceId: string | null
     durationMin: number
   }
@@ -435,7 +435,7 @@ export async function syncGpsPoints(body: z.output<typeof relaySyncSchema>, acto
     if (rawPts.length === 0) continue
 
     const matchedDevice = group.matchedDevice
-    const assignedUserId: string | null = group.userId
+    const assignedUserId = group.userId
     const assignedDeviceId = matchedDevice?.device_id || group.identity.deviceId || null
     const userDisplayName = matchedDevice?.user_name || matchedDevice?.device_name || group.identity.username || '가족'
     const userColor = matchedDevice?.color || DEFAULT_PERSONAL_COLOR
@@ -464,7 +464,7 @@ export async function syncGpsPoints(body: z.output<typeof relaySyncSchema>, acto
       if (change.kind === 'visit-time') {
         if (!existing) continue
         const meta = JSON.parse(existing.metadata_json || '{}')
-        const startTime = toKstLocalIso(change.startMs)
+        const startTime = toKstIso(change.startMs)
         const durationMin = Math.max(1, Math.round((change.endMs - change.startMs) / 60000))
         preparedEvents.push({
           type: 'visit',
@@ -472,7 +472,7 @@ export async function syncGpsPoints(body: z.output<typeof relaySyncSchema>, acto
           eventId: existing.id,
           journalDate: existing.journal_date,
           // 사용자가 고친 시각은 그대로
-          startTime: kstLocalToMs(String(meta.startTime || existing.timestamp)) === change.startMs ? existing.timestamp : startTime,
+          startTime: kstToMs(String(meta.startTime || existing.timestamp)) === change.startMs ? existing.timestamp : startTime,
           title: existing.title,
           description: existing.description || '',
           lat: Number(existing.lat),
@@ -480,7 +480,7 @@ export async function syncGpsPoints(body: z.output<typeof relaySyncSchema>, acto
           metaJson: JSON.stringify({
             ...meta,
             startTime,
-            endTime: toKstLocalIso(change.endMs),
+            endTime: toKstIso(change.endMs),
             durationMinutes: durationMin,
             pointCount: change.pointCount
           }),
@@ -498,8 +498,8 @@ export async function syncGpsPoints(body: z.output<typeof relaySyncSchema>, acto
 
       const startKst = toKstTime(segPts[0].timestamp)
       const endKst = toKstTime(segPts[segPts.length - 1].timestamp)
-      const startTime = startKst.localIso
-      const endTime = endKst.localIso
+      const startTime = `${startKst.localIso}+09:00`
+      const endTime = `${endKst.localIso}+09:00`
       const startMs = new Date(segPts[0].timestamp).getTime()
       const endMs = new Date(segPts[segPts.length - 1].timestamp).getTime()
       const durationMin = Math.max(1, Math.round((endMs - startMs) / 60000))
@@ -516,17 +516,19 @@ export async function syncGpsPoints(body: z.output<typeof relaySyncSchema>, acto
 
         let placeTitle = '방문 장소'
         let placeAddress = ''
+        let placeUid: string | null = null
         try {
           const geo = await reverseGeocode(avgLat, avgLng, kakaoApiKey, assignedUserId)
           if (geo && geo.title) {
             placeTitle = geo.title
             placeAddress = geo.address
+            placeUid = geo.placeUid || null
           }
         } catch (err: unknown) {
           console.warn('역지오코딩 실패:', getErrorMessage(err))
         }
 
-        const eventId = generateEventId('owntracks', startTime, placeTitle, avgLat, avgLng, deviceDiscriminator)
+        const eventId = generateEventId('gps_tracker', startTime, placeTitle, avgLat, avgLng, deviceDiscriminator)
         const metaJson = JSON.stringify({
           placeId: null,
           semanticType: 'VISIT',
@@ -555,6 +557,7 @@ export async function syncGpsPoints(body: z.output<typeof relaySyncSchema>, acto
           lat: avgLat,
           lng: avgLng,
           metaJson,
+          placeUid,
           assignedUserId,
           assignedDeviceId,
           durationMin
@@ -586,7 +589,7 @@ export async function syncGpsPoints(body: z.output<typeof relaySyncSchema>, acto
         const midPt = segPts.length >= 3
           ? segPts[Math.floor(segPts.length / 2)]
           : { lat: (startPt.lat + endPt.lat) / 2, lng: (startPt.lng + endPt.lng) / 2 }
-        const eventId = generateEventId('owntracks', startTime, actTitle, midPt.lat, midPt.lng, deviceDiscriminator)
+        const eventId = generateEventId('gps_tracker', startTime, actTitle, midPt.lat, midPt.lng, deviceDiscriminator)
 
         const metaJson = JSON.stringify({
           activityType: actType,
@@ -641,13 +644,12 @@ export async function syncGpsPoints(body: z.output<typeof relaySyncSchema>, acto
 
   // 체류 15분 이상인 방문지를 기록 소유자(없으면 동기화 요청자) 본인 일기 본문에 자동으로 '선택 반영'
   const reflectVisit = async (tx: WaylogQueryRunner, item: PreparedEvent) => {
-    const journalOwner = await resolveJournalOwner(tx, item.assignedUserId || actor.userId)
     const dayVisits = await tx.all<{ id: string, metadata_json: string | null }>(
       `SELECT id, metadata_json FROM timeline_events
        WHERE journal_date = ? AND category = 'location' AND (is_hidden IS NULL OR is_hidden = 0)
          AND (user_id = ? OR user_id IS NULL)
        ORDER BY timestamp ASC`,
-      [item.journalDate, journalOwner.userId]
+      [item.journalDate, item.assignedUserId]
     )
     let nodeNumber: number | null = null
     let seq = 0
@@ -670,12 +672,12 @@ export async function syncGpsPoints(body: z.output<typeof relaySyncSchema>, acto
       `SELECT id, caption, original_name FROM event_photos
        WHERE event_id = ? AND (user_id = ? OR user_id IS NULL OR is_shared = 1)
        ORDER BY taken_at ASC, created_at ASC`,
-      [item.eventId, journalOwner.userId]
+      [item.eventId, item.assignedUserId]
     )
     const syncEv = {
       id: item.eventId,
       timestamp: item.startTime,
-      source: 'owntracks',
+      source: 'gps_tracker',
       category: 'location',
       title: item.title,
       custom_title: item.existing?.custom_title,
@@ -686,13 +688,13 @@ export async function syncGpsPoints(body: z.output<typeof relaySyncSchema>, acto
     const line = formatJournalEventLine(syncEv)
     const added = await updateJournalContent(
       tx,
-      journalOwner,
+      item.assignedUserId,
       item.journalDate,
       content => hasEventInJournalContent(content, syncEv) ? null : appendEventLinesToJournalContent(content, line),
       { createIfMissing: true, defaultTitle: `${item.journalDate} 하루 기록` }
     )
     if (added) {
-      await markEventsApplied(tx, journalOwner.userId, [{ id: item.eventId, journal_date: item.journalDate }])
+      await markEventsApplied(tx, item.assignedUserId, [{ id: item.eventId, journal_date: item.journalDate }])
     }
   }
 
@@ -712,13 +714,11 @@ export async function syncGpsPoints(body: z.output<typeof relaySyncSchema>, acto
         continue
       }
 
-      await tx.run('INSERT OR IGNORE INTO journals (date, title, content) VALUES (?, \'\', \'\')', [item.journalDate])
-
       const res = await tx.run(
         `
         INSERT OR IGNORE INTO timeline_events (
-          id, journal_date, timestamp, source, category, title, description, amount, lat, lng, metadata_json, user_id, device_id
-        ) VALUES (?, ?, ?, 'owntracks', 'location', ?, ?, null, ?, ?, ?, ?, ?)
+          id, journal_date, timestamp, source, category, title, description, lat, lng, metadata_json, user_id, device_id, place_uid, place_link
+        ) VALUES (?, ?, ?, 'gps_tracker', 'location', ?, ?, ?, ?, ?, ?, ?, ?, ?)
       `,
         [
           item.eventId,
@@ -730,7 +730,9 @@ export async function syncGpsPoints(body: z.output<typeof relaySyncSchema>, acto
           item.lng,
           item.metaJson,
           item.assignedUserId,
-          item.assignedDeviceId
+          item.assignedDeviceId,
+          item.placeUid || null,
+          item.placeUid ? 'auto' : null
         ]
       )
 

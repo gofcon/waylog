@@ -163,6 +163,7 @@ export default defineEventHandler(async (event) => {
       FROM location_cache
       WHERE organization_id = ?
         AND source = 'custom'
+        AND deleted_at IS NULL
       ORDER BY updated_at DESC, id DESC
       LIMIT ?
     `,

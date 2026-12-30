@@ -16,20 +16,21 @@ export default defineEventHandler(async (event) => {
   const relayUrl = (settingsMap.relay_url || process.env.RELAY_URL || '').replace(/\/+$/, '')
   const relayToken = settingsMap.relay_token || process.env.RELAY_TOKEN || ''
 
-  // 2. 최근 48시간 데이터 수집 (직접 수신 DB owntracks_points + OCI 중계기 병합)
-  const since = new Date(Date.now() - 48 * 60 * 60 * 1000).toISOString()
+  // 2. 최근 48시간 데이터 수집 (직접 수신 DB gps_points + OCI 중계기 병합)
+  const sinceMs = Date.now() - 48 * 60 * 60 * 1000
+  const since = new Date(sinceMs).toISOString()
   const rawLocations: { timestamp: string, lat: number, lng: number, battery?: number | null, device_id?: string | null, tracker_id?: string | null, username?: string | null, raw_json?: string | Record<string, unknown> | null }[] = []
 
   try {
-    const directRows = await db.all<(typeof rawLocations)[number]>(
+    const directRows = await db.all<Omit<(typeof rawLocations)[number], 'timestamp'> & { timestamp: number }>(
       `SELECT timestamp, lat, lng, battery, device_id, tracker_id, username, raw_json
-       FROM owntracks_points
+       FROM gps_points
        WHERE timestamp >= ?
        ORDER BY timestamp DESC
        LIMIT 300`,
-      [since]
+      [sinceMs]
     )
-    rawLocations.push(...directRows)
+    rawLocations.push(...directRows.map(row => ({ ...row, timestamp: new Date(row.timestamp).toISOString() })))
   } catch { /* ignore */ }
 
   if (relayUrl) {

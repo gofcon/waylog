@@ -11,7 +11,7 @@ import {
   type JournalSyncPhoto
 } from '../../utils/journalSync'
 import { loadJournalNodeLinks } from '../../utils/nodeLinks'
-import { markEventsApplied, resolveJournalOwner, updateJournalContent } from '../../utils/journalStore'
+import { markEventsApplied, updateJournalContent } from '../../utils/journalStore'
 import { writeJournalFilesInBackground } from '../../utils/journalStorage'
 import { applyEventsBodySchema } from '#shared/schemas/events'
 import { readBodyWith } from '../../utils/validation'
@@ -60,7 +60,6 @@ export default defineEventHandler(async (event) => {
   let appliedCount = 0
   const updatedDates: string[] = []
 
-  const owner = await resolveJournalOwner(db, scope.userId)
   // 장소에 연결된 메시지·카드내역은 일기에서도 그 장소 아래 리스트로 모음
   const dates = [...eventsByDate.keys()]
   const eventScope = eventScopeCondition('timeline_events', scope)
@@ -128,7 +127,7 @@ export default defineEventHandler(async (event) => {
       const placeholders = chunk.map(() => '?').join(',')
       await tx.run(
         `UPDATE timeline_events SET is_hidden = 0
-         WHERE id IN (${placeholders}) AND (user_id = ? ${owner.ownsLegacy ? 'OR user_id IS NULL' : ''})`,
+         WHERE id IN (${placeholders}) AND user_id = ?`,
         [...chunk, scope.userId]
       )
     }
@@ -151,7 +150,7 @@ export default defineEventHandler(async (event) => {
 
       await updateJournalContent(
         tx,
-        owner,
+        scope.userId,
         date,
         (content) => {
           let nextContent = content || ''

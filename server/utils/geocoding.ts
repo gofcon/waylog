@@ -8,9 +8,9 @@ import {
   selectBestSavedLocation,
   type SavedLocationCandidate
 } from './locationMatcher'
-import { getPrimaryAdminUserId, SYSTEM_LOCATION_SQL_EXPR } from './security'
+import { AUTO_PLACE_OWNER_ID, boxAround, loadMemberOrgIds, loadVisiblePlacesInBox, PRIVATE_ORG_ID } from './placeStore'
 
-const memoryCache = new Map<string, { title: string, address: string, source: string }>()
+const memoryCache = new Map<string, { title: string, address: string, source: string, placeUid?: string | null }>()
 
 export function clearMemoryCache() {
   memoryCache.clear()
@@ -34,7 +34,7 @@ export async function reverseGeocode(
   lng: number,
   kakaoApiKey?: string,
   userId?: string | null
-): Promise<{ title: string, address: string, source?: string, fromCache?: boolean }> {
+): Promise<{ title: string, address: string, source?: string, fromCache?: boolean, placeUid?: string | null }> {
   const effectiveKey = kakaoApiKey || (await getKakaoApiKey())
   const hasKakaoKey = Boolean(effectiveKey && effectiveKey.trim())
   const normalizedUserId = typeof userId === 'string' && userId.trim() ? userId.trim() : null
@@ -47,7 +47,7 @@ export async function reverseGeocode(
   if (memoryCache.has(cacheKey)) {
     const mem = memoryCache.get(cacheKey)!
     if (!isUpgradableLocationSource(mem.source) || !hasKakaoKey) {
-      return { title: mem.title, address: mem.address, source: mem.source, fromCache: true }
+      return { title: mem.title, address: mem.address, source: mem.source, placeUid: mem.placeUid ?? null, fromCache: true }
     }
   }
 
@@ -56,59 +56,17 @@ export async function reverseGeocode(
   // 2단계: DB(location_cache)에 저장된 위치 정보 확인 (개인 커스텀 우선 > 시스템 공용)
   let nearbyCandidates: SavedLocationCandidate[] = []
   try {
-    const latDelta = 0.012 // 약 1.3km (최대 반경 1000m 여유 커버)
-    const cosLat = Math.max(0.2, Math.cos((lat * Math.PI) / 180))
-    const lngDelta = latDelta / cosLat
-
-    const memberOrgIds: string[] = []
-    if (normalizedUserId) {
-      const orgRows = await db.all<{ organizationId: string }>(
-        'SELECT organizationId FROM member WHERE userId = ?',
-        [normalizedUserId]
-      )
-      for (const r of orgRows) {
-        if (r.organizationId) memberOrgIds.push(r.organizationId)
-      }
-    }
-
-    const queryParams: SqlArg[] = [
-      DEFAULT_LOCATION_RADIUS_METERS,
-      lat - latDelta,
-      lat + latDelta,
-      lng - lngDelta,
-      lng + lngDelta
-    ]
-
-    const scopeParts = [SYSTEM_LOCATION_SQL_EXPR]
-    if (normalizedUserId) {
-      scopeParts.push('lc.user_id = ?')
-      queryParams.push(normalizedUserId)
-    }
-    if (memberOrgIds.length > 0) {
-      scopeParts.push(`lc.organization_id IN (${memberOrgIds.map(() => '?').join(',')})`)
-      queryParams.push(...memberOrgIds)
-    }
-    const scopeClause = `(${scopeParts.join(' OR ')})`
-
-    nearbyCandidates = await db.all<SavedLocationCandidate>(
-      `
-      SELECT lc.id, lc.coord_key, lc.lat, lc.lng, lc.title, lc.address, lc.source,
-             COALESCE(lc.radius, ?) as radius, lc.user_id, lc.organization_id,
-             UPPER(COALESCE(u.admin_yn, 'N')) as owner_admin_yn
-      FROM location_cache lc
-      LEFT JOIN user u ON lc.user_id = u.id
-      WHERE lc.lat BETWEEN ? AND ? AND lc.lng BETWEEN ? AND ?
-        AND ${scopeClause}
-    `,
-      queryParams
-    )
+    const memberOrgIds = normalizedUserId ? await loadMemberOrgIds(db, normalizedUserId) : []
+    // 약 1.3km (최대 반경 1000m 여유 커버)
+    nearbyCandidates = await loadVisiblePlacesInBox(db, { userId: normalizedUserId, orgIds: memberOrgIds }, boxAround(lat, lng))
 
     const bestMatch = selectBestSavedLocation(nearbyCandidates, lat, lng, hasKakaoKey, normalizedUserId, memberOrgIds)
     if (bestMatch) {
       const matchedResult = {
         title: bestMatch.title,
         address: bestMatch.address,
-        source: bestMatch.source
+        source: bestMatch.source,
+        placeUid: bestMatch.uid ?? null
       }
       memoryCache.set(cacheKey, matchedResult)
       return { ...matchedResult, fromCache: true }
@@ -117,7 +75,7 @@ export async function reverseGeocode(
     console.warn('[SavedLocations] DB 조회 실패:', getErrorMessage(err))
   }
 
-  // 3단계: DB에 없는 경우에만 외부 API 호출 진행 (자동 수집 결과는 시스템 공용 user_id=NULL로 저장)
+  // 3단계: DB에 없는 경우에만 외부 API 호출 진행 (자동으로 찾은 주소는 주인이 system 이고 uid 가 없음)
   // 3-1. 카카오 로컬 API 시도 (API 키가 등록되어 있는 경우)
   if (hasKakaoKey && effectiveKey) {
     try {
@@ -159,26 +117,11 @@ async function saveLocationToDb(
   address: string,
   source: string
 ) {
+  const now = Date.now()
   try {
     // 저장 직전 최신 근접 행 재조회 (동시 요청으로 인한 완전 중복 삽입 방지)
-    const latDelta = 0.002 // 약 220m
-    const cosLat = Math.max(0.2, Math.cos((lat * Math.PI) / 180))
-    const lngDelta = latDelta / cosLat
-
-    // 저장 직전 시스템 공용(admin_yn = 'Y' 소유) 최신 근접 행만 재조회 (일반 사용자 개인 커스텀은 건드리지 않음)
-    const systemOwnerId = await getPrimaryAdminUserId(db)
-    const latestNearby = await db.all<SavedLocationCandidate>(
-      `
-      SELECT lc.id, lc.coord_key, lc.lat, lc.lng, lc.title, lc.address, lc.source,
-             COALESCE(lc.radius, ?) as radius, lc.user_id,
-             UPPER(COALESCE(u.admin_yn, 'N')) as owner_admin_yn
-      FROM location_cache lc
-      LEFT JOIN user u ON lc.user_id = u.id
-      WHERE lc.lat BETWEEN ? AND ? AND lc.lng BETWEEN ? AND ?
-        AND ${SYSTEM_LOCATION_SQL_EXPR}
-    `,
-      [DEFAULT_LOCATION_RADIUS_METERS, lat - latDelta, lat + latDelta, lng - lngDelta, lng + lngDelta]
-    )
+    // 시스템 공용 장소만 봄 (일반 사용자의 개인 장소는 건드리지 않음)
+    const latestNearby = await loadVisiblePlacesInBox(db, {}, boxAround(lat, lng, 0.002))
 
     // 1) 완전 중복(동일 좌표 + 동일 표시명/주소) 항목이 이미 있으면 삽입 생략
     const exactDup = latestNearby.find(row =>
@@ -189,7 +132,7 @@ async function saveLocationToDb(
     }
 
     // 2) 반경 내 기존 자동 수집(kakao/osm) 항목이 있으면 새로 쌓지 않고 해당 id를 갱신
-    const dup = findRadiusDuplicate(latestNearby, lat, lng, {
+    const dup = findRadiusDuplicate(latestNearby.filter(row => !row.uid), lat, lng, {
       mode: 'autoGeocode',
       radiusMeters: DEFAULT_LOCATION_RADIUS_METERS
     })
@@ -204,21 +147,20 @@ async function saveLocationToDb(
             title = ?,
             address = ?,
             source = ?,
-            user_id = ?,
-            updated_at = CURRENT_TIMESTAMP
+            updated_at = ?
         WHERE id = ?
       `,
-        [coordKey, lat, lng, title, address, source, systemOwnerId, dup.id]
+        [coordKey, lat, lng, title, address, source, now, dup.id]
       )
       return
     }
 
     await db.run(
       `
-      INSERT INTO location_cache (coord_key, lat, lng, title, address, source, radius, user_id, updated_at)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
+      INSERT INTO location_cache (user_id, organization_id, coord_key, lat, lng, title, address, source, radius, created_at, updated_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `,
-      [coordKey, lat, lng, title, address, source, DEFAULT_LOCATION_RADIUS_METERS, systemOwnerId]
+      [AUTO_PLACE_OWNER_ID, PRIVATE_ORG_ID, coordKey, lat, lng, title, address, source, DEFAULT_LOCATION_RADIUS_METERS, now, now]
     )
   } catch (err: unknown) {
     console.warn('[SavedLocations] DB 저장 실패:', getErrorMessage(err))

@@ -145,7 +145,7 @@ export async function syncTimelineFromStorage(
 
   const { importedCount, skippedCount } = await ingestTimelineEntries(db, slice, {
     kakaoApiKey,
-    sessionUserId: actor.userId,
+    sessionUserId: userId,
     skipGeocode
   })
 

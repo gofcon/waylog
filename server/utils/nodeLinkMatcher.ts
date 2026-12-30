@@ -7,6 +7,7 @@
  * - 같은 날짜(journal_date) · 같은 소유자(user_id)의 노드만 대상 (가족 기록에 내 메시지가 붙지 않도록)
  * - 이동 노드(activityType) · 경로 노드(pathCount)는 제외
  */
+import { kstToMs } from '../../shared/utils/date.ts'
 import { parsePlaceTag } from '../../shared/utils/placeTag.ts'
 
 export interface NodeCandidate {
@@ -39,10 +40,7 @@ const MIN_NAME_LENGTH = 2
 // 역지오코딩 장소명 뒤에 붙는 일반 접미어 (예: '새솔동 일대')
 const GENERIC_SUFFIXES = ['일대', '부근', '근처']
 
-function parseMs(ts?: string | null): number {
-  if (!ts) return NaN
-  return Date.parse(ts.includes('T') ? ts : ts.replace(' ', 'T'))
-}
+const parseMs = kstToMs
 
 function parseMeta(raw?: string | null): { activityType?: unknown, pathCount?: unknown, endTime?: string, durationMinutes?: number } {
   if (!raw) return {}

@@ -4,6 +4,7 @@ import type { SyncWebhookResults, SyncWebhookState, SyncWebhookStepResult } from
 import type { WaylogDb } from './db'
 import { syncGpsPoints } from './gpsSync'
 import { scanUserS3Photos } from './photoS3Scan'
+import { syncPlaceFiles } from './placeFileSync'
 import { syncMemosFromStorage } from './memoStorageSync'
 import { parsePendingSources, type SyncWebhookSource } from './syncWebhookSources'
 import { syncTimelineFromStorage } from './timelineStorageSync'
@@ -51,6 +52,13 @@ async function runSource(db: WaylogDb, userId: string, source: SyncWebhookSource
   }
   // 개인 저장소가 없으면 건너뜀
   if (!(await getUserStorageRow(db, userId))) return { status: 'skipped' }
+
+  if (source === 'places') {
+    const res = await syncPlaceFiles(db, userId)
+    return res.status === 'admin' || res.status === 'noStorage'
+      ? { status: 'skipped' }
+      : { status: 'ok', count: res.added + res.updated + res.removed + res.merged + res.groups }
+  }
 
   if (source === 'track') {
     const res = await syncTrackFromStorage(db, userId, { runGpsSync: true })

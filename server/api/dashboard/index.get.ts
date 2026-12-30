@@ -1,9 +1,10 @@
 import type { DashboardApiResponse } from '#shared/types/domain'
+import { isAppMessageSource } from '#shared/utils/eventSources'
 import { getTodayKst } from '#shared/utils/date'
 import type { SqlArg } from '../../utils/db'
 import { resolveDataScope } from '../../utils/dataScope'
 import { eventScopeCondition } from '../../utils/dataScopeRules'
-import { listJournals, resolveJournalOwner } from '../../utils/journalStore'
+import { listJournals } from '../../utils/journalStore'
 
 const ALLOWED_DAYS = new Set([7, 30, 90])
 
@@ -48,8 +49,8 @@ export default defineEventHandler(async (event): Promise<DashboardApiResponse> =
   const eventScope = eventScopeCondition('timeline_events', scope)
   const eventArgs: SqlArg[] = [from, to, ...eventScope.args]
 
-  const fromUtcIso = new Date(`${from}T00:00:00+09:00`).toISOString()
-  const toUtcIso = new Date(`${to}T23:59:59.999+09:00`).toISOString()
+  const fromMs = Date.parse(`${from}T00:00:00+09:00`)
+  const toMs = Date.parse(`${to}T23:59:59.999+09:00`)
 
   // Turso 최적화: 상관 서브쿼리 없이 4개 쿼리를 병렬 실행 후 메모리 집계
   const [events, photoCountRow, allJournals, gpsStatsRow] = await Promise.all([
@@ -78,12 +79,12 @@ export default defineEventHandler(async (event): Promise<DashboardApiResponse> =
          AND (user_id = ? OR user_id IS NULL OR is_shared = 1)`,
       [from, to, scope.userId]
     ),
-    resolveJournalOwner(db, scope.userId).then(owner => listJournals(db, owner)),
+    listJournals(db, scope.userId),
     db.get<{ cnt: number, max_alt: number | null }>(
       `SELECT COUNT(id) as cnt, MAX(altitude) as max_alt
-       FROM owntracks_points
+       FROM gps_points
        WHERE user_id = ? AND timestamp >= ? AND timestamp <= ?`,
-      [scope.userId, fromUtcIso, toUtcIso]
+      [scope.userId, fromMs, toMs]
     )
   ])
 
@@ -130,7 +131,8 @@ export default defineEventHandler(async (event): Promise<DashboardApiResponse> =
       }
     }
 
-    if (ev.amount !== null && Number.isFinite(Number(ev.amount)) && Number(ev.amount) > 0) {
+    // 취소는 음수로 들어와 합계에서 빠짐
+    if (Number(ev.amount)) {
       const amt = Number(ev.amount)
       totalExpense += amt
       if (day) day.expense += amt
@@ -141,7 +143,7 @@ export default defineEventHandler(async (event): Promise<DashboardApiResponse> =
       expenseCatMap.set(cat, prevCat)
     }
 
-    if (ev.source === 'memo' || ev.category === 'memo' || ev.category === 'message') {
+    if (isAppMessageSource(ev.source) || ev.category === 'memo') {
       memoCount++
     }
   }
@@ -164,15 +166,6 @@ export default defineEventHandler(async (event): Promise<DashboardApiResponse> =
     .sort((a, b) => b.amount - a.amount)
     .slice(0, 6)
 
-  const moodMap = new Map<string, number>()
-  for (const j of rangeJournals) {
-    const mood = j.mood || 'good'
-    moodMap.set(mood, (moodMap.get(mood) || 0) + 1)
-  }
-  const moodCounts = Array.from(moodMap.entries())
-    .map(([mood, count]) => ({ mood, count }))
-    .sort((a, b) => b.count - a.count)
-
   const recentActivities = events.slice(0, 8).map(ev => ({
     id: ev.id,
     date: ev.journal_date,
@@ -180,7 +173,7 @@ export default defineEventHandler(async (event): Promise<DashboardApiResponse> =
     source: ev.source,
     category: ev.category,
     title: (ev.custom_title || ev.title || '').trim(),
-    amount: ev.amount !== null ? Number(ev.amount) : null
+    amount: Number(ev.amount) || null
   }))
 
   return {
@@ -201,7 +194,6 @@ export default defineEventHandler(async (event): Promise<DashboardApiResponse> =
     dailySeries,
     topPlaces,
     expenseByCategory,
-    moodCounts,
     recentActivities
   }
 })

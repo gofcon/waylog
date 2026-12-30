@@ -2,7 +2,7 @@ import type { TimelineEvent } from '#shared/types/domain'
 import { getDb } from '../../utils/db'
 import { reverseGeocode } from '../../utils/geocoding'
 import { requireModifiableEvent, resolveDataScope } from '../../utils/dataScope'
-import { resolveJournalOwner, updateJournalContent } from '../../utils/journalStore'
+import { updateJournalContent } from '../../utils/journalStore'
 import { writeJournalFilesInBackground } from '../../utils/journalStorage'
 import { updateEventLocationSchema } from '#shared/schemas/events'
 import { readBodyWith } from '../../utils/validation'
@@ -20,7 +20,7 @@ export default defineEventHandler(async (event) => {
   const actorUserId = existing.user_id || scope.userId
 
   // 3. 역지오코딩 수행 (새 좌표의 장소명 및 도로명/지번 주소 변환 - 개인 커스텀 우선)
-  let geoResult
+  let geoResult: Awaited<ReturnType<typeof reverseGeocode>>
   try {
     geoResult = await reverseGeocode(numLat, numLng, kakaoApiKey, actorUserId)
   } catch (err: unknown) {
@@ -39,19 +39,18 @@ export default defineEventHandler(async (event) => {
   await db.run(
     `
     UPDATE timeline_events
-    SET lat = ?, lng = ?, title = ?, description = ?
+    SET lat = ?, lng = ?, title = ?, description = ?, place_uid = ?, place_link = ?
     WHERE id = ?
   `,
-    [numLat, numLng, newTitle, newAddress, id]
+    [numLat, numLng, newTitle, newAddress, geoResult.placeUid || null, geoResult.placeUid ? 'auto' : null, id]
   )
 
   // 5. 해당 날짜 일기 본문에 이전 장소명이 기록되어 있다면 새 장소명으로 동기화 치환
   if (existing.title && existing.title !== newTitle) {
     try {
       // 본인 일기만 동기화 (다른 구성원 일기는 수정하지 않음)
-      const owner = await resolveJournalOwner(db, scope.userId)
       const oldTitle = existing.title
-      const changed = await updateJournalContent(db, owner, existing.journal_date, content =>
+      const changed = await updateJournalContent(db, scope.userId, existing.journal_date, content =>
         content.includes(oldTitle) ? content.split(oldTitle).join(newTitle) : null
       )
       if (changed) await writeJournalFilesInBackground(db, scope.userId, [existing.journal_date])

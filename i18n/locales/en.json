@@ -73,7 +73,18 @@
     "gtraceAppTriggered": "GTrace Export Requested",
     "gtraceAppTriggeredDesc": "Starting storage export in the GTrace app on this phone (works on Android with GTrace installed).",
     "gtraceAppAndroidOnly": "Android only",
-    "gtraceAppAndroidOnlyTooltip": "Available only on Android phones with the GTrace app installed"
+    "gtraceAppAndroidOnlyTooltip": "Available only on Android phones with the GTrace app installed",
+    "places": {
+      "menu": "Sync places with the app",
+      "success": "Places are in sync with the app",
+      "failed": "Could not sync places",
+      "received": "From the app: {added} added · {updated} updated · {removed} deleted · {merged} merged · {groups} groups",
+      "noChanges": "No new place edits from the app.",
+      "noStorage": "Connect your personal storage first",
+      "admin": "Admin accounts cannot sync places with the app",
+      "readOnly": "The storage key is read-only, so nothing was sent to the app",
+      "badFiles": "{count} app file(s) could not be read"
+    }
   },
   "date": {
     "groupLabel": "Global date selector",
@@ -145,22 +156,6 @@
     },
     "editor": {
       "titlePlaceholder": "Enter today's journal title...",
-      "weatherLabel": "Select weather",
-      "weather": {
-        "sunny": "☀️ Sunny",
-        "cloudy": "⛅ Cloudy",
-        "rain": "🌧️ Rain",
-        "snow": "❄️ Snow",
-        "windy": "💨 Windy"
-      },
-      "moodLabel": "Select mood",
-      "mood": {
-        "excited": "🤩 Excited",
-        "good": "😊 Good",
-        "neutral": "😐 Neutral",
-        "tired": "🥱 Tired",
-        "sad": "😢 Sad"
-      },
       "saveTooltipDirty": "Auto-saves 10 min after typing stops (Save now: Ctrl+S)",
       "saveTooltipSaved": "All changes saved",
       "saveTooltipEmpty": "Enter content to save",
@@ -332,7 +327,7 @@
       "sources": {
         "manual": "Manual Entry",
         "card": "Card Payment",
-        "timeline": "Location / Map",
+        "google": "Location / Map",
         "chrome": "Web History"
       },
       "placeNameLabel": "Visited Place",
@@ -597,7 +592,10 @@
       "sourceAiChatgpt": "ChatGPT",
       "sourceAiGemini": "Gemini",
       "sourceMemo": "Memo",
-      "sourceOthers": "Other"
+      "sourceOthers": "Other",
+      "sourceSms": "SMS",
+      "sourceNotification": "Notification",
+      "sourceShare": "Shared"
     },
     "browseList": {
       "emptyTitle": "No web browsing records match the current filter.",
@@ -1206,7 +1204,7 @@
       "unknownError": "Unknown error",
       "places": {
         "title": "Import External Map Places",
-        "description": "Batch-register shared Naver MY Place folders/places, Google Maps links, and Google Takeout or CSV files as shared system saved locations.",
+        "description": "Register shared Naver MY Place folders/places, Google Maps links, and Google Takeout or CSV files at once. They are saved as your own places and groups, or as shared system places when you are an admin.",
         "fileRowLabel": "File Upload",
         "fileRowDesc": "Supported: Google Takeout (saved places .json / .geojson) or CSV. CSV columns are found by their titles (name, latitude, longitude, address).",
         "fileTemplateButton": "Download Template",
@@ -1369,7 +1367,7 @@
         "radiusLabel": "Radius (m):",
         "radiusHint": "(10–1000m, default 30m)",
         "submitSystem": "Add as System Shared",
-        "submitPersonal": "Add as My Custom"
+        "submitPersonal": "Add as my place"
       },
       "table": {
         "selectAll": "Select All",
@@ -1396,11 +1394,11 @@
         "radiusInputTitle": "Geofence matching & OwnTracks export radius (10–1000m, default 30m)",
         "duplicateRowTitle": "Copy these coordinates to add a new place at the same/nearby spot",
         "deleteRowTitle": "Delete this item from saved locations",
-        "deleteAdminOnlyTitle": "Only admins can delete shared system places",
+        "deleteAdminOnlyTitle": "You can only delete places you added. Only admins can delete shared system places",
         "distanceFromParentTitle": "Approx. {distance}m from representative place (#{id})",
         "savePersonalTooltip": "Save changes to my personal custom place",
         "saveAdminTooltip": "Edit the shared system original directly as admin",
-        "saveOverrideTooltip": "Keep system original and save as my personal custom override"
+        "saveOverrideTooltip": "Keep the original and save it as your own place, visible only to you"
       },
       "pagination": {
         "summary": "Showing groups {from}–{to} of {groups} radius groups ({total} places total)",
@@ -1439,6 +1437,26 @@
         "reGeocodeSuccessTitle": "Place Names Applied",
         "reGeocodeFailedTitle": "Failed to Apply Place Names",
         "groupDeleteSuccessDesc": "Deleted the group '{name}' and {count} places."
+      },
+      "group": {
+        "menu": "Group",
+        "create": "New group",
+        "createTitle": "New group",
+        "createPersonalDesc": "Only you can see this group. Selected places are added to it.",
+        "createSystemDesc": "A system group that every user can see. Selected places are added to it.",
+        "nameLabel": "Group name",
+        "addSelected": "Add {count} selected to",
+        "selectFirst": "Select places to add them to a group",
+        "removeSelected": "Remove selected places",
+        "rename": "Rename",
+        "renameTitle": "Rename group",
+        "renamed": "Renamed to '{name}'",
+        "created": "Created the group '{name}'",
+        "addedTitle": "Added to '{name}'",
+        "addedDesc": "{count} places added.",
+        "removedTitle": "Removed from '{name}'",
+        "removedDesc": "{count} places removed.",
+        "failedTitle": "Could not change the group"
       }
     },
     "geofenceMap": {
@@ -1480,7 +1498,7 @@
       "edit": {
         "dragPinHint": "Drag pin to move coordinates",
         "deleteTitle": "Delete this place",
-        "deleteAdminOnlyTitle": "Only admins can delete shared system places"
+        "deleteAdminOnlyTitle": "You can only delete places you added. Only admins can delete shared system places"
       },
       "actions": {
         "cancel": "Cancel",
@@ -1634,6 +1652,24 @@
         "toastDone": "Uploaded {count} diaries to your storage.",
         "toastPartial": "Uploaded {saved}; {failed} could not be uploaded.",
         "toastFailed": "Could not upload diaries to your storage."
+      },
+      "places": {
+        "title": "Sync places with the app",
+        "tooltip": "Keeps your places and place groups the same in GLog and the GTrace app. If both sides edited a place, the later edit is used.",
+        "path": "Exchanged through the {path} folder in your storage. Edits made here reach the app the next time it exports.",
+        "admin": "Places of an admin account are all system places, so they cannot sync with the app. Connect the storage from your everyday account instead.",
+        "groupsLabel": "System places to send to the app",
+        "groupsHelp": "Originals of places you renamed and places in your own groups are always sent.",
+        "groupOption": "{name} ({count} places)",
+        "ungrouped": "System places not in any group",
+        "save": "Save",
+        "syncNow": "Sync now",
+        "never": "Not synced yet.",
+        "lastSynced": "Last synced",
+        "lastFailed": "The last sync failed",
+        "skipped": "{count} invalid item(s) were skipped.",
+        "toastSaved": "Places to send were saved",
+        "toastSaveFailed": "Could not save"
       }
     },
     "exportApi": {
@@ -1765,7 +1801,10 @@
     "DEVICE_NOT_MANAGER": "You do not have permission to register or edit this member's device.",
     "DEVICE_ID_TAKEN": "This device ID is already registered by another user. ({deviceId})",
     "DEVICE_NOT_FOUND": "Device not found.",
-    "NODE_LINK_INVALID": "This record can only be linked to a visited place on the same day."
+    "NODE_LINK_INVALID": "This record can only be linked to a visited place on the same day.",
+    "PLACE_NOT_FOUND": "Place not found.",
+    "PLACE_GROUP_NOT_FOUND": "No editable place group was found.",
+    "PLACE_GROUP_NAME_TAKEN": "A place group with the same name already exists."
   },
   "share": {
     "title": "Save shared content",

@@ -117,18 +117,13 @@
             class="flex-1 lg:flex-initial min-w-28 lg:max-w-48"
             @update:model-value="cacheCurrentPage = 1"
           />
-          <UButton
-            v-if="isAdmin && selectedGroup"
-            size="xs"
-            color="error"
-            variant="outline"
-            icon="i-lucide-layers-2"
-            class="shrink-0"
-            :loading="isDeletingGroup"
-            @click="deleteSelectedGroup"
-          >
-            {{ $t('settings.geocoding.actions.deleteGroup') }}
-          </UButton>
+          <SettingsPlaceGroupMenu
+            :groups="placeGroups"
+            :current="selectedGroup"
+            :selected-ids="selectedCacheIds"
+            :is-admin="isAdmin"
+            @changed="handleGroupChanged"
+          />
 
           <div class="relative group/sourcefilter flex-1 lg:flex-initial min-w-0">
             <USelect
@@ -1092,18 +1087,21 @@ const cacheSearchQuery = ref('')
 const cacheSourceFilter = ref('all')
 const cacheScopeFilter = ref<'all' | 'personal' | 'system'>('all')
 
-/** 'none'(묶음 없는 장소) · 'all' · 'name:<묶음 이름>' */
+/** 'none'(묶음 없는 장소) · 'all' · 'uid:<묶음 번호>' */
 const cacheGroupFilter = ref('none')
-const isDeletingGroup = ref(false)
 const { invalidatePlaceGroups } = useMapBase()
 const { data: placeGroupsData, refresh: refreshPlaceGroups } = useLazyFetch<{ groups: PlaceGroupSummary[] }>('/api/settings/place-groups')
 const placeGroups = computed(() => placeGroupsData.value?.groups ?? [])
 const groupFilterItems = computed(() => [
   { value: 'none', label: t('settings.geocoding.filter.groupNone') },
   { value: 'all', label: t('settings.geocoding.filter.groupAll') },
-  ...placeGroups.value.map(({ name, count }) => ({ value: `name:${name}`, label: `${name} (${f.number(count)})` }))
+  ...placeGroups.value.map(({ uid, name, count, scope }) => ({
+    value: `uid:${uid}`,
+    label: `${name} (${f.number(count)})`,
+    icon: scope === 'personal' ? 'i-lucide-user' : 'i-lucide-globe'
+  }))
 ])
-const selectedGroup = computed(() => placeGroups.value.find(({ name }) => cacheGroupFilter.value === `name:${name}`))
+const selectedGroup = computed(() => placeGroups.value.find(({ uid }) => cacheGroupFilter.value === `uid:${uid}`))
 // 검색할 때는 묶음에 든 장소도 찾음
 const cacheGroupQuery = computed(() => (cacheSearchQuery.value.trim() && cacheGroupFilter.value === 'none' ? 'all' : cacheGroupFilter.value))
 
@@ -1232,22 +1230,12 @@ watch([cacheSearchQuery, cacheSourceFilter, cacheScopeFilter, cacheGroupQuery], 
 const isAdmin = computed(() => Boolean(cacheTableData.value?.isAdmin))
 const isAuthenticated = computed(() => Boolean(cacheTableData.value?.isAuthenticated))
 
-const isPersonalRow = (row: LocationCacheItem) => {
-  if (row.scope === 'personal') return true
-  if (row.scope === 'system') return false
-  return row.owner_admin_yn === 'N'
-}
-
-const canDeleteRow = (row: LocationCacheItem) => {
-  return isPersonalRow(row) || isAdmin.value
-}
+/** 내 장소, 관리자면 시스템 장소. 나머지는 고치면 내 장소로 따로 저장됨 */
+const canDeleteRow = (row: LocationCacheItem) => Boolean(row.editable)
 
 const getSaveButtonTooltip = (row: LocationCacheItem) => {
-  if (isPersonalRow(row)) return t('settings.geocoding.table.savePersonalTooltip')
-  if (isAdmin.value) {
-    return t('settings.geocoding.table.saveAdminTooltip')
-  }
-  return t('settings.geocoding.table.saveOverrideTooltip')
+  if (!row.editable) return t('settings.geocoding.table.saveOverrideTooltip')
+  return t(isAdmin.value ? 'settings.geocoding.table.saveAdminTooltip' : 'settings.geocoding.table.savePersonalTooltip')
 }
 
 const mobileEditingId = ref<number | null>(null)
@@ -1433,31 +1421,14 @@ const deleteSelectedCacheRows = async () => {
   }
 }
 
-const deleteSelectedGroup = async () => {
-  const group = selectedGroup.value
-  if (!group) return
-  const ok = await confirm({
-    title: t('settings.geocoding.confirm.groupDeleteTitle'),
-    description: t('settings.geocoding.confirm.groupDeleteMessage', { name: group.name, count: f.number(group.count) }),
-    confirmLabel: t('settings.geocoding.actions.delete'),
-    destructive: true
-  })
-  if (!ok) return
-
-  isDeletingGroup.value = true
-  try {
-    const res = await $fetch<{ deletedCount: number }>('/api/settings/place-groups', { method: 'DELETE', body: { name: group.name } })
-    notify.success(t('settings.geocoding.toast.deleteSuccessTitle'), t('settings.geocoding.toast.groupDeleteSuccessDesc', { name: group.name, count: f.number(res.deletedCount) }))
-    selectedCacheIds.value = []
-    cacheGroupFilter.value = 'none'
+const handleGroupChanged = async ({ uid, deleted }: { uid?: string, deleted?: boolean }) => {
+  selectedCacheIds.value = []
+  if (uid || deleted) {
+    cacheGroupFilter.value = uid ? `uid:${uid}` : 'none'
     cacheCurrentPage.value = 1
-    invalidatePlaceGroups()
-    await Promise.all([refreshPlaceGroups(), refreshCacheStats(), refreshCacheTable()])
-  } catch (err) {
-    notify.fromError(err, t('settings.geocoding.toast.deleteFailedTitle'))
-  } finally {
-    isDeletingGroup.value = false
   }
+  invalidatePlaceGroups()
+  await Promise.all([refreshPlaceGroups(), refreshCacheStats(), refreshCacheTable()])
 }
 
 const deleteSingleCacheRow = async (row: LocationCacheItem) => {

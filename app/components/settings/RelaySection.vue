@@ -78,7 +78,7 @@
           <strong>{{ $t('settings.relay.direct.hintPath') }}</strong>
         </template>
         <template #table>
-          <code>owntracks_points</code>
+          <code>gps_points</code>
         </template>
       </i18n-t>
     </GBlockSection>

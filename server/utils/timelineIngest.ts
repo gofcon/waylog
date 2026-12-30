@@ -3,6 +3,7 @@ import {
   generateTimelineEventId,
   type ParsedTimelineEntry
 } from '#shared/utils/timelineParser.mjs'
+import { normalizeKstTimestamp } from '#shared/utils/date'
 import type { WaylogDb } from './db'
 import { getKakaoApiKey, reverseGeocode } from './geocoding'
 import { findDeviceByIngestToken } from './deviceToken'
@@ -31,17 +32,17 @@ export async function ingestTimelineEntries(
   db: WaylogDb,
   parsedEntries: ParsedTimelineEntry[],
   options: {
-    sessionUserId?: string | null
+    sessionUserId: string
     kakaoApiKey?: string
     skipGeocode?: boolean
-  } = {}
+  }
 ): Promise<{ importedCount: number, skippedCount: number }> {
   if (!parsedEntries || parsedEntries.length === 0) {
     return { importedCount: 0, skippedCount: 0 }
   }
 
   const skipGeocode = Boolean(options.skipGeocode)
-  const sessionUserId = options.sessionUserId ?? null
+  const sessionUserId = options.sessionUserId
   const kakaoApiKey = skipGeocode
     ? undefined
     : (options.kakaoApiKey !== undefined ? options.kakaoApiKey : await getKakaoApiKey())
@@ -51,16 +52,18 @@ export async function ingestTimelineEntries(
     eventId: string
     title: string
     description: string
+    placeUid: string | null
+    timestamp: string
   }>(parsedEntries.length)
 
-  const inFlightGeo = new Map<string, Promise<{ title: string, address: string } | null>>()
+  const inFlightGeo = new Map<string, Promise<{ title: string, address: string, placeUid?: string | null } | null>>()
 
   const resolveCoord = (lat: number, lng: number) => {
     const key = `${lat.toFixed(5)},${lng.toFixed(5)}`
     let promise = inFlightGeo.get(key)
     if (!promise) {
       promise = reverseGeocode(lat, lng, kakaoApiKey, sessionUserId)
-        .then(geo => (geo?.title ? { title: geo.title, address: geo.address } : null))
+        .then(geo => (geo?.title ? geo : null))
         .catch(() => null)
       inFlightGeo.set(key, promise)
     }
@@ -70,21 +73,26 @@ export async function ingestTimelineEntries(
   await runWithConcurrency(parsedEntries, 5, async (entry, idx) => {
     let title = entry.title
     let description = entry.description
+    let placeUid: string | null = null
+    const timestamp = normalizeKstTimestamp(entry.timestamp) || entry.timestamp
 
     if (!skipGeocode && entry.kind === 'visit' && entry.lat != null && entry.lng != null) {
       const geo = await resolveCoord(entry.lat, entry.lng)
       if (geo?.title) {
         title = geo.title
         description = geo.address || description
+        placeUid = geo.placeUid || null
       }
     }
 
-    const eventId = generateTimelineEventId('timeline', entry.timestamp, title, entry.lat, entry.lng)
+    const eventId = generateTimelineEventId('google', timestamp, title, entry.lat, entry.lng)
     resolvedEntries[idx] = {
       entry,
       eventId,
       title,
-      description
+      description,
+      placeUid,
+      timestamp
     }
   })
 
@@ -119,29 +127,24 @@ export async function ingestTimelineEntries(
     const uniqueDates = Array.from(new Set(toInsert.map(item => item.entry.journalDate)))
     const statements: { sql: string, args: SqlArg[] }[] = []
 
-    for (const d of uniqueDates) {
-      statements.push({
-        sql: 'INSERT OR IGNORE INTO journals (date, title, content) VALUES (?, ?, ?)',
-        args: [d, '', '']
-      })
-    }
-
     for (const item of toInsert) {
       statements.push({
         sql: `
-          INSERT OR IGNORE INTO timeline_events (id, journal_date, timestamp, source, category, title, description, amount, lat, lng, metadata_json, user_id)
-          VALUES (?, ?, ?, 'timeline', 'location', ?, ?, null, ?, ?, ?, ?)
+          INSERT OR IGNORE INTO timeline_events (id, journal_date, timestamp, source, category, title, description, lat, lng, metadata_json, user_id, place_uid, place_link)
+          VALUES (?, ?, ?, 'google', 'location', ?, ?, ?, ?, ?, ?, ?, ?)
         `,
         args: [
           item.eventId,
           item.entry.journalDate,
-          item.entry.timestamp,
+          item.timestamp,
           item.title,
           item.description,
           item.entry.lat,
           item.entry.lng,
           JSON.stringify(item.entry.metadata),
-          sessionUserId
+          sessionUserId,
+          item.placeUid,
+          item.placeUid ? 'auto' : null
         ]
       })
     }

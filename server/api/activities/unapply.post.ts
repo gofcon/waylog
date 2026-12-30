@@ -2,7 +2,8 @@ import { assertCanViewEvents, resolveDataScope } from '../../utils/dataScope'
 import type { TimelineEvent } from '#shared/types/domain'
 import { getDb } from '../../utils/db'
 import { removeEventsFromJournalContent } from '../../utils/journalSync'
-import { resolveJournalOwner, unmarkEventsApplied, updateJournalContent } from '../../utils/journalStore'
+import { unmarkEventsApplied, updateJournalContent } from '../../utils/journalStore'
+import { isShownByDefault } from '../../utils/journalVisibility'
 import { writeJournalFilesInBackground } from '../../utils/journalStorage'
 import { applyEventsBodySchema } from '#shared/schemas/events'
 import { readBodyWith } from '../../utils/validation'
@@ -48,16 +49,13 @@ export default defineEventHandler(async (event) => {
   let unappliedCount = 0
   const updatedDates: string[] = []
 
-  const owner = await resolveJournalOwner(db, scope.userId)
-
   await db.transaction(async (tx) => {
     // 1. 본인 기준 반영 상태 해제 (일기는 사람마다 따로 → 다른 구성원 일기에는 영향 없음)
-    // - 방문·이동(timeline/owntracks/whatsapp/chrome)은 반영 상태만으로 일기 노출이 결정되므로 숨기지 않음
-    // - 메모·지출 등 '항상 표시' 항목은 본인 것만 숨김 처리해야 내 일기에서 빠짐
-    const ALWAYS_SHOWN_EXCLUDED = new Set(['timeline', 'owntracks', 'chrome', 'whatsapp', 'memo'])
+    // - 방문 · 메시지 · 웹 기록은 반영 상태만으로 일기 노출이 결정되므로 숨기지 않음
+    // - 직접 적은 기록 · 지출처럼 기본으로 나오는 항목은 본인 것만 숨겨야 내 일기에서 빠짐
     const hideIds = events
-      .filter(ev => !ALWAYS_SHOWN_EXCLUDED.has(ev.source))
-      .filter(ev => ev.user_id === scope.userId || (!ev.user_id && owner.ownsLegacy))
+      .filter(ev => isShownByDefault(ev))
+      .filter(ev => ev.user_id === scope.userId)
       .map(ev => ev.id)
     for (let i = 0; i < hideIds.length; i += SQLITE_CHUNK_SIZE) {
       const chunk = hideIds.slice(i, i + SQLITE_CHUNK_SIZE)
@@ -66,11 +64,11 @@ export default defineEventHandler(async (event) => {
         chunk
       )
     }
-    await unmarkEventsApplied(tx, owner, uniqueIds)
+    await unmarkEventsApplied(tx, scope.userId, uniqueIds)
 
     // 2. 본인 일기 본문에서 자동 반영된 라인만 안전하게 제거 (사용자 작성 문장 보호)
     for (const [date, evList] of eventsByDate.entries()) {
-      const changed = await updateJournalContent(tx, owner, date, content =>
+      const changed = await updateJournalContent(tx, scope.userId, date, content =>
         content ? removeEventsFromJournalContent(content, evList) : null
       )
       if (changed) updatedDates.push(date)

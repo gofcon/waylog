@@ -4,13 +4,15 @@ import {
   isOwnedByFolderKind,
   parseMemoJsonl,
   resolveMemoAttachmentKey,
-  toKstLocal,
   toStoredMemo,
   type StoredMemo
 } from '#shared/utils/storageFolders'
+import { toKstIso } from '#shared/utils/date'
+import { resolveAppMessageSource } from '#shared/utils/eventSources'
 import { parseExpenseFromStoredMemo } from '#shared/utils/memoExpenseParser'
-import type { WaylogDb } from './db'
+import type { SqlArg, WaylogDb } from './db'
 import { tryAutoLinkNodes } from './nodeLinks'
+import { insertPhotoStatement } from './photoStorage'
 import { getS3ObjectText, inferImageContentTypeFromKey, listS3Objects, type S3ListedObject } from './s3Client'
 import { fileFingerprint, getDeletedMemoEventIds, getProcessedFiles, markFilesProcessed, requireUserStorage } from './userStorage'
 
@@ -103,7 +105,7 @@ export async function syncMemosFromStorage(db: WaylogDb, userId: string, options
   let othersCount = 0
   let photoCount = 0
   const dates = new Set<string>()
-  const statements: { sql: string, args: (string | number | null)[] }[] = []
+  const statements: { sql: string, args: SqlArg[] }[] = []
   const eventIds = [...memos.keys()].map(id => `memo_${id}`)
   const existing = await getDeletedMemoEventIds(db, userId)
   for (let i = 0; i < eventIds.length; i += 400) {
@@ -118,10 +120,10 @@ export async function syncMemosFromStorage(db: WaylogDb, userId: string, options
   for (const { memo, subfolder, baseFolder } of memos.values()) {
     const eventId = `memo_${memo.id}`
     if (existing.has(eventId)) continue
-    const timestamp = toKstLocal(memo.sentAt && !Number.isNaN(Date.parse(memo.sentAt)) ? memo.sentAt : memo.receivedAt)
+    const timestamp = toKstIso(Date.parse(memo.sentAt || '') || Date.parse(memo.receivedAt))
     const journalDate = timestamp.slice(0, 10)
     const effectiveSubfolder = subfolder || (memo.folder ? memo.folder.toLowerCase() : null)
-    // 서브폴더별 분류: pay/ 또는 GTrace 사전 금액(amount) → 결제·지출, 그 외 서브폴더(memo/idea/todo/others/커스텀) → source='memo'
+    // 출처는 앱이 정한 값 그대로. 지출은 pay/ 폴더이거나 금액이 있는 것, 분류는 그 외 서브폴더 이름
     const hasExplicitAmount = typeof memo.amount === 'number' && Number.isFinite(memo.amount) && memo.amount !== 0
     const expense = effectiveSubfolder === 'pay'
       ? parseExpenseFromStoredMemo(memo, { forcePay: true })
@@ -130,11 +132,14 @@ export async function syncMemosFromStorage(db: WaylogDb, userId: string, options
     const { title, description } = expense
       ? { title: expense.title, description: expense.description }
       : memoTitle(memo)
-    const source = isPay ? 'card' : 'memo'
+    const source = resolveAppMessageSource(memo.source, memo.channel)
     const category = isPay
       ? (expense ? expense.category : (memo.category || 'expense'))
       : (effectiveSubfolder || memo.category || 'memo')
-    const amount = hasExplicitAmount ? memo.amount! : (expense ? expense.amount : null)
+    // 원 단위 정수. 취소는 음수, 없으면 0
+    const amount = hasExplicitAmount
+      ? Math.round(memo.amount!)
+      : (expense ? (expense.isCancel ? -expense.amount : expense.amount) : 0)
     const lat = memo.location?.latitude ?? null
     const lng = memo.location?.longitude ?? null
     const fileAttachments = memo.attachments
@@ -167,39 +172,31 @@ export async function syncMemosFromStorage(db: WaylogDb, userId: string, options
     }
     dates.add(journalDate)
     importedCount++
-    statements.push(
-      { sql: 'INSERT OR IGNORE INTO journals (date, title, content) VALUES (?, \'\', \'\')', args: [journalDate] },
-      {
-        sql: `INSERT OR IGNORE INTO timeline_events (
-                id, journal_date, timestamp, source, category, title, description, amount, lat, lng, metadata_json, is_applied, user_id
-              ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?)`,
-        args: [eventId, journalDate, timestamp, source, category, title, description, amount, lat, lng, JSON.stringify(metadata), userId]
-      }
-    )
+    statements.push({
+      sql: `INSERT OR IGNORE INTO timeline_events (
+                id, journal_date, timestamp, source, category, title, description, amount, lat, lng, metadata_json, user_id
+              ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      args: [eventId, journalDate, timestamp, source, category, title, description, amount, lat, lng, JSON.stringify(metadata), userId]
+    })
     memo.attachments.filter(a => a.type === 'photo').forEach((photo, index) => {
       const resolvedKey = resolveMemoAttachmentKey(photo.key, storage.rootFolder, baseFolder)
       if (!resolvedKey) return
       photoCount++
-      statements.push({
-        sql: `INSERT OR IGNORE INTO event_photos (
-                id, event_id, journal_date, file_path, original_name, mime_type, file_size,
-                lat, lng, taken_at, caption, storage_type, external_path, user_id
-              ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '', 's3_ref', ?, ?)`,
-        args: [
-          `${eventId}_${index}`.slice(0, 64),
-          eventId,
-          journalDate,
-          resolvedKey,
-          (resolvedKey.split('/').pop() || 'photo.jpg').slice(0, 255),
-          inferImageContentTypeFromKey(resolvedKey) || 'image/jpeg',
-          photo.size,
-          lat,
-          lng,
-          timestamp,
-          `s3://${storage.s3.bucket}/${resolvedKey}`,
-          userId
-        ]
-      })
+      statements.push(insertPhotoStatement({
+        id: `${eventId}_${index}`.slice(0, 64),
+        userId,
+        eventId,
+        journalDate,
+        filePath: resolvedKey,
+        originalName: (resolvedKey.split('/').pop() || 'photo.jpg').slice(0, 255),
+        mimeType: inferImageContentTypeFromKey(resolvedKey) || 'image/jpeg',
+        fileSize: photo.size,
+        lat,
+        lng,
+        takenAt: timestamp,
+        storageType: 's3_ref',
+        externalPath: `s3://${storage.s3.bucket}/${resolvedKey}`
+      }))
     })
   }
 

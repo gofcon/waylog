@@ -88,6 +88,7 @@
 </template>
 
 <script setup lang="ts">
+import { hasAmount } from '#shared/utils/eventSources'
 import type { TimelineEvent } from '#shared/types/domain'
 
 const props = defineProps<{
@@ -97,7 +98,7 @@ const props = defineProps<{
 const f = useFormat()
 
 const expenses = computed(() => {
-  return props.events.filter((e): e is TimelineEvent & { amount: number } => typeof e.amount === 'number' && e.amount > 0)
+  return props.events.filter((e): e is TimelineEvent & { amount: number } => hasAmount(e))
 })
 
 const totalExpense = computed(() => {

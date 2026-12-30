@@ -1,3 +1,5 @@
+import { sourceListSql, VISIT_SOURCES } from '#shared/utils/eventSources'
+
 const MOVEMENT_TITLES = new Set([
   '차량 이동',
   '도보 이동',
@@ -21,7 +23,7 @@ export default defineEventHandler(async (event) => {
   const session = await requireAuthSession(event)
   const currentUserId = session.user.id
 
-  // 위치 좌표가 있는 타임라인 및 OwnTracks 이벤트 조회
+  // 위치 좌표가 있는 방문 기록 조회
   const events = await db.all<{
     id: string
     source: string
@@ -34,12 +36,13 @@ export default defineEventHandler(async (event) => {
   }>(`
     SELECT id, source, category, lat, lng, title, description, metadata_json
     FROM timeline_events
-    WHERE source IN ('timeline', 'owntracks')
+    WHERE source IN ${sourceListSql(VISIT_SOURCES)}
       AND lat IS NOT NULL
       AND lng IS NOT NULL
       AND lat != 0
       AND lng != 0
       AND user_id = ?
+      AND (place_link IS NULL OR place_link != 'manual')
   `, [currentUserId])
 
   if (events.length === 0) {
@@ -93,7 +96,7 @@ export default defineEventHandler(async (event) => {
     }
   }
 
-  const pendingUpdates: { title: string, address: string, eventIds: string[] }[] = []
+  const pendingUpdates: { placeUid: string | null, title: string, address: string, eventIds: string[] }[] = []
   let dbCachedCount = 0
   let newApiCount = 0
 
@@ -108,6 +111,7 @@ export default defineEventHandler(async (event) => {
           newApiCount++
         }
         pendingUpdates.push({
+          placeUid: geo.placeUid || null,
           title: geo.title,
           address: geo.address,
           eventIds: item.eventIds
@@ -126,9 +130,11 @@ export default defineEventHandler(async (event) => {
   await db.transaction(async (tx) => {
     for (const batch of pendingUpdates) {
       for (const id of batch.eventIds) {
-        await tx.run('UPDATE timeline_events SET title = ?, description = ? WHERE id = ?', [
+        await tx.run('UPDATE timeline_events SET title = ?, description = ?, place_uid = ?, place_link = ? WHERE id = ?', [
           batch.title,
           batch.address,
+          batch.placeUid,
+          batch.placeUid ? 'auto' : null,
           id
         ])
         updatedCount++

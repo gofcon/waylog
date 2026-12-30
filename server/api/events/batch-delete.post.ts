@@ -3,7 +3,7 @@ import { getDb } from '../../utils/db'
 import { removeEventsFromJournalContent } from '../../utils/journalSync'
 import { deletePhotosForEventIds } from '../../utils/photoStorage'
 import { assertCanModifyEvents, resolveDataScope } from '../../utils/dataScope'
-import { resolveJournalOwner, updateJournalContent } from '../../utils/journalStore'
+import { updateJournalContent } from '../../utils/journalStore'
 import { writeJournalFilesInBackground } from '../../utils/journalStorage'
 import { recordDeletedMemoEventIds } from '../../utils/userStorage'
 import { eventIdsBodySchema } from '#shared/schemas/events'
@@ -57,8 +57,6 @@ export default defineEventHandler(async (event) => {
   let deletedCount = 0
   const changedDates: string[] = []
 
-  const owner = await resolveJournalOwner(db, scope.userId)
-
   await db.transaction(async (tx) => {
     // 1. timeline_events 완전 삭제 (저장소 메모는 다음 날 일별 머지 파일에서 되살아나지 않도록 기록)
     for (let i = 0; i < uniqueIds.length; i += SQLITE_CHUNK_SIZE) {
@@ -83,7 +81,7 @@ export default defineEventHandler(async (event) => {
 
     // 2. 본인 일기 본문에서 자동 반영된 라인만 안전하게 제거 (사용자 작성 문장 보호)
     for (const [date, evList] of eventsByDate.entries()) {
-      const changed = await updateJournalContent(tx, owner, date, content =>
+      const changed = await updateJournalContent(tx, scope.userId, date, content =>
         content ? removeEventsFromJournalContent(content, evList) : null
       )
       if (changed) changedDates.push(date)

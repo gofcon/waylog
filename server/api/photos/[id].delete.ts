@@ -12,7 +12,7 @@ export default defineEventHandler(async (event) => {
   const row = await requirePhotoAccess(
     db,
     scope,
-    await db.get<{ id: string, event_id: string, file_path: string, storage_type: string, user_id: string | null }>(
+    await db.get<{ id: string, event_id: string | null, file_path: string, storage_type: string, user_id: string | null }>(
       'SELECT id, event_id, file_path, COALESCE(storage_type, \'local_upload\') as storage_type, user_id FROM event_photos WHERE id = ?',
       [id]
     ),

@@ -1,10 +1,11 @@
 import { randomUUID } from 'node:crypto'
 import { getDb } from '../../utils/db'
 import { matchPhotoToEvent, type PhotoMatchEventCandidate } from '../../utils/photoMatcher'
-import { createPhotoCandidateLoader, resolvePhotoClientUrl } from '../../utils/photoStorage'
+import { createPhotoCandidateLoader, insertPhotoStatement, resolvePhotoClientUrl } from '../../utils/photoStorage'
 import { requireViewableEvent, resolveDataScope } from '../../utils/dataScope'
 import { assertWritableStorage, getUserStorage } from '../../utils/userStorage'
 import { readBodyWith } from '../../utils/validation'
+import { normalizeKstTimestamp } from '#shared/utils/date'
 import { completePhotosSchema } from '#shared/schemas/photos'
 
 interface CompletePhotoItem {
@@ -69,36 +70,29 @@ export default defineEventHandler(async (event) => {
     const fileSize = Math.max(0, Math.round(Number(item.fileSize) || 0))
     const lat = typeof item.lat === 'number' && Number.isFinite(item.lat) ? item.lat : null
     const lng = typeof item.lng === 'number' && Number.isFinite(item.lng) ? item.lng : null
-    const takenAt = typeof item.takenAt === 'string' && item.takenAt.trim() ? item.takenAt.trim() : null
+    const takenAt = normalizeKstTimestamp(item.takenAt)
     const caption = typeof item.caption === 'string' ? item.caption.trim().slice(0, 300) : ''
 
     if (directEvent) {
       const finalLat = lat ?? directEvent.lat ?? null
       const finalLng = lng ?? directEvent.lng ?? null
 
-      await db.run(
-        `
-        INSERT OR REPLACE INTO event_photos (
-          id, event_id, journal_date, file_path, original_name, mime_type, file_size,
-          lat, lng, taken_at, caption, storage_type, user_id
-        )
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 's3', ?)
-      `,
-        [
-          photoId,
-          directEvent.id,
-          directEvent.journal_date,
-          objectKey,
-          fileName,
-          mimeType,
-          fileSize,
-          finalLat,
-          finalLng,
-          takenAt,
-          caption,
-          scope.userId
-        ]
-      )
+      const row = insertPhotoStatement({
+        id: photoId,
+        userId: scope.userId,
+        eventId: directEvent.id,
+        journalDate: directEvent.journal_date,
+        filePath: objectKey,
+        originalName: fileName,
+        mimeType: mimeType,
+        fileSize: fileSize,
+        lat: finalLat,
+        lng: finalLng,
+        takenAt,
+        caption,
+        storageType: 's3'
+      }, { replace: true })
+      await db.run(row.sql, row.args)
 
       attached.push({
         fileName,
@@ -161,29 +155,22 @@ export default defineEventHandler(async (event) => {
     const finalLat = lat ?? match.event.lat ?? null
     const finalLng = lng ?? match.event.lng ?? null
 
-    await db.run(
-      `
-      INSERT OR REPLACE INTO event_photos (
-        id, event_id, journal_date, file_path, original_name, mime_type, file_size,
-        lat, lng, taken_at, caption, storage_type, user_id
-      )
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 's3', ?)
-    `,
-      [
-        photoId,
-        match.event.id,
-        match.event.journal_date,
-        objectKey,
-        fileName,
-        mimeType,
-        fileSize,
-        finalLat,
-        finalLng,
-        takenAt,
-        caption,
-        scope.userId
-      ]
-    )
+    const row = insertPhotoStatement({
+      id: photoId,
+      userId: scope.userId,
+      eventId: match.event.id,
+      journalDate: match.event.journal_date,
+      filePath: objectKey,
+      originalName: fileName,
+      mimeType: mimeType,
+      fileSize: fileSize,
+      lat: finalLat,
+      lng: finalLng,
+      takenAt,
+      caption,
+      storageType: 's3'
+    }, { replace: true })
+    await db.run(row.sql, row.args)
 
     attached.push({
       fileName,

@@ -260,6 +260,7 @@
 </template>
 
 <script setup lang="ts">
+import { isAppMessageSource } from '#shared/utils/eventSources'
 import { aiPreviewText } from '#shared/utils/aiConversation'
 import { detectAiService } from '#shared/utils/aiService'
 import dayjs from 'dayjs'
@@ -311,7 +312,7 @@ const formatTime = (ts: string) => {
 const getSourceIcon = (item: RefinedTimelineEvent) => getMessageSourceIcon(item)
 
 const customFolderOf = (item: RefinedTimelineEvent): string | null => {
-  if (item.source !== 'memo') return null
+  if (!isAppMessageSource(item.source)) return null
   const key = getMessageFolderKey(item)
   return key === 'memo' || key === 'others' || key === 'pay' ? null : key
 }
@@ -355,7 +356,7 @@ const getSourceIconClass = (item: RefinedTimelineEvent) => {
   if (item.source === 'telegram') {
     return 'bg-info-50 dark:bg-info-950/60 text-info-700 dark:text-info-400'
   }
-  if (item.source === 'memo' && item.category !== 'others') {
+  if (isAppMessageSource(item.source) && item.category !== 'others') {
     return 'bg-secondary/10 text-secondary'
   }
   return 'bg-elevated text-toned'

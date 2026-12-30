@@ -27,10 +27,10 @@ export const SYSTEM_FALLBACK_USER_ID = 'system'
  * location_cache(lc) LEFT JOIN user(u) 조인 시 시스템 공용(admin 소유) 행 판별 SQL 조건
  */
 export const SYSTEM_LOCATION_SQL_EXPR
-  = '(UPPER(COALESCE(u.admin_yn, \'N\')) = \'Y\' OR lc.user_id = \'system\' OR lc.user_id IS NULL OR TRIM(lc.user_id) = \'\')'
+  = '(UPPER(COALESCE(u.admin_yn, \'N\')) = \'Y\' OR lc.user_id = \'system\')'
 
 /**
- * 대표 관리자 user.id 조회 (location_cache.user_id에 NULL을 두지 않기 위해 사용)
+ * 대표 관리자 user.id 조회 (시스템 공용 장소와 묶음의 주인)
  * - user.admin_yn = 'Y' 인 최초 관리자 반환, 등록된 사용자가 아직 없을 때만 'system' 폴백
  */
 export async function getPrimaryAdminUserId(dbArg?: Awaited<ReturnType<typeof getDb>>): Promise<string> {

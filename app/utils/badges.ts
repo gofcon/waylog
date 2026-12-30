@@ -1,3 +1,4 @@
+import { isAppMessageSource } from '#shared/utils/eventSources'
 import { detectAiService } from '#shared/utils/aiService'
 
 export const locationSourceBadges = defineBadgeMap({
@@ -90,6 +91,9 @@ export function getLocationSourceBadgeKey(row: {
 
 export const messageSourceBadges = defineBadgeMap({
   'memo': { label: 'activity.messageList.sourceMemo', color: 'secondary', icon: 'i-lucide-message-square-text' },
+  'sms': { label: 'activity.messageList.sourceSms', color: 'info', icon: 'i-lucide-message-circle' },
+  'notification': { label: 'activity.messageList.sourceNotification', color: 'neutral', icon: 'i-lucide-bell' },
+  'share': { label: 'activity.messageList.sourceShare', color: 'neutral', icon: 'i-lucide-share-2' },
   'others': { label: 'activity.messageList.sourceOthers', color: 'neutral', icon: 'i-lucide-inbox' },
   'whatsapp-media': { label: 'activity.messageList.sourceWhatsappPhoto', color: 'primary' },
   'whatsapp-location': { label: 'activity.messageList.sourceWhatsappLocation', color: 'primary' },
@@ -114,7 +118,10 @@ export function getMessageSourceBadgeKey(item: {
   // AI 대화(공유 · 웹 기록 · 메신저 링크)는 서비스 배지
   const ai = item.source === 'card' ? null : detectAiService(item)
   if (ai) return `ai-${ai}`
-  if (item.source === 'memo') return item.category === 'others' ? 'others' : 'memo'
+  if (isAppMessageSource(item.source)) {
+    if (item.amount) return 'card'
+    return item.source === 'memo' && item.category === 'others' ? 'others' : item.source!
+  }
   if (item.source === 'whatsapp') {
     if (item.category === 'media') return 'whatsapp-media'
     if (item.category === 'location') return 'whatsapp-location'

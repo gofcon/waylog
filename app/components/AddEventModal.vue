@@ -150,7 +150,7 @@ const categories = computed(() => [
 const sourceOptions = computed(() => [
   { label: t('diary.addModal.sources.manual'), value: 'manual' },
   { label: t('diary.addModal.sources.card'), value: 'card' },
-  { label: t('diary.addModal.sources.timeline'), value: 'timeline' },
+  { label: t('diary.addModal.sources.google'), value: 'google' },
   { label: t('diary.addModal.sources.chrome'), value: 'chrome' }
 ])
 

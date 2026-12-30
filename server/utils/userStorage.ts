@@ -23,6 +23,8 @@ export interface UserStorageRow {
   photos_folder: string
   memos_folder: string
   drafts_folder?: string | null
+  /** 앱에 보낼 시스템 장소 (PlaceSendSelection) */
+  place_groups_json?: string | null
   last_checked_at: string | null
   last_error: string | null
   updated_at: string | null
@@ -111,7 +113,9 @@ export async function requireUserStorage(db: WaylogDb, userId: string | null | u
 
 // ── 이미 가져온 파일 (바뀐 파일만 다시 읽기) ─────────────────
 
-export async function getProcessedFiles(db: WaylogDb, userId: string, kind: StorageFolderKind): Promise<Map<string, string>> {
+type ProcessedFileKind = StorageFolderKind | 'places'
+
+export async function getProcessedFiles(db: WaylogDb, userId: string, kind: ProcessedFileKind): Promise<Map<string, string>> {
   const rows = await db.all<{ object_key: string, etag: string }>(
     'SELECT object_key, etag FROM user_storage_files WHERE user_id = ? AND kind = ?',
     [userId, kind]
@@ -122,7 +126,7 @@ export async function getProcessedFiles(db: WaylogDb, userId: string, kind: Stor
 export async function markFilesProcessed(
   db: WaylogDb,
   userId: string,
-  kind: StorageFolderKind,
+  kind: ProcessedFileKind,
   files: { key: string, etag: string, size: number }[]
 ): Promise<void> {
   if (!files.length) return

@@ -1,7 +1,7 @@
 import type { ExportPoint, ExportRange } from '#shared/utils/exportData'
 import type { WaylogQueryRunner, SqlArg } from './db'
 import { extractPointIdentity, resolvePointOwner } from './gpsDeviceMatch'
-import type { RawLocationPoint } from './gpsSegments'
+import { toRawPoint, type GpsPointRow } from './gpsSegments'
 
 interface DeviceRow {
   id: string
@@ -50,22 +50,22 @@ export async function queryUserLocations(
   }
   if (query.range.start) {
     where.push('timestamp >= ?')
-    args.push(query.range.start)
+    args.push(Date.parse(query.range.start))
   }
   if (query.range.end) {
     where.push('timestamp < ?')
-    args.push(query.range.end)
+    args.push(Date.parse(query.range.end))
   }
   if (query.maxAccuracy !== undefined) {
     where.push('(accuracy IS NULL OR accuracy <= ?)')
     args.push(query.maxAccuracy)
   }
 
-  const rows = await db.all<RawLocationPoint>(
+  const rows = (await db.all<GpsPointRow>(
     `SELECT id, timestamp, lat, lng, accuracy, altitude, speed, battery, device_id, raw_json, user_id, user_device_id
-     FROM owntracks_points WHERE ${where.join(' AND ')} ORDER BY id ASC LIMIT ?`,
+     FROM gps_points WHERE ${where.join(' AND ')} ORDER BY id ASC LIMIT ?`,
     [...args, query.limit]
-  )
+  )).map(toRawPoint)
 
   const points: ExportPoint[] = []
   for (const row of rows) {

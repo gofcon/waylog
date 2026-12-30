@@ -2,6 +2,7 @@ import dayjs from 'dayjs'
 import type { DropdownMenuItem } from '@nuxt/ui'
 import type {
   ActivitiesApiResponse,
+  PlaceSyncReport,
   RefinedTimelineEvent,
   RelaySyncResponse,
   UserStorageState
@@ -17,9 +18,11 @@ export const useActivitySync = () => {
   const { selectedDate, setDate } = useSelectedDate()
   const notify = useNotify()
   const confirm = useConfirm()
+  const { invalidatePlaceGroups } = useMapBase()
 
   const isSyncingRelay = useState<boolean>('activity-sync-relay', () => false)
   const isSyncingMemos = useState<boolean>('activity-sync-memos', () => false)
+  const isSyncingPlaces = useState<boolean>('activity-sync-places', () => false)
   const isSyncingChrome = useState<boolean>('activity-sync-chrome', () => false)
   const isSyncingPhotos = useState<boolean>('activity-sync-photos', () => false)
   const isPhotoUploadModalOpen = useState<boolean>('activity-sync-photo-modal', () => false)
@@ -39,7 +42,7 @@ export const useActivitySync = () => {
   }
 
   const isAnySyncing = computed(() =>
-    isSyncingRelay.value || isSyncingMemos.value || isSyncingChrome.value || isSyncingPhotos.value
+    isSyncingRelay.value || isSyncingMemos.value || isSyncingPlaces.value || isSyncingChrome.value || isSyncingPhotos.value
   )
 
   const notifySyncCompleted = () => {
@@ -178,6 +181,33 @@ export const useActivitySync = () => {
     }
   }
 
+  /** 앱과 장소 이름·묶음을 서로 맞춤. 결과가 없으면 실패한 것 */
+  const triggerPlaceSync = async (): Promise<PlaceSyncReport | undefined> => {
+    isSyncingPlaces.value = true
+    try {
+      const report = await $fetch<PlaceSyncReport>('/api/sync/places', { method: 'POST' })
+      const { added, updated, removed, merged, groups } = report
+      const hasChanges = added + updated + removed + merged + groups > 0
+      const summary = hasChanges ? t('sync.places.received', { added, updated, removed, merged, groups }) : t('sync.places.noChanges')
+      if (report.status === 'noStorage' || report.status === 'admin' || report.status === 'readOnly') {
+        notify.warning(t(`sync.places.${report.status}`), report.status === 'readOnly' ? summary : undefined)
+      } else if (report.badFiles > 0) {
+        notify.warning(t('sync.places.badFiles', { count: report.badFiles }), summary)
+      } else {
+        notify.success(t('sync.places.success'), summary)
+      }
+      if (hasChanges) {
+        invalidatePlaceGroups()
+        notifySyncCompleted()
+      }
+      return report
+    } catch (err) {
+      notify.error(t('sync.places.failed'), toErrorMessage(err, t('sync.errors.storageConnection')))
+    } finally {
+      isSyncingPlaces.value = false
+    }
+  }
+
   const triggerChromeSync = async () => {
     isSyncingChrome.value = true
     try {
@@ -266,6 +296,13 @@ export const useActivitySync = () => {
         label: t('sync.storageRecent7d'),
         icon: 'i-lucide-cloud-download',
         onSelect: () => triggerTimelineStorageSync({ days: 7 })
+      },
+      {
+        label: t('sync.places.menu'),
+        icon: 'i-lucide-map-pinned',
+        onSelect: () => {
+          void triggerPlaceSync()
+        }
       }
     ],
     [
@@ -314,6 +351,7 @@ export const useActivitySync = () => {
   return {
     isSyncingRelay,
     isSyncingMemos,
+    isSyncingPlaces,
     isSyncingChrome,
     isSyncingPhotos,
     isAnySyncing,
@@ -329,6 +367,7 @@ export const useActivitySync = () => {
     triggerTrackStorageSync,
     triggerTimelineStorageSync,
     triggerMemoStorageSync,
+    triggerPlaceSync,
     triggerChromeSync,
     triggerS3PhotoScan,
     openPhotoUploadModal

@@ -2,8 +2,9 @@ import type { TimelineEvent } from '#shared/types/domain'
 import { getDb } from '../../utils/db'
 import { requireModifiableEvent, resolveDataScope } from '../../utils/dataScope'
 import { ORG_SHARED_EVENT_SOURCES, PRIVATE_EVENT_SOURCES } from '../../utils/dataScopeRules'
-import { resolveJournalOwner, updateJournalContent } from '../../utils/journalStore'
+import { updateJournalContent } from '../../utils/journalStore'
 import { writeJournalFilesInBackground } from '../../utils/journalStorage'
+import { normalizeKstTimestamp } from '#shared/utils/date'
 import { updateEventSchema } from '#shared/schemas/events'
 import { readBodyWith } from '../../utils/validation'
 import { apiError } from '../../utils/apiError'
@@ -24,8 +25,8 @@ export default defineEventHandler(async (event) => {
   const title = body.title ?? existing.title
   const description = body.description !== undefined ? body.description.trim() : existing.description
   const category = body.category || existing.category
-  const timestamp = body.timestamp || existing.timestamp
-  const amount = body.amount !== undefined ? body.amount : (existing.amount ?? null)
+  const timestamp = normalizeKstTimestamp(body.timestamp) || existing.timestamp
+  const amount = Math.round((body.amount !== undefined ? body.amount : existing.amount) ?? 0)
 
   // 조직 공유 여부: 메모·지출 등만 변경 가능 (방문 기록은 항상 공유, 웹기록은 공유 불가)
   let isShared = existing.is_shared ?? null
@@ -60,8 +61,7 @@ export default defineEventHandler(async (event) => {
   if (oldDisplayName !== newDisplayName) {
     try {
       // 본인 일기만 동기화 (다른 구성원 일기는 수정하지 않음)
-      const owner = await resolveJournalOwner(db, scope.userId)
-      const changed = await updateJournalContent(db, owner, existing.journal_date, content =>
+      const changed = await updateJournalContent(db, scope.userId, existing.journal_date, content =>
         content.includes(oldDisplayName) ? content.split(oldDisplayName).join(newDisplayName) : null
       )
       if (changed) await writeJournalFilesInBackground(db, scope.userId, [existing.journal_date])

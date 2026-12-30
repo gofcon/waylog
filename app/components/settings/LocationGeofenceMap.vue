@@ -321,7 +321,7 @@
               :loading="isSaving"
               @click="saveSelected"
             >
-              {{ !isPersonalItem(selectedItem) && !isAdmin ? $t('settings.geofenceMap.actions.saveAsPersonal') : $t('settings.geofenceMap.actions.saveChanges') }}
+              {{ !selectedItem.editable ? $t('settings.geofenceMap.actions.saveAsPersonal') : $t('settings.geofenceMap.actions.saveChanges') }}
             </UButton>
           </div>
         </div>
@@ -469,7 +469,7 @@ const isPersonalItem = (item: LocationCacheItem) => {
 }
 
 const canDeleteItem = (item: LocationCacheItem) => {
-  return isPersonalItem(item) || props.isAdmin
+  return Boolean(item.editable)
 }
 
 const getPinColor = (item: LocationCacheItem): string => {

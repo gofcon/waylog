@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto'
 import { aiImportSchema } from '#shared/schemas/aiImport'
+import { normalizeKstTimestamp } from '#shared/utils/date'
 import { readBodyWith } from '../../utils/validation'
 
 // AI 대화 내보내기(Claude · ChatGPT) 가져오기
@@ -27,15 +28,11 @@ export default defineEventHandler(async (event) => {
   const existingIds = new Set(existing.map(row => row.id))
 
   const dates = Array.from(new Set(rows.map(row => row.date)))
-  await db.batch([
-    ...dates.map(date => ({
-      sql: 'INSERT OR IGNORE INTO journals (date, title, content) VALUES (?, ?, ?)',
-      args: [date, '', '']
-    })),
-    ...rows.map(row => ({
+  await db.batch(
+    rows.map(row => ({
       sql: `
-        INSERT INTO timeline_events (id, journal_date, timestamp, source, category, title, description, amount, lat, lng, metadata_json, user_id)
-        VALUES (?, ?, ?, 'ai', ?, ?, ?, null, null, null, ?, ?)
+        INSERT INTO timeline_events (id, journal_date, timestamp, source, category, title, description, metadata_json, user_id)
+        VALUES (?, ?, ?, 'ai', ?, ?, ?, ?, ?)
         ON CONFLICT(id) DO UPDATE SET
           timestamp = excluded.timestamp,
           title = excluded.title,
@@ -46,7 +43,7 @@ export default defineEventHandler(async (event) => {
       args: [
         row.id,
         row.date,
-        row.timestamp,
+        normalizeKstTimestamp(row.timestamp) || row.timestamp,
         `ai-${row.service}`,
         row.title,
         row.description,
@@ -61,7 +58,7 @@ export default defineEventHandler(async (event) => {
         userId
       ]
     }))
-  ])
+  )
 
   const updated = rows.filter(row => existingIds.has(row.id)).length
   return { success: true, inserted: rows.length - updated, updated, dates: dates.length }

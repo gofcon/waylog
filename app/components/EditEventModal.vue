@@ -192,6 +192,7 @@
 </template>
 
 <script setup lang="ts">
+import { MESSAGE_SOURCES, VISIT_SOURCES } from '#shared/utils/eventSources'
 import dayjs from 'dayjs'
 import type { RefinedTimelineEvent, TimelineEvent } from '#shared/types/domain'
 
@@ -221,7 +222,6 @@ const categories = computed(() => [
 
 // USelect 는 빈 값을 고를 수 없어 '연결 안 함'을 별도 값으로 표시
 const NO_NODE = '__none__'
-const NODE_LINKABLE_SOURCES = ['memo', 'whatsapp', 'telegram', 'card', 'manual']
 
 const form = reactive({
   custom_title: '',
@@ -234,14 +234,14 @@ const form = reactive({
   node_event_id: NO_NODE
 })
 
-// 방문 기록(timeline/owntracks)은 항상 조직 공유, 웹기록(chrome)은 공유 불가
-const NON_SHAREABLE_SOURCES = ['timeline', 'owntracks', 'chrome']
+// 방문 기록은 항상 조직 공유, 웹기록(chrome)은 공유 불가
+const NON_SHAREABLE_SOURCES: readonly string[] = [...VISIT_SOURCES, 'chrome']
 // 다른 구성원의 기록은 보기만 (서버도 403 으로 거부)
 const isReadonly = computed(() => props.eventData?.can_modify === false)
 const isShareable = computed(() => !isReadonly.value && !NON_SHAREABLE_SOURCES.includes(String(props.eventData?.source || '')))
 const isNodeLinkable = computed(() =>
   !isReadonly.value
-  && NODE_LINKABLE_SOURCES.includes(String(props.eventData?.source || ''))
+  && (MESSAGE_SOURCES as readonly string[]).includes(String(props.eventData?.source || ''))
   && !['location', 'browse'].includes(String(props.eventData?.category || ''))
 )
 
@@ -309,7 +309,7 @@ watch(() => props.eventData, (newVal) => {
     form.title = newVal.title || ''
     form.description = newVal.description || ''
     form.category = newVal.category || 'custom'
-    form.amount = newVal.amount !== undefined ? newVal.amount : null
+    form.amount = newVal.amount || null
     form.is_shared = Number(newVal.is_shared) === 1
     form.node_event_id = newVal.node_event_id || NO_NODE
     initialNodeId.value = form.node_event_id
