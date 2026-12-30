@@ -1,6 +1,6 @@
 import { requirePhotoAccess, resolveDataScope } from '../../utils/dataScope'
 import { getDb } from '../../utils/db'
-import { deleteStoredPhotoBacking } from '../../utils/photoStorage'
+import { deleteStoredPhotoBacking, markPhotosManual } from '../../utils/photoStorage'
 
 export default defineEventHandler(async (event) => {
   const id = getRouterParam(event, 'id')
@@ -20,6 +20,8 @@ export default defineEventHandler(async (event) => {
   )
 
   await db.run('DELETE FROM event_photos WHERE id = ?', [id])
+  // 앱의 동선에 있는 사진이라도 다시 붙지 않게 함
+  if (row.file_path) await markPhotosManual(db, row.user_id || scope.userId, [row.file_path])
   await deleteStoredPhotoBacking(db, row.storage_type, row.file_path, row.user_id)
 
   return {

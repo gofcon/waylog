@@ -19,7 +19,7 @@ export function useActivityActions(feed: ActivityFeed, displayedList: Ref<Refine
   const eventApi = useEventApi()
   const { setDate } = useSelectedDate()
   const { uploadPhotos } = usePhotoUpload()
-  const { data, refresh, currentList, onlyUnreflected, sortOrder, queryDate, queryFrom } = feed
+  const { data, refresh, currentList, onlyUnreflected, sortOrder } = feed
 
   // ---------- 선택 ----------
   const selectedIds = ref<string[]>([])
@@ -304,23 +304,7 @@ export function useActivityActions(feed: ActivityFeed, displayedList: Ref<Refine
     await refresh()
   }
 
-  // ---------- 장소 연결 · 이동 ----------
-  const isLinkingNodes = ref(false)
-
-  // 메시지·카드내역·메모를 같은 날 방문 장소에 자동 연결 (선택한 날짜, 전체 보기면 모든 날짜)
-  const linkNodesForCurrentDate = async () => {
-    isLinkingNodes.value = true
-    try {
-      const res = await eventApi.autoLinkNodes(queryDate.value || undefined, queryFrom.value || undefined)
-      notify.success(t('activity.nodeLink.autoSuccessTitle'), t('activity.nodeLink.autoSuccessDesc', { count: res.linked }))
-      await refresh()
-    } catch (err) {
-      notify.fromError(err, t('activity.nodeLink.autoFailTitle'))
-    } finally {
-      isLinkingNodes.value = false
-    }
-  }
-
+  // ---------- 이동 ----------
   const goToJournal = (dateStr: string) => {
     setDate(dateStr)
     router.push(`/diary?date=${dateStr}`)
@@ -402,8 +386,6 @@ export function useActivityActions(feed: ActivityFeed, displayedList: Ref<Refine
     openPhotoLightbox,
     onPhotoDeleted,
     onPhotoCaptionUpdated,
-    isLinkingNodes,
-    linkNodesForCurrentDate,
     goToJournal,
     bulkContextMenuItems
   }

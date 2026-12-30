@@ -5,7 +5,7 @@ import { deletePhotosForEventIds } from '../../utils/photoStorage'
 import { assertCanModifyEvents, resolveDataScope } from '../../utils/dataScope'
 import { updateJournalContent } from '../../utils/journalStore'
 import { writeJournalFilesInBackground } from '../../utils/journalStorage'
-import { recordDeletedMemoEventIds } from '../../utils/userStorage'
+import { isStoredEventId, recordDeletedEventIds } from '../../utils/userStorage'
 import { eventIdsBodySchema } from '#shared/schemas/events'
 import { readBodyWith } from '../../utils/validation'
 
@@ -58,7 +58,7 @@ export default defineEventHandler(async (event) => {
   const changedDates: string[] = []
 
   await db.transaction(async (tx) => {
-    // 1. timeline_events 완전 삭제 (저장소 메모는 다음 날 일별 머지 파일에서 되살아나지 않도록 기록)
+    // 1. timeline_events 완전 삭제 (저장소에서 온 기록은 파일을 다시 읽을 때 되살아나지 않도록 기록)
     for (let i = 0; i < uniqueIds.length; i += SQLITE_CHUNK_SIZE) {
       const chunk = uniqueIds.slice(i, i + SQLITE_CHUNK_SIZE)
       const placeholders = chunk.map(() => '?').join(',')
@@ -66,17 +66,17 @@ export default defineEventHandler(async (event) => {
       await tx.run(`DELETE FROM journal_applied_events WHERE event_id IN (${placeholders})`, chunk)
       deletedCount += result.changes
     }
-    const deletedMemoIdsByOwner = new Map<string, string[]>()
+    const deletedIdsByOwner = new Map<string, string[]>()
     for (const ev of events) {
-      if (!ev.id.startsWith('memo_')) continue
+      if (!isStoredEventId(ev.id)) continue
       const ownerId = ev.user_id || scope.userId
       if (!ownerId) continue
-      const list = deletedMemoIdsByOwner.get(ownerId) || []
+      const list = deletedIdsByOwner.get(ownerId) || []
       list.push(ev.id)
-      deletedMemoIdsByOwner.set(ownerId, list)
+      deletedIdsByOwner.set(ownerId, list)
     }
-    for (const [ownerId, memoIds] of deletedMemoIdsByOwner.entries()) {
-      await recordDeletedMemoEventIds(tx, ownerId, memoIds)
+    for (const [ownerId, storedIds] of deletedIdsByOwner.entries()) {
+      await recordDeletedEventIds(tx, ownerId, storedIds)
     }
 
     // 2. 본인 일기 본문에서 자동 반영된 라인만 안전하게 제거 (사용자 작성 문장 보호)

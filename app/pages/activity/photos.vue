@@ -65,17 +65,6 @@
             {{ $t('activity.cloudPhotos.selectedCount', { count: selectedKeys.size }) }}
           </UBadge>
 
-          <UButton
-            size="sm"
-            color="primary"
-            icon="i-lucide-sparkles"
-            :disabled="selectedKeys.size === 0"
-            :loading="isAttaching"
-            @click="attachKeys(Array.from(selectedKeys))"
-          >
-            {{ $t('activity.cloudPhotos.autoAttachSelected') }}
-          </UButton>
-
           <!-- 헤더 날짜의 방문 장소에 직접 연결 -->
           <USelect
             v-model="targetEventId"
@@ -87,12 +76,11 @@
           />
           <UButton
             size="sm"
-            color="neutral"
-            variant="outline"
+            color="primary"
             icon="i-lucide-map-pin"
             :disabled="selectedKeys.size === 0 || !targetEventId"
             :loading="isAttaching"
-            @click="attachKeys(Array.from(selectedKeys), targetEventId)"
+            @click="targetEventId && attachKeys(Array.from(selectedKeys), targetEventId)"
           >
             {{ $t('activity.cloudPhotos.attachToPlace') }}
           </UButton>
@@ -269,18 +257,23 @@
                     {{ $t('activity.timelineList.journal') }}
                   </UButton>
                 </template>
-                <UButton
+                <UDropdownMenu
                   v-else
-                  size="xs"
-                  color="primary"
-                  variant="soft"
-                  icon="i-lucide-map-pin"
-                  class="shrink-0 ml-auto"
-                  :loading="attachingSingleKey === item.key"
-                  @click="attachSingle(item.key)"
+                  :items="placeMenuFor(item.key)"
+                  :content="{ align: 'end' }"
                 >
-                  {{ $t('activity.photosPage.linkSingleButton') }}
-                </UButton>
+                  <UButton
+                    size="xs"
+                    color="primary"
+                    variant="soft"
+                    icon="i-lucide-map-pin"
+                    class="shrink-0 ml-auto"
+                    :disabled="selectablePlaceItems.length === 0"
+                    :loading="attachingSingleKey === item.key"
+                  >
+                    {{ $t('activity.photosPage.linkSingleButton') }}
+                  </UButton>
+                </UDropdownMenu>
               </div>
             </div>
           </article>
@@ -394,7 +387,8 @@ const selectablePlaceItems = computed(() =>
     .map((ev) => {
       const timeStr = ev.timestamp?.includes('T') ? ev.timestamp.split('T')[1]?.slice(0, 5) : ev.timestamp || ''
       return {
-        label: `[${timeStr}] ${ev.custom_title || ev.title}`,
+        // 전체 기간을 보는 중에도 어느 날의 장소인지 알 수 있게 날짜를 함께 표시
+        label: `${ev.journal_date.slice(5)} ${timeStr} ${ev.custom_title || ev.title}`,
         value: ev.id
       }
     })
@@ -607,7 +601,7 @@ const loadPhotos = async () => {
   }
 }
 
-const attachKeys = async (keys: string[], explicitEventId?: string) => {
+const attachKeys = async (keys: string[], eventId: string) => {
   if (keys.length === 0) return
   isAttaching.value = true
   actionResultMsg.value = ''
@@ -616,12 +610,9 @@ const attachKeys = async (keys: string[], explicitEventId?: string) => {
       success: boolean
       newlyLinkedCount: number
       message: string
-    }>('/api/photos/scan-s3', {
+    }>('/api/photos/attach', {
       method: 'POST',
-      body: {
-        keys,
-        eventId: explicitEventId || undefined
-      }
+      body: { keys, eventId }
     })
     actionResultMsg.value = res.message
     if (res.newlyLinkedCount > 0) {
@@ -642,14 +633,21 @@ const attachKeys = async (keys: string[], explicitEventId?: string) => {
   }
 }
 
-const attachSingle = async (key: string) => {
+const attachSingle = async (key: string, eventId: string) => {
   attachingSingleKey.value = key
   try {
-    await attachKeys([key], targetEventId.value)
+    await attachKeys([key], eventId)
   } finally {
     attachingSingleKey.value = null
   }
 }
+
+const placeMenuFor = (key: string) => selectablePlaceItems.value.map(place => ({
+  label: place.label,
+  onSelect: () => {
+    void attachSingle(key, place.value)
+  }
+}))
 
 watch(syncVersion, () => {
   loadPhotos()

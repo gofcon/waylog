@@ -30,9 +30,6 @@
             :is-applying="isApplying"
             :is-unapplying="isUnapplying"
             :is-deleting="isDeleting"
-            show-node-link-action
-            :is-linking-nodes="isLinkingNodes"
-            @link-nodes="linkNodesForCurrentDate"
             @toggle-select-all="toggleSelectAll"
             @toggle-unreflected="onlyUnreflected = !onlyUnreflected"
             @select-long-stay="selectLongStayVisits"
@@ -152,8 +149,6 @@ const {
   handleLocationUpdated,
   triggerDirectPhotoUpload,
   openPhotoLightbox,
-  isLinkingNodes,
-  linkNodesForCurrentDate,
   goToJournal,
   bulkContextMenuItems
 } = actions

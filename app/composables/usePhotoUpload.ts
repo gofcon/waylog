@@ -7,14 +7,11 @@ export interface UploadedPhotoAttachment {
   eventId: string
   eventTitle: string
   journalDate: string
-  matchReason: string
-  distanceMeters: number | null
   photo: EventPhoto
 }
 
 export interface UnmatchedUploadedPhoto {
   fileName: string
-  reason: string
   photoId?: string
   objectKey?: string
   mimeType?: string
@@ -170,7 +167,6 @@ export function usePhotoUpload() {
         method: 'POST',
         body: {
           eventId: options?.eventId,
-          date: options?.date,
           items: completedItems
         }
       })
@@ -190,7 +186,6 @@ export function usePhotoUpload() {
       lastModifiedMap[f.name] = f.lastModified
     }
     if (options?.eventId) formData.append('eventId', options.eventId)
-    if (options?.date) formData.append('date', options.date)
     if (options?.caption) formData.append('caption', options.caption)
     formData.append('lastModifiedMap', JSON.stringify(lastModifiedMap))
 

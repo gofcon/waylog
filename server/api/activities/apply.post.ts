@@ -1,16 +1,18 @@
 import { assertCanViewEvents, resolveDataScope } from '../../utils/dataScope'
 import { eventScopeCondition } from '../../utils/dataScopeRules'
+import { loadEventsByIds } from '../../utils/eventRows'
 import type { TimelineEvent } from '#shared/types/domain'
 import {
   appendEventLinesToJournalContent,
   formatJournalEventLine,
   hasEventInJournalContent,
+  insertLinkedEventLines,
   nestLinkedEventLines,
   stripLocationAddresses,
   type JournalSyncEvent,
   type JournalSyncPhoto
 } from '../../utils/journalSync'
-import { loadJournalNodeLinks } from '../../utils/nodeLinks'
+import { linkedItemIds, loadJournalDayNodes, type JournalDayNodes } from '../../utils/nodeLinks'
 import { markEventsApplied, updateJournalContent } from '../../utils/journalStore'
 import { writeJournalFilesInBackground } from '../../utils/journalStorage'
 import { applyEventsBodySchema } from '#shared/schemas/events'
@@ -18,35 +20,31 @@ import { readBodyWith } from '../../utils/validation'
 
 const SQLITE_CHUNK_SIZE = 500
 
+/** 내 일기에 반영. 장소를 반영하면 활동 화면에서 그 장소에 묶여 보이는 메시지와 사진도 함께 넣음 */
 export default defineEventHandler(async (event) => {
-  const { eventIds: uniqueIds } = await readBodyWith(event, applyEventsBodySchema)
+  const { eventIds } = await readBodyWith(event, applyEventsBodySchema)
 
   const [db, scope] = await Promise.all([getDb(), resolveDataScope(event)])
-
-  // 대상 이벤트들 조회 (500건 단위 청크 처리)
-  const events: TimelineEvent[] = []
-  for (let i = 0; i < uniqueIds.length; i += SQLITE_CHUNK_SIZE) {
-    const chunk = uniqueIds.slice(i, i + SQLITE_CHUNK_SIZE)
-    const placeholders = chunk.map(() => '?').join(',')
-    const rows = await db.all<TimelineEvent>(
-      `
-      SELECT * FROM timeline_events
-      WHERE id IN (${placeholders})
-      ORDER BY timestamp ASC
-    `,
-      chunk
-    )
-    events.push(...rows)
-  }
+  const requested = await loadEventsByIds(db, eventIds)
 
   // 일기 반영은 본인 일기에 대한 작업이므로 조회 가능한 기록이면 허용 (조직 공유 방문 기록 포함)
-  await assertCanViewEvents(db, scope, events.map(e => e.id))
+  await assertCanViewEvents(db, scope, requested.map(e => e.id))
 
-  events.sort((a, b) => String(a.timestamp || '').localeCompare(String(b.timestamp || '')))
-
-  if (events.length === 0) {
+  if (requested.length === 0) {
     return { success: true, appliedCount: 0, message: '적용할 이벤트를 찾지 못했습니다.' }
   }
+
+  const dates = [...new Set(requested.map(ev => ev.journal_date))]
+  const eventScope = eventScopeCondition('timeline_events', scope)
+  const days = new Map<string, JournalDayNodes>(await Promise.all(dates.map(async date =>
+    [date, await loadJournalDayNodes(db, scope.userId, date, eventScope, requested.map(ev => ev.id))] as const
+  )))
+
+  // 합쳐진 방문은 화면에 남은 방문으로 바꾸고, 그 장소에 연결된 기록을 더함
+  const targetIds = new Set(requested.map(ev => days.get(ev.journal_date)!.alias.get(ev.id) || ev.id))
+  for (const day of days.values()) for (const id of linkedItemIds(day, targetIds)) targetIds.add(id)
+  const uniqueIds = [...targetIds]
+  const events: TimelineEvent[] = await loadEventsByIds(db, uniqueIds)
 
   // 날짜별 그룹핑
   const eventsByDate = new Map<string, TimelineEvent[]>()
@@ -60,64 +58,28 @@ export default defineEventHandler(async (event) => {
   let appliedCount = 0
   const updatedDates: string[] = []
 
-  // 장소에 연결된 메시지·카드내역은 일기에서도 그 장소 아래 리스트로 모음
-  const dates = [...eventsByDate.keys()]
-  const eventScope = eventScopeCondition('timeline_events', scope)
-
-  const [nodeLinksEntries, nodeNumberEntries, photoRows] = await Promise.all([
-    Promise.all(dates.map(async date => [date, await loadJournalNodeLinks(db, date)] as const)),
-    // 날짜별 전체 위치 이벤트 기준 node 순번(1-based) 계산
-    Promise.all(dates.map(async (date) => {
-      const locRows = await db.all<{ id: string, metadata_json: string | null }>(
-        `SELECT id, metadata_json FROM timeline_events
-         WHERE journal_date = ? AND category = 'location'
-           AND (is_hidden IS NULL OR is_hidden = 0)
-           AND ${eventScope.sql}
-         ORDER BY timestamp ASC`,
-        [date, ...eventScope.args]
-      )
-      const map = new Map<string, number>()
-      let seq = 0
-      for (const r of locRows) {
-        let isActivity = false
-        if (r.metadata_json) {
-          try {
-            isActivity = JSON.parse(r.metadata_json)?.kind === 'activity'
-          } catch { /* ignore */ }
-        }
-        if (!isActivity) {
-          seq++
-          map.set(r.id, seq)
-        }
-      }
-      return [date, map] as const
-    })),
-    // 대상 이벤트에 연결된 사진 조회 (일기 마크다운 이미지 첨부용)
-    (async () => {
-      const out: { id: string, event_id: string, caption: string | null, original_name: string | null }[] = []
-      for (let i = 0; i < uniqueIds.length; i += SQLITE_CHUNK_SIZE) {
-        const chunk = uniqueIds.slice(i, i + SQLITE_CHUNK_SIZE)
-        const placeholders = chunk.map(() => '?').join(',')
-        const rows = await db.all<{ id: string, event_id: string, caption: string | null, original_name: string | null }>(
-          `SELECT id, event_id, caption, original_name FROM event_photos
-           WHERE event_id IN (${placeholders})
-             AND (user_id = ? OR user_id IS NULL OR is_shared = 1)
-           ORDER BY taken_at ASC, created_at ASC`,
-          [...chunk, scope.userId]
-        )
-        out.push(...rows)
-      }
-      return out
-    })()
-  ])
-
-  const nodeLinksByDate = new Map(nodeLinksEntries)
-  const nodeNumbersByDate = new Map(nodeNumberEntries)
+  // 대상과, 거기 합쳐진 방문에 연결된 사진 조회 (일기 마크다운 이미지 첨부용)
+  const photoOwner = new Map<string, string>()
+  for (const ev of events) {
+    for (const id of days.get(ev.journal_date)?.members.get(ev.id) || [ev.id]) photoOwner.set(id, ev.id)
+  }
   const photosByEvent = new Map<string, JournalSyncPhoto[]>()
-  for (const p of photoRows) {
-    const list = photosByEvent.get(p.event_id) || []
-    list.push({ id: p.id, alt: p.caption || p.original_name || '' })
-    photosByEvent.set(p.event_id, list)
+  const photoEventIds = [...photoOwner.keys()]
+  for (let i = 0; i < photoEventIds.length; i += SQLITE_CHUNK_SIZE) {
+    const chunk = photoEventIds.slice(i, i + SQLITE_CHUNK_SIZE)
+    const rows = await db.all<{ id: string, event_id: string, caption: string | null, original_name: string | null }>(
+      `SELECT id, event_id, caption, original_name FROM event_photos
+       WHERE event_id IN (${chunk.map(() => '?').join(',')})
+         AND (user_id = ? OR user_id IS NULL OR is_shared = 1)
+       ORDER BY taken_at ASC, created_at ASC`,
+      [...chunk, scope.userId]
+    )
+    for (const p of rows) {
+      const ownerId = photoOwner.get(p.event_id)!
+      const list = photosByEvent.get(ownerId) || []
+      list.push({ id: p.id, alt: p.caption || p.original_name || '' })
+      photosByEvent.set(ownerId, list)
+    }
   }
 
   await db.transaction(async (tx) => {
@@ -135,7 +97,7 @@ export default defineEventHandler(async (event) => {
 
     // 2. 본인 일기 본문에 내용 반영
     for (const [date, evList] of eventsByDate.entries()) {
-      const nodeNumbers = nodeNumbersByDate.get(date) || new Map<string, number>()
+      const day = days.get(date)!
       const dayEventMap = new Map<string, JournalSyncEvent>(evList.map(e => [e.id, e]))
       // 연결된 부모 장소가 이번 요청에 없어도 매칭할 수 있도록 해당 날짜 위치 이벤트도 맵에 포함
       const dayLocations = await tx.all<JournalSyncEvent>(
@@ -154,17 +116,24 @@ export default defineEventHandler(async (event) => {
         date,
         (content) => {
           let nextContent = content || ''
+          const placeIds = new Set(evList.filter(ev => ev.category === 'location').map(ev => ev.id))
           for (const ev of evList) {
+            // 반영하는 장소에 연결된 기록은 아래에서 그 장소 밑에 넣음
+            if (placeIds.has(day.itemToNode.get(ev.id) || '')) continue
             if (!hasEventInJournalContent(nextContent, ev)) {
               const block = formatJournalEventLine({
                 ...ev,
-                nodeNumber: nodeNumbers.get(ev.id) ?? null,
+                nodeNumber: day.numbers.get(ev.id) ?? null,
                 photos: photosByEvent.get(ev.id) || []
               })
               nextContent = appendEventLinesToJournalContent(nextContent, block)
             }
           }
-          const nested = nestLinkedEventLines(stripLocationAddresses(nextContent), nodeLinksByDate.get(date) || new Map(), dayEventMap)
+          // 예전에 따로 반영해 둔 줄을 먼저 장소 아래로 모은 뒤, 빠진 것을 넣음
+          let nested = nestLinkedEventLines(stripLocationAddresses(nextContent), day.itemToNode, dayEventMap)
+          for (const place of evList.filter(ev => placeIds.has(ev.id))) {
+            nested = insertLinkedEventLines(nested, place, evList.filter(ev => day.itemToNode.get(ev.id) === place.id))
+          }
           return nested !== (content || '').trim() ? nested : null
         },
         { createIfMissing: true, defaultTitle: `${date} 하루 기록` }

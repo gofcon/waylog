@@ -1,5 +1,5 @@
 import type { Journal } from '#shared/types/domain'
-import { buildJournalMarkdown, datedMarkdownKey, parseDraftMarkdown, type ParsedDraftMarkdown } from '#shared/utils/storageFolders'
+import { buildJournalMarkdown, datedMarkdownKey, findAppPhotoIds, parseDraftMarkdown, toRelativePhotoLinks, type ParsedDraftMarkdown } from '#shared/utils/storageFolders'
 import type { WaylogDb } from './db'
 import { getJournal } from './journalStore'
 import { runInBackground } from './runInBackground'
@@ -9,11 +9,30 @@ import { getUserStorage, type UserStorage } from './userStorage'
 /** 일기 md 를 저장소에 쓴 결과. none = 저장소 미등록 */
 export type JournalFileResult = 'saved' | 'none' | 'readOnly' | 'failed'
 
-async function putJournalFile(storage: UserStorage, journal: Journal): Promise<void> {
+/** 일기에 붙인 사진 중 본인 저장소에 있는 것의 경로. 다른 사람이 공유한 사진은 이 저장소에 없으므로 빠짐 */
+async function loadPhotoKeys(db: WaylogDb, userId: string, content: string): Promise<Map<string, string>> {
+  const ids = findAppPhotoIds(content)
+  const keys = new Map<string, string>()
+  for (let i = 0; i < ids.length; i += 400) {
+    const chunk = ids.slice(i, i + 400)
+    const rows = await db.all<{ id: string, file_path: string }>(
+      `SELECT id, file_path FROM event_photos
+       WHERE user_id = ? AND storage_type IN ('s3', 's3_ref') AND file_path != '' AND id IN (${chunk.map(() => '?').join(',')})`,
+      [userId, ...chunk]
+    )
+    for (const row of rows) keys.set(row.id, row.file_path)
+  }
+  return keys
+}
+
+/** 사진 주소는 md 파일에서 본 상대 주소로 적어, 옵시디언 등 GLog 밖에서도 그림이 보이게 함 */
+async function putJournalFile(db: WaylogDb, userId: string, storage: UserStorage, journal: Journal): Promise<void> {
+  const key = datedMarkdownKey(storage.journalsFolder, journal.date)
+  const content = toRelativePhotoLinks(journal.content, key, await loadPhotoKeys(db, userId, journal.content))
   await putS3Object(
     storage.s3,
-    datedMarkdownKey(storage.journalsFolder, journal.date),
-    Buffer.from(buildJournalMarkdown(journal), 'utf8'),
+    key,
+    Buffer.from(buildJournalMarkdown({ ...journal, content }), 'utf8'),
     'text/markdown; charset=utf-8'
   )
 }
@@ -31,7 +50,7 @@ export async function writeJournalFiles(db: WaylogDb, userId: string, dates: str
     for (let i = 0; i < dates.length; i += 5) {
       const results = await Promise.allSettled(dates.slice(i, i + 5).map(async (date) => {
         const journal = await getJournal(db, userId, date)
-        if (journal) await putJournalFile(storage, journal)
+        if (journal) await putJournalFile(db, userId, storage, journal)
       }))
       for (const r of results) {
         if (r.status === 'fulfilled') {

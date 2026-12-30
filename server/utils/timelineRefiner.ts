@@ -1,6 +1,7 @@
 import type { RefinedTimelineEvent } from '#shared/types/domain'
 import { kstToMs } from '../../shared/utils/date.ts'
 import { distanceMeters } from '../../shared/utils/geo.ts'
+import { TRACE_ID_PREFIX } from './dataScopeRules.ts'
 
 /**
  * 타임라인 노드 정제 로직:
@@ -10,6 +11,7 @@ import { distanceMeters } from '../../shared/utils/geo.ts'
  *    - 이동/체류 구간 [startTime, endTime] 내에 찍힌 단순 경로 브레드크럼(is_path) 자동 흡수
  *    - 실내 GPS 튐(출발~도착 제자리 왕복) 또는 더 상세한 이동/방문 구간을 통째로 덮는 거친 중복 이동(is_activity) 제외
  *    - GPS 드리프트로 50m 이내(동일 장소명은 100m 이내)에서 연속 분할된 동일 장소 방문(is_visit)은 하나로 병합
+ *    - 휴대폰 GPS 와 구글 타임라인이 따로 남긴 같은 방문(같은 거리 기준 + 시간 겹침)도 하나로 병합
  * 4. 실제 체류/이동 시간만 계산 (인접 노드 간의 임의 차이로 인한 허위 체류시간 계산 방지)
  */
 const CONSECUTIVE_VISIT_MERGE_METERS = 50
@@ -75,6 +77,77 @@ interface ParsedTimelineMeta {
     image?: string
     color?: string
   }
+}
+
+interface VisitNode {
+  id: string
+  source: string
+  user_id?: string | null
+  custom_title?: string | null
+  display_title: string
+  lat: number | null
+  lng: number | null
+  duration_minutes: number | null
+  is_visit: boolean
+  is_activity: boolean
+  is_path: boolean
+  isIncludedInJournal: boolean
+  merged_node_ids: string[]
+  _startTime: number
+  _endTime: number | null
+}
+
+/** 짧은 쪽 방문의 절반 이상이 겹치는지. 머문 시간이 없는 방문은 상대 구간 안에 있는지 */
+function overlapsInTime(a: { start: number, end: number }, b: { start: number, end: number }): boolean {
+  const shorter = Math.min(a.end - a.start, b.end - b.start)
+  return Math.min(a.end, b.end) - Math.max(a.start, b.start) >= shorter / 2
+}
+
+/**
+ * 출처가 다른(휴대폰 GPS · 구글 타임라인) 같은 방문을 하나로 합침
+ * - 남기는 쪽: 일기에 반영한 것 → 이름을 직접 붙인 것 → 더 오래 머문 것
+ * - 빠진 쪽의 ID 는 merged_node_ids 에 남아, 거기 연결된 메시지와 사진도 남은 노드에서 보임
+ */
+function mergeOverlappingVisits<T extends VisitNode>(nodes: T[]): T[] {
+  const groups: { node: T, start: number, end: number, sources: Set<string> }[] = []
+  const merged = new Set<T>()
+  const rank = (n: T) => (n.isIncludedInJournal ? 2 : 0) + (n.custom_title ? 1 : 0)
+
+  for (const curr of nodes) {
+    if (!curr.is_visit || curr.is_activity || curr.is_path || !isValidCoordPair(curr.lat, curr.lng) || !Number.isFinite(curr._startTime)) continue
+    const start = curr._startTime
+    const end = Math.max(start, curr._endTime || start)
+    const group = groups.find(({ node, sources, ...range }) => {
+      if (!sameOwner(node, curr) || (sources.size === 1 && sources.has(curr.source))) return false
+      if (node.custom_title && curr.custom_title && node.custom_title !== curr.custom_title) return false
+      const limit = node.display_title === curr.display_title ? SAME_TITLE_VISIT_MERGE_METERS : CONSECUTIVE_VISIT_MERGE_METERS
+      return overlapsInTime(range, { start, end }) && haversineMeters(node.lat!, node.lng!, curr.lat!, curr.lng!) <= limit
+    })
+    if (!group) {
+      groups.push({ node: curr, start, end, sources: new Set([curr.source]) })
+      continue
+    }
+
+    const prev = group.node
+    const isLonger = (curr.duration_minutes || 0) > (prev.duration_minutes || 0)
+    const keepCurr = rank(curr) > rank(prev) || (rank(curr) === rank(prev) && isLonger)
+    const [kept, dropped] = keepCurr ? [curr, prev] : [prev, curr]
+    group.node = kept
+    group.start = Math.min(group.start, start)
+    group.end = Math.max(group.end, end)
+    group.sources.add(curr.source)
+    merged.add(dropped)
+    kept.merged_node_ids.push(dropped.id, ...dropped.merged_node_ids)
+    if (!kept.custom_title && dropped.custom_title) {
+      kept.custom_title = dropped.custom_title
+      kept.display_title = dropped.display_title
+    }
+    if (group.end > group.start) {
+      kept._endTime = group.end
+      kept.duration_minutes = Math.round((group.end - group.start) / 60000)
+    }
+  }
+  return merged.size > 0 ? nodes.filter(n => !merged.has(n)) : nodes
 }
 
 export function refineTimelineEvents(rawRows: RawTimelineRow[]): RefinedTimelineEvent[] {
@@ -147,8 +220,9 @@ export function refineTimelineEvents(rawRows: RawTimelineRow[]): RefinedTimeline
       is_hidden: r.is_hidden || 0,
       is_applied: r.is_applied || 0,
       is_shared: r.is_shared ?? null,
-      node_event_id: r.node_event_id ?? null,
-      node_link_source: r.node_link_source ?? null,
+      // 예전에 웹이 추측해서 붙인 연결('auto')은 쓰지 않음
+      node_event_id: r.node_link_source === 'auto' ? null : r.node_event_id ?? null,
+      node_link_source: r.node_link_source === 'auto' ? null : r.node_link_source ?? null,
       duration_minutes: durationMinutes,
       is_activity: isActivity,
       activity_type: meta.activityType || null,
@@ -192,10 +266,14 @@ export function refineTimelineEvents(rawRows: RawTimelineRow[]): RefinedTimeline
     // 일자 내 시간 오름차순 정렬
     dayList.sort((a, b) => a._startTime - b._startTime)
 
+    // 앱의 동선은 앱이 이미 정리한 것이라 합치거나 빼지 않음
+    const fromTrace = dayList.filter(item => item.id.startsWith(TRACE_ID_PREFIX))
+
     // 중복 제거: 동일 timestamp + 동일 제목 또는 동일 좌표
     const deduped: typeof dayList = []
     const seen = new Map<string, (typeof dayList)[number]>()
     for (const item of dayList) {
+      if (item.id.startsWith(TRACE_ID_PREFIX)) continue
       const latStr = item.lat != null ? item.lat.toFixed(4) : ''
       const lngStr = item.lng != null ? item.lng.toFixed(4) : ''
       const key = `${item.timestamp}_${item.title || ''}_${latStr}_${lngStr}`
@@ -210,13 +288,14 @@ export function refineTimelineEvents(rawRows: RawTimelineRow[]): RefinedTimeline
     }
 
     // 3. 흡수·겹침 필터링 및 인접 동일 장소 병합:
+    const nodes = mergeOverlappingVisits(deduped)
     const keptInternal: typeof deduped = []
-    for (let i = 0; i < deduped.length; i++) {
-      const curr = deduped[i]
+    for (let i = 0; i < nodes.length; i++) {
+      const curr = nodes[i]
 
       // 3-A. 이동/체류 구간 [startTime, endTime] 내에 찍힌 단순 경로 브레드크럼(is_path) 자동 흡수
       if (curr.is_path) {
-        const isAbsorbed = deduped.some((other) => {
+        const isAbsorbed = nodes.some((other) => {
           if (other.id === curr.id || !other._endTime || !sameOwner(curr, other)) return false
           return (other.is_activity || other.is_visit)
             && curr._startTime >= other._startTime
@@ -248,7 +327,7 @@ export function refineTimelineEvents(rawRows: RawTimelineRow[]): RefinedTimeline
 
         // (3) 동일 사용자의 다른 방문/이동 구간을 통째로 감싸는 거친 중복 이동(예: 장시간 구간 안에 Timeline 상세 기록 존재) 제외
         if (curr._endTime && curr._endTime > curr._startTime) {
-          const wrapsMoreDetailedEvents = deduped.some((other) => {
+          const wrapsMoreDetailedEvents = nodes.some((other) => {
             if (other.id === curr.id || !sameOwner(curr, other)) return false
             if (!other.is_visit && !other.is_activity) return false
             return other._startTime > curr._startTime && other._startTime < curr._endTime!
@@ -258,7 +337,7 @@ export function refineTimelineEvents(rawRows: RawTimelineRow[]): RefinedTimeline
 
         // (4) 직전 방문 장소와 완전히 동일한 시각·동일 좌표(10m 이내)인데 거리 정보도 없는 중복 이동 제외
         if (curr.distance_meters == null && isValidCoordPair(curr.lat, curr.lng)) {
-          const sameSpotAndTimeVisit = deduped.some((other) => {
+          const sameSpotAndTimeVisit = nodes.some((other) => {
             if (other.id === curr.id || !other.is_visit || !sameOwner(curr, other)) return false
             if (!isValidCoordPair(other.lat, other.lng)) return false
             return Math.abs(other._startTime - curr._startTime) <= 60000
@@ -310,6 +389,11 @@ export function refineTimelineEvents(rawRows: RawTimelineRow[]): RefinedTimeline
       }
 
       keptInternal.push(curr)
+    }
+
+    if (fromTrace.length > 0) {
+      keptInternal.push(...fromTrace)
+      keptInternal.sort((a, b) => a._startTime - b._startTime)
     }
 
     // 내부 연산용 임시 필드 제외하고 결과 추가

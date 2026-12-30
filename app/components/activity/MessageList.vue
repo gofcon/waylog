@@ -82,7 +82,7 @@
               icon-class="size-3"
               :truncate="false"
               class="gap-1 text-[10px] font-semibold px-1.5 py-0.5 rounded bg-info/10 text-info border border-info/30"
-              :title="item.node_link_source === 'manual' ? $t('activity.nodeLink.manualTooltip') : $t('activity.nodeLink.autoTooltip')"
+              :title="item.node_link_source === 'manual' ? $t('activity.nodeLink.manualTooltip') : $t('activity.nodeLink.appTooltip')"
             >
               {{ item.node_title }}
             </GIconText>
@@ -95,8 +95,7 @@
           </div>
 
           <div class="mt-1.5">
-            <!-- 긴 메시지는 한 줄 말줄임, 전체 내용은 툴팁 -->
-            <p class="font-bold text-sm text-highlighted truncate" :title="item.custom_title || item.title">
+            <p class="font-bold text-sm text-highlighted break-words">
               {{ item.custom_title || item.title }}
             </p>
             <p v-if="item.custom_title && item.custom_title !== item.title" class="text-[10px] text-muted truncate">
@@ -104,10 +103,10 @@
             </p>
           </div>
 
+          <!-- 앱과 같이 내용 전체를 줄바꿈 그대로. 세 줄이 넘으면 눌러서 펼침 -->
           <p
             v-if="previewOf(item) && previewOf(item) !== (item.custom_title || item.title)"
-            class="text-xs text-toned mt-1 truncate"
-            :title="previewOf(item)"
+            :class="['text-xs text-toned mt-1 whitespace-pre-line break-words', focusedItemId === item.id ? '' : 'line-clamp-3']"
           >
             {{ previewOf(item) }}
           </p>

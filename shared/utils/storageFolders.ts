@@ -227,7 +227,8 @@ export function toStoredMemo(raw: unknown): StoredMemo | null {
   const lat = Number(loc?.latitude)
   const lng = Number(loc?.longitude)
   const rawAmt = o.amount !== null && o.amount !== undefined && o.amount !== '' ? Number(o.amount) : null
-  const amount = rawAmt !== null && Number.isFinite(rawAmt) && rawAmt !== 0 ? rawAmt : null
+  // 0 은 앱이 '금액 없음'으로 정한 것, null 은 앱이 보내지 않은 것
+  const amount = rawAmt !== null && Number.isFinite(rawAmt) ? rawAmt : null
   return {
     id,
     channel: str(o.channel, 20) || str(o.source, 20) || 'sms',
@@ -274,6 +275,32 @@ export function buildJournalMarkdown(journal: ParsedDraftMarkdown & { date: stri
     '',
     `${(journal.content || '').trim()}\n`
   ].join('\n')
+}
+
+/** 저장소 안의 한 파일에서 다른 파일을 가리키는 상대 주소 (마크다운 링크용. 한글은 그대로 두고 링크를 깨는 글자만 바꿈) */
+export function relativeStorageLink(fromKey: string, toKey: string): string {
+  const from = fromKey.split('/').slice(0, -1)
+  const to = toKey.split('/')
+  let common = 0
+  while (common < from.length && common < to.length - 1 && from[common] === to[common]) common++
+  return [...from.slice(common).map(() => '..'), ...to.slice(common)]
+    .join('/')
+    .replace(/[\s%#?()<>[\]\\]/g, ch => ch === '(' ? '%28' : ch === ')' ? '%29' : encodeURIComponent(ch))
+}
+
+const APP_PHOTO_LINK_RE = /(\]\()\/api\/photos\/([\w-]+)(?=[\s)])/g
+
+/** 일기 본문이 가리키는 앱 사진 ID (중복 없음) */
+export function findAppPhotoIds(markdown: string): string[] {
+  return [...new Set([...(markdown || '').matchAll(APP_PHOTO_LINK_RE)].map(m => m[2]!))]
+}
+
+/** 앱 사진 주소(/api/photos/ID)를 md 파일에서 본 상대 주소로 바꿈. 경로를 모르는 사진은 그대로 둠 */
+export function toRelativePhotoLinks(markdown: string, mdKey: string, photoKeys: ReadonlyMap<string, string>): string {
+  return (markdown || '').replace(APP_PHOTO_LINK_RE, (all, open: string, id: string) => {
+    const key = photoKeys.get(id)
+    return key ? `${open}${relativeStorageLink(mdKey, key)}` : all
+  })
 }
 
 /** JSON 문자열("...")이면 이스케이프를 풀고, 아니면 바깥 따옴표만 뗌 */

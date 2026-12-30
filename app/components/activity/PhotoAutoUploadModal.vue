@@ -47,7 +47,6 @@
           <ActivityCloudPhotoBrowser
             v-if="activeModalTab === 'cloud'"
             :events="events"
-            :current-date="currentDate"
             @attached="emit('uploaded')"
           />
 
@@ -89,11 +88,11 @@
                 </p>
               </template>
               <p class="text-[11px] text-muted mt-1">
-                {{ $t('activity.photoModal.dropzoneHint') }} <strong class="font-mono">{{ currentDate || $t('activity.photoModal.exifDateAuto') }}</strong>
+                {{ $t('activity.photoModal.dropzoneHint') }} <strong class="font-mono">{{ currentDate }}</strong>
               </p>
             </div>
 
-            <!-- 자동 매칭 첨부 성공 목록 -->
+            <!-- 붙인 사진 -->
             <div v-if="attachedItems.length > 0" class="space-y-2">
               <GIconText
                 as="h4"
@@ -128,14 +127,11 @@
                       {{ item.fileName }} · {{ item.journalDate }}
                     </p>
                   </div>
-                  <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-primary-100 dark:bg-primary-900 text-primary-strong shrink-0">
-                    {{ formatMatchBadge(item.matchReason, item.distanceMeters) }}
-                  </span>
                 </div>
               </div>
             </div>
 
-            <!-- 미매칭 사진 -> 수동 장소 지정 첨부 -->
+            <!-- 붙일 장소를 고를 사진 -->
             <div v-if="unmatchedItems.length > 0" class="space-y-2">
               <GIconText
                 as="h4"
@@ -165,9 +161,6 @@
                     <div class="flex-1 min-w-0">
                       <p class="font-semibold text-highlighted truncate">
                         {{ item.fileName }}
-                      </p>
-                      <p class="text-[10px] text-muted truncate">
-                        {{ item.reason }}
                       </p>
                     </div>
                   </div>
@@ -233,8 +226,6 @@ interface AttachedResult {
   eventId: string
   eventTitle: string
   journalDate: string
-  matchReason: string
-  distanceMeters: number | null
   photo: EventPhoto
 }
 
@@ -242,7 +233,6 @@ interface UnmatchedResult {
   fileName: string
   file?: File
   previewUrl: string
-  reason: string
   selectedEventId: string
   isAssigning: boolean
   presignedMeta?: {
@@ -305,21 +295,6 @@ const formatTime = (ts: string) => {
   return ts.includes('T') ? ts.split('T')[1].substring(0, 5) : ts
 }
 
-const formatMatchBadge = (reason: string, dist: number | null) => {
-  if (reason === 'gps_and_time') {
-    return dist !== null
-      ? t('activity.photoModal.matchGpsAndTimeDist', { dist })
-      : t('activity.photoModal.matchGpsAndTime')
-  }
-  if (reason === 'gps_only') {
-    return dist !== null
-      ? t('activity.photoModal.matchGpsOnlyDist', { dist })
-      : t('activity.photoModal.matchGpsOnly')
-  }
-  if (reason === 'time_only') return t('activity.photoModal.matchTimeOnly')
-  return t('activity.photoModal.matchManual')
-}
-
 const processFiles = async (fileList: FileList | File[]) => {
   const files = Array.from(fileList).filter(f => f.type.startsWith('image/'))
   if (files.length === 0) return
@@ -335,21 +310,14 @@ const processFiles = async (fileList: FileList | File[]) => {
       date: props.currentDate || undefined
     })
 
-    if (res.attached?.length) {
-      attachedItems.value = [...res.attached, ...attachedItems.value]
-      emit('uploaded')
-    }
-
     if (res.unmatched?.length) {
-      const defaultEvId = selectablePlaces.value[0]?.id || ''
       for (const u of res.unmatched) {
         const rawFile = fileMap.get(u.fileName)
         unmatchedItems.value.push({
           fileName: u.fileName,
           file: rawFile,
           previewUrl: rawFile ? URL.createObjectURL(rawFile) : '',
-          reason: u.reason,
-          selectedEventId: defaultEvId,
+          selectedEventId: '',
           isAssigning: false,
           presignedMeta: u.objectKey
             ? {
@@ -368,10 +336,6 @@ const processFiles = async (fileList: FileList | File[]) => {
 
     if (res.errors?.length) {
       uploadErrors.value = res.errors
-    }
-
-    if (res.attachedCount > 0) {
-      notify.success(t('activity.photoModal.autoAttachSuccessTitle'), res.message)
     }
   } catch (err: unknown) {
     notify.error(
@@ -409,7 +373,6 @@ const assignManualPhoto = async (idx: number) => {
       res = await completePresignedPhotoToEvent(
         {
           fileName: item.fileName,
-          reason: item.reason,
           ...item.presignedMeta
         },
         item.selectedEventId

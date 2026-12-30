@@ -1,3 +1,4 @@
+import { isTraceEventSql } from '../../utils/dataScopeRules'
 import { sourceListSql, VISIT_SOURCES } from '#shared/utils/eventSources'
 
 const MOVEMENT_TITLES = new Set([
@@ -43,6 +44,7 @@ export default defineEventHandler(async (event) => {
       AND lng != 0
       AND user_id = ?
       AND (place_link IS NULL OR place_link != 'manual')
+      AND NOT ${isTraceEventSql('timeline_events')}
   `, [currentUserId])
 
   if (events.length === 0) {

@@ -26,6 +26,17 @@ export const ORG_SHARED_EVENT_SOURCES = VISIT_SOURCES
 /** 본인만 볼 수 있고 공유할 수 없는 소스 (웹기록) */
 export const PRIVATE_EVENT_SOURCES = ['chrome'] as const
 
+/** 앱의 동선 파일(trace/)에서 온 방문 · 이동의 id 머리말 */
+export const TRACE_ID_PREFIX = 'trace_'
+
+export const isTraceEventSql = (alias: string) => `substr(${alias}.id, 1, ${TRACE_ID_PREFIX.length}) = '${TRACE_ID_PREFIX}'`
+
+/** 앱이 동선을 정한 날(trace_days)에 웹이 GPS · 구글로 따로 만든 방문. 지우지 않고 어디에도 보이지 않게 함 */
+const replacedByTraceSql = (alias: string) => `(
+  ${alias}.source IN (${sqlList(VISIT_SOURCES)}) AND NOT ${isTraceEventSql(alias)}
+  AND (${alias}.user_id, ${alias}.journal_date) IN (SELECT user_id, journal_date FROM trace_days)
+)`
+
 const sqlList = (values: readonly string[]) => values.map(v => `'${v}'`).join(', ')
 
 /** 사용자·기기가 모두 없는 레거시 기록 */
@@ -37,6 +48,7 @@ const unattributedSql = (alias: string) => `(${alias}.user_id IS NULL AND COALES
  * - 시스템 관리자: 사용자·기기 미지정 레거시 기록 전부 (단일 사용자 시절 데이터)
  * - 조직 구성원·레거시 기록: 방문 기록(gps_tracker/google)은 항상,
  *   메모·지출 등은 작성자가 공유(is_shared = 1)한 경우만, 웹기록(chrome)은 제외
+ * - 앱이 동선을 정한 날은 앱의 방문만
  */
 export function eventScopeCondition(alias: string, scope: DataScope): { sql: string, args: SqlArg[] } {
   const parts = [`${alias}.user_id = ?`]
@@ -58,7 +70,7 @@ export function eventScopeCondition(alias: string, scope: DataScope): { sql: str
     args.push(scope.orgId)
   }
 
-  return { sql: `(${parts.join('\n    OR ')})`, args }
+  return { sql: `((${parts.join('\n    OR ')}) AND NOT COALESCE(${replacedByTraceSql(alias)}, 0))`, args }
 }
 
 /**

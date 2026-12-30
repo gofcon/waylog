@@ -1,5 +1,6 @@
 import { requirePhotoAccess, requireViewableEvent, resolveDataScope } from '../../utils/dataScope'
 import { getDb } from '../../utils/db'
+import { markPhotosManual } from '../../utils/photoStorage'
 import { updatePhotoSchema } from '#shared/schemas/photos'
 import { readBodyWith } from '../../utils/validation'
 
@@ -15,7 +16,7 @@ export default defineEventHandler(async (event) => {
   const existing = await requirePhotoAccess(
     db,
     scope,
-    await db.get<{ id: string, event_id: string | null, journal_date: string, caption: string, user_id: string | null, is_shared: number | null }>('SELECT * FROM event_photos WHERE id = ?', [id]),
+    await db.get<{ id: string, event_id: string | null, journal_date: string, file_path: string, caption: string, user_id: string | null, is_shared: number | null }>('SELECT * FROM event_photos WHERE id = ?', [id]),
     'modify'
   )
 
@@ -38,6 +39,8 @@ export default defineEventHandler(async (event) => {
     `UPDATE event_photos SET caption = ?, event_id = ?, journal_date = ?, is_shared = ?, user_id = COALESCE(user_id, ?) WHERE id = ?`,
     [nextCaption, nextEventId, nextDate, nextShared, scope.userId, id]
   )
+
+  if (nextEventId !== existing.event_id && existing.file_path) await markPhotosManual(db, scope.userId, [existing.file_path])
 
   return {
     success: true,

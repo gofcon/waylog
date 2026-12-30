@@ -57,16 +57,6 @@
         />
       </UFormField>
 
-      <UFormField :label="$t('share.placeLabel')" :hint="$t('share.optional')" :help="$t('share.placeHelp')">
-        <UInput
-          v-model="place"
-          icon="i-lucide-map-pin"
-          class="w-full"
-          :maxlength="60"
-          :placeholder="tagPlace || $t('share.placePlaceholder')"
-        />
-      </UFormField>
-
       <div class="flex items-center justify-end gap-2">
         <UButton
           color="neutral"
@@ -87,7 +77,6 @@
 </template>
 
 <script setup lang="ts">
-import { parsePlaceTag } from '#shared/utils/placeTag'
 import { getTodayKst, toKstIso } from '#shared/utils/date'
 import { composeSharedText, detectShareKind, sharedTitleFrom, type ShareKind } from '#shared/utils/sharedText'
 
@@ -106,7 +95,6 @@ const notify = useNotify()
 
 const content = ref('')
 const title = ref('')
-const place = ref('')
 const kind = ref<ShareKind>('memo')
 const sharedUrl = ref('')
 const isSaving = ref(false)
@@ -118,9 +106,7 @@ const kindItems = computed(() => [
   { value: 'memo', label: t('share.kindMemo'), icon: 'i-lucide-sticky-note' }
 ])
 
-const autoTitle = computed(() => sharedTitleFrom(parsePlaceTag(content.value).text || content.value))
-// 본문의 [장소] · @장소 표시
-const tagPlace = computed(() => parsePlaceTag(content.value).place || '')
+const autoTitle = computed(() => sharedTitleFrom(content.value))
 
 const queryString = (value: unknown) => (typeof value === 'string' ? value : '')
 
@@ -158,7 +144,6 @@ const save = async () => {
   try {
     const now = Date.now()
     const date = getTodayKst()
-    const placeHint = place.value.trim() || tagPlace.value || undefined
     await $fetch('/api/events', {
       method: 'POST',
       body: {
@@ -172,8 +157,7 @@ const save = async () => {
         metadata: {
           via: 'share',
           ai: kind.value === 'memo' ? undefined : kind.value,
-          url: sharedUrl.value || undefined,
-          placeHint
+          url: sharedUrl.value || undefined
         }
       }
     })

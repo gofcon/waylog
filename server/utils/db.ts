@@ -180,7 +180,7 @@ export async function getDb(): Promise<WaylogDb> {
 }
 
 // 테이블/컬럼/인덱스 추가 시 반드시 버전을 올려야 기존 DB(Turso 포함)가 fast-path를 통과하지 않고 DDL을 적용함
-const SCHEMA_FAST_VERSION = '20261230_common_schema_v1'
+const SCHEMA_FAST_VERSION = '20261231_trace_days_v1'
 
 async function initializeSchema(db: WaylogDb) {
   // Fast-path: 최신 스키마 버전이 이미 적용된 DB(특히 Turso Cloud 콜드 스타트)는
@@ -389,6 +389,22 @@ async function initializeSchema(db: WaylogDb) {
       size INTEGER NOT NULL DEFAULT 0,
       processed_at DATETIME DEFAULT CURRENT_TIMESTAMP,
       PRIMARY KEY (user_id, kind, object_key)
+    );
+
+    -- 앱의 동선 파일(trace/)이 방문을 정한 날. links_json 은 앱이 그 방문에 붙인 메시지 · 사진
+    CREATE TABLE IF NOT EXISTS trace_days (
+      user_id TEXT NOT NULL,
+      journal_date TEXT NOT NULL,
+      device_id TEXT NOT NULL,
+      links_json TEXT NOT NULL,
+      PRIMARY KEY (user_id, journal_date, device_id)
+    );
+
+    -- 사용자가 웹에서 장소를 직접 정하거나 뗀 저장소 사진. 앱의 연결이 덮어쓰지 않음
+    CREATE TABLE IF NOT EXISTS manual_photos (
+      user_id TEXT NOT NULL,
+      file_path TEXT NOT NULL,
+      PRIMARY KEY (user_id, file_path)
     );
 
     CREATE TABLE IF NOT EXISTS schema_migrations (

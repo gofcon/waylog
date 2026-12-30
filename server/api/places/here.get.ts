@@ -2,7 +2,7 @@ import { resolveDataScope } from '../../utils/dataScope'
 import { eventScopeCondition } from '../../utils/dataScopeRules'
 import { attachOwnerColorToEvents } from '../../utils/eventOwnerColor'
 import { attachPhotosToEvents, resolvePhotoClientUrl } from '../../utils/photoStorage'
-import { buildNodeAliasMap, NODE_LINKABLE_SOURCES } from '../../utils/nodeLinks'
+import { buildNodeAliasMap, NODE_LINKABLE_SOURCES, usedLinkSql } from '../../utils/nodeLinks'
 import { selectBestSavedLocation } from '../../utils/locationMatcher'
 import { loadVisiblePlacesInBox } from '../../utils/placeStore'
 import { refineTimelineEvents, type RawTimelineRow } from '../../utils/timelineRefiner'
@@ -197,6 +197,7 @@ export default defineEventHandler(async (event): Promise<HereHistoryResponse> =>
               e.amount, e.metadata_json, e.node_event_id, e.node_link_source
        FROM timeline_events e
        WHERE e.node_event_id IN (${chunk.map(() => '?').join(', ')})
+         AND ${usedLinkSql('e')}
          AND (e.is_hidden IS NULL OR e.is_hidden = 0)
          AND ${rowScope.sql}
        ORDER BY e.timestamp ASC`,

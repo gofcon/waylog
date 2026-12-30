@@ -9,7 +9,7 @@
             icon-class="text-primary"
             class="font-bold text-base gap-2"
           >
-            {{ $t('diary.editModal.title') }}
+            {{ isMessage ? $t('diary.editModal.messageTitle') : $t('diary.editModal.title') }}
           </GIconText>
           <UButton
             type="button"
@@ -32,8 +32,24 @@
             icon="i-lucide-lock"
             :description="$t('activity.readonly.tooltip')"
           />
+          <!-- 앱에서 온 메시지: 내용은 앱의 것을 그대로 보여 주기만 함 -->
+          <section v-if="isAppMessage" class="space-y-1.5">
+            <p class="flex items-baseline justify-between gap-2 text-xs text-muted font-mono">
+              <span>{{ eventData.journal_date }} {{ form.time }}</span>
+              <span v-if="eventData.amount" class="font-bold text-default">
+                {{ $t('activity.messageList.currencyAmount', { amount: f.number(Number(eventData.amount)) }) }}
+              </span>
+            </p>
+            <p class="font-bold text-highlighted break-words">
+              {{ eventData.title }}
+            </p>
+            <p v-if="eventData.description" class="text-toned whitespace-pre-line break-words max-h-64 overflow-y-auto">
+              {{ eventData.description }}
+            </p>
+          </section>
+
           <!-- 1. 표시명 (사용자가 지정하는 화면/일기 표시 이름) -->
-          <div>
+          <div v-if="!isAppMessage">
             <div class="flex items-center justify-between mb-1">
               <label class="block text-xs font-bold text-default">
                 {{ $t('diary.editModal.displayNameLabel') }}
@@ -56,21 +72,21 @@
           </div>
 
           <!-- 2. 수집 원본 장소명 / 제목 (참고용 및 백업) -->
-          <div>
+          <div v-if="!isMessage">
             <label class="block text-xs font-semibold text-muted mb-1">
-              {{ isNodeLinkable ? $t('diary.editModal.originalMessageLabel') : $t('diary.editModal.originalTitleLabel') }}
+              {{ $t('diary.editModal.originalTitleLabel') }}
             </label>
             <UInput
               v-model="form.title"
               type="text"
               size="sm"
-              :placeholder="isNodeLinkable ? $t('diary.editModal.originalMessageLabel') : $t('diary.editModal.originalTitlePlaceholder')"
+              :placeholder="$t('diary.editModal.originalTitlePlaceholder')"
               class="w-full"
             />
           </div>
 
           <!-- GPS 좌표 정보 배지 (좌표가 있는 경우) -->
-          <div v-if="eventData.lat && eventData.lng" class="p-2 rounded-lg bg-muted border border-default/80 flex items-center justify-between gap-2 text-xs text-muted">
+          <div v-if="!isMessage && eventData.lat && eventData.lng" class="p-2 rounded-lg bg-muted border border-default/80 flex items-center justify-between gap-2 text-xs text-muted">
             <GIconText
               icon="i-lucide-map-pin"
               icon-class="text-primary text-sm"
@@ -81,7 +97,7 @@
           </div>
 
           <!-- 3. 시간 -->
-          <div>
+          <div v-if="!isAppMessage">
             <label class="block text-xs font-semibold text-toned mb-1">{{ $t('diary.editModal.timeLabel') }}</label>
             <UInput
               v-model="form.time"
@@ -91,8 +107,8 @@
             />
           </div>
 
-          <!-- 4. 카테고리 선택 -->
-          <div>
+          <!-- 4. 카테고리 선택 (메시지는 앱의 분류를 따름) -->
+          <div v-if="!isMessage">
             <label class="block text-xs font-semibold text-toned mb-1">{{ $t('diary.editModal.categoryLabel') }}</label>
             <div class="grid grid-cols-3 lg:grid-cols-6 gap-1.5">
               <UButton
@@ -116,7 +132,7 @@
           </div>
 
           <!-- 5. 금액 (지출/식사일 때 표시) -->
-          <div v-if="form.category === 'expense' || form.category === 'meal'">
+          <div v-if="!isAppMessage && (isMessage ? eventData.amount : form.category === 'expense' || form.category === 'meal')">
             <label class="block text-xs font-semibold text-toned mb-1">{{ $t('diary.editModal.amountLabel') }}</label>
             <UInput
               v-model.number="form.amount"
@@ -127,7 +143,7 @@
           </div>
 
           <!-- 6. 상세 메모 / 주소 -->
-          <div>
+          <div v-if="!isAppMessage">
             <label class="block text-xs font-semibold text-toned mb-1">
               {{ form.category === 'location' ? $t('diary.editModal.addressLabel') : $t('diary.editModal.memoLabel') }}
             </label>
@@ -192,7 +208,7 @@
 </template>
 
 <script setup lang="ts">
-import { MESSAGE_SOURCES, VISIT_SOURCES } from '#shared/utils/eventSources'
+import { isAppMessageSource, MESSAGE_SOURCES, VISIT_SOURCES } from '#shared/utils/eventSources'
 import dayjs from 'dayjs'
 import type { RefinedTimelineEvent, TimelineEvent } from '#shared/types/domain'
 
@@ -209,6 +225,7 @@ const emit = defineEmits<{
 }>()
 
 const { t } = useI18n()
+const f = useFormat()
 const isSubmitting = ref(false)
 
 const categories = computed(() => [
@@ -239,11 +256,12 @@ const NON_SHAREABLE_SOURCES: readonly string[] = [...VISIT_SOURCES, 'chrome']
 // 다른 구성원의 기록은 보기만 (서버도 403 으로 거부)
 const isReadonly = computed(() => props.eventData?.can_modify === false)
 const isShareable = computed(() => !isReadonly.value && !NON_SHAREABLE_SOURCES.includes(String(props.eventData?.source || '')))
-const isNodeLinkable = computed(() =>
-  !isReadonly.value
-  && (MESSAGE_SOURCES as readonly string[]).includes(String(props.eventData?.source || ''))
+const isMessage = computed(() =>
+  (MESSAGE_SOURCES as readonly string[]).includes(String(props.eventData?.source || ''))
   && !['location', 'browse'].includes(String(props.eventData?.category || ''))
 )
+const isAppMessage = computed(() => isMessage.value && isAppMessageSource(props.eventData?.source))
+const isNodeLinkable = computed(() => isMessage.value && !isReadonly.value)
 
 // 같은 날 방문 장소 목록 (이동·경로 노드 제외)
 const eventApi = useEventApi()
@@ -342,17 +360,21 @@ const submit = async () => {
     const res = await $fetch<{ success: boolean, event?: RefinedTimelineEvent, message: string }>(`/api/events/${props.eventData.id}`, {
       method: 'PUT',
       body: {
-        custom_title: form.custom_title,
-        title: form.title,
-        description: form.description,
-        category: form.category,
-        timestamp: newTimestamp,
-        amount: form.amount,
+        ...(isAppMessage.value
+          ? {}
+          : {
+              custom_title: form.custom_title,
+              title: form.title,
+              description: form.description,
+              timestamp: newTimestamp,
+              amount: form.amount
+            }),
+        ...(isMessage.value ? {} : { category: form.category }),
         ...(isShareable.value ? { is_shared: form.is_shared } : {})
       }
     })
 
-    // 장소 연결을 바꿨을 때만 저장 (직접 정한 연결은 자동 연결이 덮어쓰지 않음)
+    // 장소 연결을 바꿨을 때만 저장 (직접 정한 연결은 앱의 연결이 덮어쓰지 않음)
     if (isNodeLinkable.value && form.node_event_id !== initialNodeId.value) {
       try {
         await eventApi.linkNode(props.eventData.id, form.node_event_id === NO_NODE ? null : form.node_event_id)

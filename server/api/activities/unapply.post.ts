@@ -1,4 +1,7 @@
 import { assertCanViewEvents, resolveDataScope } from '../../utils/dataScope'
+import { eventScopeCondition } from '../../utils/dataScopeRules'
+import { loadEventsByIds } from '../../utils/eventRows'
+import { linkedItemIds, loadJournalDayNodes } from '../../utils/nodeLinks'
 import type { TimelineEvent } from '#shared/types/domain'
 import { getDb } from '../../utils/db'
 import { removeEventsFromJournalContent } from '../../utils/journalSync'
@@ -10,32 +13,30 @@ import { readBodyWith } from '../../utils/validation'
 
 const SQLITE_CHUNK_SIZE = 500
 
+/** 내 일기에서 빼기. 장소를 빼면 거기 합쳐진 방문과 연결된 메시지의 줄도 함께 뺌 */
 export default defineEventHandler(async (event) => {
-  const { eventIds: uniqueIds } = await readBodyWith(event, applyEventsBodySchema)
+  const { eventIds } = await readBodyWith(event, applyEventsBodySchema)
 
   const [db, scope] = await Promise.all([getDb(), resolveDataScope(event)])
-
-  // 대상 이벤트들 조회 (500건 단위 청크 처리)
-  const events: TimelineEvent[] = []
-  for (let i = 0; i < uniqueIds.length; i += SQLITE_CHUNK_SIZE) {
-    const chunk = uniqueIds.slice(i, i + SQLITE_CHUNK_SIZE)
-    const placeholders = chunk.map(() => '?').join(',')
-    const rows = await db.all<TimelineEvent>(
-      `
-      SELECT * FROM timeline_events
-      WHERE id IN (${placeholders})
-    `,
-      chunk
-    )
-    events.push(...rows)
-  }
+  const requested = await loadEventsByIds(db, eventIds)
 
   // 일기 반영은 본인 일기에 대한 작업이므로 조회 가능한 기록이면 허용 (조직 공유 방문 기록 포함)
-  await assertCanViewEvents(db, scope, events.map(e => e.id))
+  await assertCanViewEvents(db, scope, requested.map(e => e.id))
 
-  if (events.length === 0) {
+  if (requested.length === 0) {
     return { success: true, unappliedCount: 0, message: '대상 이벤트를 찾지 못했습니다.' }
   }
+
+  const targetIds = new Set(requested.map(ev => ev.id))
+  const eventScope = eventScopeCondition('timeline_events', scope)
+  for (const date of new Set(requested.map(ev => ev.journal_date))) {
+    const day = await loadJournalDayNodes(db, scope.userId, date, eventScope)
+    const nodeIds = new Set(requested.filter(ev => ev.journal_date === date).map(ev => day.alias.get(ev.id)).filter((id): id is string => Boolean(id)))
+    for (const nodeId of nodeIds) for (const id of day.members.get(nodeId) || []) targetIds.add(id)
+    for (const id of linkedItemIds(day, nodeIds)) targetIds.add(id)
+  }
+  const uniqueIds = [...targetIds]
+  const events = await loadEventsByIds(db, uniqueIds)
 
   // 날짜별 그룹핑
   const eventsByDate = new Map<string, TimelineEvent[]>()
@@ -53,7 +54,8 @@ export default defineEventHandler(async (event) => {
     // 1. 본인 기준 반영 상태 해제 (일기는 사람마다 따로 → 다른 구성원 일기에는 영향 없음)
     // - 방문 · 메시지 · 웹 기록은 반영 상태만으로 일기 노출이 결정되므로 숨기지 않음
     // - 직접 적은 기록 · 지출처럼 기본으로 나오는 항목은 본인 것만 숨겨야 내 일기에서 빠짐
-    const hideIds = events
+    // - 장소를 따라 함께 빠지는 지출은 숨기지 않음 (숨기면 활동의 장소에서도 사라짐)
+    const hideIds = requested
       .filter(ev => isShownByDefault(ev))
       .filter(ev => ev.user_id === scope.userId)
       .map(ev => ev.id)

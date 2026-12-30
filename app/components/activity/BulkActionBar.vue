@@ -88,9 +88,6 @@ const props = defineProps<{
   compact?: boolean
   showLongStayButton?: boolean
   longStayCount?: number
-  /** 메시지·카드내역·메모를 방문 장소에 자동 연결하는 메뉴 표시 */
-  showNodeLinkAction?: boolean
-  isLinkingNodes?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -102,7 +99,6 @@ const emit = defineEmits<{
   'deleteSelected': []
   'setSortOrder': [order: 'asc' | 'desc']
   'update:selectedUserId': [userId: string]
-  'linkNodes': []
 }>()
 
 const memberSelectItems = computed(() => [
@@ -144,15 +140,7 @@ const contextMenuItems = computed<(ContextMenuItem & DropdownMenuItem)[][]>(
         icon: props.onlyUnreflected ? 'i-lucide-check' : 'i-lucide-filter',
         color: props.onlyUnreflected ? 'primary' : undefined,
         onSelect: () => emit('toggleUnreflected')
-      },
-      ...(props.showNodeLinkAction
-        ? [{
-            label: t('activity.bulk.menuLinkNodes'),
-            icon: 'i-lucide-map-pin-plus',
-            disabled: props.isLinkingNodes,
-            onSelect: () => emit('linkNodes')
-          }]
-        : [])
+      }
     ],
     [
       {

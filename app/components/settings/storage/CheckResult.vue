@@ -117,12 +117,12 @@ const emit = defineEmits<{
 }>()
 
 const f = useFormat()
-const { isSyncingLocation, isSyncingPhotos, isSyncingMemos, triggerTrackStorageSync, triggerTimelineStorageSync, triggerS3PhotoScan, triggerMemoStorageSync } = useActivitySync()
+const { isSyncingLocation, isSyncingTrace, isSyncingMemos, triggerTrackStorageSync, triggerTimelineStorageSync, triggerTraceSync, triggerMemoStorageSync } = useActivitySync()
 
 const folderRows: { kind: StorageFolderKind, icon: string, syncIcon: string, loading: Ref<boolean>, sync: () => Promise<void> }[] = [
   { kind: 'track', icon: 'i-lucide-navigation', syncIcon: 'i-lucide-download', loading: isSyncingLocation, sync: () => triggerTrackStorageSync() },
   { kind: 'timeline', icon: 'i-lucide-route', syncIcon: 'i-lucide-cloud-download', loading: isSyncingLocation, sync: () => triggerTimelineStorageSync({ days: 7 }) },
-  { kind: 'photos', icon: 'i-lucide-images', syncIcon: 'i-lucide-scan-search', loading: isSyncingPhotos, sync: () => triggerS3PhotoScan() },
+  { kind: 'photos', icon: 'i-lucide-images', syncIcon: 'i-lucide-download', loading: isSyncingTrace, sync: () => triggerTraceSync() },
   { kind: 'memos', icon: 'i-lucide-message-square-text', syncIcon: 'i-lucide-download', loading: isSyncingMemos, sync: () => triggerMemoStorageSync() }
 ]
 

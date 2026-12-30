@@ -237,7 +237,7 @@ export interface SyncWebhookStepResult {
   count?: number
 }
 
-export type SyncWebhookResults = Partial<Record<'places' | 'track' | 'gps' | 'timeline' | 'photos' | 'memos' | 'test', SyncWebhookStepResult>>
+export type SyncWebhookResults = Partial<Record<'places' | 'trace' | 'track' | 'gps' | 'timeline' | 'memos' | 'test', SyncWebhookStepResult>>
 
 /** 앱과 장소를 맞춘 결과 */
 export interface PlaceSyncReport {

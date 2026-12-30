@@ -110,7 +110,7 @@ export default defineEventHandler(async (event) => {
   // - 외부 수집 활동(방문 · 메시지 · 웹 기록)은:
   //   1) 아직 일기 본문이 비어있는 날(!journalContent)은 당일 전체 활동을 보여주어 일기 작성 및 활동 요약 삽입을 지원
   //   2) 일기 본문이 작성된 날은 본문에 언급/반영된 항목만 깔끔하게 노출
-  const appliedEvents = events
+  const visibleEvents = events
     .map((ev) => {
       let meta: Record<string, unknown>
       try {
@@ -135,8 +135,18 @@ export default defineEventHandler(async (event) => {
 
   // 장소에 연결된 메시지·카드내역은 그 장소 카드 안에 모아 보여줌 (장소가 일기에 보일 때만)
   const nodeAlias = buildNodeAliasMap(refinedDayLocations)
-  const visibleIds = new Set(appliedEvents.map(ev => ev.id))
+  const visibleIds = new Set(visibleEvents.map(ev => ev.id))
+  // 다른 방문에 합쳐진 방문은 빼고, 거기 연결된 사진은 남은 방문에 붙임
+  const mergedIdsOf = new Map(refinedDayLocations.map(n => [n.id, n.merged_node_ids]))
+  const appliedEvents = visibleEvents
+    .filter((ev) => {
+      const hostId = nodeAlias.get(ev.id) || ev.id
+      return hostId === ev.id || !visibleIds.has(hostId)
+    })
+    .map(ev => ({ ...ev, merged_node_ids: mergedIdsOf.get(ev.id) }))
   for (const ev of appliedEvents as Array<typeof appliedEvents[number] & { journal_node_id?: string | null }>) {
+    // 예전에 웹이 추측해서 붙인 연결은 쓰지 않음
+    if (ev.node_link_source === 'auto') ev.node_event_id = null
     if (!ev.node_event_id) continue
     const hostId = nodeAlias.get(ev.node_event_id) || ev.node_event_id
     ev.journal_node_id = hostId !== ev.id && visibleIds.has(hostId) ? hostId : null
