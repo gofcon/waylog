@@ -1,6 +1,6 @@
 /**
  * GPS 원시 좌표 → 방문/이동 세그먼트 (순수 함수, 테스트 대상)
- * sync/relay 의 정제·클러스터링 단계를 분리한 것
+ * GPS 동기화의 정제·클러스터링 단계를 분리한 것
  */
 import { distanceMeters } from '../../shared/utils/geo.ts'
 
@@ -16,15 +16,13 @@ export interface RawLocationPoint {
   battery?: number | null
   device_id?: string | null
   raw_json?: string | null
-  /** 기기 토큰 수신 시 확정된 소유자·기기 */
   user_id?: string | null
-  user_device_id?: string | null
 }
 
 /** gps_points 행 (timestamp 는 ms 정수) */
 export type GpsPointRow = Omit<RawLocationPoint, 'timestamp'> & { timestamp: number }
 
-/** DB 의 ms 시각을 중계기 좌표와 같은 UTC ISO 문자열로 */
+/** DB 의 ms 시각을 UTC ISO 문자열로 */
 export const toRawPoint = (row: GpsPointRow): RawLocationPoint => ({ ...row, timestamp: new Date(row.timestamp).toISOString() })
 
 export interface GpsSegment<P extends RawLocationPoint = RawLocationPoint> {

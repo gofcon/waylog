@@ -1,4 +1,3 @@
-import { relaySyncSchema } from '#shared/schemas/settings'
 import { isOwnedByFolderKind, parseTrackJsonl, type StoredTrackPoint } from '#shared/utils/storageFolders'
 import type { SqlArg, WaylogDb } from './db'
 import { syncGpsPoints } from './gpsSync'
@@ -38,7 +37,7 @@ export interface TrackStorageSyncResult {
 /**
  * 개인 저장소의 GPS 트랙 폴더(files/track 등)에서 GTrace 위치 JSONL 파일을 읽어
  * gps_points 에 중복 없이(external_id 기준) 적재하고, 필요 시 방문/이동 타임라인까지 정제한다.
- * - OwnTracks 기기 등록 없이 user_id 만으로 소유자를 확정한다.
+ * - 저장소 주인(user_id)의 좌표로 넣는다.
  */
 export async function syncTrackFromStorage(
   db: WaylogDb,
@@ -86,10 +85,7 @@ export async function syncTrackFromStorage(
     let eventsCreated = 0
     let eventsUpdated = 0
     if (options.runGpsSync !== false) {
-      const gpsRes = await syncGpsPoints(
-        relaySyncSchema.parse(options.date ? { date: options.date } : {}),
-        { userId }
-      )
+      const gpsRes = await syncGpsPoints({ date: options.date })
       eventsCreated = gpsRes.eventsCreated || 0
       eventsUpdated = gpsRes.eventsUpdated || 0
     }
@@ -182,10 +178,7 @@ export async function syncTrackFromStorage(
   let eventsCreated = 0
   let eventsUpdated = 0
   if (options.runGpsSync !== false && (insertedPoints > 0 || options.date)) {
-    const gpsRes = await syncGpsPoints(
-      relaySyncSchema.parse(options.date ? { date: options.date } : {}),
-      { userId }
-    )
+    const gpsRes = await syncGpsPoints({ date: options.date })
     eventsCreated = gpsRes.eventsCreated || 0
     eventsUpdated = gpsRes.eventsUpdated || 0
   }

@@ -1,4 +1,3 @@
-import type { H3Event } from 'h3'
 import {
   generateTimelineEventId,
   type ParsedTimelineEntry
@@ -6,7 +5,6 @@ import {
 import { normalizeKstTimestamp } from '#shared/utils/date'
 import type { WaylogDb } from './db'
 import { getKakaoApiKey, reverseGeocode } from './geocoding'
-import { findDeviceByIngestToken } from './deviceToken'
 import { tryAutoLinkNodes } from './nodeLinks'
 
 async function runWithConcurrency<T>(
@@ -158,52 +156,4 @@ export async function ingestTimelineEntries(
   }
 
   return { importedCount, skippedCount }
-}
-
-/**
- * 세션 또는 기기 토큰 인증 및 대상 사용자(userId/email) 확인
- * - 웹 UI 로그인 세션이 있으면 해당 로그인 사용자로 처리
- * - 토큰 인증(Automate 등): 기기 토큰(설정 > 기기 등록)으로 그 기기 소유자를 확정. 공용 토큰은 쓰지 않음
- */
-export async function resolveTimelineSyncActor(
-  event: H3Event,
-  db: WaylogDb,
-  options?: { bodyToken?: string }
-): Promise<{ userId: string | null, userEmail: string | null, via: 'session' | 'token' }> {
-  const query = getQuery(event)
-
-  const session = await getAuthSession(event)
-  if (session?.user?.id) {
-    return {
-      userId: session.user.id,
-      userEmail: session.user.email || null,
-      via: 'session'
-    }
-  }
-
-  const authHeader = getHeader(event, 'authorization') || ''
-  const bearerToken = authHeader.toLowerCase().startsWith('bearer ')
-    ? authHeader.slice(7).trim()
-    : ''
-  const providedToken = String(
-    options?.bodyToken || query.token || getHeader(event, 'x-waylog-token') || bearerToken || ''
-  ).trim()
-
-  if (providedToken) {
-    const tokenDevice = await findDeviceByIngestToken(db, providedToken)
-    const owner = tokenDevice
-      ? await db.get<{ id: string, email: string | null }>('SELECT id, email FROM user WHERE id = ? LIMIT 1', [tokenDevice.user_id])
-      : undefined
-    if (owner) return { userId: owner.id, userEmail: owner.email, via: 'token' }
-    throw createError({
-      statusCode: 401,
-      statusMessage: '유효하지 않은 토큰입니다. 설정 > 기기 등록의 기기 토큰을 확인해주세요.'
-    })
-  }
-
-  // 비로그인·무토큰 요청은 모든 환경에서 거부 (로컬 익명 모드 제거)
-  throw createError({
-    statusCode: 401,
-    statusMessage: '로그인이 필요하거나 유효한 보안 토큰(?token=...)이 필요합니다.'
-  })
 }

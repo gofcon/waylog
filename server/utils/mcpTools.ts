@@ -5,6 +5,7 @@ import { McpToolError, toolText, type McpServerDef, type McpToolInfo, type McpTo
 import type { StorageFolderKind } from '#shared/utils/storageFolders'
 import type { WaylogDb, SqlArg } from './db'
 import { eventScopeCondition, type DataScope } from './dataScopeRules'
+import { loadGpsDevices } from './gpsDevices'
 import { queryUserLocations } from './exportLocations'
 import { listJournals } from './journalStore'
 import { getS3ObjectRangeWithMeta, listS3Objects } from './s3Client'
@@ -124,10 +125,7 @@ const overviewTool = defineTool({
         'SELECT COUNT(*) AS cnt, MIN(timestamp) AS first, MAX(timestamp) AS last FROM gps_points WHERE user_id = ?',
         [ctx.userId]
       ),
-      ctx.db.all<{ device_name: string | null, device_id: string | null }>(
-        'SELECT device_name, device_id FROM user_devices WHERE user_id = ? ORDER BY created_at',
-        [ctx.userId]
-      ),
+      loadGpsDevices(ctx.db, ctx.userId),
       getUserStorageRow(ctx.db, ctx.userId),
       listJournals(ctx.db, ctx.userId)
     ])
@@ -153,7 +151,7 @@ const overviewTool = defineTool({
       expenseGuide: 'A record is an expense when it has an amount (KRW, negative = cancelled), whatever its source',
       diaries: { count: journals.length, firstDate: journals.at(-1)?.date || null, lastDate: journals[0]?.date || null },
       locationPoints: { count: Number(points?.cnt || 0), first: toIso(points?.first), last: toIso(points?.last) },
-      devices: devices.map(d => d.device_name || d.device_id || ''),
+      devices: devices.map(d => d.name),
       storage: storage
         ? {
             connected: true,
@@ -293,7 +291,7 @@ const journalsTool = defineTool({
 const locationsTool = defineTool({
   name: 'glog_list_locations',
   title: 'List GPS points',
-  description: 'Returns raw GPS points from the user\'s phones (OwnTracks) in time order: time (UTC), lat, lng, accuracy in meters, device. Use from/to (KST days) or days. Results come in pages: when hasMore is true, call again with after = next.',
+  description: 'Returns raw GPS points from the user\'s phones in time order: time (UTC), lat, lng, accuracy in meters, device. Use from/to (KST days) or days. Results come in pages: when hasMore is true, call again with after = next.',
   schema: z.object({
     from: dateStr.optional(),
     to: dateStr.optional(),

@@ -1,16 +1,16 @@
 <template>
   <UDropdownMenu :items="menuItems">
     <UButton
-      size="xs"
+      size="sm"
       color="neutral"
       variant="outline"
-      icon="i-lucide-layers"
-      trailing-icon="i-lucide-chevron-down"
+      icon="i-lucide-ellipsis"
+      square
       class="shrink-0"
       :loading="isBusy"
-    >
-      <span class="hidden lg:inline">{{ $t('settings.geocoding.group.menu') }}</span>
-    </UButton>
+      :aria-label="$t('settings.geocoding.actions.more')"
+      :title="$t('settings.geocoding.actions.more')"
+    />
   </UDropdownMenu>
 
   <UModal
@@ -56,6 +56,8 @@ const props = defineProps<{
   current?: PlaceGroupSummary
   selectedIds: number[]
   isAdmin: boolean
+  /** 묶음 메뉴 아래에 함께 보여 줄 항목 */
+  extraItems?: DropdownMenuItem[][]
 }>()
 
 /** uid: 새로 만들어 바로 보여 줄 묶음 */
@@ -162,6 +164,6 @@ const menuItems = computed<DropdownMenuItem[][]>(() => {
       { label: t('settings.geocoding.actions.deleteGroup'), icon: 'i-lucide-trash-2', color: 'error', onSelect: () => deleteCurrent() }
     ])
   }
-  return items
+  return [...items, ...(props.extraItems ?? [])]
 })
 </script>

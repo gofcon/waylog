@@ -163,63 +163,6 @@ export interface ActivitiesApiResponse {
   activeOrgId: string | null
 }
 
-export interface UserDevice {
-  id: string
-  user_id: string
-  organization_id?: string | null
-  owntracks_username: string
-  device_id: string
-  tracker_id?: string
-  device_name: string
-  color?: string
-  /** OwnTracks 수신 토큰 (본인 기기만, 미발급이면 null) */
-  ingest_token?: string | null
-  user_name?: string | null
-  user_image?: string | null
-  created_at?: string
-  updated_at?: string
-}
-
-export interface DeviceSignal {
-  key: string
-  tid: string
-  tidUpper: string
-  username: string
-  deviceId: string
-  battery: number | null
-  lat: number
-  lng: number
-  timestamp: string
-  timestampKst: string
-  timeAgo: string
-  isRegistered: boolean
-  matchedDevice: {
-    id: string
-    name: string
-    userName?: string | null
-    color?: string | null
-  } | null
-}
-
-export interface DevicesApiResponse {
-  currentUser: { id: string, name?: string, email?: string, image?: string | null } | null
-  myDevices: UserDevice[]
-  allDevices: UserDevice[]
-  familyMembers: FamilyMember[]
-}
-
-export interface DeviceSignalsApiResponse {
-  success: boolean
-  count?: number
-  message?: string
-  signals: DeviceSignal[]
-  queryMatch?: {
-    found: boolean
-    message: string
-    signal?: DeviceSignal
-  } | null
-}
-
 export interface OrganizationSummary {
   id: string
   name: string
@@ -243,8 +186,6 @@ export interface LocationCacheItem {
   scope?: 'personal' | 'org' | 'system'
   /** 이 행을 바로 고치고 지울 수 있음 (아니면 고칠 때 내 장소로 따로 저장됨) */
   editable?: boolean
-  owntracks_export?: number
-  owntracks_export_inherited?: boolean
   uid?: string | null
   base_uid?: string | null
   created_at?: number
@@ -252,6 +193,12 @@ export interface LocationCacheItem {
   distance_from_parent?: number
   children?: LocationCacheItem[]
   group_size?: number
+}
+
+/** 위치 기록에 나온 내 휴대폰 */
+export interface GpsDevice {
+  id: string
+  name: string
 }
 
 /** 장소 묶음과 장소 수 (관리 화면) */
@@ -292,36 +239,6 @@ export interface LocationCachePageResponse {
   isAdmin?: boolean
   adminYn?: 'Y' | 'N'
   isAuthenticated?: boolean
-}
-
-export interface SettingsFormState {
-  chrome_enabled: boolean
-  chrome_path: string
-  kakao_api_key: string
-  relay_url: string
-  relay_token: string
-  relay_last_synced_at: string
-  relay_last_sync_count: string
-}
-
-export interface RuntimeInfoState {
-  isVercel: boolean
-  isCloudDb: boolean
-  dbProvider: string
-  dbTargetLabel: string
-  s3Configured: boolean
-  s3Bucket: string
-}
-
-export interface SecretStatusState {
-  kakao_api_key: boolean
-  relay_token: boolean
-}
-
-export interface EnvStatusState {
-  kakao_api_key: boolean
-  relay_url: boolean
-  relay_token: boolean
 }
 
 export interface SyncWebhookStepResult {
@@ -438,20 +355,6 @@ export interface S3CloudPhotoListResponse {
   unlinkedCount: number
   truncated: boolean
   items: S3CloudPhotoItem[]
-}
-
-export interface RelaySyncResponse {
-  success: boolean
-  totalPoints: number
-  eventsCreated: number
-  eventsUpdated?: number
-  visitsCount: number
-  activitiesCount: number
-  pagesFetched?: number
-  hasMore?: boolean
-  latestTimestamp?: string
-  latestTimestampKst?: string
-  message: string
 }
 
 export interface RouteNodeBadgeInfo {

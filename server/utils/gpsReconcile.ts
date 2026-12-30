@@ -91,7 +91,7 @@ export function planGpsEventChanges<P extends RawLocationPoint>(
   const times = points.map(pointMs)
   const countBetween = (from: number, to: number) => times.filter(ms => ms >= from && ms <= to).length
   const dateOf = (ms: number) => toKstTime(new Date(ms).toISOString()).dateStr
-  // 기록을 만들 때 쓴 좌표가 모두 있어야 다시 계산한 결과로 바꿀 수 있다 (중계기 좌표는 DB 에 없음)
+  // 기록을 만들 때 쓴 좌표가 모두 있어야 다시 계산한 결과로 바꿀 수 있다
   const rebuildable = new Set(
     events.filter(e => !e.timeEdited && e.pointCount > 0 && countBetween(e.startMs, e.endMs) >= e.pointCount).map(e => e.id)
   )

@@ -1,15 +1,8 @@
-import { resolveTimelineSyncActor } from '../../utils/timelineIngest'
 import { syncTimelineFromStorage } from '../../utils/timelineStorageSync'
 
-/**
- * S3/R2 오브젝트 스토리지(또는 로컬 PC 지정 경로)에 저장된 Google Timeline JSON 파일을 읽어
- * 지정 기간의 방문/이동 기록을 DB에 동기화합니다.
- * - 웹 UI [저장소에서 동기화] 버튼과 Automate 자동 호출(기기 토큰 인증)을 모두 지원합니다.
- */
+/** 개인 저장소의 타임라인 폴더(Google Timeline JSON)를 읽어 지정 기간의 방문/이동을 저장. 자동 호출은 /api/hooks/sync */
 export default defineEventHandler(async (event) => {
+  const session = await requireAuthSession(event)
   const body = (await readBody(event).catch(() => ({}))) || {}
-  const actor = await resolveTimelineSyncActor(event, await getDb(), {
-    bodyToken: typeof body.token === 'string' ? body.token : undefined
-  })
-  return syncTimelineFromStorage(actor, body, getQuery(event))
+  return syncTimelineFromStorage({ userId: session.user.id }, body, getQuery(event))
 })

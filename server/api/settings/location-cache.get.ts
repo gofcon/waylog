@@ -13,7 +13,6 @@ export default defineEventHandler(async (event) => {
   // all: 전체 · none: 묶음 없는 장소 · uid:<묶음 번호>: 그 묶음만
   const group = typeof query.group === 'string' ? query.group.trim() : 'all'
   const scope = typeof query.scope === 'string' ? query.scope.trim() : 'all'
-  const owntracksExportOnly = query.owntracks_export === '1' || query.owntracks_export === 'true'
   const grouped = query.grouped !== 'false'
   const page = Math.max(1, parseInt(query.page as string, 10) || 1)
   const limit = query.limit === 'all' ? 1000 : Math.max(1, Math.min(200, parseInt(query.limit as string, 10) || 25))
@@ -35,8 +34,9 @@ export default defineEventHandler(async (event) => {
       whereClause += ' AND lc.organization_id = ?'
       params.push(actor.activeOrgId ?? '')
     } else if (scope === 'personal') {
-      whereClause += ` AND lc.user_id = ? AND NOT ${SYSTEM_LOCATION_SQL_EXPR} AND lc.organization_id = ?`
-      params.push(actor.userId, PRIVATE_ORG_ID)
+      // 내 장소와 조직에서 공유한 장소 (시스템 공용이 아닌 것 모두)
+      whereClause += ` AND (NOT ${SYSTEM_LOCATION_SQL_EXPR} OR lc.organization_id != ?)`
+      params.push(PRIVATE_ORG_ID)
     } else if (scope === 'system') {
       whereClause += ` AND ${SYSTEM_LOCATION_SQL_EXPR} AND lc.organization_id = ?`
       params.push(PRIVATE_ORG_ID)
@@ -70,15 +70,6 @@ export default defineEventHandler(async (event) => {
       if (group !== 'none') params.push(actor.userId)
     }
 
-    // 사용자별 OwnTracks 내보내기(주요 장소) 명시 설정(enabled=1/0) 별도 조회 후 메모리 매칭 (Turso 상관 서브쿼리 회피)
-    const exportRows = await db.all<{ location_id: number, enabled: number }>(
-      'SELECT location_id, COALESCE(enabled, 1) as enabled FROM user_owntracks_places WHERE user_id = ?',
-      [actor.userId]
-    )
-    const exportPrefMap = new Map<number, number>(
-      exportRows.map(r => [Number(r.location_id), Number(r.enabled) ? 1 : 0])
-    )
-
     const annotateRow = (row: PlaceRow) => {
       const isOrgShared = Boolean(actor.activeOrgId && row.organization_id === actor.activeOrgId)
       const isSystem = !isOrgShared && isSystemLocationCandidate(row)
@@ -88,52 +79,15 @@ export default defineEventHandler(async (event) => {
           ? 'system'
           : 'personal'
 
-      const explicitPref = exportPrefMap.get(Number(row.id))
-      const owntracksExport = explicitPref !== undefined
-        ? explicitPref
-        : (isOrgShared ? 1 : 0)
-      const owntracksExportInherited = explicitPref === undefined && isOrgShared
-
       return {
         ...row,
         owner_admin_yn: isSystem ? ('Y' as const) : ('N' as const),
         scope: resolvedScope,
-        editable: row.user_id === actor.userId || (actor.isAdmin && isSystemLocationCandidate(row)),
-        owntracks_export: owntracksExport,
-        owntracks_export_inherited: owntracksExportInherited
+        editable: row.user_id === actor.userId || (actor.isAdmin && isSystemLocationCandidate(row))
       }
     }
 
     if (!grouped) {
-      if (owntracksExportOnly) {
-        // 조직 공유 상속 항목까지 포함해 정확히 필터링하기 위해 전체 후보를 로드 후 메모리 필터
-        const rawAll = await db.all<PlaceRow>(
-          `${PLACE_SELECT_SQL} WHERE ${whereClause}
-          ORDER BY lc.updated_at DESC, lc.id DESC
-        `,
-          [...params]
-        )
-        const filtered = rawAll.map(annotateRow).filter(r => r.owntracks_export === 1)
-        const total = filtered.length
-        const paged = filtered.slice(offset, offset + limit)
-
-        return {
-          success: true,
-          list: paged,
-          total,
-          totalGroups: total,
-          page,
-          limit,
-          totalPages: Math.max(1, Math.ceil(total / limit)),
-          currentUserId: actor.userId,
-          activeOrgId: actor.activeOrgId,
-          canShareWithOrg,
-          isAdmin: actor.isAdmin,
-          adminYn: actor.adminYn,
-          isAuthenticated: actor.isAuthenticated
-        }
-      }
-
       const countRow = await db.get<{ count: number }>(
         `SELECT COUNT(*) as count FROM location_cache lc LEFT JOIN user u ON lc.user_id = u.id WHERE ${whereClause}`,
         params

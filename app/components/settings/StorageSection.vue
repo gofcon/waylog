@@ -223,16 +223,18 @@
 
       <!-- ── 3. 일기 md 저장 ─────────────────────────── -->
       <GBlockSection
-        v-if="state?.configured"
+        v-if="state"
         variant="card"
         as="h3"
         :title="$t('settings.storage.journals.title')"
         :tooltip="$t('settings.storage.journals.tooltip')"
         icon="i-lucide-notebook-pen"
         icon-class="text-primary"
+        divided
         :ui="{ body: 'text-xs' }"
       >
         <GBlockSettingRow
+          v-if="state.configured"
           :label="$t('settings.storage.journals.uploadAllLabel')"
           :description="$t('settings.storage.journals.path', { path: state.paths.journals })"
           icon="i-lucide-folder-up"
@@ -248,6 +250,23 @@
             @click="uploadAllJournals"
           >
             {{ $t('settings.storage.journals.uploadAllButton') }}
+          </UButton>
+        </GBlockSettingRow>
+        <GBlockSettingRow
+          :label="$t('settings.export.zipLabel')"
+          :description="$t('settings.export.zipDesc')"
+          icon="i-lucide-archive"
+          :ui="{ label: 'text-xs font-medium text-default', description: 'text-[11px] text-muted' }"
+        >
+          <UButton
+            size="sm"
+            color="neutral"
+            variant="outline"
+            icon="i-lucide-download"
+            :loading="isExporting"
+            @click="exportMarkdownAll"
+          >
+            {{ $t('settings.export.downloadButton') }}
           </UButton>
         </GBlockSettingRow>
       </GBlockSection>
@@ -432,6 +451,8 @@ const saveFolders = async () => {
     void check({ quiet: true })
   }
 }
+
+const { isExporting, exportMarkdownAll } = useMarkdownExport()
 
 // ── 지금까지 쓴 일기를 저장소에 md 로 올리기
 const isUploadingJournals = ref(false)

@@ -223,7 +223,6 @@ export async function deletePlaceStatements(
   for (const place of places) {
     if (!place.uid) {
       statements.push(
-        { sql: 'DELETE FROM user_owntracks_places WHERE location_id = ?', args: [place.id] },
         { sql: 'DELETE FROM place_group_items WHERE location_id = ?', args: [place.id] },
         { sql: 'DELETE FROM location_cache WHERE id = ?', args: [place.id] }
       )

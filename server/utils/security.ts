@@ -79,43 +79,6 @@ export async function resolveLocationActor(event: H3Event): Promise<{
 }
 
 /**
- * 설정 API에서 수정 허용하는 키 화이트리스트
- */
-export const ALLOWED_SETTING_KEYS = new Set<string>([
-  'chrome_path',
-  'chrome_enabled',
-  'timeline_enabled',
-  'kakao_api_key',
-  'relay_url',
-  'relay_token'
-])
-
-/**
- * 시스템 관리자(admin_yn = 'Y')만 수정 가능한 전역 인프라 설정 키
- */
-export const ADMIN_ONLY_SETTING_KEYS = new Set<string>([
-  'relay_url',
-  'relay_token'
-])
-
-/**
- * 외부로 절대 노출/수정되면 안 되는 내부 전용 키
- */
-export const INTERNAL_ONLY_SETTING_KEYS = new Set<string>([
-  'internal_auth_secret'
-])
-
-/**
- * UI로 평문 반환을 피해야 하는 민감 설정 키
- */
-export const MASKED_SETTING_KEYS = new Set<string>([
-  'kakao_api_key',
-  'relay_token'
-])
-
-export const SECRET_MASK_PLACEHOLDER = '••••••••'
-
-/**
  * 외부 지도 링크 가져오기(import-places) SSRF 방지용 호스트 화이트리스트 검증
  */
 const ALLOWED_MAP_HOST_PATTERNS = [
@@ -189,28 +152,4 @@ export function validateExternalMapUrl(rawUrl: string): URL {
   // 외부 요청은 기본적으로 HTTPS 강제
   parsed.protocol = 'https:'
   return parsed
-}
-
-/**
- * OCI 중계 서버 URL 기본 검증 (잘못된 스킴 차단)
- */
-export function normalizeRelayUrl(rawUrl: string): string {
-  const trimmed = rawUrl.trim()
-  if (!trimmed) return ''
-  let parsed: URL
-  try {
-    parsed = new URL(trimmed)
-  } catch {
-    throw createError({
-      statusCode: 400,
-      statusMessage: '유효한 OCI 중계기 URL 형식이 아닙니다.'
-    })
-  }
-  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
-    throw createError({
-      statusCode: 400,
-      statusMessage: '중계기 주소는 http:// 또는 https:// 프로토콜이어야 합니다.'
-    })
-  }
-  return parsed.toString().replace(/\/+$/, '')
 }

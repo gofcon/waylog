@@ -7,7 +7,7 @@ import { queryUserLocations } from '../../utils/exportLocations'
 import { getQueryWith } from '../../utils/validation'
 
 /**
- * 내 OwnTracks 위치 내보내기 (다른 앱이 받아 가는 API, 조건은 query)
+ * 내 위치 내보내기 (다른 앱이 받아 가는 API, 조건은 query)
  * - 인증: Authorization: Bearer <내보내기 API 키> (설정 > 데이터 내보내기 API), 또는 로그인 세션
  * - 조건: from · to | days, after(이어받기), device, maxAccuracy, format(json · jsonl · geojson · csv), limit, tz
  * - 한 번에 limit 줄까지 살펴봄. hasMore 면 next 를 after 로 넘겨 이어서 받음 (응답 헤더 X-Next-Cursor · X-Has-More 도 같음)
