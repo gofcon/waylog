@@ -12,8 +12,5 @@ export const PUBLIC_API_ROUTES: { path: string, methods: string[] }[] = [
   { path: '/api/export/locations', methods: ['GET'] },
   { path: '/api/hooks/sync', methods: ['POST'] },
   // AI 연결(MCP) — 핸들러가 API 키를 검증 (세션은 받지 않음). GET 은 405 로 답하려고 열어 둠
-  { path: '/api/mcp', methods: ['GET', 'POST'] },
-  { path: '/api/owntracks/push', methods: ['POST'] },
-  // Automate 등 외부 스크립트용 — resolveTimelineSyncActor 가 세션 또는 보안 토큰을 검증
-  { path: '/api/sync/timeline-storage', methods: ['POST'] }
+  { path: '/api/mcp', methods: ['GET', 'POST'] }
 ]

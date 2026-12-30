@@ -4,7 +4,6 @@ import type {
   ActivitiesApiResponse,
   PlaceSyncReport,
   RefinedTimelineEvent,
-  RelaySyncResponse,
   UserStorageState
 } from '#shared/types/domain'
 
@@ -15,12 +14,12 @@ import type {
  */
 export const useActivitySync = () => {
   const { t } = useI18n()
-  const { selectedDate, setDate } = useSelectedDate()
+  const { selectedDate } = useSelectedDate()
   const notify = useNotify()
   const confirm = useConfirm()
   const { invalidatePlaceGroups } = useMapBase()
 
-  const isSyncingRelay = useState<boolean>('activity-sync-relay', () => false)
+  const isSyncingLocation = useState<boolean>('activity-sync-location', () => false)
   const isSyncingMemos = useState<boolean>('activity-sync-memos', () => false)
   const isSyncingPlaces = useState<boolean>('activity-sync-places', () => false)
   const isSyncingChrome = useState<boolean>('activity-sync-chrome', () => false)
@@ -42,44 +41,11 @@ export const useActivitySync = () => {
   }
 
   const isAnySyncing = computed(() =>
-    isSyncingRelay.value || isSyncingMemos.value || isSyncingPlaces.value || isSyncingChrome.value || isSyncingPhotos.value
+    isSyncingLocation.value || isSyncingMemos.value || isSyncingPlaces.value || isSyncingChrome.value || isSyncingPhotos.value
   )
 
   const notifySyncCompleted = () => {
     syncVersion.value += 1
-  }
-
-  const triggerRelaySync = async (options?: { fullSync?: boolean, date?: string }) => {
-    if (options?.fullSync) {
-      const confirmed = await confirm({
-        title: t('sync.gpsFullConfirmTitle'),
-        description: t('sync.gpsFullConfirmMessage'),
-        confirmLabel: t('sync.gpsFullConfirmLabel')
-      })
-      if (!confirmed) return
-    }
-
-    isSyncingRelay.value = true
-    try {
-      const res = await $fetch<RelaySyncResponse>('/api/sync/relay', {
-        method: 'POST',
-        body: {
-          fullSync: Boolean(options?.fullSync),
-          date: options?.date || undefined
-        }
-      })
-      notify.success(t('sync.gpsSuccess'), res.message)
-      if (options?.date) {
-        setDate(options.date)
-      } else if (res.totalPoints > 0 && !options?.fullSync) {
-        setDate(dayjs().format('YYYY-MM-DD'))
-      }
-      notifySyncCompleted()
-    } catch (err) {
-      notify.error(t('sync.gpsFailed'), toErrorMessage(err, t('sync.errors.serverConnection')))
-    } finally {
-      isSyncingRelay.value = false
-    }
   }
 
   const triggerTrackStorageSync = async (options?: { date?: string, all?: boolean }) => {
@@ -92,7 +58,7 @@ export const useActivitySync = () => {
       if (!confirmed) return
     }
 
-    isSyncingRelay.value = true
+    isSyncingLocation.value = true
     try {
       const res = await $fetch<{
         success: boolean
@@ -114,12 +80,12 @@ export const useActivitySync = () => {
     } catch (err) {
       notify.error(t('sync.trackStorageFailed'), toErrorMessage(err, t('sync.errors.storageConnection')))
     } finally {
-      isSyncingRelay.value = false
+      isSyncingLocation.value = false
     }
   }
 
   const triggerTimelineStorageSync = async (options?: { date?: string, days?: number }) => {
-    isSyncingRelay.value = true
+    isSyncingLocation.value = true
     try {
       let offset = 0
       let totalImported = 0
@@ -158,7 +124,7 @@ export const useActivitySync = () => {
     } catch (err) {
       notify.error(t('sync.storageFailed'), toErrorMessage(err, t('sync.errors.storageConnection')))
     } finally {
-      isSyncingRelay.value = false
+      isSyncingLocation.value = false
     }
   }
 
@@ -349,7 +315,7 @@ export const useActivitySync = () => {
   ])
 
   return {
-    isSyncingRelay,
+    isSyncingLocation,
     isSyncingMemos,
     isSyncingPlaces,
     isSyncingChrome,
@@ -363,7 +329,6 @@ export const useActivitySync = () => {
     allSyncMenuItems,
     notifySyncCompleted,
     triggerGtraceAppSync,
-    triggerRelaySync,
     triggerTrackStorageSync,
     triggerTimelineStorageSync,
     triggerMemoStorageSync,

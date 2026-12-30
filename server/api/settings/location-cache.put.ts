@@ -148,13 +148,6 @@ export default defineEventHandler(async (event) => {
         const uid = crypto.randomUUID()
         await db.batch([
           insertPlaceStatement({ ...values, uid, userId: actor.userId, source: 'custom', baseUid: target.uid }, now),
-          // 주요 장소(OwnTracks)로 켜고 끈 것을 이어받음
-          {
-            sql: `INSERT OR IGNORE INTO user_owntracks_places (user_id, location_id, enabled, created_at)
-                  SELECT p.user_id, (SELECT id FROM location_cache WHERE user_id = ? AND uid = ?), p.enabled, CURRENT_TIMESTAMP
-                  FROM user_owntracks_places p WHERE p.user_id = ? AND p.location_id = ?`,
-            args: [actor.userId, uid, actor.userId, target.id]
-          },
           ...(target.uid ? [renameVisitsStatement({ fromUid: target.uid, toUid: uid, title: newTitle, userId: actor.userId })] : [])
         ])
         const row = await db.get<{ id: number }>('SELECT id FROM location_cache WHERE user_id = ? AND uid = ?', [actor.userId, uid])

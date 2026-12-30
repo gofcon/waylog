@@ -79,7 +79,7 @@ export function matchPhotoToEvent(
   const pool = visitCandidates.length > 0 ? visitCandidates : candidates
   const defaultMaxDist = photo.maxDistanceMeters ?? 150
 
-  // 날짜별로 정렬된 다음 이벤트 시각을 이용해 endTime이 없는 체류(OwnTracks 등)의 종료 시각을 추론
+  // 날짜별로 정렬된 다음 이벤트 시각을 이용해 endTime이 없는 체류의 종료 시각을 추론
   const inferredEndMsById = new Map<string, number>()
   const byDate = new Map<string, PhotoMatchEventCandidate[]>()
   for (const ev of pool) {

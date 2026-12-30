@@ -19,7 +19,6 @@ export const telegramLinkSchema = z.object({
 
 const placeIdSchema = z.coerce.number().int('유효한 장소 ID가 필요합니다.').positive('유효한 장소 ID가 필요합니다.')
 
-export const placeExportToggleSchema = z.object({ id: placeIdSchema, enabled: z.boolean() })
 export const placeShareToggleSchema = z.object({ id: placeIdSchema, shared: z.boolean() })
 
 export const createPlaceSchema = z.object({
@@ -76,13 +75,4 @@ export const expenseTestSchema = z.object({
   notificationTitle: z.string().trim().max(500).optional().default(''),
   appName: z.string().trim().max(100).optional().default(''),
   timestamp: z.string().trim().max(40).optional()
-})
-
-/** 위치 동기화(중계기 + 직접 수신) — url/token 을 비우면 저장된 설정 사용 */
-export const relaySyncSchema = z.object({
-  url: z.string().trim().max(500).nullish().transform(v => v || ''),
-  token: z.string().trim().max(500).nullish().transform(v => v || ''),
-  date: z.union([z.string().regex(/^\d{4}-\d{2}-\d{2}$/, '날짜 형식이 올바르지 않습니다. (YYYY-MM-DD)'), z.literal('')]).nullish().transform(v => v || ''),
-  since: z.string().trim().max(40).nullish().transform(v => v || ''),
-  fullSync: z.boolean().optional().default(false)
 })

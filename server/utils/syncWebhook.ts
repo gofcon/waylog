@@ -1,4 +1,3 @@
-import { relaySyncSchema } from '#shared/schemas/settings'
 import { scanS3PhotosSchema } from '#shared/schemas/photos'
 import type { SyncWebhookResults, SyncWebhookState, SyncWebhookStepResult } from '#shared/types/domain'
 import type { WaylogDb } from './db'
@@ -47,7 +46,7 @@ export function toSyncWebhookState(row?: SyncWebhookRow | null): SyncWebhookStat
 
 async function runSource(db: WaylogDb, userId: string, source: SyncWebhookSource): Promise<SyncWebhookStepResult> {
   if (source === 'gps') {
-    const res = await syncGpsPoints(relaySyncSchema.parse({}), { userId })
+    const res = await syncGpsPoints()
     return { status: 'ok', count: (res.eventsCreated || 0) + (res.eventsUpdated || 0) }
   }
   // 개인 저장소가 없으면 건너뜀

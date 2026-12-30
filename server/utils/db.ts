@@ -336,17 +336,6 @@ async function initializeSchema(db: WaylogDb) {
       FOREIGN KEY (organization_id) REFERENCES organization(id) ON DELETE SET NULL
     );
 
-    CREATE TABLE IF NOT EXISTS user_owntracks_places (
-      user_id TEXT NOT NULL,
-      location_id INTEGER NOT NULL,
-      enabled INTEGER NOT NULL DEFAULT 1,
-      created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
-      PRIMARY KEY (user_id, location_id),
-      FOREIGN KEY (location_id) REFERENCES location_cache(id) ON DELETE CASCADE
-    );
-
-    CREATE INDEX IF NOT EXISTS idx_user_owntracks_places_user ON user_owntracks_places(user_id);
-
     -- 동기화 알림 웹훅 (POST /api/hooks/sync): pending 은 대기 중인 작업, lease_until(ms) 은 실행 중 표시
     CREATE TABLE IF NOT EXISTS user_sync_webhooks (
       user_id TEXT PRIMARY KEY NOT NULL,
@@ -432,9 +421,6 @@ async function initializeSchema(db: WaylogDb) {
     { table: 'user', column: 'admin_yn', definition: 'TEXT NOT NULL DEFAULT \'N\'' },
     { table: 'session', column: 'activeOrganizationId', definition: 'TEXT DEFAULT NULL' },
     { table: 'user_devices', column: 'organization_id', definition: 'TEXT DEFAULT NULL' },
-    { table: 'user_owntracks_places', column: 'enabled', definition: 'INTEGER NOT NULL DEFAULT 1' },
-    // 기기별 OwnTracks 수신 토큰 (NULL = 미발급, QR 을 열 때 발급) · 수신 시 확정된 소유자/기기
-    { table: 'user_devices', column: 'ingest_token', definition: 'TEXT DEFAULT NULL' },
     // 개인 색 (사용자마다 하나, NULL = 예전 기기 색 → 기본 색)
     { table: 'user', column: 'color', definition: 'TEXT DEFAULT NULL' },
     // 개인 저장소 루트 폴더 (타임라인 · 사진 · 메모 폴더는 이 아래)
@@ -475,7 +461,6 @@ async function initializeSchema(db: WaylogDb) {
 
   await db.exec(`
     CREATE INDEX IF NOT EXISTS idx_user_devices_org ON user_devices(organization_id);
-    CREATE UNIQUE INDEX IF NOT EXISTS idx_user_devices_ingest_token ON user_devices(ingest_token) WHERE ingest_token IS NOT NULL;
   `)
 
   const defaultChromePath = !db.isVercel && process.env.LOCALAPPDATA

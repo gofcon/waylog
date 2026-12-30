@@ -25,13 +25,6 @@ import {
 import { detectImageMimeFromMagicBytes, extractExifFromJpeg } from '../server/utils/exifParser.ts'
 import { matchPhotoToEvent } from '../server/utils/photoMatcher.ts'
 import { getS3ObjectReadUrl, presignS3Url } from '../server/utils/s3Client.ts'
-import {
-  buildOwnTracksConfigPayload,
-  buildOwnTracksDeepLink,
-  buildOwnTracksWaypoints,
-  generateAutoDeviceCredentials,
-  MAX_OWNTRACKS_WAYPOINTS
-} from '../shared/utils/owntracksConfig.ts'
 import { readdirSync, readFileSync } from 'node:fs'
 import { join, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -60,9 +53,6 @@ import { ATTRACTION_ICONS, parseHiddenGroups, parseMapOverlays, placesNearRoutes
 import { handleMcpBody, McpToolError, toolText } from '../shared/utils/mcpProtocol.ts'
 import { cleanGpsPoints, clusterGpsSegments, removeGpsSpikes } from '../server/utils/gpsSegments.ts'
 import { parseStoredGpsEvent, planGpsEventChanges } from '../server/utils/gpsReconcile.ts'
-import { extractPointIdentity, findMatchingDevice, resolvePointOwner } from '../server/utils/gpsDeviceMatch.ts'
-import { generateDeviceIngestToken, looksLikeDeviceToken } from '../server/utils/deviceToken.ts'
-import { resolveRelayTarget } from '../server/utils/relayTarget.ts'
 import { parseGoogleMapsUrl, parsePlacesFile } from '../server/utils/placeImportParser.ts'
 import { API_ERROR_CODES, getApiErrorData } from '../shared/utils/apiErrors.ts'
 import {
@@ -867,67 +857,6 @@ test('shared Uint8Array exifParser runs identically without Node Buffer', () => 
   assert.deepEqual(empty, { lat: null, lng: null, takenAt: null })
 })
 
-test('owntracksConfig generates unique device credentials and valid .otrc deep link', () => {
-  const first = generateAutoDeviceCredentials(
-    { id: 'u1', name: '홍길동', email: 'hong.gildong@example.com' },
-    []
-  )
-  assert.equal(first.owntracks_username, 'honggildong')
-  assert.equal(first.device_id, 'phone')
-  assert.equal(first.tracker_id, 'HO')
-
-  const second = generateAutoDeviceCredentials(
-    { id: 'u1', name: '홍길동', email: 'hong.gildong@example.com' },
-    [first]
-  )
-  assert.equal(second.owntracks_username, 'honggildong')
-  assert.equal(second.device_id, 'phone2')
-  assert.notEqual(second.tracker_id, first.tracker_id)
-  assert.equal(second.tracker_id.length, 2)
-
-  const waypoints = buildOwnTracksWaypoints([
-    { title: '우리 집', lat: 37.5, lng: 127.0, radius: 5 },
-    { title: '회사', lat: 37.55, lng: 127.05, radius: 2000 }
-  ], 1700000000)
-  assert.equal(waypoints.length, 2)
-  assert.equal(waypoints[0]._type, 'waypoint')
-  assert.equal(waypoints[0].rad, 10)
-  assert.equal(waypoints[1].rad, 1000)
-  assert.equal(MAX_OWNTRACKS_WAYPOINTS, 10)
-
-  const cappedWaypoints = buildOwnTracksWaypoints(
-    Array.from({ length: 15 }, (_, i) => ({
-      title: `장소 ${i + 1}`,
-      lat: 37.5 + i * 0.001,
-      lng: 127.0,
-      radius: 30
-    }))
-  )
-  assert.equal(cappedWaypoints.length, 10)
-
-  const payload = buildOwnTracksConfigPayload({
-    url: 'https://diary.gactuary.com/api/owntracks/push?token=testtoken12345678',
-    username: first.owntracks_username,
-    deviceId: first.device_id,
-    trackerId: first.tracker_id,
-    waypoints
-  })
-  assert.equal(payload._type, 'configuration')
-  assert.equal(payload.mode, 3)
-  assert.equal(payload.monitoring, 1)
-  assert.equal(payload.tid, 'HO')
-  assert.equal(payload.waypoints?.length, 2)
-
-  const link = buildOwnTracksDeepLink(payload)
-  assert.ok(link.startsWith('owntracks:///config?inline='))
-  const decoded = JSON.parse(Buffer.from(decodeURIComponent(link.split('inline=')[1]), 'base64').toString('utf8'))
-  assert.equal(decoded.url, payload.url)
-  assert.equal(decoded.username, 'honggildong')
-  assert.equal(decoded.tid, 'HO')
-  assert.equal(decoded.waypoints.length, 2)
-  assert.equal(decoded.waypoints[0].desc, '우리 집')
-})
-
 test('locationMatcher prioritizes personal > org-shared > system and isolates other orgs', () => {
   const candidates = [
     {
@@ -1110,9 +1039,7 @@ test('apiAccess: every server/api handler outside the public list requires a ses
     'GET /api/health',
     'GET /api/mcp',
     'POST /api/hooks/sync',
-    'POST /api/mcp',
-    'POST /api/owntracks/push',
-    'POST /api/sync/timeline-storage'
+    'POST /api/mcp'
   ])
   assert.ok(routes.length > 50, `expected to scan all API routes, got ${routes.length}`)
 })
@@ -1329,7 +1256,7 @@ test('placeImportParser: parses GeoJSON, JSON arrays, CSV and Google Maps URLs',
   assert.equal(parseGoogleMapsUrl('https://maps.google.com/'), null)
 })
 
-test('gps: cleaning, spike removal, visit/activity clustering and device matching', () => {
+test('gps: cleaning, spike removal, visit/activity and clustering', () => {
   const at = (min, lat, lng, extra = {}) => ({ id: min, source: 'owntracks', timestamp: new Date(Date.UTC(2026, 0, 1, 0, min)).toISOString(), lat, lng, ...extra })
   const cleaned = cleanGpsPoints([at(2, 37.5, 127), at(1, 37.5, 127), at(3, 0, 0), at(4, 37.5, 127, { accuracy: 900 })])
   assert.deepEqual(cleaned.map(p => p.id), [1, 2])
@@ -1346,43 +1273,6 @@ test('gps: cleaning, spike removal, visit/activity clustering and device matchin
   assert.deepEqual(segs.map(s => [s.type, s.points.map(p => p.id)]), [
     ['visit', [1, 2]], ['activity', [2, 3, 4]], ['visit', [5, 6]]
   ])
-
-  const identity = extractPointIdentity({ device_id: null, raw_json: JSON.stringify({ topic: 'owntracks/Mom/phone', tid: 'mo' }) })
-  assert.deepEqual(identity, { username: 'Mom', deviceId: 'phone', trackerId: 'mo' })
-  const devices = [
-    { id: 'tid', tracker_id: 'MO' },
-    { id: 'dev', device_id: 'PHONE' },
-    { id: 'both', owntracks_username: 'mom', device_id: 'phone' }
-  ]
-  assert.equal(findMatchingDevice(identity, devices)?.id, 'both')
-  assert.equal(findMatchingDevice({ username: '', deviceId: '', trackerId: 'mo' }, devices)?.id, 'tid')
-  assert.equal(findMatchingDevice({ username: 'x', deviceId: '', trackerId: '' }, devices), null)
-
-  // 저장된 중계기 토큰은 저장된 주소로만
-  const stored = { storedUrl: 'https://relay.example', storedToken: 'secret' }
-  assert.deepEqual(resolveRelayTarget({ ...stored, requestUrl: '', requestToken: '' }), { url: 'https://relay.example', token: 'secret' })
-  assert.deepEqual(resolveRelayTarget({ ...stored, requestUrl: 'https://evil.example', requestToken: '' }), { url: 'https://evil.example', token: '' })
-  assert.deepEqual(resolveRelayTarget({ ...stored, requestUrl: 'https://evil.example', requestToken: 'mine' }), { url: 'https://evil.example', token: 'mine' })
-})
-
-test('device ingest token: owner comes from the token, unmatched points stay unassigned', () => {
-  const token = generateDeviceIngestToken()
-  assert.ok(looksLikeDeviceToken(token))
-  assert.equal(looksLikeDeviceToken('dv_short'), false)
-  assert.equal(looksLikeDeviceToken('a'.repeat(51)), false)
-
-  const devices = [
-    { id: 'd-mom', user_id: 'mom', owntracks_username: 'mom', device_id: 'phone', tracker_id: 'MO' },
-    { id: 'd-dad', user_id: 'dad', owntracks_username: 'dad', device_id: 'phone', tracker_id: 'DA' }
-  ]
-  // 기기 토큰 수신: 휴대폰이 'mom' 이라고 보내도 토큰의 기기(dad)로 확정
-  const spoofed = { username: 'mom', deviceId: 'phone', trackerId: 'MO' }
-  assert.deepEqual(resolvePointOwner({ user_id: 'dad', user_device_id: 'd-dad' }, spoofed, devices), { device: devices[1], userId: 'dad' })
-  // 기기가 삭제됐어도 소유자는 유지
-  assert.deepEqual(resolvePointOwner({ user_id: 'dad', user_device_id: 'gone' }, spoofed, devices), { device: null, userId: 'dad' })
-  // 공용 토큰 수신: 이름으로 매칭, 실패하면 null (동기화한 사람에게 붙이지 않음)
-  assert.equal(resolvePointOwner({}, spoofed, devices)?.userId, 'mom')
-  assert.equal(resolvePointOwner({}, { username: 'kid', deviceId: 'tab', trackerId: 'KI' }, devices), null)
 })
 
 test('journal visibility: per-user diary rules for own and family records', () => {

@@ -55,37 +55,17 @@
         v-else-if="activeSection === 'appearance'"
       />
 
-      <SettingsFavoritePlacesSection
-        v-else-if="activeSection === 'places'"
-        @go-to-geocoding="setSection('geocoding')"
-      />
-
-      <SettingsLocationSyncSection
-        v-else-if="activeSection === 'locationSync'"
-        :runtime-info="runtimeInfo"
-      />
-
       <SettingsStorageSection v-else-if="activeSection === 'storage'" />
-
-      <SettingsGeocodingSection v-else-if="activeSection === 'geocoding'" />
-
-      <SettingsPhotosSection v-else-if="activeSection === 'photos'" />
 
       <SettingsExportApiSection v-else-if="activeSection === 'exportApi'" />
 
-      <SettingsPlacesImportSection v-else-if="activeSection === 'placesImport'" />
-
-      <SettingsDatabaseSection
-        v-else-if="activeSection === 'database'"
-        :runtime-info="runtimeInfo"
-      />
+      <SettingsPlacesSection v-else-if="activeSection === 'places'" />
     </main>
   </div>
 </template>
 
 <script setup lang="ts">
 import type { NavigationMenuItem, SelectItem } from '@nuxt/ui'
-import type { RuntimeInfoState } from '#shared/types/domain'
 
 definePageMeta({
   auth: true,
@@ -106,17 +86,26 @@ onMounted(() => {
   if (!org.loaded.value) org.refresh().catch(err => notify.fromError(err))
 })
 
-// 설정 섹션 상태 및 URL 쿼리 연동 (?tab= 호환 유지, legacy ?tab=devices|relay는 storage로 안내)
-const validSections = ['family', 'appearance', 'storage', 'photos', 'locationSync', 'geocoding', 'places', 'placesImport', 'database', 'exportApi'] as const
+// 설정 섹션 상태 및 URL 쿼리 연동
+const validSections = ['family', 'appearance', 'storage', 'exportApi', 'places'] as const
 type SectionId = typeof validSections[number]
 
-const resolveSectionId = (raw: unknown): SectionId | null => {
-  if (raw === 'export') return 'database'
-  // 예전 주소: 외부 데이터 연동 → 사진 연동, 동기화 웹훅 · 기기 등록 · 중계기 → 개인 저장소
-  if (raw === 'integrations') return 'photos'
-  if (raw === 'syncWebhook' || raw === 'devices' || raw === 'relay') return 'storage'
-  return validSections.includes(raw as SectionId) ? (raw as SectionId) : null
+/** 예전 메뉴의 주소 → 지금 화면 */
+const movedSections: Record<string, SectionId> = {
+  geocoding: 'places',
+  placesImport: 'places',
+  photos: 'storage',
+  integrations: 'storage',
+  locationSync: 'storage',
+  database: 'storage',
+  export: 'storage',
+  syncWebhook: 'storage',
+  devices: 'storage',
+  relay: 'storage'
 }
+
+const resolveSectionId = (raw: unknown): SectionId | null =>
+  validSections.includes(raw as SectionId) ? raw as SectionId : movedSections[String(raw)] ?? null
 
 const activeSection = ref<SectionId>(resolveSectionId(route.query.tab) || 'family')
 
@@ -131,11 +120,6 @@ watch(
 )
 
 const setSection = (sectionId: SectionId) => {
-  if (sectionId === 'photos' && !canUpload.value) {
-    activeSection.value = 'storage'
-    router.replace({ query: { ...route.query, tab: 'storage' } })
-    return
-  }
   activeSection.value = sectionId
   router.replace({ query: { ...route.query, tab: sectionId } })
 }
@@ -145,14 +129,9 @@ interface NavItem {
   label: string
   icon: string
   badge?: string
-  tag?: string
-  /** 개인 저장소를 등록해야 보임 (읽기 전용이면 비활성화) */
-  requiresStorage?: boolean
-  /** 쓰기 가능한 저장소에서만 활성화 */
-  requiresWritableStorage?: boolean
 }
 
-const rawNavGroups = computed<{ title: string, items: NavItem[] }[]>(() => [
+const navGroups = computed<{ title: string, items: NavItem[] }[]>(() => [
   {
     title: t('settings.nav.groups.general'),
     items: [
@@ -180,16 +159,9 @@ const rawNavGroups = computed<{ title: string, items: NavItem[] }[]>(() => [
         icon: 'i-lucide-hard-drive'
       },
       {
-        id: 'photos',
-        label: t('settings.nav.items.photos'),
-        icon: 'i-lucide-images',
-        requiresStorage: true,
-        requiresWritableStorage: true
-      },
-      {
-        id: 'locationSync',
-        label: t('settings.nav.items.locationSync'),
-        icon: 'i-lucide-refresh-cw'
+        id: 'exportApi',
+        label: t('settings.nav.items.exportApi'),
+        icon: 'i-lucide-share-2'
       }
     ]
   },
@@ -197,59 +169,13 @@ const rawNavGroups = computed<{ title: string, items: NavItem[] }[]>(() => [
     title: t('settings.nav.groups.map'),
     items: [
       {
-        id: 'geocoding',
-        label: t('settings.nav.items.geocoding'),
-        icon: 'i-lucide-navigation'
-      },
-      {
         id: 'places',
         label: t('settings.nav.items.places'),
         icon: 'i-lucide-map-pin'
-      },
-      {
-        id: 'placesImport',
-        label: t('settings.nav.items.placesImport'),
-        icon: 'i-lucide-map-pin-plus'
-      }
-    ]
-  },
-  {
-    title: t('settings.nav.groups.system'),
-    items: [
-      {
-        id: 'database',
-        label: t('settings.nav.items.database'),
-        icon: 'i-lucide-database'
-      },
-      {
-        id: 'exportApi',
-        label: t('settings.nav.items.exportApi'),
-        icon: 'i-lucide-share-2'
       }
     ]
   }
 ])
-
-// 개인 저장소 상태: 저장소가 없으면 사진 연동 메뉴를 숨기고, 읽기 전용이면 비활성화
-const { mode: storageMode, canUpload } = useUserStorage()
-
-const isItemDisabled = (item: NavItem) => Boolean(item.requiresWritableStorage && !canUpload.value)
-
-watch([() => storageMode.value, canUpload, activeSection], ([mode, writable, section]) => {
-  if (section === 'photos' && mode !== 'none' && !writable) {
-    setSection('storage')
-  }
-}, { immediate: true })
-
-const navGroups = computed(() =>
-  rawNavGroups.value
-    .map(group => ({
-      ...group,
-      items: group.items.filter(item =>
-        !item.requiresStorage || storageMode.value !== 'none' || activeSection.value === item.id)
-    }))
-    .filter(group => group.items.length > 0)
-)
 
 // 좌측 패널 메뉴 (그룹마다 라벨 + 항목, 그룹 사이는 구분선)
 const navMenuItems = computed<NavigationMenuItem[][]>(() =>
@@ -258,9 +184,8 @@ const navMenuItems = computed<NavigationMenuItem[][]>(() =>
     ...group.items.map(item => ({
       label: item.label,
       icon: item.icon,
-      badge: item.badge || item.tag || undefined,
+      badge: item.badge,
       active: activeSection.value === item.id,
-      disabled: isItemDisabled(item),
       onSelect: () => setSection(item.id)
     }))
   ])
@@ -272,35 +197,8 @@ const sectionSelectItems = computed<SelectItem[][]>(() =>
     ...group.items.map(item => ({
       value: item.id,
       label: item.label,
-      icon: item.icon,
-      disabled: isItemDisabled(item)
+      icon: item.icon
     }))
   ])
-)
-
-const runtimeInfo = reactive<RuntimeInfoState>({
-  isVercel: false,
-  isCloudDb: false,
-  dbProvider: 'local-libsql',
-  dbTargetLabel: './data/lifelog.db',
-  s3Configured: false,
-  s3Bucket: ''
-})
-
-const { data: initialSettings } = useLazyFetch<{
-  isAdmin?: boolean
-  runtimeInfo?: Partial<RuntimeInfoState>
-}>('/api/settings', {
-  key: 'waylog-settings'
-})
-
-watch(
-  initialSettings,
-  (val) => {
-    if (val?.runtimeInfo) {
-      Object.assign(runtimeInfo, val.runtimeInfo)
-    }
-  },
-  { immediate: true }
 )
 </script>

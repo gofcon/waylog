@@ -249,7 +249,7 @@ export function refineTimelineEvents(rawRows: RawTimelineRow[]): RefinedTimeline
           }
         }
 
-        // (3) 동일 사용자의 다른 방문/이동 구간을 통째로 감싸는 거친 중복 이동(예: OwnTracks 장시간 구간 안에 Timeline 상세 기록 존재) 제외
+        // (3) 동일 사용자의 다른 방문/이동 구간을 통째로 감싸는 거친 중복 이동(예: 장시간 구간 안에 Timeline 상세 기록 존재) 제외
         if (curr._endTime && curr._endTime > curr._startTime) {
           const wrapsMoreDetailedEvents = deduped.some((other) => {
             if (other.id === curr.id || !sameOwner(curr, other)) return false

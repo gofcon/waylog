@@ -15,7 +15,7 @@ export default defineEventHandler(async (event) => {
     datasets: [
       {
         id: 'locations',
-        description: 'OwnTracks GPS points',
+        description: 'GPS points',
         path: '/api/export/locations',
         formats: EXPORT_FORMATS,
         params: {
