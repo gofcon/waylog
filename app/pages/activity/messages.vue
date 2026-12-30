@@ -36,18 +36,14 @@
         <ActivityBulkActionBar
           v-model:selected-user-id="selectedUserId"
           :family-members="data?.familyMembers"
-          :only-unreflected="onlyUnreflected"
+          no-journal
+          :only-unreflected="false"
           :sort-order="sortOrder"
           :total-count="displayedList.length"
           :selected-count="selectedIds.length"
           :is-all-selected="isAllSelected"
-          :is-applying="isApplying"
-          :is-unapplying="isUnapplying"
           :is-deleting="isDeleting"
           @toggle-select-all="toggleSelectAll"
-          @toggle-unreflected="onlyUnreflected = !onlyUnreflected"
-          @apply-selected="applySelectedToJournal"
-          @unapply-selected="unapplySelectedFromJournal"
           @delete-selected="deleteSelectedItems"
           @set-sort-order="sortOrder = $event"
         />
@@ -57,17 +53,10 @@
             v-model:selected-ids="selectedIds"
             :show-owner="hasMultipleMembers"
             :items="displayedList"
-            :applying-item-id="applyingItemId"
-            :unapplying-item-id="unapplyingItemId"
             :deleting-item-id="deletingItemId"
-            :uploading-photo-item-id="uploadingPhotoItemId"
-            @apply="applySingleItem"
-            @unapply="unapplySingleItem"
             @edit="openEditModal"
             @delete="deleteSingleItem"
-            @attach-photo="triggerDirectPhotoUpload"
             @open-photo="openPhotoLightbox"
-            @go-to-journal="goToJournal"
           />
         </UContextMenu>
       </template>
@@ -89,35 +78,24 @@ definePageMeta({
 const f = useFormat()
 
 const feed = useActivityFeed('messages')
-const { data, pending, currentList, onlyUnreflected, sortOrder, selectedUserId } = feed
+const { data, pending, currentList, sortOrder, selectedUserId } = feed
 
 const { selectedMessageSource, messageSummary, displayedList, sourceFilterItems } = useMessageSourceFilter(currentList)
 
 // 구성원이 둘 이상이면 기록마다 주인 배지 (개인 색)
 const hasMultipleMembers = computed(() => (data.value?.familyMembers?.length ?? 0) > 1)
 
-const actions = useActivityActions(feed, displayedList)
+const actions = useActivityActions(feed, displayedList, { noJournal: true })
 const {
   selectedIds,
   isAllSelected,
   toggleSelectAll,
-  isApplying,
-  applyingItemId,
-  isUnapplying,
-  unapplyingItemId,
   isDeleting,
   deletingItemId,
-  uploadingPhotoItemId,
-  applySingleItem,
-  applySelectedToJournal,
-  unapplySingleItem,
-  unapplySelectedFromJournal,
   deleteSingleItem,
   deleteSelectedItems,
   openEditModal,
-  triggerDirectPhotoUpload,
   openPhotoLightbox,
-  goToJournal,
   bulkContextMenuItems
 } = actions
 </script>

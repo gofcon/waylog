@@ -5,6 +5,7 @@
     :event-data="editingItem"
     @close="isEditModalOpen = false"
     @updated="onItemUpdated"
+    @changed="refresh()"
   />
 
   <input
@@ -39,6 +40,7 @@ const {
   isEditModalOpen,
   editingItem,
   onItemUpdated,
+  refresh,
   setPhotoInput,
   handleDirectPhotoSelected,
   lightboxState,

@@ -69,13 +69,6 @@
               size="xs"
             />
 
-            <span
-              v-if="item.amount"
-              class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-warning-50 dark:bg-warning-950/60 text-warning-700 dark:text-warning-300 border border-warning-200 dark:border-warning-800 font-mono"
-            >
-              {{ $t('activity.messageList.currencyAmount', { amount: f.number(Number(item.amount)) }) }}
-            </span>
-
             <GIconText
               v-if="item.node_title"
               icon="i-lucide-map-pin"
@@ -88,6 +81,7 @@
             </GIconText>
 
             <GBadge
+              v-if="showJournal"
               :value="item.isIncludedInJournal ? 'reflected' : 'unreflected'"
               :map="journalReflectBadges"
               size="xs"
@@ -172,7 +166,7 @@
         ]"
       >
         <UButton
-          v-if="!item.isIncludedInJournal"
+          v-if="showJournal && !item.isIncludedInJournal"
           size="xs"
           color="primary"
           variant="subtle"
@@ -185,7 +179,7 @@
         </UButton>
 
         <UButton
-          v-else
+          v-else-if="showJournal"
           size="xs"
           color="neutral"
           variant="outline"
@@ -196,17 +190,6 @@
         >
           {{ compact ? $t('activity.messageList.unapplyShort') : $t('activity.messageList.unapply') }}
         </UButton>
-
-        <UButton
-          v-if="canUploadPhotos"
-          size="xs"
-          color="neutral"
-          variant="ghost"
-          icon="i-lucide-camera"
-          :loading="uploadingPhotoItemId === item.id"
-          :title="$t('activity.messageList.attachPhotoTooltip')"
-          @click.stop="emit('attachPhoto', item)"
-        />
 
         <UButton
           v-if="item.can_modify !== false"
@@ -241,7 +224,7 @@
         />
 
         <UButton
-          v-if="!compact"
+          v-if="showJournal && !compact"
           size="xs"
           color="neutral"
           variant="ghost"
@@ -270,10 +253,11 @@ const props = defineProps<{
   selectedIds: string[]
   focusedItemId?: string | null
   compact?: boolean
-  applyingItemId: string | null
-  unapplyingItemId: string | null
+  /** 일기 반영 · 일기 보기. 장소를 거쳐 일기에 들어가는 메시지에는 쓰지 않음 (AI 대화용) */
+  showJournal?: boolean
+  applyingItemId?: string | null
+  unapplyingItemId?: string | null
   deletingItemId: string | null
-  uploadingPhotoItemId?: string | null
   /** 기록 주인 배지 표시 (구성원 둘 이상) */
   showOwner?: boolean
   /** 빈 목록 안내 (다른 화면에서 쓸 때) */
@@ -289,7 +273,6 @@ const emit = defineEmits<{
   'unapply': [item: RefinedTimelineEvent]
   'edit': [item: RefinedTimelineEvent]
   'delete': [item: RefinedTimelineEvent]
-  'attachPhoto': [item: RefinedTimelineEvent]
   'openPhoto': [item: RefinedTimelineEvent, photoIndex: number]
   'goToJournal': [dateStr: string]
 }>()
@@ -358,7 +341,4 @@ const getSourceIconClass = (item: RefinedTimelineEvent) => {
   }
   return 'bg-elevated text-toned'
 }
-
-// 저장소에 쓸 수 없으면(미등록 · 읽기 전용 키) 첨부 버튼을 숨김
-const { canUpload: canUploadPhotos } = useUserStorage()
 </script>

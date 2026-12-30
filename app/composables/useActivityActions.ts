@@ -7,11 +7,11 @@ import type { ActivityFeed } from './useActivityFeed'
  * 활동 화면(장소 · 메시지 · 웹) 공통 동작
  * - 선택: 화면에 보이는 목록(displayedList) 기준 전체 선택, 필터가 바뀌면 보이지 않는 선택은 정리
  * - 일기 반영 · 반영 취소 · 삭제 (단건 / 일괄), 수정 모달, 사진 직접 첨부 · 라이트박스
- * - 메시지 · 카드내역 · 메모의 방문 장소 자동 연결
+ * - noJournal: 장소를 거쳐 일기에 들어가는 메시지는 직접 반영하지 않음
  */
 export type ActivityActions = ReturnType<typeof useActivityActions>
 
-export function useActivityActions(feed: ActivityFeed, displayedList: Ref<RefinedTimelineEvent[]>) {
+export function useActivityActions(feed: ActivityFeed, displayedList: Ref<RefinedTimelineEvent[]>, options: { noJournal?: boolean } = {}) {
   const { t } = useI18n()
   const router = useRouter()
   const notify = useNotify()
@@ -313,18 +313,19 @@ export function useActivityActions(feed: ActivityFeed, displayedList: Ref<Refine
   // ---------- 목록 오른쪽 클릭 메뉴 ----------
   const bulkContextMenuItems = computed<ContextMenuItem[][]>(() => [
     [
-      {
-        label: t('activity.workspace.menuApplySelected', { count: selectedIds.value.length }),
-        icon: 'i-lucide-sparkles',
-        disabled: selectedIds.value.length === 0 || isApplying.value,
-        onSelect: () => applySelectedToJournal()
-      },
-      {
-        label: t('activity.workspace.menuUnapplySelected'),
-        icon: 'i-lucide-undo-2',
-        disabled: selectedIds.value.length === 0 || isUnapplying.value,
-        onSelect: () => unapplySelectedFromJournal()
-      },
+      ...(options.noJournal
+        ? []
+        : [{
+            label: t('activity.workspace.menuApplySelected', { count: selectedIds.value.length }),
+            icon: 'i-lucide-sparkles',
+            disabled: selectedIds.value.length === 0 || isApplying.value,
+            onSelect: () => applySelectedToJournal()
+          }, {
+            label: t('activity.workspace.menuUnapplySelected'),
+            icon: 'i-lucide-undo-2',
+            disabled: selectedIds.value.length === 0 || isUnapplying.value,
+            onSelect: () => unapplySelectedFromJournal()
+          }]),
       {
         label: t('activity.workspace.menuDeleteSelected'),
         icon: 'i-lucide-trash-2',
@@ -333,14 +334,14 @@ export function useActivityActions(feed: ActivityFeed, displayedList: Ref<Refine
         onSelect: () => deleteSelectedItems()
       }
     ],
-    [
-      {
-        label: t('activity.workspace.menuOnlyUnreflected'),
-        icon: onlyUnreflected.value ? 'i-lucide-check' : 'i-lucide-filter',
-        color: onlyUnreflected.value ? 'primary' : undefined,
-        onSelect: () => { onlyUnreflected.value = !onlyUnreflected.value }
-      }
-    ],
+    ...(options.noJournal
+      ? []
+      : [[{
+          label: t('activity.workspace.menuOnlyUnreflected'),
+          icon: onlyUnreflected.value ? 'i-lucide-check' : 'i-lucide-filter',
+          color: onlyUnreflected.value ? 'primary' as const : undefined,
+          onSelect: () => { onlyUnreflected.value = !onlyUnreflected.value }
+        }]]),
     [
       {
         label: t('activity.workspace.menuSortAsc'),
@@ -377,6 +378,7 @@ export function useActivityActions(feed: ActivityFeed, displayedList: Ref<Refine
     editingItem,
     openEditModal,
     onItemUpdated,
+    refresh,
     handleLocationUpdated,
     setPhotoInput,
     uploadingPhotoItemId,

@@ -245,17 +245,6 @@
                   >
                     {{ item.linkedEventTitle || item.linkedJournalDate }}
                   </span>
-                  <UButton
-                    v-if="item.linkedJournalDate"
-                    size="xs"
-                    color="neutral"
-                    variant="ghost"
-                    icon="i-lucide-book-open"
-                    class="shrink-0"
-                    @click="goToJournal(item.linkedJournalDate)"
-                  >
-                    {{ $t('activity.timelineList.journal') }}
-                  </UButton>
                 </template>
                 <UDropdownMenu
                   v-else
@@ -337,7 +326,6 @@ definePageMeta({
 })
 
 const route = useRoute()
-const router = useRouter()
 const { t } = useI18n()
 const notify = useNotify()
 const { selectedDate: sharedDate, setDate, rangeFrom, isRange } = useSelectedDate()
@@ -565,11 +553,6 @@ const toggleSelectAllVisible = () => {
     for (const k of selectableVisibleKeys.value) next.add(k)
   }
   selectedKeys.value = next
-}
-
-const goToJournal = (dateStr: string) => {
-  setDate(dateStr)
-  router.push(`/diary?date=${dateStr}`)
 }
 
 const loadPhotos = async () => {

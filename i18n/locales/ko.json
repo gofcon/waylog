@@ -354,15 +354,6 @@
       "coordinates": "좌표: {lat}, {lng}",
       "coordinatesHint": "* 지도의 마커를 드래그하여 좌표 변경 가능",
       "timeLabel": "시간",
-      "categoryLabel": "카테고리",
-      "categories": {
-        "location": "장소",
-        "expense": "지출",
-        "meal": "식사",
-        "browse": "웹",
-        "media": "미디어",
-        "custom": "기타"
-      },
       "amountLabel": "금액 (원)",
       "amountPlaceholder": "예: 15000",
       "addressLabel": "도로명 주소 / 상세 위치",
@@ -376,7 +367,8 @@
       },
       "shareLabel": "조직 구성원에게 공유",
       "shareHint": "켜면 같은 조직 구성원이 이 기록을 볼 수 있습니다. 기본은 나만 보기입니다.",
-      "messageTitle": "메시지"
+      "messageTitle": "메시지",
+      "placeTitle": "장소"
     },
     "photoModal": {
       "externalRefTooltip": "외부 폴더 원본 참조",
@@ -570,7 +562,6 @@
       "unapply": "반영 취소",
       "unapplyShort": "취소",
       "unapplyTooltip": "이 항목을 일기 및 타임라인에서 제외(반영 취소)",
-      "attachPhotoTooltip": "이 항목에 사진 직접 첨부",
       "edit": "수정",
       "editTooltip": "정보 수정",
       "deleteTooltip": "항목 삭제",
@@ -782,7 +773,7 @@
       "manualTooltip": "직접 연결함",
       "fieldLabel": "연결된 장소",
       "fieldHint": "메시지는 앱이 붙인 장소를 따릅니다. 여기서 직접 고르거나 떼면 그대로 유지됩니다.",
-      "none": "연결 안 함",
+      "none": "장소 지정 안 함",
       "saveFailTitle": "장소 연결 실패",
       "optionLabel": "{order}번 · {time} {name} ({minutes}분 체류)",
       "unknownPlace": "목록에 없는 장소",
@@ -871,6 +862,16 @@
     },
     "ownerBadge": {
       "aria": "{name}의 기록"
+    },
+    "placeContents": {
+      "messages": "메시지 {count}건",
+      "noMessages": "붙은 메시지가 없습니다.",
+      "attachMessage": "이 장소에 붙일 메시지 고르기",
+      "photos": "사진 {count}장",
+      "noPhotos": "붙은 사진이 없습니다.",
+      "addPhoto": "사진 올리기",
+      "detach": "이 장소에서 떼기",
+      "loadFailed": "메시지를 불러오지 못했습니다"
     }
   },
   "settings": {

@@ -354,15 +354,6 @@
       "coordinates": "Coords: {lat}, {lng}",
       "coordinatesHint": "* Drag the marker on the map to adjust coordinates",
       "timeLabel": "Time",
-      "categoryLabel": "Category",
-      "categories": {
-        "location": "Place",
-        "expense": "Expense",
-        "meal": "Meal",
-        "browse": "Web",
-        "media": "Media",
-        "custom": "Other"
-      },
       "amountLabel": "Amount (KRW)",
       "amountPlaceholder": "e.g. 15000",
       "addressLabel": "Address / Location Details",
@@ -376,7 +367,8 @@
       },
       "shareLabel": "Share with organization members",
       "shareHint": "When on, members of your organization can see this entry. Private by default.",
-      "messageTitle": "Message"
+      "messageTitle": "Message",
+      "placeTitle": "Place"
     },
     "photoModal": {
       "externalRefTooltip": "External folder original reference",
@@ -570,7 +562,6 @@
       "unapply": "Unreflect",
       "unapplyShort": "Undo",
       "unapplyTooltip": "Remove this item from journal and timeline",
-      "attachPhotoTooltip": "Attach photos directly to this item",
       "edit": "Edit",
       "editTooltip": "Edit details",
       "deleteTooltip": "Delete item",
@@ -782,7 +773,7 @@
       "manualTooltip": "Linked manually",
       "fieldLabel": "Linked place",
       "fieldHint": "Messages follow the place linked in the app. A place you pick or remove here stays as you set it.",
-      "none": "Not linked",
+      "none": "No place",
       "saveFailTitle": "Could not link place",
       "optionLabel": "#{order} · {time} {name} ({minutes} min stay)",
       "unknownPlace": "Place not in the list",
@@ -871,6 +862,16 @@
     },
     "ownerBadge": {
       "aria": "Record by {name}"
+    },
+    "placeContents": {
+      "messages": "Messages ({count})",
+      "noMessages": "No linked messages.",
+      "attachMessage": "Pick a message to attach",
+      "photos": "Photos ({count})",
+      "noPhotos": "No linked photos.",
+      "addPhoto": "Upload photos",
+      "detach": "Remove from this place",
+      "loadFailed": "Could not load messages"
     }
   },
   "settings": {
