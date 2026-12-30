@@ -17,7 +17,7 @@ interface EventRow {
 /**
  * 메시지·카드내역·메모를 방문 노드에 직접 연결하거나 연결 해제
  * - 본인 기록만, 같은 날짜의 볼 수 있는 방문 노드에만 연결
- * - 수동으로 정한 연결(해제 포함)은 이후 자동 연결이 덮어쓰지 않음
+ * - 직접 정한 연결(해제 포함)은 앱의 연결이 덮어쓰지 않음
  */
 export default defineEventHandler(async (event) => {
   const id = getRouterParam(event, 'id')

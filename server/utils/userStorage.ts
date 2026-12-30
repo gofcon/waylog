@@ -2,6 +2,7 @@ import type { WaylogDb } from './db'
 import type { S3Config } from './s3Client'
 import { openSecret } from './secretBox'
 import { JOURNALS_FOLDER, joinStorageFolder, joinStorageFolderList, type StorageFolderKind } from '#shared/utils/storageFolders'
+import { TRACE_FOLDER } from '#shared/utils/trace'
 
 /**
  * 개인 저장소 (사용자마다 자기 S3 호환 버킷 · R2). 시스템 공용 저장소는 없음
@@ -40,6 +41,8 @@ export interface UserStorage {
   draftsFolder: string
   /** 루트 폴더까지 붙인 완성된 일기(.md) 폴더 */
   journalsFolder: string
+  /** 루트 폴더까지 붙인 앱의 하루 동선 폴더 */
+  traceFolder: string
   /** 루트 폴더까지 붙인 전체 경로 목록 (다중 폴더 스캔 · 최장 경로 우선 매칭용) */
   folderLists: Record<StorageFolderKind, string[]>
   readOnly: boolean
@@ -76,6 +79,7 @@ export function toUserStorage(row: UserStorageRow): UserStorage | null {
     },
     draftsFolder: draftsList[0] || '',
     journalsFolder: joinStorageFolder(row.root_folder, JOURNALS_FOLDER),
+    traceFolder: joinStorageFolder(row.root_folder, TRACE_FOLDER),
     folderLists,
     readOnly: Number(row.read_only) === 1
   }
@@ -113,7 +117,7 @@ export async function requireUserStorage(db: WaylogDb, userId: string | null | u
 
 // ── 이미 가져온 파일 (바뀐 파일만 다시 읽기) ─────────────────
 
-type ProcessedFileKind = StorageFolderKind | 'places'
+type ProcessedFileKind = StorageFolderKind | 'places' | 'trace'
 
 export async function getProcessedFiles(db: WaylogDb, userId: string, kind: ProcessedFileKind): Promise<Map<string, string>> {
   const rows = await db.all<{ object_key: string, etag: string }>(
@@ -144,30 +148,32 @@ export function fileFingerprint(obj: { etag?: string, size: number, lastModified
   return obj.etag || `${obj.size}:${obj.lastModified || ''}`
 }
 
-// ── 사용자가 삭제한 메모 이벤트 (다음 날 일별 머지 파일에서 되살아나지 않도록 기록) ──
+// ── 사용자가 삭제한 앱의 기록 (저장소 파일을 다시 읽을 때 되살아나지 않도록) ──
 
-const DELETED_MEMO_KIND = 'memos_deleted'
+const DELETED_KIND = 'memos_deleted'
 
-export async function recordDeletedMemoEventIds(
+/** 저장소 파일에서 온 기록인지 */
+export const isStoredEventId = (id: string) => id.startsWith('memo_') || id.startsWith('trace_')
+
+export async function recordDeletedEventIds(
   runner: Pick<WaylogDb, 'run'>,
   userId: string | null | undefined,
   eventIds: string[]
 ): Promise<void> {
   if (!userId) return
-  const memoIds = Array.from(new Set(eventIds.filter(id => id.startsWith('memo_'))))
-  for (const id of memoIds) {
+  for (const id of new Set(eventIds.filter(isStoredEventId))) {
     await runner.run(
       `INSERT OR IGNORE INTO user_storage_files (user_id, kind, object_key, etag, size, processed_at)
        VALUES (?, ?, ?, 'deleted', 0, CURRENT_TIMESTAMP)`,
-      [userId, DELETED_MEMO_KIND, id]
+      [userId, DELETED_KIND, id]
     )
   }
 }
 
-export async function getDeletedMemoEventIds(db: WaylogDb, userId: string): Promise<Set<string>> {
+export async function getDeletedEventIds(db: WaylogDb, userId: string): Promise<Set<string>> {
   const rows = await db.all<{ object_key: string }>(
     'SELECT object_key FROM user_storage_files WHERE user_id = ? AND kind = ?',
-    [userId, DELETED_MEMO_KIND]
+    [userId, DELETED_KIND]
   )
   return new Set(rows.map(r => r.object_key))
 }

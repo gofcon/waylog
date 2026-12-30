@@ -7,6 +7,11 @@ export function isValidDateStr(value: string): boolean {
 }
 
 /** 현재 시각 기준 한국 표준시(KST, UTC+9) 날짜 (YYYY-MM-DD) */
+/** 'YYYY-MM-DD' 에서 며칠 뒤(앞) */
+export function addDaysStr(date: string, days: number): string {
+  return new Date(Date.parse(`${date}T00:00:00Z`) + days * 86400000).toISOString().slice(0, 10)
+}
+
 export function getTodayKst(): string {
   return new Date(Date.now() + KST_OFFSET_MS).toISOString().split('T')[0]
 }

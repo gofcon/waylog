@@ -23,7 +23,7 @@ export const useActivitySync = () => {
   const isSyncingMemos = useState<boolean>('activity-sync-memos', () => false)
   const isSyncingPlaces = useState<boolean>('activity-sync-places', () => false)
   const isSyncingChrome = useState<boolean>('activity-sync-chrome', () => false)
-  const isSyncingPhotos = useState<boolean>('activity-sync-photos', () => false)
+  const isSyncingTrace = useState<boolean>('activity-sync-trace', () => false)
   const isPhotoUploadModalOpen = useState<boolean>('activity-sync-photo-modal', () => false)
   const photoModalEvents = useState<RefinedTimelineEvent[]>('activity-sync-photo-events', () => [])
   const syncVersion = useState<number>('activity-sync-version', () => 0)
@@ -41,7 +41,7 @@ export const useActivitySync = () => {
   }
 
   const isAnySyncing = computed(() =>
-    isSyncingLocation.value || isSyncingMemos.value || isSyncingPlaces.value || isSyncingChrome.value || isSyncingPhotos.value
+    isSyncingLocation.value || isSyncingMemos.value || isSyncingPlaces.value || isSyncingChrome.value || isSyncingTrace.value
   )
 
   const notifySyncCompleted = () => {
@@ -60,6 +60,7 @@ export const useActivitySync = () => {
 
     isSyncingLocation.value = true
     try {
+      await pullTraceQuietly()
       const res = await $fetch<{
         success: boolean
         insertedPoints: number
@@ -131,10 +132,11 @@ export const useActivitySync = () => {
   const triggerMemoStorageSync = async () => {
     isSyncingMemos.value = true
     try {
-      const res = await $fetch<{ success: boolean, importedCount: number, message: string }>('/api/sync/memo-storage', {
+      await pullTraceQuietly()
+      const res = await $fetch<{ success: boolean, importedCount: number, updatedCount: number, message: string }>('/api/sync/memo-storage', {
         method: 'POST'
       })
-      if (res.importedCount > 0) {
+      if (res.importedCount + res.updatedCount > 0) {
         notify.success(t('sync.memoStorageSuccess'), res.message)
         notifySyncCompleted()
       } else {
@@ -195,27 +197,48 @@ export const useActivitySync = () => {
     }
   }
 
-  const triggerS3PhotoScan = async (options?: { date?: string }) => {
-    isSyncingPhotos.value = true
+  /** 앱의 하루 동선(방문 · 거기 붙은 메시지 · 사진)을 끝까지 읽음 */
+  const pullTrace = async (date?: string) => {
+    let visits = 0
+    let linked = 0
+    let days = 0
+    let badFiles = 0
+    for (let round = 0; round < 30; round++) {
+      const res = await $fetch<{ changedFiles: number, remainingFiles: number, visitCount: number, linkedCount: number, badFiles: string[] }>(
+        '/api/sync/trace', { method: 'POST', body: date ? { date } : {} }
+      )
+      visits += res.visitCount
+      linked += res.linkedCount
+      days += res.changedFiles
+      badFiles = res.badFiles.length
+      if (date || !res.remainingFiles || !res.changedFiles) break
+    }
+    return { visits, linked, days, badFiles }
+  }
+
+  const triggerTraceSync = async (options?: { date?: string }) => {
+    isSyncingTrace.value = true
     try {
-      const res = await $fetch<{
-        success: boolean
-        newlyLinkedCount: number
-        message: string
-      }>('/api/photos/scan-s3', {
-        method: 'POST',
-        body: options?.date ? { date: options.date } : {}
-      })
-      if (res.newlyLinkedCount > 0) {
-        notify.success(t('sync.photoScanSuccess'), res.message)
-        notifySyncCompleted()
-      } else {
-        notify.warning(t('sync.photoScanSuccess'), res.message)
-      }
+      const res = await pullTrace(options?.date)
+      const summary = res.days > 0 ? t('sync.trace.summary', res) : t('sync.trace.noChanges')
+      if (res.badFiles > 0) notify.warning(t('sync.trace.badFiles', { count: res.badFiles }), summary)
+      else if (res.days > 0) notify.success(t('sync.trace.success'), summary)
+      else notify.info(t('sync.trace.success'), summary)
+      if (res.days > 0) notifySyncCompleted()
     } catch (err) {
-      notify.fromError(err, t('sync.photoScanFailed'))
+      notify.fromError(err, t('sync.trace.failed'))
     } finally {
-      isSyncingPhotos.value = false
+      isSyncingTrace.value = false
+    }
+  }
+
+  /** 위치 · 메시지를 가져올 때 앱의 동선도 함께 맞춤. 실패해도 본래 동기화는 계속함 */
+  const pullTraceQuietly = async () => {
+    try {
+      const res = await pullTrace()
+      if (res.days > 0) notifySyncCompleted()
+    } catch (err) {
+      console.warn('[sync] trace', err)
     }
   }
 
@@ -238,6 +261,16 @@ export const useActivitySync = () => {
   const allSyncMenuItems = computed<DropdownMenuItem[][]>(() => [
     [
       { label: t('sync.sectionLocation'), type: 'label' },
+      {
+        label: t('sync.trace.menu'),
+        icon: 'i-lucide-route',
+        onSelect: () => triggerTraceSync()
+      },
+      {
+        label: t('sync.trace.menuByDate', { date: selectedDate.value }),
+        icon: 'i-lucide-calendar-sync',
+        onSelect: () => triggerTraceSync({ date: selectedDate.value })
+      },
       {
         label: t('sync.trackStorageLatest'),
         icon: 'i-lucide-navigation',
@@ -271,26 +304,16 @@ export const useActivitySync = () => {
         }
       }
     ],
-    [
-      { label: t('sync.sectionPhotos'), type: 'label' },
-      {
-        label: t('sync.photoR2ScanByDate', { date: selectedDate.value }),
-        icon: 'i-lucide-calendar-search',
-        onSelect: () => triggerS3PhotoScan({ date: selectedDate.value })
-      },
-      {
-        label: t('sync.photoR2ScanAll'),
-        icon: 'i-lucide-scan-search',
-        onSelect: () => triggerS3PhotoScan()
-      },
-      ...(canUploadPhotos.value
-        ? [{
-            label: t('sync.photoAutoAttach'),
+    ...(canUploadPhotos.value
+      ? [[
+          { label: t('sync.sectionPhotos'), type: 'label' as const },
+          {
+            label: t('sync.photoUpload'),
             icon: 'i-lucide-upload',
             onSelect: () => openPhotoUploadModal()
-          }]
-        : [])
-    ],
+          }
+        ]]
+      : []),
     [
       { label: t('sync.sectionMessages'), type: 'label' },
       {
@@ -319,7 +342,7 @@ export const useActivitySync = () => {
     isSyncingMemos,
     isSyncingPlaces,
     isSyncingChrome,
-    isSyncingPhotos,
+    isSyncingTrace,
     isAnySyncing,
     isStorageConfigured,
     isAndroidDevice,
@@ -334,7 +357,7 @@ export const useActivitySync = () => {
     triggerMemoStorageSync,
     triggerPlaceSync,
     triggerChromeSync,
-    triggerS3PhotoScan,
+    triggerTraceSync,
     openPhotoUploadModal
   }
 }

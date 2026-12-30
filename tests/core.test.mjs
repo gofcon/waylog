@@ -9,7 +9,8 @@ import {
   insertLinkedEventLines,
   nestLinkedEventLines,
   removeEventsFromJournalContent,
-  stripLocationAddresses
+  stripLocationAddresses,
+  renameEventLine
 } from '../server/utils/journalSync.ts'
 import { refineTimelineEvents } from '../server/utils/timelineRefiner.ts'
 import { buildZipBuffer } from '../server/utils/zipBuilder.ts'
@@ -24,7 +25,6 @@ import {
   selectBestSavedLocation
 } from '../server/utils/locationMatcher.ts'
 import { detectImageMimeFromMagicBytes, extractExifFromJpeg } from '../server/utils/exifParser.ts'
-import { matchPhotoToEvent } from '../server/utils/photoMatcher.ts'
 import { getS3ObjectReadUrl, presignS3Url } from '../server/utils/s3Client.ts'
 import { readdirSync, readFileSync } from 'node:fs'
 import { join, relative } from 'node:path'
@@ -38,7 +38,7 @@ import { buildPlaceFile, isAppPlaceFile, mergePlaceFile, parsePlaceFile } from '
 import { isTestNotification, parsePendingSources, resolveSyncWebhookSources } from '../server/utils/syncWebhookSources.ts'
 import { PUBLIC_API_ROUTES } from '../shared/utils/publicApiRoutes.ts'
 import { fromEditorMarkdown, toEditorMarkdown } from '../shared/utils/editorMarkdown.ts'
-import { buildJournalMarkdown, classifyMemoObjectKey, collapseNestedFolders, datedMarkdownKey, extractMemoSubfolder, isOwnedByFolderKind, joinStorageFolder, joinStorageFolderList, matchStorageFolderKind, normalizeStorageEndpoint, normalizeStorageFolder, parseDraftMarkdown, parseTrackJsonl, parseMemoJsonl, resolveMemoAttachmentKey, toStoredMemo } from '../shared/utils/storageFolders.ts'
+import { buildJournalMarkdown, findAppPhotoIds, relativeStorageLink, toRelativePhotoLinks, classifyMemoObjectKey, collapseNestedFolders, datedMarkdownKey, extractMemoSubfolder, isOwnedByFolderKind, joinStorageFolder, joinStorageFolderList, matchStorageFolderKind, normalizeStorageEndpoint, normalizeStorageFolder, parseDraftMarkdown, parseTrackJsonl, parseMemoJsonl, resolveMemoAttachmentKey, toStoredMemo } from '../shared/utils/storageFolders.ts'
 import { parseExpenseFromStoredMemo } from '../shared/utils/memoExpenseParser.ts'
 import { openSecret, sealSecret } from '../server/utils/secretBox.ts'
 import { canModifyEvent, canModifyPhoto, eventScopeCondition } from '../server/utils/dataScopeRules.ts'
@@ -46,8 +46,7 @@ import { DatabaseSync } from 'node:sqlite'
 import { COMMON_SCHEMA_SQL, COMMON_TABLE_MARKERS, COMMON_TABLES } from '../server/utils/commonSchema.ts'
 import { resolveAppMessageSource } from '../shared/utils/eventSources.ts'
 import { isEventVisibleInJournal } from '../server/utils/journalVisibility.ts'
-import { matchItemToNode, nodeNameKeys } from '../server/utils/nodeLinkMatcher.ts'
-import { parsePlaceTag } from '../shared/utils/placeTag.ts'
+import { findSameVisit, parseTraceJsonl, parseTraceKey, traceActivityType } from '../shared/utils/trace.ts'
 import { formatExportPoints, resolveExportRange, zonedStartOfDay } from '../shared/utils/exportData.ts'
 import { isInVworldRegion, osmTileUrl, parseMapBase, usesVworldTile, vworldTileUrl } from '../app/utils/mapLayers.ts'
 import { ATTRACTION_ICONS, parseHiddenGroups, parseMapOverlays, placesNearRoutes, usesWmsTile, vworldWmsTileUrl } from '../app/utils/mapOverlays.ts'
@@ -775,55 +774,6 @@ test('exifParser extracts GPS coordinates and DateTimeOriginal from JPEG APP1', 
   assert.equal(exif.takenAt, '2026-12-07T14:30:15')
 })
 
-test('photoMatcher matches photos to timeline visit locations by GPS and time', () => {
-  const events = [
-    {
-      id: 'ev-cafe',
-      journal_date: '2026-12-07',
-      timestamp: '2026-12-07T14:00:00',
-      title: '스타벅스 강남역점',
-      lat: 37.5,
-      lng: 127.025,
-      metadata_json: JSON.stringify({ endTime: '2026-12-07T15:00:00' })
-    },
-    {
-      id: 'ev-dinner',
-      journal_date: '2026-12-07',
-      timestamp: '2026-12-07T18:30:00',
-      title: '을지면옥',
-      lat: 37.5665,
-      lng: 126.992,
-      metadata_json: JSON.stringify({ endTime: '2026-12-07T19:40:00' })
-    }
-  ]
-
-  // 1) GPS + stay time match
-  const m1 = matchPhotoToEvent(events, {
-    lat: 37.5002,
-    lng: 127.0251,
-    takenAt: '2026-12-07T14:30:00'
-  })
-  assert.equal(m1?.event.id, 'ev-cafe')
-  assert.equal(m1?.matchReason, 'gps_and_time')
-
-  // 2) No GPS -> time-only fallback match
-  const m2 = matchPhotoToEvent(events, {
-    lat: null,
-    lng: null,
-    takenAt: '2026-12-07T19:00:00'
-  })
-  assert.equal(m2?.event.id, 'ev-dinner')
-  assert.equal(m2?.matchReason, 'time_only')
-
-  // 3) Far away and unrelated time -> null
-  const m3 = matchPhotoToEvent(events, {
-    lat: 35.1,
-    lng: 129.0,
-    takenAt: '2026-12-07T08:00:00'
-  })
-  assert.equal(m3, null)
-})
-
 test('s3Client generates valid AWS SigV4 pre-signed URLs for R2 and OCI S3', () => {
   const cfg = {
     endpoint: 'https://abc123.r2.cloudflarestorage.com',
@@ -962,54 +912,6 @@ test('s3Client signs ListObjectsV2 URL and parses XML response with XML entity d
   assert.ok(readUrl.includes('response-content-type=image%2Fjpeg'))
 })
 
-test('photoMatcher infers open-ended stay windows for OwnTracks visits without endTime', () => {
-  const events = [
-    {
-      id: 'ev-office',
-      journal_date: '2026-12-15',
-      timestamp: '2026-12-15T12:28:25',
-      title: '회사',
-      lat: 37.2757,
-      lng: 126.8259,
-      source: 'gps_tracker'
-    },
-    {
-      id: 'ev-home',
-      journal_date: '2026-12-15',
-      timestamp: '2026-12-15T16:55:33',
-      title: '우리집',
-      lat: 37.2725,
-      lng: 126.8281,
-      source: 'gps_tracker'
-    }
-  ]
-
-  // Photo taken at 20:06 without GPS matches the active open-ended stay at home
-  const homeMatch = matchPhotoToEvent(events, {
-    lat: null,
-    lng: null,
-    takenAt: '2026-12-15T20:06:37'
-  })
-  assert.equal(homeMatch?.event.id, 'ev-home')
-  assert.equal(homeMatch?.matchReason, 'time_only')
-
-  // Photo taken at 14:30 without GPS matches office stay inferred up to 16:55
-  const officeMatch = matchPhotoToEvent(events, {
-    lat: null,
-    lng: null,
-    takenAt: '2026-12-15T14:30:00'
-  })
-  assert.equal(officeMatch?.event.id, 'ev-office')
-
-  // Photo taken at 20:06 WITH far-away GPS (Busan) must NOT falsely match home
-  const farAway = matchPhotoToEvent(events, {
-    lat: 35.1796,
-    lng: 129.0756,
-    takenAt: '2026-12-15T20:06:37'
-  })
-  assert.equal(farAway, null)
-})
-
 test('apiAccess: every server/api handler outside the public list requires a session', () => {
   const apiRoot = fileURLToPath(new URL('../server/api/', import.meta.url))
   const routes = []
@@ -1048,10 +950,11 @@ test('apiAccess: every server/api handler outside the public list requires a ses
 test('dataScope: event visibility follows sharing rules', () => {
   const db = new DatabaseSync(':memory:')
   db.exec(`
-    CREATE TABLE timeline_events (id TEXT PRIMARY KEY, user_id TEXT, device_id TEXT, source TEXT, is_shared INTEGER);
+    CREATE TABLE timeline_events (id TEXT PRIMARY KEY, user_id TEXT, device_id TEXT, source TEXT, is_shared INTEGER, journal_date TEXT DEFAULT '2026-12-30');
+    CREATE TABLE trace_days (user_id TEXT, journal_date TEXT, device_id TEXT, links_json TEXT);
     CREATE TABLE member (organizationId TEXT, userId TEXT, role TEXT);
     INSERT INTO member VALUES ('org1', 'A', 'owner'), ('org1', 'B', 'member'), ('org2', 'C', 'owner');
-    INSERT INTO timeline_events VALUES
+    INSERT INTO timeline_events (id, user_id, device_id, source, is_shared) VALUES
       ('aVisit', 'A', NULL, 'gps_tracker', NULL), ('aChrome', 'A', NULL, 'chrome', NULL), ('aMemo', 'A', NULL, 'telegram', NULL),
       ('bVisit', 'B', NULL, 'google', NULL), ('bMemo', 'B', NULL, 'whatsapp', NULL), ('bCardShared', 'B', NULL, 'card', 1),
       ('bChromeShared', 'B', NULL, 'chrome', 1), ('bTrackVisit', NULL, 'tb', 'gps_tracker', NULL),
@@ -1078,6 +981,18 @@ test('dataScope: event visibility follows sharing rules', () => {
   assert.deepEqual(
     visible({ ...base, userId: 'A', orgId: null, isAdmin: true }),
     ['aChrome', 'aMemo', 'aVisit', 'legacyChrome', 'legacyVisit']
+  )
+
+  // 앱의 동선이 있는 날은 웹이 만든 방문 대신 앱의 방문만. 메모와 다른 날 · 다른 사람의 방문은 그대로
+  db.exec(`
+    INSERT INTO trace_days VALUES ('A', '2026-12-30', 'phone', '{}');
+    INSERT INTO timeline_events VALUES
+      ('trace_1', 'A', NULL, 'gps_tracker', NULL, '2026-12-30'), ('aOtherDay', 'A', NULL, 'gps_tracker', NULL, '2026-12-29');
+  `)
+  assert.deepEqual(visible({ ...base, userId: 'A', orgId: null }), ['aChrome', 'aMemo', 'aOtherDay', 'trace_1'])
+  assert.deepEqual(
+    visible({ ...base, userId: 'A', orgId: 'org1' }),
+    ['aChrome', 'aMemo', 'aOtherDay', 'bCardShared', 'bVisit', 'legacyVisit', 'trace_1']
   )
 })
 
@@ -1286,71 +1201,6 @@ test('journal visibility: per-user diary rules for own and family records', () =
   // 소유자가 숨겨도 내가 반영한 항목은 내 일기에 유지
   assert.equal(isEventVisibleInJournal({ ...base, source: 'gps_tracker', is_hidden: 1, is_applied: 1 }, ''), true)
   assert.equal(isEventVisibleInJournal({ ...base, source: 'manual', can_modify: true, is_hidden: 1 }, ''), false)
-})
-
-test('node link: messages and card records attach to the right visit node', () => {
-  const visit = (id, title, start, end, user = 'me') => ({
-    id, title, journal_date: '2026-12-16', timestamp: start, user_id: user,
-    metadata_json: JSON.stringify({ endTime: end })
-  })
-  const nodes = [
-    visit('home', '우리집', '2026-12-16T05:20:00', '2026-12-16T11:05:00'),
-    visit('cafe', '스타벅스 고잔점', '2026-12-16T13:30:00', '2026-12-16T14:20:00'),
-    visit('saesol', '새솔동 일대', '2026-12-16T15:00:00', '2026-12-16T15:10:00'),
-    { id: 'bus', title: '이동', journal_date: '2026-12-16', timestamp: '2026-12-16T13:00:00', user_id: 'me', metadata_json: JSON.stringify({ activityType: 'IN_BUS' }) },
-    visit('family', '스타벅스 고잔점', '2026-12-16T13:30:00', '2026-12-16T14:20:00', 'mom')
-  ]
-  const item = (title, ts, extra = {}) => ({ journal_date: '2026-12-16', timestamp: ts, title, user_id: 'me', ...extra })
-
-  // 이름이 본문에 있으면 시간이 멀어도 그 장소 (공백 무시)
-  assert.deepEqual(matchItemToNode(nodes, item('스타벅스고잔점 5,800원', '2026-12-16T18:00:00')), { nodeId: 'cafe', reason: 'name' })
-  // '일대' 접미어는 빼고 비교
-  assert.deepEqual(matchItemToNode(nodes, item('새솔동 산책 메모', '2026-12-16T20:00:00')), { nodeId: 'saesol', reason: 'name' })
-  // 이름이 없으면 체류 시간대 (앞뒤 30분)
-  assert.deepEqual(matchItemToNode(nodes, item('김밥천국', '2026-12-16T14:40:00')), { nodeId: 'cafe', reason: 'time' })
-  assert.equal(matchItemToNode(nodes, item('김밥천국', '2026-12-16T22:00:00')), null)
-  // 다른 날짜 · 다른 소유자 노드에는 붙지 않음, 이동 노드 제외
-  assert.equal(matchItemToNode(nodes, item('스타벅스 고잔점', '2026-12-17T13:40:00', { journal_date: '2026-12-17' })), null)
-  assert.equal(matchItemToNode(nodes, item('메모', '2026-12-16T13:40:00', { user_id: 'kid' })), null)
-  assert.equal(matchItemToNode(nodes, item('버스 안 메모', '2026-12-16T13:01:00'))?.nodeId === 'bus', false)
-  // 한 글자 이름은 이름 매칭에서 제외
-  assert.deepEqual(nodeNameKeys({ title: '집' }), [])
-})
-
-test('place tag: [place] memo and @place split the place from the memo', () => {
-  assert.deepEqual(parsePlaceTag('[스타벅스 강남점] 커피 한잔'), { place: '스타벅스 강남점', text: '커피 한잔' })
-  assert.deepEqual(parsePlaceTag('[우리집]'), { place: '우리집', text: '우리집' })
-  // @장소 는 어디에나
-  assert.deepEqual(parsePlaceTag('커피 한잔 @스타벅스'), { place: '스타벅스', text: '커피 한잔' })
-  assert.deepEqual(parsePlaceTag('@우리집 저녁 먹음'), { place: '우리집', text: '저녁 먹음' })
-  assert.deepEqual(parsePlaceTag('오늘 @회사 회의'), { place: '회사', text: '오늘 회의' })
-  assert.deepEqual(parsePlaceTag('도착 @우리집.'), { place: '우리집', text: '도착' })
-  // / · # · 이메일 · 중간 괄호는 장소가 아님
-  assert.deepEqual(parsePlaceTag('/우리집 저녁'), { place: null, text: '/우리집 저녁' })
-  assert.deepEqual(parsePlaceTag('#일기 오늘'), { place: null, text: '#일기 오늘' })
-  assert.deepEqual(parsePlaceTag('메일 user@example.com 확인'), { place: null, text: '메일 user@example.com 확인' })
-  assert.deepEqual(parsePlaceTag('오늘 [메모] 중간 괄호'), { place: null, text: '오늘 [메모] 중간 괄호' })
-})
-
-test('node link: place hint wins over time, and partial names match', () => {
-  const visit = (id, title, start, end) => ({
-    id, title, journal_date: '2026-12-18', timestamp: start, user_id: 'me',
-    metadata_json: JSON.stringify({ endTime: end })
-  })
-  const nodes = [
-    visit('home', '우리집', '2026-12-18T02:11:00', '2026-12-18T09:00:00'),
-    visit('cafe', '스타벅스 강남점', '2026-12-18T15:00:00', '2026-12-18T16:00:00')
-  ]
-  const at = (title, placeHint, ts = '2026-12-18T15:20:00') => matchItemToNode(nodes, { journal_date: '2026-12-18', timestamp: ts, title, user_id: 'me', placeHint })
-  // 시간은 카페지만 장소 표시가 우리집이면 우리집
-  assert.deepEqual(at('저녁 메뉴 고민', '우리집'), { nodeId: 'home', reason: 'place' })
-  // 장소 표시가 노드 이름의 일부여도 연결
-  assert.deepEqual(at('커피', '스타벅스', '2026-12-18T20:00:00'), { nodeId: 'cafe', reason: 'place' })
-  // 저장 전 제목에 남은 태그도 인식
-  assert.deepEqual(at('[우리집] 빨래', null), { nodeId: 'home', reason: 'place' })
-  assert.deepEqual(at('빨래 @우리집', null), { nodeId: 'home', reason: 'place' })
-  // 맞는 장소가 없으면 시간 규칙으로
-  assert.deepEqual(at('메모', '회사'), { nodeId: 'cafe', reason: 'time' })
 })
 
 test('refiner: merged visits keep the merged node ids for linked records', () => {
@@ -1635,12 +1485,13 @@ test('gps: late points fix existing visits/trips instead of duplicating them', (
 })
 
 test('sync webhook: decides what to sync from the query, then the file path, else everything', () => {
-  const all = ['places', 'track', 'gps', 'timeline', 'photos', 'memos']
+  const all = ['places', 'trace', 'track', 'gps', 'timeline', 'memos']
   assert.deepEqual(resolveSyncWebhookSources(undefined, null), all)
   assert.deepEqual(resolveSyncWebhookSources('all', null), all)
-  assert.deepEqual(resolveSyncWebhookSources('photos, GPS', null), ['gps', 'photos'])
+  assert.deepEqual(resolveSyncWebhookSources('photos, GPS', null), ['trace', 'gps'])
   assert.equal(resolveSyncWebhookSources('photos,nope', null), null)
-  assert.deepEqual(resolveSyncWebhookSources(undefined, { object: { key: 'photos/u/1/a.JPG' } }), ['photos'])
+  assert.deepEqual(resolveSyncWebhookSources(undefined, { object: { key: 'photos/u/1/a.JPG' } }), [])
+  assert.deepEqual(resolveSyncWebhookSources(undefined, { object: { key: 'gtrace/trace/2026/12/2026-12-30-ab12cd34.jsonl' } }), ['trace'])
   assert.deepEqual(resolveSyncWebhookSources(undefined, { Records: [{ s3: { object: { key: 'timeline/1/latest.json' } } }] }), ['timeline'])
   assert.deepEqual(resolveSyncWebhookSources(undefined, { key: 'messages/2026/12/22/131536-abc.json' }), ['memos'])
   assert.deepEqual(resolveSyncWebhookSources(undefined, { key: 'messages/2026/12/2026-12-22.jsonl' }), ['memos'])
@@ -1648,7 +1499,7 @@ test('sync webhook: decides what to sync from the query, then the file path, els
   assert.deepEqual(resolveSyncWebhookSources('memos', null), ['memos'])
   assert.deepEqual(resolveSyncWebhookSources(undefined, { source: 'someapp', hello: 1 }), all)
   assert.deepEqual(resolveSyncWebhookSources('gps', { key: 'a.jpg' }), ['gps'])
-  assert.deepEqual(parsePendingSources('photos,gps,photos,x,'), ['gps', 'photos'])
+  assert.deepEqual(parsePendingSources('trace,gps,trace,x,'), ['trace', 'gps'])
   assert.deepEqual(parsePendingSources(null), [])
 
   for (const body of [{ test: true }, { event: 'test' }, { type: 'webhook.test' }, { Event: 's3:TestEvent' }, { event_type: 'test_notification' }, { type: 'PING' }]) {
@@ -1705,7 +1556,7 @@ test('personal storage: memo folder format', () => {
 
 test('storage notifications: file paths, tracks, drafts', () => {
   const body = JSON.stringify({ event: 'sync.completed', objects: [{ key: 'waylog/messages/2026/12/22/131536-a.json' }, { key: 'waylog/photos/2026/12/IMG_1.jpg' }] })
-  assert.deepEqual(resolveSyncWebhookSources(undefined, JSON.parse(body)), ['photos', 'memos'])
+  assert.deepEqual(resolveSyncWebhookSources(undefined, JSON.parse(body)), ['memos'])
   assert.equal(isTestNotification(undefined, undefined, { event: 'webhook.test' }), true)
   assert.equal(isTestNotification(undefined, undefined, { event: 'sync.completed' }), false)
 
@@ -1758,6 +1609,18 @@ test('storage notifications: file paths, tracks, drafts', () => {
   const diary = { date: '2026-12-28', title: '그는 "안녕" 했다', content: '## 1. 공원 [10:00]\n글', tags: '산책, 커피' }
   assert.deepEqual({ date: diary.date, ...parseDraftMarkdown(buildJournalMarkdown(diary)) }, diary)
 
+  // 저장소 md 의 사진은 md 파일 기준 상대 주소로
+  const mdKey = 'gtrace/journals/2026/12/2026-12-30.md'
+  assert.equal(relativeStorageLink(mdKey, 'gtrace/photos/2026/12/a.jpg'), '../../../photos/2026/12/a.jpg')
+  assert.equal(relativeStorageLink(mdKey, 'cam/서점 (1).jpg'), '../../../../cam/서점%20%281%29.jpg')
+  assert.equal(relativeStorageLink('2026-12-30.md', 'a.jpg'), 'a.jpg')
+  const withPhotos = '![a](/api/photos/ph-1)\n글 ![b](/api/photos/ph-2 "제목") ![c](/api/photos/ph-3)\n![a](/api/photos/ph-1)\n/api/photos/ph-1'
+  assert.deepEqual(findAppPhotoIds(withPhotos), ['ph-1', 'ph-2', 'ph-3'])
+  assert.equal(
+    toRelativePhotoLinks(withPhotos, mdKey, new Map([['ph-1', 'gtrace/photos/1.jpg'], ['ph-2', 'gtrace/photos/2.jpg']])),
+    '![a](../../../photos/1.jpg)\n글 ![b](../../../photos/2.jpg "제목") ![c](/api/photos/ph-3)\n![a](../../../photos/1.jpg)\n/api/photos/ph-1'
+  )
+
   // 다중 폴더 수집 + 같은 분류 중첩 합치기 + 다른 분류 중첩 시 최장 경로 우선(Longest Prefix Match)
   assert.deepEqual(collapseNestedFolders(['a/b/', 'a/', 'c/']), ['a/', 'c/'])
   const nestedFolders = {
@@ -1776,7 +1639,7 @@ test('storage notifications: file paths, tracks, drafts', () => {
 
   // 사용자 폴더 prefix 기반 웹훅 소스 식별 및 일반폴더 무시
   const userFolders = { timeline: 'waylog/gps-timeline/', photos: 'waylog/cam/', memos: 'waylog/inbox/' }
-  assert.deepEqual(resolveSyncWebhookSources(undefined, { objects: [{ key: 'waylog/cam/2026/12/a.jpg' }] }, userFolders), ['photos'])
+  assert.deepEqual(resolveSyncWebhookSources(undefined, { objects: [{ key: 'waylog/cam/2026/12/a.jpg' }] }, userFolders), [])
   assert.deepEqual(resolveSyncWebhookSources(undefined, { objects: [{ key: 'waylog/inbox/files/doc.pdf' }] }, userFolders), ['memos'])
   assert.deepEqual(resolveSyncWebhookSources(undefined, { objects: [{ key: 'waylog/docs/manual.pdf' }] }, userFolders), [])
 
@@ -2120,4 +1983,53 @@ test('sync webhook: app place files start a place sync, glog.json does not', () 
   const resolve = keys => resolveSyncWebhookSources(undefined, { objects: keys.map(key => ({ key })) }, folders, 'gtrace/places/')
   assert.deepEqual(resolve(['gtrace/places/app-14f53158.json', 'gtrace/gps/2026/12/a.jsonl']), ['places', 'track'])
   assert.deepEqual(resolve(['gtrace/places/glog.json']), [])
+})
+
+test('trace: reads the app day files strictly', () => {
+  assert.deepEqual(parseTraceKey('gtrace/trace/2026/12/2026-12-30-ab12cd34.jsonl'), { date: '2026-12-30', device: 'ab12cd34' })
+  assert.equal(parseTraceKey('gtrace/trace/2026/12/readme.md'), null)
+  const visit = { v: 1, id: 'v1', type: 'visit', start: '2026-12-30T09:00:00+09:00', end: '2026-12-30T10:00:00+09:00', minutes: 60, name: '회사', lat: 37.1, lng: 127.1, messages: ['m1'], photos: [{ key: 'photos/a.jpg', name: 'a.jpg' }, { key: '../b.jpg' }] }
+  const [entry] = parseTraceJsonl(`${JSON.stringify(visit)}\n`)
+  assert.equal(entry.name, '회사')
+  assert.deepEqual(entry.messages, ['m1'])
+  assert.deepEqual(entry.photos.map(p => p.key), ['photos/a.jpg'])
+  assert.deepEqual(parseTraceJsonl(''), [])
+  // 한 줄이라도 못 읽으면 그날을 바꾸지 않음
+  assert.throws(() => parseTraceJsonl(`${JSON.stringify(visit)}\n{"v":2}`))
+  assert.equal(traceActivityType('driving'), 'IN_PASSENGER_VEHICLE')
+  assert.equal(traceActivityType('walking'), 'WALKING')
+})
+
+test('trace: finds the visit that replaces an older one', () => {
+  const span = (id, startMs, endMs) => ({ id, startMs, endMs })
+  const visits = [span('a', 0, 60), span('b', 60, 200)]
+  assert.equal(findSameVisit(span('x', 5, 55), visits), 'a')
+  assert.equal(findSameVisit(span('x', 50, 180), visits), 'b')
+  assert.equal(findSameVisit(span('x', 300, 400), visits), null)
+})
+
+test('journalSync renames only the reflected line', () => {
+  const from = { id: 'memo_1', timestamp: '2026-12-30T12:10:00+09:00', title: 'KB국민카드 5,000원 결제' }
+  const line = formatJournalEventLine(from)
+  const content = `아침 산책\n${line}\nKB국민카드 이야기`
+  const next = renameEventLine(content, from, { ...from, title: '스타벅스' })
+  assert.match(next, /스타벅스/)
+  assert.ok(next.startsWith('아침 산책\n') && next.endsWith('\nKB국민카드 이야기'))
+  assert.equal(renameEventLine('다른 글', from, { ...from, title: 'x' }), '다른 글')
+})
+
+test('timeline: app visits stay as sent and guessed links are ignored', () => {
+  const row = (id, title, ts, end, extra = {}) => ({
+    id, journal_date: '2026-12-30', timestamp: ts, source: 'gps_tracker', category: 'location', title, description: '', amount: 0,
+    lat: 37.5, lng: 127, user_id: 'A', metadata_json: JSON.stringify({ endTime: end }), ...extra
+  })
+  const list = refineTimelineEvents([
+    row('trace_1', '회사', '2026-12-30T09:00:00+09:00', '2026-12-30T10:00:00+09:00'),
+    row('trace_2', '회사', '2026-12-30T10:00:00+09:00', '2026-12-30T10:03:00+09:00'),
+    row('memo_1', '메모', '2026-12-30T09:30:00+09:00', null, { source: 'memo', category: 'custom', node_event_id: 'trace_1', node_link_source: 'auto' }),
+    row('memo_2', '메모 둘', '2026-12-30T09:40:00+09:00', null, { source: 'memo', category: 'custom', node_event_id: 'trace_1', node_link_source: 'app' })
+  ])
+  assert.deepEqual(list.map(e => e.id), ['trace_1', 'memo_1', 'memo_2', 'trace_2'])
+  assert.equal(list.find(e => e.id === 'memo_1').node_event_id, null)
+  assert.equal(list.find(e => e.id === 'memo_2').node_event_id, 'trace_1')
 })

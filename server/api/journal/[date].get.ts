@@ -145,6 +145,8 @@ export default defineEventHandler(async (event) => {
     })
     .map(ev => ({ ...ev, merged_node_ids: mergedIdsOf.get(ev.id) }))
   for (const ev of appliedEvents as Array<typeof appliedEvents[number] & { journal_node_id?: string | null }>) {
+    // 예전에 웹이 추측해서 붙인 연결은 쓰지 않음
+    if (ev.node_link_source === 'auto') ev.node_event_id = null
     if (!ev.node_event_id) continue
     const hostId = nodeAlias.get(ev.node_event_id) || ev.node_event_id
     ev.journal_node_id = hostId !== ev.id && visibleIds.has(hostId) ? hostId : null

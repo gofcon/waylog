@@ -4,7 +4,7 @@ import { deletePhotosForEventIds } from '../../utils/photoStorage'
 import { assertCanModifyEvents, resolveDataScope } from '../../utils/dataScope'
 import { unmarkEventsApplied, updateJournalContent } from '../../utils/journalStore'
 import { writeJournalFilesInBackground } from '../../utils/journalStorage'
-import { recordDeletedMemoEventIds } from '../../utils/userStorage'
+import { recordDeletedEventIds } from '../../utils/userStorage'
 
 export default defineEventHandler(async (event) => {
   const id = getRouterParam(event, 'id')
@@ -34,7 +34,7 @@ export default defineEventHandler(async (event) => {
     if (isPermanent) {
       await tx.run('DELETE FROM timeline_events WHERE id = ?', [id])
       await tx.run('DELETE FROM journal_applied_events WHERE event_id = ?', [id])
-      await recordDeletedMemoEventIds(tx, ev.user_id || scope.userId, [id])
+      await recordDeletedEventIds(tx, ev.user_id || scope.userId, [id])
     } else {
       await tx.run('UPDATE timeline_events SET is_hidden = 1 WHERE id = ?', [id])
       await unmarkEventsApplied(tx, scope.userId, [id])

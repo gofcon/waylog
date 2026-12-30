@@ -145,7 +145,7 @@
               v-for="linked in item.linked_items"
               :key="linked.id"
               class="flex items-center gap-1.5 text-[11px] min-w-0"
-              :title="linked.node_link_source === 'manual' ? $t('activity.nodeLink.manualTooltip') : $t('activity.nodeLink.autoTooltip')"
+              :title="linked.node_link_source === 'manual' ? $t('activity.nodeLink.manualTooltip') : $t('activity.nodeLink.appTooltip')"
             >
               <UIcon :name="linkedItemIcon(linked)" class="size-3 shrink-0 text-muted" />
               <span class="min-w-0 flex-1 truncate text-toned" :title="linked.title">{{ linked.title }}</span>

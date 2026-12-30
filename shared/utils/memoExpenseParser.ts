@@ -2,6 +2,8 @@ import type { StoredMemo } from './storageFolders'
 
 export type MemoExpenseCategory = 'expense' | 'meal' | 'cafe' | 'shopping' | 'transport' | 'etc'
 
+export const MEMO_EXPENSE_CATEGORIES: readonly string[] = ['expense', 'meal', 'cafe', 'shopping', 'transport', 'etc']
+
 export interface ParsedMemoExpense {
   title: string
   merchant: string

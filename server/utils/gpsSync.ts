@@ -9,16 +9,12 @@ import {
   type StoredGpsEvent,
   type StoredGpsEventRow
 } from './gpsReconcile'
-import { markEventsApplied, updateJournalContent } from './journalStore'
+import { isTraceEventSql } from './dataScopeRules'
 import { reverseGeocode } from './geocoding'
-import {
-  appendEventLinesToJournalContent,
-  formatJournalEventLine,
-  hasEventInJournalContent
-} from './journalSync'
 import { kstToMs, toKstIso, toKstTime } from '#shared/utils/date'
 import { distanceMeters } from '#shared/utils/geo'
-import { tryAutoLinkNodes } from './nodeLinks'
+import { loadTraceDates } from './traceSync'
+import { reflectVisitToJournal } from './visitReflect'
 
 // 이벤트 고유 ID 생성 (중복 적재 방지용 MD5 해시, 사용자/기기별 고유성 보장)
 function generateEventId(source: string, timestamp: string, title: string, lat?: number | null, lng?: number | null, userOrDevice?: string): string {
@@ -151,7 +147,7 @@ export async function syncGpsPoints(options: { date?: string } = {}) {
 
     const before = toStored(await db.all<StoredEventRow>(
       `SELECT ${STORED_EVENT_COLUMNS} FROM timeline_events
-       WHERE source = 'gps_tracker' AND user_id = ? AND timestamp <= ?
+       WHERE source = 'gps_tracker' AND NOT ${isTraceEventSql('timeline_events')} AND user_id = ? AND timestamp <= ?
        ORDER BY timestamp DESC LIMIT 50`,
       [userId, toKstIso(minNewMs)]
     ))
@@ -159,7 +155,7 @@ export async function syncGpsPoints(options: { date?: string } = {}) {
 
     const after = toStored(await db.all<StoredEventRow>(
       `SELECT ${STORED_EVENT_COLUMNS} FROM timeline_events
-       WHERE source = 'gps_tracker' AND user_id = ? AND timestamp >= ?
+       WHERE source = 'gps_tracker' AND NOT ${isTraceEventSql('timeline_events')} AND user_id = ? AND timestamp >= ?
        ORDER BY timestamp ASC`,
       [userId, toKstIso(Math.min(startMs, minNewMs))]
     ))
@@ -220,6 +216,9 @@ export async function syncGpsPoints(options: { date?: string } = {}) {
       color: resolvePersonalColor([owner?.color])
     }
 
+    // 앱이 동선을 정한 날은 웹이 따로 만들지 않음
+    const traceDates = await loadTraceDates(db, assignedUserId)
+
     // 새 좌표 직전의 방문부터 다시 계산: GPS 튐(A -> 먼 곳 B -> 다시 A 복귀) 제거 후 방문/이동 분할
     const context = await loadGroupContext(groupKey, group.userId, group.deviceId, rawPts)
     const pts = removeGpsSpikes(context.points)
@@ -236,6 +235,9 @@ export async function syncGpsPoints(options: { date?: string } = {}) {
     // 바뀐 방문·이동만 페이로드 준비 (역지오코딩은 새 방문만)
     for (const change of changes) {
       const existing = change.kind === 'insert' ? undefined : storedRows.get(change.id)
+      const changeDate = existing?.journal_date
+        ?? (change.kind === 'insert' && change.segment.points[0] ? toKstTime(change.segment.points[0].timestamp).dateStr : '')
+      if (traceDates.has(changeDate)) continue
 
       if (change.kind === 'visit-time') {
         if (!existing) continue
@@ -396,61 +398,16 @@ export async function syncGpsPoints(options: { date?: string } = {}) {
   let eventsCreated = 0
   let eventsUpdated = 0
 
-  // 체류 15분 이상인 방문지를 기록 소유자(없으면 동기화 요청자) 본인 일기 본문에 자동으로 '선택 반영'
-  const reflectVisit = async (tx: WaylogQueryRunner, item: PreparedEvent) => {
-    const dayVisits = await tx.all<{ id: string, metadata_json: string | null }>(
-      `SELECT id, metadata_json FROM timeline_events
-       WHERE journal_date = ? AND category = 'location' AND (is_hidden IS NULL OR is_hidden = 0)
-         AND (user_id = ? OR user_id IS NULL)
-       ORDER BY timestamp ASC`,
-      [item.journalDate, item.assignedUserId]
-    )
-    let nodeNumber: number | null = null
-    let seq = 0
-    for (const v of dayVisits) {
-      let isActivity = false
-      if (v.metadata_json) {
-        try {
-          isActivity = JSON.parse(v.metadata_json)?.kind === 'activity'
-        } catch { /* ignore */ }
-      }
-      if (!isActivity) {
-        seq++
-        if (v.id === item.eventId) {
-          nodeNumber = seq
-          break
-        }
-      }
-    }
-    const photoRows = await tx.all<{ id: string, caption: string | null, original_name: string | null }>(
-      `SELECT id, caption, original_name FROM event_photos
-       WHERE event_id = ? AND (user_id = ? OR user_id IS NULL OR is_shared = 1)
-       ORDER BY taken_at ASC, created_at ASC`,
-      [item.eventId, item.assignedUserId]
-    )
-    const syncEv = {
-      id: item.eventId,
-      timestamp: item.startTime,
-      source: 'gps_tracker',
-      category: 'location',
-      title: item.title,
-      custom_title: item.existing?.custom_title,
-      description: item.description,
-      nodeNumber,
-      photos: photoRows.map(p => ({ id: p.id, alt: p.caption || p.original_name || '' }))
-    }
-    const line = formatJournalEventLine(syncEv)
-    const added = await updateJournalContent(
-      tx,
-      item.assignedUserId,
-      item.journalDate,
-      content => hasEventInJournalContent(content, syncEv) ? null : appendEventLinesToJournalContent(content, line),
-      { createIfMissing: true, defaultTitle: `${item.journalDate} 하루 기록` }
-    )
-    if (added) {
-      await markEventsApplied(tx, item.assignedUserId, [{ id: item.eventId, journal_date: item.journalDate }])
-    }
-  }
+  // 체류 15분 이상인 방문지는 본인 일기에 자동으로 반영
+  const reflectVisit = (tx: WaylogQueryRunner, item: PreparedEvent) => reflectVisitToJournal(tx, {
+    id: item.eventId,
+    userId: item.assignedUserId,
+    date: item.journalDate,
+    timestamp: item.startTime,
+    title: item.title,
+    customTitle: item.existing?.custom_title,
+    description: item.description
+  })
 
   await db.transaction(async (tx) => {
     for (const item of preparedEvents) {
@@ -501,11 +458,6 @@ export async function syncGpsPoints(options: { date?: string } = {}) {
 
     await saveCursor(tx)
   })
-
-  // 새 방문 노드가 생긴 날짜의 메시지·카드내역을 노드에 연결
-  if (eventsCreated + eventsUpdated > 0) {
-    await tryAutoLinkNodes(db, preparedEvents.map(item => item.journalDate), 'gps')
-  }
 
   return { totalPoints: validPoints.length, eventsCreated, eventsUpdated, hasMore }
 }

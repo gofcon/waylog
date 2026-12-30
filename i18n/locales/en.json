@@ -25,7 +25,7 @@
   "sync": {
     "button": "Sync",
     "ariaLabel": "Sync activity data",
-    "tooltip": "Sync GPS places, photos, payment pushes, and Chrome history",
+    "tooltip": "Sync app routes, location, messages, and Chrome history",
     "sectionLocation": "Places (GPS & Timeline)",
     "trackStorageLatest": "Storage GPS Track Sync",
     "trackStorageByDate": "Storage GPS Track ({date})",
@@ -39,12 +39,7 @@
     "storageRecent7d": "Storage Timeline (Last 7 Days)",
     "storageSuccess": "Timeline Storage Sync Complete",
     "storageFailed": "Timeline Storage Sync Failed",
-    "sectionPhotos": "Photos (EXIF & Folders)",
-    "photoR2ScanByDate": "Scan R2 Photos ({date})",
-    "photoR2ScanAll": "Scan All R2 Photos",
-    "photoScanSuccess": "R2 Photo Scan Complete",
-    "photoScanFailed": "R2 Photo Scan Failed",
-    "photoAutoAttach": "Upload Photos Directly (EXIF Auto-attach)",
+    "sectionPhotos": "Photos",
     "sectionMessages": "Messages & Expenses",
     "chromeSuccess": "Web History Sync Complete",
     "chromeFailed": "Web History Sync Failed",
@@ -73,6 +68,16 @@
       "badFiles": "{count} app file(s) could not be read",
       "noStorage": "Connect your personal storage first",
       "admin": "Admin accounts cannot sync places with the app"
+    },
+    "photoUpload": "Upload photos",
+    "trace": {
+      "menu": "Import app day routes",
+      "menuByDate": "Re-read app route ({date})",
+      "success": "App day routes",
+      "failed": "Could not import app day routes",
+      "summary": "{days} day(s) · {visits} visits · {linked} linked messages and photos",
+      "noChanges": "No new route changes.",
+      "badFiles": "{count} route file(s) could not be read"
     }
   },
   "date": {
@@ -371,7 +376,7 @@
       },
       "shareLabel": "Share with organization members",
       "shareHint": "When on, members of your organization can see this entry. Private by default.",
-      "originalMessageLabel": "Original message (collected title)"
+      "messageTitle": "Message"
     },
     "photoModal": {
       "externalRefTooltip": "External folder original reference",
@@ -615,33 +620,24 @@
       "menuDeleteSelected": "Delete selected",
       "menuOnlyUnreflected": "Unreflected only",
       "menuSortAsc": "Chronological (Oldest first)",
-      "menuSortDesc": "Latest first",
-      "menuLinkNodes": "Link messages and cards to places"
+      "menuSortDesc": "Latest first"
     },
     "photoModal": {
-      "title": "Auto-Match Photo Location Upload",
-      "subtitle": "Analyzes EXIF (GPS coordinates & capture time) to automatically attach photos to matching timeline places.",
-      "uploadingText": "Analyzing EXIF and matching places...",
+      "title": "Upload Photos",
+      "subtitle": "Upload photos to your storage and pick the place for each one.",
+      "uploadingText": "Uploading photos...",
       "dropzoneText": "Drag photos here or click to select (up to 30)",
-      "dropzoneHint": "JPG (EXIF GPS recommended), PNG, WebP, GIF · Base date:",
-      "exifDateAuto": "Auto-detect from EXIF",
-      "attachedHeading": "Auto-attached to Matching Places ({count})",
-      "unmatchedHeading": "Manual Place Selection Needed ({count})",
-      "unmatchedDesc": "These photos have no EXIF GPS data or no nearby visited place. Select a place below to attach.",
+      "dropzoneHint": "JPG, PNG, WebP, GIF · Date:",
+      "attachedHeading": "Attached to places ({count})",
+      "unmatchedHeading": "Pick a place ({count})",
+      "unmatchedDesc": "Photos without a place stay in your storage only. You can attach them later in Activity > Photos.",
       "selectPlacePlaceholder": "Select a place to attach...",
       "attachButton": "Attach",
       "uploadExcludedHeading": "Excluded from Upload ({count})",
       "close": "Close",
-      "matchGpsAndTimeDist": "GPS+Time ({dist}m)",
-      "matchGpsAndTime": "GPS+Time",
-      "matchGpsOnlyDist": "GPS Match ({dist}m)",
-      "matchGpsOnly": "GPS Match",
-      "matchTimeOnly": "Time Match",
-      "matchManual": "Manual",
-      "autoAttachSuccessTitle": "Photos Auto-Attached",
       "uploadFailTitle": "Photo Upload Failed",
       "manualAttachSuccessTitle": "Photo Attached",
-      "manualAttachFailTitle": "Manual Attach Failed",
+      "manualAttachFailTitle": "Could not attach photo",
       "genericError": "An error occurred.",
       "tabUpload": "Direct File Upload",
       "tabCloudR2": "R2 Cloud Photos"
@@ -654,7 +650,6 @@
       "deselectAll": "Deselect All",
       "refresh": "Refresh",
       "selectedCount": "{count} selected",
-      "autoAttachSelected": "Auto-Match Selected",
       "pickPlacePlaceholder": "Pick a place to attach...",
       "attachToPlace": "Attach to Place",
       "loading": "Loading R2 cloud photos...",
@@ -674,7 +669,7 @@
     },
     "photosPage": {
       "sidebarTitle": "Photos",
-      "description": "Preview photos synced to your R2 cloud folder and link the ones you want to visited places. Linked photos also appear in that day's journal.",
+      "description": "Photos the app linked to a place stay linked. Pick any other photo and attach it to a visited place yourself. Linked photos also appear in that day's journal.",
       "countUnit": "{count}",
       "statusFilterTitle": "Link Status",
       "allPhotos": "All Photos",
@@ -782,17 +777,14 @@
       "bulkNoneDeletable": "None of the selected items are your own records, so nothing can be deleted."
     },
     "nodeLink": {
-      "autoSuccessTitle": "Places linked",
-      "autoSuccessDesc": "Linked {count} records to visited places.",
-      "autoFailTitle": "Could not link places",
-      "autoTooltip": "Linked automatically by place name or stay time",
       "manualTooltip": "Linked manually",
       "fieldLabel": "Linked place",
-      "fieldHint": "Attach this record to a place visited on the same day. Start a message with [Place name] or add {'@'}Place anywhere in it to link it to that place first.",
+      "fieldHint": "Messages follow the place linked in the app. A place you pick or remove here stays as you set it.",
       "none": "Not linked",
       "saveFailTitle": "Could not link place",
       "optionLabel": "#{order} · {time} {name} ({minutes} min stay)",
-      "unknownPlace": "Place not in the list"
+      "unknownPlace": "Place not in the list",
+      "appTooltip": "Linked in the app"
     },
     "status": {
       "journalReflected": "In journal",
@@ -1440,9 +1432,6 @@
     "titleLabel": "Title",
     "titlePlaceholder": "Empty uses the first line",
     "optional": "Optional",
-    "placeLabel": "Place",
-    "placeHelp": "Enter a visited place name to link to it. [place] and {'@'}place in the content also work.",
-    "placePlaceholder": "e.g. Home",
     "cancel": "Cancel",
     "save": "Save",
     "untitled": "Shared content",

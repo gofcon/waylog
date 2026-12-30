@@ -5,7 +5,7 @@ import {
 import { normalizeKstTimestamp } from '#shared/utils/date'
 import type { WaylogDb } from './db'
 import { getKakaoApiKey, reverseGeocode } from './geocoding'
-import { tryAutoLinkNodes } from './nodeLinks'
+import { loadTraceDates } from './traceSync'
 
 async function runWithConcurrency<T>(
   items: T[],
@@ -28,16 +28,19 @@ async function runWithConcurrency<T>(
  */
 export async function ingestTimelineEntries(
   db: WaylogDb,
-  parsedEntries: ParsedTimelineEntry[],
+  allEntries: ParsedTimelineEntry[],
   options: {
     sessionUserId: string
     kakaoApiKey?: string
     skipGeocode?: boolean
   }
 ): Promise<{ importedCount: number, skippedCount: number }> {
-  if (!parsedEntries || parsedEntries.length === 0) {
+  if (!allEntries || allEntries.length === 0) {
     return { importedCount: 0, skippedCount: 0 }
   }
+  // 앱이 동선을 정한 날은 웹이 따로 만들지 않음
+  const traceDates = await loadTraceDates(db, options.sessionUserId)
+  const parsedEntries = allEntries.filter(entry => !traceDates.has(entry.journalDate))
 
   const skipGeocode = Boolean(options.skipGeocode)
   const sessionUserId = options.sessionUserId
@@ -119,10 +122,9 @@ export async function ingestTimelineEntries(
 
   const toInsert = Array.from(dedupedById.values()).filter(item => !existingIds.has(item.eventId))
   const importedCount = toInsert.length
-  const skippedCount = resolvedEntries.length - importedCount
+  const skippedCount = allEntries.length - importedCount
 
   if (toInsert.length > 0) {
-    const uniqueDates = Array.from(new Set(toInsert.map(item => item.entry.journalDate)))
     const statements: { sql: string, args: SqlArg[] }[] = []
 
     for (const item of toInsert) {
@@ -151,8 +153,6 @@ export async function ingestTimelineEntries(
     for (let i = 0; i < statements.length; i += BATCH_LIMIT) {
       await db.batch(statements.slice(i, i + BATCH_LIMIT))
     }
-    // 새 방문 노드가 생긴 날짜의 메시지·카드내역을 연결
-    await tryAutoLinkNodes(db, uniqueDates, 'timeline')
   }
 
   return { importedCount, skippedCount }

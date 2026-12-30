@@ -1,7 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { getDb } from '../../utils/db'
-import { matchPhotoToEvent, type PhotoMatchEventCandidate } from '../../utils/photoMatcher'
-import { createPhotoCandidateLoader, insertPhotoStatement, resolvePhotoClientUrl } from '../../utils/photoStorage'
+import { insertPhotoStatement, resolvePhotoClientUrl } from '../../utils/photoStorage'
 import { requireViewableEvent, resolveDataScope } from '../../utils/dataScope'
 import { assertWritableStorage, getUserStorage } from '../../utils/userStorage'
 import { readBodyWith } from '../../utils/validation'
@@ -24,7 +23,6 @@ export default defineEventHandler(async (event) => {
   const body = await readBodyWith(event, completePhotosSchema)
   const items: CompletePhotoItem[] = body.items
   const directEventId = body.eventId
-  const preferredDate = body.date
 
   const [db, scope] = await Promise.all([
     getDb(),
@@ -46,7 +44,6 @@ export default defineEventHandler(async (event) => {
     directEvent = await requireViewableEvent<DirectTargetEvent>(db, scope, directEventId)
   }
 
-  const getCandidatesForDate = createPhotoCandidateLoader(db, scope.userId)
   // presign 으로 내 저장소 사진 폴더에 올린 파일만 등록
   const storage = await getUserStorage(db, scope.userId)
   if (!storage) {
@@ -99,8 +96,6 @@ export default defineEventHandler(async (event) => {
         eventId: directEvent.id,
         eventTitle: directEvent.custom_title || directEvent.title,
         journalDate: directEvent.journal_date,
-        matchReason: 'direct',
-        distanceMeters: null,
         photo: {
           id: photoId,
           event_id: directEvent.id,
@@ -119,82 +114,8 @@ export default defineEventHandler(async (event) => {
       continue
     }
 
-    const candidateDates = Array.from(
-      new Set([takenAt ? takenAt.slice(0, 10) : '', preferredDate].filter(Boolean))
-    )
-    const candidates: PhotoMatchEventCandidate[] = []
-    for (const d of candidateDates) {
-      candidates.push(...(await getCandidatesForDate(d)))
-    }
-
-    const match = matchPhotoToEvent(candidates, {
-      lat,
-      lng,
-      takenAt,
-      preferredDate: preferredDate || candidateDates[0] || null
-    })
-
-    if (!match) {
-      unmatched.push({
-        photoId,
-        objectKey,
-        fileName,
-        mimeType,
-        fileSize,
-        lat,
-        lng,
-        takenAt,
-        hasGps: lat !== null && lng !== null,
-        reason: lat === null && !takenAt
-          ? '사진에 GPS·촬영시각(EXIF) 정보가 없어 자동 매칭하지 못했습니다.'
-          : '해당 날짜·반경 내 일치하는 방문 장소를 찾지 못했습니다. 아래에서 장소를 선택해 연결하세요.'
-      })
-      continue
-    }
-
-    const finalLat = lat ?? match.event.lat ?? null
-    const finalLng = lng ?? match.event.lng ?? null
-
-    const row = insertPhotoStatement({
-      id: photoId,
-      userId: scope.userId,
-      eventId: match.event.id,
-      journalDate: match.event.journal_date,
-      filePath: objectKey,
-      originalName: fileName,
-      mimeType: mimeType,
-      fileSize: fileSize,
-      lat: finalLat,
-      lng: finalLng,
-      takenAt,
-      caption,
-      storageType: 's3'
-    }, { replace: true })
-    await db.run(row.sql, row.args)
-
-    attached.push({
-      fileName,
-      eventId: match.event.id,
-      eventTitle: match.event.custom_title || match.event.title,
-      journalDate: match.event.journal_date,
-      matchReason: match.matchReason,
-      distanceMeters: match.distanceMeters,
-      timeDiffMinutes: match.timeDiffMinutes,
-      photo: {
-        id: photoId,
-        event_id: match.event.id,
-        journal_date: match.event.journal_date,
-        url: resolvePhotoClientUrl({ id: photoId }),
-        original_name: fileName,
-        mime_type: mimeType,
-        file_size: fileSize,
-        lat: finalLat,
-        lng: finalLng,
-        taken_at: takenAt,
-        caption,
-        storage_type: 's3'
-      }
-    })
+    // 장소를 정하지 않은 사진은 저장소에만 두고, 사용자가 고른 장소로 다시 호출됨
+    unmatched.push({ photoId, objectKey, fileName, mimeType, fileSize, lat, lng, takenAt, hasGps: lat !== null && lng !== null })
   }
 
   return {
@@ -207,6 +128,6 @@ export default defineEventHandler(async (event) => {
     errors: [],
     message: directEvent
       ? `${attached.length}장의 사진이 "${directEvent.custom_title || directEvent.title}"에 첨부되었습니다.`
-      : `총 ${items.length}장 중 ${attached.length}장 S3/R2 자동 첨부 완료${unmatched.length > 0 ? ` (미매칭 ${unmatched.length}장)` : ''}`
+      : `${unmatched.length}장을 올렸습니다. 붙일 장소를 골라 주세요.`
   }
 })

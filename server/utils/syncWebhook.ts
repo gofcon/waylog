@@ -1,12 +1,11 @@
-import { scanS3PhotosSchema } from '#shared/schemas/photos'
 import type { SyncWebhookResults, SyncWebhookState, SyncWebhookStepResult } from '#shared/types/domain'
 import type { WaylogDb } from './db'
 import { syncGpsPoints } from './gpsSync'
-import { scanUserS3Photos } from './photoS3Scan'
 import { syncPlaceFiles } from './placeFileSync'
 import { syncMemosFromStorage } from './memoStorageSync'
 import { parsePendingSources, type SyncWebhookSource } from './syncWebhookSources'
 import { syncTimelineFromStorage } from './timelineStorageSync'
+import { syncTraceFromStorage } from './traceSync'
 import { syncTrackFromStorage } from './trackStorageSync'
 import { getUserStorageRow } from './userStorage'
 
@@ -69,9 +68,9 @@ async function runSource(db: WaylogDb, userId: string, source: SyncWebhookSource
     return { status: 'ok', count: res.importedCount }
   }
 
-  if (source === 'photos') {
-    const res = await scanUserS3Photos(userId, scanS3PhotosSchema.parse({}))
-    return { status: 'ok', count: res.newlyLinkedCount }
+  if (source === 'trace') {
+    const res = await syncTraceFromStorage(db, userId)
+    return { status: 'ok', count: res.visitCount }
   }
 
   const user = await db.get<{ email: string | null }>('SELECT email FROM user WHERE id = ?', [userId])

@@ -1,6 +1,7 @@
 import type { RefinedTimelineEvent } from '#shared/types/domain'
 import { kstToMs } from '../../shared/utils/date.ts'
 import { distanceMeters } from '../../shared/utils/geo.ts'
+import { TRACE_ID_PREFIX } from './dataScopeRules.ts'
 
 /**
  * 타임라인 노드 정제 로직:
@@ -219,8 +220,9 @@ export function refineTimelineEvents(rawRows: RawTimelineRow[]): RefinedTimeline
       is_hidden: r.is_hidden || 0,
       is_applied: r.is_applied || 0,
       is_shared: r.is_shared ?? null,
-      node_event_id: r.node_event_id ?? null,
-      node_link_source: r.node_link_source ?? null,
+      // 예전에 웹이 추측해서 붙인 연결('auto')은 쓰지 않음
+      node_event_id: r.node_link_source === 'auto' ? null : r.node_event_id ?? null,
+      node_link_source: r.node_link_source === 'auto' ? null : r.node_link_source ?? null,
       duration_minutes: durationMinutes,
       is_activity: isActivity,
       activity_type: meta.activityType || null,
@@ -264,10 +266,14 @@ export function refineTimelineEvents(rawRows: RawTimelineRow[]): RefinedTimeline
     // 일자 내 시간 오름차순 정렬
     dayList.sort((a, b) => a._startTime - b._startTime)
 
+    // 앱의 동선은 앱이 이미 정리한 것이라 합치거나 빼지 않음
+    const fromTrace = dayList.filter(item => item.id.startsWith(TRACE_ID_PREFIX))
+
     // 중복 제거: 동일 timestamp + 동일 제목 또는 동일 좌표
     const deduped: typeof dayList = []
     const seen = new Map<string, (typeof dayList)[number]>()
     for (const item of dayList) {
+      if (item.id.startsWith(TRACE_ID_PREFIX)) continue
       const latStr = item.lat != null ? item.lat.toFixed(4) : ''
       const lngStr = item.lng != null ? item.lng.toFixed(4) : ''
       const key = `${item.timestamp}_${item.title || ''}_${latStr}_${lngStr}`
@@ -383,6 +389,11 @@ export function refineTimelineEvents(rawRows: RawTimelineRow[]): RefinedTimeline
       }
 
       keptInternal.push(curr)
+    }
+
+    if (fromTrace.length > 0) {
+      keptInternal.push(...fromTrace)
+      keptInternal.sort((a, b) => a._startTime - b._startTime)
     }
 
     // 내부 연산용 임시 필드 제외하고 결과 추가

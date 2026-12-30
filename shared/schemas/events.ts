@@ -55,8 +55,7 @@ export const nodeLinkBodySchema = z.object({
   nodeEventId: idSchema.nullable()
 })
 
-/** 기존 기록을 방문 노드에 자동 연결 (date 가 없으면 내 기록이 있는 모든 날짜, from 이 있으면 from ~ date 의 날짜별로) */
-export const autoLinkNodesBodySchema = z.object({
-  date: dateStrSchema.optional(),
-  from: dateStrSchema.optional()
+/** 앱의 하루 동선 가져오기 (date 를 주면 그날 파일을 다시 읽음) */
+export const syncTraceBodySchema = z.object({
+  date: dateStrSchema.optional()
 })

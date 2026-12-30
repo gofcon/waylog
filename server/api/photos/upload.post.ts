@@ -2,8 +2,7 @@ import { requireViewableEvent, resolveDataScope } from '../../utils/dataScope'
 import { randomUUID } from 'node:crypto'
 import { getDb } from '../../utils/db'
 import { detectImageMimeFromMagicBytes, extractExifFromJpeg } from '../../utils/exifParser'
-import { matchPhotoToEvent, type PhotoMatchEventCandidate } from '../../utils/photoMatcher'
-import { buildUserPhotoKey, createPhotoCandidateLoader, insertPhotoStatement, resolvePhotoClientUrl } from '../../utils/photoStorage'
+import { buildUserPhotoKey, insertPhotoStatement, resolvePhotoClientUrl } from '../../utils/photoStorage'
 import { putS3Object } from '../../utils/s3Client'
 import { assertWritableStorage, requireUserStorage } from '../../utils/userStorage'
 import { normalizeKstTimestamp, toKstIso } from '#shared/utils/date'
@@ -18,7 +17,6 @@ export default defineEventHandler(async (event) => {
   }
 
   let directEventId = ''
-  let preferredDate = ''
   let caption = ''
   let lastModifiedMap: Record<string, number> = {}
   const fileParts: { filename: string, data: Buffer }[] = []
@@ -29,7 +27,6 @@ export default defineEventHandler(async (event) => {
     } else if (part.name && part.data) {
       const val = part.data.toString('utf8').trim()
       if (part.name === 'eventId') directEventId = val
-      else if (part.name === 'date') preferredDate = val
       else if (part.name === 'caption') caption = val.slice(0, 300)
       else if (part.name === 'lastModifiedMap') {
         try {
@@ -66,8 +63,6 @@ export default defineEventHandler(async (event) => {
     // 직접 지정한 이벤트는 수정 권한이 있어야 첨부 가능
     directEvent = await requireViewableEvent<DirectTargetEvent>(db, scope, directEventId)
   }
-
-  const getCandidatesForDate = createPhotoCandidateLoader(db, scope.userId)
 
   const storeImage = async (
     photoId: string,
@@ -135,8 +130,6 @@ export default defineEventHandler(async (event) => {
         eventId: directEvent.id,
         eventTitle: directEvent.custom_title || directEvent.title,
         journalDate: directEvent.journal_date,
-        matchReason: 'direct',
-        distanceMeters: null,
         photo: {
           id: photoId,
           event_id: directEvent.id,
@@ -155,86 +148,13 @@ export default defineEventHandler(async (event) => {
       continue
     }
 
-    const candidateDates = Array.from(
-      new Set(
-        [
-          exif.takenAt ? exif.takenAt.slice(0, 10) : '',
-          preferredDate,
-          fallbackTakenAt ? fallbackTakenAt.slice(0, 10) : ''
-        ].filter(Boolean)
-      )
-    )
-
-    const candidates: PhotoMatchEventCandidate[] = []
-    for (const d of candidateDates) {
-      candidates.push(...(await getCandidatesForDate(d)))
-    }
-
-    const match = matchPhotoToEvent(candidates, {
+    // 장소를 정하지 않은 사진은 저장하지 않고, 사용자가 고른 장소로 다시 올라옴
+    unmatched.push({
+      fileName: file.filename,
       lat: exif.lat,
       lng: exif.lng,
       takenAt: effectiveTakenAt,
-      preferredDate: preferredDate || candidateDates[0] || null
-    })
-
-    if (!match) {
-      unmatched.push({
-        fileName: file.filename,
-        lat: exif.lat,
-        lng: exif.lng,
-        takenAt: effectiveTakenAt,
-        hasGps: exif.lat !== null && exif.lng !== null,
-        reason: exif.lat === null && !effectiveTakenAt
-          ? '사진에 GPS·촬영시각(EXIF) 정보가 없어 자동 매칭하지 못했습니다.'
-          : '해당 날짜·반경 내 일치하는 방문 장소를 찾지 못했습니다. 아래에서 장소를 직접 선택해 첨부하세요.'
-      })
-      continue
-    }
-
-    const photoId = randomUUID()
-    const stored = await storeImage(photoId, match.event.journal_date, detected.ext, detected.mime, file.data)
-    const lat = exif.lat ?? match.event.lat ?? null
-    const lng = exif.lng ?? match.event.lng ?? null
-
-    const row = insertPhotoStatement({
-      id: photoId,
-      userId: scope.userId,
-      eventId: match.event.id,
-      journalDate: match.event.journal_date,
-      filePath: stored.filePath,
-      originalName: file.filename.slice(0, 255),
-      mimeType: detected.mime,
-      fileSize: file.data.length,
-      lat,
-      lng,
-      takenAt: effectiveTakenAt,
-      caption,
-      storageType: 's3'
-    })
-    await db.run(row.sql, row.args)
-
-    attached.push({
-      fileName: file.filename,
-      eventId: match.event.id,
-      eventTitle: match.event.custom_title || match.event.title,
-      journalDate: match.event.journal_date,
-      matchReason: match.matchReason,
-      distanceMeters: match.distanceMeters,
-      timeDiffMinutes: match.timeDiffMinutes,
-      photo: {
-        id: photoId,
-        event_id: match.event.id,
-        journal_date: match.event.journal_date,
-        url: resolvePhotoClientUrl({ id: photoId }),
-        original_name: file.filename.slice(0, 255),
-        mime_type: detected.mime,
-        file_size: file.data.length,
-        lat,
-        lng,
-        taken_at: effectiveTakenAt,
-        caption,
-        storage_type: stored.storageType
-      }
+      hasGps: exif.lat !== null && exif.lng !== null
     })
   }
 
@@ -248,6 +168,6 @@ export default defineEventHandler(async (event) => {
     errors,
     message: directEvent
       ? `${attached.length}장의 사진이 "${directEvent.custom_title || directEvent.title}"에 첨부되었습니다.`
-      : `총 ${fileParts.length}장 중 ${attached.length}장 자동 첨부 완료${unmatched.length > 0 ? ` (미매칭 ${unmatched.length}장)` : ''}`
+      : `${unmatched.length}장에 붙일 장소를 골라 주세요.`
   }
 })

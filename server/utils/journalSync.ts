@@ -142,6 +142,27 @@ export function matchesEventLine(line: string, ev: JournalSyncEvent): boolean {
   return false
 }
 
+/** 기록의 이름이나 시각이 바뀌었을 때 일기의 그 줄도 맞춤. 나중에 그 줄을 찾아 뺄 수 있어야 하기 때문. 없으면 그대로 */
+export function renameEventLine(content: string, from: JournalSyncEvent, to: JournalSyncEvent): string {
+  const oldTitles = getCandidateTitles(from)
+  const title = (to.custom_title || to.title || '').trim()
+  const oldTime = extractTime(from.timestamp)
+  const time = extractTime(to.timestamp)
+  const lines = (content || '').split('\n')
+  const idx = lines.findIndex(line => !MARKER_ID_RE.test(line) && matchesEventLine(line, from))
+  if (idx < 0 || !title) return content
+  let line = lines[idx]!
+  if (oldTime && time) line = line.replace(`[${oldTime}]`, () => `[${time}]`)
+  if (HEADING_LINE_RE.test(line.trim())) {
+    const old = oldTitles.find(t => line.includes(t))
+    if (old) line = line.replace(old, () => title)
+  } else {
+    for (const old of oldTitles) line = line.replace(`**${old}**`, () => `**${title}**`)
+  }
+  lines[idx] = line
+  return lines.join('\n')
+}
+
 /** 일기 본문에 해당 이벤트가 이미 반영되어 있는지 확인 (ID 마커 없이도 중복 방지) */
 export function hasEventInJournalContent(content: string, ev: JournalSyncEvent): boolean {
   if (!content) return false

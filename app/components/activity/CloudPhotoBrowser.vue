@@ -44,22 +44,10 @@
       v-if="selectedKeys.size > 0"
       class="flex flex-col lg:flex-row lg:items-center justify-between gap-2 p-2.5 rounded-xl bg-primary/10 border border-primary/30"
     >
-      <div class="flex items-center gap-2 flex-wrap">
-        <UBadge color="primary" variant="solid" size="xs">
-          {{ $t('activity.cloudPhotos.selectedCount', { count: selectedKeys.size }) }}
-        </UBadge>
-        <UButton
-          size="xs"
-          color="primary"
-          icon="i-lucide-sparkles"
-          :loading="isAttaching"
-          @click="attachSelected()"
-        >
-          {{ $t('activity.cloudPhotos.autoAttachSelected') }}
-        </UButton>
-      </div>
+      <UBadge color="primary" variant="solid" size="xs">
+        {{ $t('activity.cloudPhotos.selectedCount', { count: selectedKeys.size }) }}
+      </UBadge>
 
-      <!-- 타임라인 장소 목록이 전달된 경우 지정 장소 바로 첨부 지원 -->
       <div v-if="selectablePlaceItems.length > 0" class="flex items-center gap-1.5 min-w-0">
         <USelect
           v-model="targetEventId"
@@ -71,12 +59,11 @@
         />
         <UButton
           size="xs"
-          color="neutral"
-          variant="solid"
-          icon="i-lucide-pin"
+          color="primary"
+          icon="i-lucide-map-pin"
           :disabled="!targetEventId"
           :loading="isAttaching"
-          @click="attachSelected(targetEventId)"
+          @click="targetEventId && attachSelected(targetEventId)"
         >
           {{ $t('activity.cloudPhotos.attachToPlace') }}
         </UButton>
@@ -273,10 +260,8 @@ import type {
 
 const props = withDefaults(defineProps<{
   events?: RefinedTimelineEvent[]
-  currentDate?: string
 }>(), {
-  events: () => [],
-  currentDate: ''
+  events: () => []
 })
 
 const emit = defineEmits<{
@@ -400,7 +385,7 @@ const loadPhotos = async () => {
   }
 }
 
-const attachSelected = async (explicitEventId?: string) => {
+const attachSelected = async (eventId: string) => {
   const keys = Array.from(selectedKeys.value)
   if (keys.length === 0) return
 
@@ -410,15 +395,10 @@ const attachSelected = async (explicitEventId?: string) => {
     const res = await $fetch<{
       success: boolean
       newlyLinkedCount: number
-      unmatchedCount: number
       message: string
-    }>('/api/photos/scan-s3', {
+    }>('/api/photos/attach', {
       method: 'POST',
-      body: {
-        keys,
-        eventId: explicitEventId || undefined,
-        date: !explicitEventId && props.currentDate ? undefined : undefined
-      }
+      body: { keys, eventId }
     })
     actionResultMsg.value = res.message
     if (res.newlyLinkedCount > 0) {

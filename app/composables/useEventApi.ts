@@ -24,12 +24,6 @@ export function useEventApi() {
       $fetch<MessageResult & { deletedCount: number }>('/api/events/batch-delete', { method: 'POST', body: { ids } }),
     /** 메시지·카드내역·메모를 방문 장소에 연결 (null = 연결 해제) */
     linkNode: (eventId: string, nodeEventId: string | null) =>
-      $fetch<{ success: boolean }>(`/api/events/${encodeURIComponent(eventId)}/node-link`, { method: 'POST', body: { nodeEventId } }),
-    /** 아직 연결되지 않은 내 기록을 방문 장소에 자동 연결 (date 가 없으면 모든 날짜) */
-    autoLinkNodes: (date?: string, from?: string) =>
-      $fetch<{ success: boolean, dates: number, linked: number }>('/api/activities/link-nodes', {
-        method: 'POST',
-        body: { ...(date ? { date } : {}), ...(date && from && from < date ? { from } : {}) }
-      })
+      $fetch<{ success: boolean }>(`/api/events/${encodeURIComponent(eventId)}/node-link`, { method: 'POST', body: { nodeEventId } })
   }
 }

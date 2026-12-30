@@ -25,7 +25,7 @@
   "sync": {
     "button": "동기화",
     "ariaLabel": "활동 데이터 동기화",
-    "tooltip": "장소 GPS · 사진 · 결제 푸시 · Chrome 웹 기록 동기화",
+    "tooltip": "앱 동선 · 위치 · 메시지 · Chrome 웹 기록 동기화",
     "sectionLocation": "장소 (GPS · 타임라인)",
     "trackStorageLatest": "저장소 GPS 트랙 동기화",
     "trackStorageByDate": "저장소 GPS 트랙 ({date})",
@@ -39,12 +39,7 @@
     "storageRecent7d": "저장소 타임라인 최근 7일",
     "storageSuccess": "타임라인 저장소 동기화 완료",
     "storageFailed": "타임라인 저장소 동기화 실패",
-    "sectionPhotos": "사진 (EXIF · 폴더)",
-    "photoR2ScanByDate": "R2 사진 스캔 ({date})",
-    "photoR2ScanAll": "R2 전체 폴더 스캔",
-    "photoScanSuccess": "R2 사진 스캔 완료",
-    "photoScanFailed": "R2 사진 스캔 실패",
-    "photoAutoAttach": "사진 직접 업로드 (EXIF 자동 첨부)",
+    "sectionPhotos": "사진",
     "sectionMessages": "메시지 · 지출",
     "chromeSuccess": "웹 기록 동기화 완료",
     "chromeFailed": "웹 기록 동기화 실패",
@@ -73,6 +68,16 @@
       "badFiles": "읽지 못한 앱 파일이 {count}개 있습니다",
       "noStorage": "개인 저장소를 먼저 등록해 주세요",
       "admin": "관리자 계정은 앱과 장소를 맞출 수 없습니다"
+    },
+    "photoUpload": "사진 올리기",
+    "trace": {
+      "menu": "앱 동선 가져오기",
+      "menuByDate": "앱 동선 다시 읽기 ({date})",
+      "success": "앱 동선 가져오기",
+      "failed": "앱 동선을 가져오지 못했습니다",
+      "summary": "{days}일치 · 방문 {visits}곳 · 붙은 메시지와 사진 {linked}건",
+      "noChanges": "새로 바뀐 동선이 없습니다.",
+      "badFiles": "읽지 못한 동선 파일이 {count}개 있습니다"
     }
   },
   "date": {
@@ -371,7 +376,7 @@
       },
       "shareLabel": "조직 구성원에게 공유",
       "shareHint": "켜면 같은 조직 구성원이 이 기록을 볼 수 있습니다. 기본은 나만 보기입니다.",
-      "originalMessageLabel": "원본 메시지 (수집 원문 제목)"
+      "messageTitle": "메시지"
     },
     "photoModal": {
       "externalRefTooltip": "외부 폴더 원본 참조",
@@ -615,33 +620,24 @@
       "menuDeleteSelected": "선택 항목 삭제",
       "menuOnlyUnreflected": "미반영 항목만 보기",
       "menuSortAsc": "시간순 (오름차순)",
-      "menuSortDesc": "최신순 (내림차순)",
-      "menuLinkNodes": "메시지·카드 장소 자동 연결"
+      "menuSortDesc": "최신순 (내림차순)"
     },
     "photoModal": {
-      "title": "사진 위치 자동 매칭 업로드",
-      "subtitle": "사진의 EXIF(GPS 위도·경도 + 촬영 시각)를 분석해 동일한 위치의 타임라인 장소에 자동으로 첨부합니다.",
-      "uploadingText": "사진 EXIF 분석 및 동일 위치 매칭 중...",
+      "title": "사진 올리기",
+      "subtitle": "사진을 내 저장소에 올리고 붙일 장소를 직접 고릅니다.",
+      "uploadingText": "사진을 올리는 중...",
       "dropzoneText": "여기에 사진을 드래그하거나 클릭하여 선택하세요 (최대 30장)",
-      "dropzoneHint": "JPG(EXIF GPS 포함 권장), PNG, WebP, GIF · 기준 날짜:",
-      "exifDateAuto": "EXIF 날짜 자동 감지",
-      "attachedHeading": "동일 위치 자동 첨부 완료 ({count}장)",
-      "unmatchedHeading": "수동 위치 선택 필요 ({count}장)",
-      "unmatchedDesc": "EXIF GPS 정보가 없거나 반경 내 방문지가 없는 사진입니다. 아래에서 첨부할 장소를 직접 선택하세요.",
+      "dropzoneHint": "JPG, PNG, WebP, GIF · 날짜:",
+      "attachedHeading": "장소에 붙인 사진 ({count}장)",
+      "unmatchedHeading": "붙일 장소 고르기 ({count}장)",
+      "unmatchedDesc": "장소를 고르지 않은 사진은 저장소에만 남습니다. 나중에 활동 > 사진에서도 붙일 수 있습니다.",
       "selectPlacePlaceholder": "첨부할 장소를 선택하세요...",
       "attachButton": "첨부",
       "uploadExcludedHeading": "업로드 제외 ({count}건)",
       "close": "닫기",
-      "matchGpsAndTimeDist": "GPS+시간 ({dist}m)",
-      "matchGpsAndTime": "GPS+시간",
-      "matchGpsOnlyDist": "GPS 일치 ({dist}m)",
-      "matchGpsOnly": "GPS 일치",
-      "matchTimeOnly": "촬영시각 일치",
-      "matchManual": "수동 지정",
-      "autoAttachSuccessTitle": "사진 자동 첨부 완료",
       "uploadFailTitle": "사진 업로드 실패",
       "manualAttachSuccessTitle": "사진 첨부 완료",
-      "manualAttachFailTitle": "수동 첨부 실패",
+      "manualAttachFailTitle": "사진 첨부 실패",
       "genericError": "오류가 발생했습니다.",
       "tabUpload": "파일 직접 업로드",
       "tabCloudR2": "R2 클라우드 사진 목록"
@@ -654,7 +650,6 @@
       "deselectAll": "선택 해제",
       "refresh": "새로고침",
       "selectedCount": "{count}장 선택됨",
-      "autoAttachSelected": "선택 사진 자동 매칭 첨부",
       "pickPlacePlaceholder": "첨부할 장소 선택...",
       "attachToPlace": "장소에 첨부",
       "loading": "R2 클라우드 사진 목록을 불러오는 중...",
@@ -674,7 +669,7 @@
     },
     "photosPage": {
       "sidebarTitle": "사진",
-      "description": "R2 클라우드에 동기화된 사진을 미리보고 원하는 사진만 골라 방문 장소에 연결합니다. 연결된 사진은 그날 일기에 함께 표시됩니다.",
+      "description": "앱이 장소에 붙인 사진은 그대로 연결됩니다. 연결되지 않은 사진은 골라서 방문 장소에 직접 붙일 수 있습니다. 연결된 사진은 그날 일기에 함께 표시됩니다.",
       "countUnit": "{count}장",
       "statusFilterTitle": "연결 상태",
       "allPhotos": "전체 사진",
@@ -782,17 +777,14 @@
       "bulkNoneDeletable": "선택한 항목 중 삭제할 수 있는 본인 기록이 없습니다."
     },
     "nodeLink": {
-      "autoSuccessTitle": "장소 자동 연결 완료",
-      "autoSuccessDesc": "{count}건을 방문 장소에 연결했습니다.",
-      "autoFailTitle": "장소 자동 연결 실패",
-      "autoTooltip": "장소 이름 또는 체류 시간으로 자동 연결됨",
       "manualTooltip": "직접 연결함",
       "fieldLabel": "연결된 장소",
-      "fieldHint": "같은 날 방문한 장소에 이 기록을 붙입니다. 메시지를 [장소 이름] 메모 형식으로 보내거나 메모 안에 {'@'}장소 를 넣으면 그 장소에 먼저 연결됩니다.",
+      "fieldHint": "메시지는 앱이 붙인 장소를 따릅니다. 여기서 직접 고르거나 떼면 그대로 유지됩니다.",
       "none": "연결 안 함",
       "saveFailTitle": "장소 연결 실패",
       "optionLabel": "{order}번 · {time} {name} ({minutes}분 체류)",
-      "unknownPlace": "목록에 없는 장소"
+      "unknownPlace": "목록에 없는 장소",
+      "appTooltip": "앱에서 연결함"
     },
     "status": {
       "journalReflected": "일기 반영됨",
@@ -1440,9 +1432,6 @@
     "titleLabel": "제목",
     "titlePlaceholder": "비우면 내용 첫 줄",
     "optional": "선택",
-    "placeLabel": "장소",
-    "placeHelp": "방문한 장소 이름을 적으면 그 장소에 연결합니다. 내용의 [장소]·{'@'}장소 표시도 인식합니다.",
-    "placePlaceholder": "예: 우리집",
     "cancel": "취소",
     "save": "저장",
     "untitled": "공유한 내용",
