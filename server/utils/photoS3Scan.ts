@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { getDb } from './db'
 import { detectImageMimeFromMagicBytes, extractExifFromJpeg } from './exifParser'
 import { matchPhotoToEvent, type PhotoMatchEventCandidate } from './photoMatcher'
-import { resolvePhotoClientUrl } from './photoStorage'
+import { loadPhotoMatchRadii, resolvePhotoClientUrl } from './photoStorage'
 import { getS3ObjectRangeWithMeta, listS3Objects, type S3ListedObject } from './s3Client'
 import { requireUserStorage } from './userStorage'
 import { toKstLocalIso } from '#shared/utils/date'
@@ -133,9 +133,7 @@ export async function scanUserS3Photos(userId: string, body: z.output<typeof sca
   }
 
   // 날짜별 타임라인 후보 조회 (Turso 상관 서브쿼리 회피: 별도 조회 후 메모리 매칭)
-  const locationRadiusRows = await db.all<{ lat: number, lng: number, radius: number }>(
-    'SELECT lat, lng, COALESCE(radius, 30) as radius FROM location_cache WHERE lat IS NOT NULL AND lng IS NOT NULL'
-  )
+  const locationRadiusRows = await loadPhotoMatchRadii(db, userId)
   const findNearestRadius = (lat: number | null, lng: number | null): number => {
     if (lat === null || lng === null) return 30
     let bestDistSq = Infinity

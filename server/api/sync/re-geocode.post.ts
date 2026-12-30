@@ -18,8 +18,8 @@ export default defineEventHandler(async (event) => {
 
   // 카카오 API 키 가져오기 (.env 우선, DB fallback) 및 현재 로그인 사용자 확인
   const kakaoApiKey = await getKakaoApiKey()
-  const session = await getAuthSession(event)
-  const currentUserId = session?.user?.id || null
+  const session = await requireAuthSession(event)
+  const currentUserId = session.user.id
 
   // 위치 좌표가 있는 타임라인 및 OwnTracks 이벤트 조회
   const events = await db.all<{
@@ -31,16 +31,16 @@ export default defineEventHandler(async (event) => {
     title: string
     description: string
     metadata_json: string | null
-    user_id: string | null
   }>(`
-    SELECT id, source, category, lat, lng, title, description, metadata_json, user_id
+    SELECT id, source, category, lat, lng, title, description, metadata_json
     FROM timeline_events
     WHERE source IN ('timeline', 'owntracks')
       AND lat IS NOT NULL
       AND lng IS NOT NULL
       AND lat != 0
       AND lng != 0
-  `)
+      AND user_id = ?
+  `, [currentUserId])
 
   if (events.length === 0) {
     return {
@@ -51,8 +51,8 @@ export default defineEventHandler(async (event) => {
     }
   }
 
-  // 이동(Activity) 및 단순 경로(Path) 노드는 제외하고 실제 방문(Visit) 노드만 선별 (사용자별 개인 커스텀 반영을 위해 user_id별 그룹화)
-  const uniqueCoords = new Map<string, { lat: number, lng: number, userId: string | null, eventIds: string[] }>()
+  // 이동(Activity) 및 단순 경로(Path) 노드는 제외하고 실제 방문(Visit) 노드만 선별
+  const uniqueCoords = new Map<string, { lat: number, lng: number, userId: string, eventIds: string[] }>()
   let skippedActivitiesCount = 0
 
   for (const ev of events) {
@@ -77,10 +77,9 @@ export default defineEventHandler(async (event) => {
       continue
     }
 
-    const effectiveUserId = ev.user_id || currentUserId || null
-    const key = `${effectiveUserId || '__sys__'}|${ev.lat.toFixed(4)},${ev.lng.toFixed(4)}`
+    const key = `${ev.lat.toFixed(4)},${ev.lng.toFixed(4)}`
     if (!uniqueCoords.has(key)) {
-      uniqueCoords.set(key, { lat: ev.lat, lng: ev.lng, userId: effectiveUserId, eventIds: [] })
+      uniqueCoords.set(key, { lat: ev.lat, lng: ev.lng, userId: currentUserId, eventIds: [] })
     }
     uniqueCoords.get(key)!.eventIds.push(ev.id)
   }
