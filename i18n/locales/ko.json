@@ -1558,7 +1558,7 @@
           "label": "타임라인",
           "shortLabel": "타임라인",
           "description": "폴더 안의 Google 타임라인 JSON 을 모두 읽고, 바뀐 파일만 다시 가져옵니다.",
-          "help": "Google 타임라인 JSON 폴더",
+          "help": "Google 타임라인 JSON 폴더 (비워두면 미사용)",
           "placeholder": "예: timeline/",
           "syncButton": "최근 7일 가져오기"
         },

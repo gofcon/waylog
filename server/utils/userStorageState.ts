@@ -44,7 +44,7 @@ export function toUserStorageState(row: UserStorageRow | undefined): UserStorage
     draftsFolder: row.drafts_folder || '',
     paths: {
       track: joinStorageFolderList(row.root_folder, row.track_folder, { allowEmpty: true }).join(', '),
-      timeline: joinStorageFolderList(row.root_folder, row.timeline_folder).join(', '),
+      timeline: joinStorageFolderList(row.root_folder, row.timeline_folder, { allowEmpty: true }).join(', '),
       photos: joinStorageFolderList(row.root_folder, row.photos_folder).join(', '),
       memos: joinStorageFolderList(row.root_folder, row.memos_folder).join(', '),
       drafts: joinStorageFolderList(row.root_folder, row.drafts_folder, { allowEmpty: true }).join(', '),

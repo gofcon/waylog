@@ -10,7 +10,7 @@ export type StorageFolderKind = 'track' | 'timeline' | 'photos' | 'memos'
 
 export const STORAGE_FOLDER_KINDS: readonly StorageFolderKind[] = ['track', 'timeline', 'photos', 'memos'] as const
 
-/** GTrace 앱이 올리는 기본 폴더 */
+/** GTrace 앱이 올리는 기본 폴더. 앱이 올리지 않는 timeline 은 빈 값 (사용자가 지정해야 읽음) */
 export const DEFAULT_STORAGE_FOLDERS = {
   root: 'gtrace/',
   track: 'gps/',

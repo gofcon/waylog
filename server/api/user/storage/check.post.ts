@@ -1,5 +1,5 @@
 import type { UserStorageCheckResult } from '#shared/types/domain'
-import { isOwnedByFolderKind, type StorageFolderKind } from '#shared/utils/storageFolders'
+import { isOwnedByFolderKind, STORAGE_FOLDER_KINDS } from '#shared/utils/storageFolders'
 import { getDb } from '../../../utils/db'
 import { listS3Objects, type S3ListedObject } from '../../../utils/s3Client'
 import { requireUserStorage } from '../../../utils/userStorage'
@@ -10,9 +10,8 @@ export default defineEventHandler(async (event): Promise<UserStorageCheckResult>
   const db = await getDb()
   const storage = await requireUserStorage(db, session.user.id)
 
-  const kinds: StorageFolderKind[] = storage.folderLists.track.length
-    ? ['track', 'timeline', 'photos', 'memos']
-    : ['timeline', 'photos', 'memos']
+  // 폴더를 지정하지 않은 분류는 읽지 않음
+  const kinds = STORAGE_FOLDER_KINDS.filter(kind => storage.folderLists[kind].length > 0)
   const folders = await Promise.all(kinds.map(async (kind) => {
     const dirList = storage.folderLists[kind]
     const folderLabel = dirList.join(', ')
