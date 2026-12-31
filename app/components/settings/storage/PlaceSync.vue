@@ -72,7 +72,7 @@
 <script setup lang="ts">
 import type { PlaceSyncState } from '#shared/types/domain'
 
-/** 묶음에 없는 장소를 고르는 칸의 값. 묶음의 uid 와 겹치지 않음 */
+/** 그룹에 없는 장소를 고르는 칸의 값. 그룹의 uid 와 겹치지 않음 */
 const UNGROUPED = '(ungrouped)'
 
 const { t } = useI18n()

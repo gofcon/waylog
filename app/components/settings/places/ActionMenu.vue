@@ -52,15 +52,15 @@ import type { PlaceGroupSummary } from '#shared/types/domain'
 
 const props = defineProps<{
   groups: PlaceGroupSummary[]
-  /** 지금 목록에서 고른 묶음 */
+  /** 지금 목록에서 고른 그룹 */
   current?: PlaceGroupSummary
   selectedIds: number[]
   isAdmin: boolean
-  /** 묶음 메뉴 아래에 함께 보여 줄 항목 */
+  /** 그룹 메뉴 아래에 함께 보여 줄 항목 */
   extraItems?: DropdownMenuItem[][]
 }>()
 
-/** uid: 새로 만들어 바로 보여 줄 묶음 */
+/** uid: 새로 만들어 바로 보여 줄 그룹 */
 const emit = defineEmits<{ changed: [change: { uid?: string, deleted?: boolean }] }>()
 
 const { t } = useI18n()

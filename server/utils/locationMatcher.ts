@@ -16,7 +16,7 @@ export interface SavedLocationCandidate {
   radius?: number | null
   user_id?: string | null
   organization_id?: string | null
-  /** 장소가 든 묶음 (가져오기에서만 채움) */
+  /** 장소가 든 그룹 (가져오기에서만 채움) */
   groups?: string[]
   owner_admin_yn?: 'Y' | 'N' | string | null
   scope?: 'personal' | 'org' | 'system'
@@ -258,7 +258,7 @@ export function findRadiusDuplicate(
   return best
 }
 
-/** 같은 묶음에서 가져온 뒤 이름만 고친 장소. 다시 가져올 때 원래 이름으로 또 생기지 않게 함 */
+/** 같은 그룹에서 가져온 뒤 이름만 고친 장소. 다시 가져올 때 원래 이름으로 또 생기지 않게 함 */
 export function findRenamedGroupPlace(
   candidates: SavedLocationCandidate[],
   lat: number,

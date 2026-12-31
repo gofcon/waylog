@@ -4,7 +4,7 @@ import { PLACE_SELECT_SQL, touchGroupStatement, visiblePlaceCondition, type Plac
 const CHUNK = 200
 
 /**
- * 묶음에 장소를 넣고 뺌. 묶음을 고칠 권한은 부르는 쪽에서 먼저 확인할 것
+ * 그룹에 장소를 넣고 뺌. 그룹을 고칠 권한은 부르는 쪽에서 먼저 확인할 것
  * - 넣을 때는 볼 수 있는 장소만. 자동으로 찾은 주소는 번호(uid)가 없어 넣지 않음
  */
 export async function changeGroupItems(
@@ -36,7 +36,7 @@ export async function changeGroupItems(
 
   let removed = 0
   if (removeIds.length > 0) {
-    // 화면에는 고친 내 장소가 보여도 묶음에는 원본이 들어 있을 수 있음
+    // 화면에는 고친 내 장소가 보여도 그룹에는 원본이 들어 있을 수 있음
     const targets = new Set<number>(removeIds)
     for (let i = 0; i < removeIds.length; i += CHUNK) {
       const chunk = removeIds.slice(i, i + CHUNK)

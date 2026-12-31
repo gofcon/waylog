@@ -3,7 +3,7 @@ import { getDb } from '../../utils/db'
 import { canEditGroup, loadVisibleGroups } from '../../utils/placeStore'
 import { resolveLocationActor } from '../../utils/security'
 
-/** 장소 묶음 목록: 시스템 묶음 + 내 묶음 (이름 · 장소 수) */
+/** 장소 그룹 목록: 시스템 그룹 + 내 그룹 (이름 · 장소 수) */
 export default defineEventHandler(async (event) => {
   const actor = await resolveLocationActor(event)
   const db = await getDb()

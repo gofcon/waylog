@@ -5,7 +5,7 @@ import { DEFAULT_MAP_BASE, parseMapBase, type MapBaseId } from '~/utils/mapLayer
 const STORAGE_KEY = 'waylog:map-base'
 const OVERLAY_STORAGE_KEY = 'waylog:map-overlays'
 const HIDDEN_GROUPS_STORAGE_KEY = 'waylog:map-hidden-groups'
-/** 장소 묶음은 이 시간이 지나면 다음 지도에서 다시 받음 */
+/** 장소 그룹은 이 시간이 지나면 다음 지도에서 다시 받음 */
 const PLACE_GROUPS_TTL_MS = 60_000
 /** 한 번도 성공하지 못하고 이만큼 실패하면 키를 쓸 수 없다고 봄 */
 const MAX_KEY_FAILURES = 4
@@ -74,7 +74,7 @@ export function useMapBase() {
     } catch { /* 저장이 막힌 브라우저: 이번 방문에만 적용 */ }
   }
 
-  /** 장소 묶음을 받음. 실패하면 묶음 없이 쓰고 다음 지도에서 다시 시도 */
+  /** 장소 그룹을 받음. 실패하면 그룹 없이 쓰고 다음 지도에서 다시 시도 */
   const loadPlaceGroups = (): Promise<void> => {
     if (placeGroupsRequest && Date.now() - placeGroupsLoadedAt < PLACE_GROUPS_TTL_MS) return placeGroupsRequest
     placeGroupsLoadedAt = Date.now()
@@ -88,7 +88,7 @@ export function useMapBase() {
     return placeGroupsRequest
   }
 
-  /** 묶음을 가져오거나 지운 뒤 다음 지도에서 새로 받게 함 */
+  /** 그룹을 가져오거나 지운 뒤 다음 지도에서 새로 받게 함 */
   const invalidatePlaceGroups = () => {
     placeGroupsRequest = null
   }

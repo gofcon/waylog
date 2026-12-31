@@ -5,11 +5,11 @@ import { usesVworldTile, type TileCoords } from './mapLayers.ts'
 /**
  * 지도에 겹쳐 보는 정보 — app/composables/useLeafletMap.ts 가 경로를 보여 주는 지도에 붙임
  * - 등산로·국립공원: VWorld WMS 타일 (화면에 보이는 칸만 요청)
- * - 관광지·장소 묶음: 받아 둔 목록에서 브라우저가 고름. 경로 좌표는 밖으로 보내지 않음
+ * - 관광지·장소 그룹: 받아 둔 목록에서 브라우저가 고름. 경로 좌표는 밖으로 보내지 않음
  */
 export const MAP_OVERLAY_IDS = ['trails', 'parks', 'attractions'] as const
 export type MapOverlayId = typeof MAP_OVERLAY_IDS[number]
-/** 시스템 장소 묶음 (설정 > 장소 가져오기에서 이름을 붙인 것) */
+/** 시스템 장소 그룹 (설정 > 장소 가져오기에서 이름을 붙인 것) */
 export type GroupOverlayId = `group:${string}`
 export type OverlayId = MapOverlayId | GroupOverlayId
 export type WmsOverlayId = Exclude<MapOverlayId, 'attractions'>
@@ -103,7 +103,7 @@ export function distanceToRoute(lat: number, lng: number, route: LatLngPair[]): 
   return best
 }
 
-/** 저장된 "끈 묶음" 해석. 새로 생긴 묶음은 켜진 채로 나옴 */
+/** 저장된 "끈 그룹" 해석. 새로 생긴 그룹은 켜진 채로 나옴 */
 export function parseHiddenGroups(value: string | null): string[] {
   try {
     const saved: unknown = JSON.parse(value || '[]')
@@ -135,12 +135,12 @@ export interface NearbyPlace {
   icon: string
 }
 
-/** 관광지와 묶음에 함께 든 같은 곳으로 보는 거리 */
+/** 관광지와 그룹에 함께 든 같은 곳으로 보는 거리 */
 const SAME_PLACE_METERS = 1000
 
 /**
- * 경로들 주위의 관광지와 묶음 장소를 유명한 순(같으면 경로에 가까운 순)으로 돌려줌. 경로가 없으면 비움
- * - 묶음에 관광지와 같은 곳이 있으면 묶음 쪽만 남기고 유명한 정도를 물려받음
+ * 경로들 주위의 관광지와 그룹 장소를 유명한 순(같으면 경로에 가까운 순)으로 돌려줌. 경로가 없으면 비움
+ * - 그룹에 관광지와 같은 곳이 있으면 그룹 쪽만 남기고 유명한 정도를 물려받음
  */
 export function placesNearRoutes(attractions: Attraction[], groups: MapPlaceGroup[], routes: LatLngPair[][]): NearbyPlace[] {
   const found: { place: NearbyPlace, distance: number }[] = []

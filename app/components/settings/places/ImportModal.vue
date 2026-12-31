@@ -6,7 +6,7 @@
     :ui="{ content: 'lg:max-w-2xl', body: 'text-xs divide-y divide-default' }"
   >
     <template #body>
-      <!-- 공통: 묶음 이름 · 반경 -->
+      <!-- 공통: 그룹 이름 · 반경 -->
       <div class="grid gap-3 py-3 lg:grid-cols-[1fr_10rem]">
         <UFormField
           :label="$t('settings.integrations.places.groupLabel')"

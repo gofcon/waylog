@@ -12,10 +12,10 @@ interface GroupItemRow {
 }
 
 /**
- * 지도에 겹쳐 볼 장소 묶음 (시스템 묶음 + 내 묶음). 여러 묶음에 든 장소는 묶음마다 줌
+ * 지도에 겹쳐 볼 장소 그룹 (시스템 그룹 + 내 그룹). 여러 그룹에 든 장소는 그룹마다 줌
  * - 경로는 받지 않음. 경로 주위의 장소는 브라우저가 고름
  * - 사용자가 자기만의 이름으로 고친 장소는 그 이름과 좌표로 줌
- * - 이름이 같은 시스템 묶음과 내 묶음은 하나로 보여 줌
+ * - 이름이 같은 시스템 그룹과 내 그룹은 하나로 보여 줌
  */
 export default defineEventHandler(async (event) => {
   const actor = await resolveLocationActor(event)

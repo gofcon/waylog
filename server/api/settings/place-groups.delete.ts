@@ -7,9 +7,9 @@ import { resolveLocationActor } from '../../utils/security'
 import { readBodyWith } from '../../utils/validation'
 
 /**
- * 장소 묶음 삭제: 내 묶음, 관리자면 시스템 묶음
- * - 이 묶음으로 새로 들어온 장소는 지우고, 원래 있던 장소와 다른 묶음에도 든 장소는 남김
- * - 같은 주인의 장소와 묶음만 봄. 내 묶음을 지워도 시스템 장소는 그대로임
+ * 장소 그룹 삭제: 내 그룹, 관리자면 시스템 그룹
+ * - 이 그룹으로 새로 들어온 장소는 지우고, 원래 있던 장소와 다른 그룹에도 든 장소는 남김
+ * - 같은 주인의 장소와 그룹만 봄. 내 그룹을 지워도 시스템 장소는 그대로임
  */
 export default defineEventHandler(async (event) => {
   const { uid } = await readBodyWith(event, deletePlaceGroupSchema)
@@ -26,7 +26,7 @@ export default defineEventHandler(async (event) => {
     [group.id, group.user_id, group.user_id, group.id]
   )
 
-  // 다른 묶음에 남는 장소는 그 묶음을 지울 때 지워지도록 넘김
+  // 다른 그룹에 남는 장소는 그 그룹을 지울 때 지워지도록 넘김
   await db.run(
     `UPDATE place_group_items SET is_origin = 1 WHERE group_id IN (${otherGroupsSql}) AND location_id IN (${originSql})`,
     [group.user_id, group.id, group.id]

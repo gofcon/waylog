@@ -42,7 +42,7 @@ export function escapeMapHtml(str?: string | null): string {
 /** 두 위경도 좌표 간 거리 (km) — shared/utils/geo.ts */
 export const calcDistanceKm = distanceKm
 
-/** 한 화면에 종류(관광지·묶음)마다 표시하는 장소 수 (유명한 순. 확대하면 나머지도 나옴) */
+/** 한 화면에 종류(관광지·그룹)마다 표시하는 장소 수 (유명한 순. 확대하면 나머지도 나옴) */
 const MAX_VISIBLE_PLACES = 30
 /** 이만큼 확대하면 관광지 이름도 항상 표시 */
 const ATTRACTION_LABEL_ZOOM = 14
@@ -51,7 +51,7 @@ const ATTRACTION_ICON_GAP = 24
 const ATTRACTION_LABEL_GAP = { x: 96, y: 34 }
 
 interface LeafletMapOptions {
-  /** 지도에 그린 경로들 (방문 순서대로). 넘기면 등산로·국립공원·주위 관광지·장소 묶음을 겹쳐 볼 수 있음 */
+  /** 지도에 그린 경로들 (방문 순서대로). 넘기면 등산로·국립공원·주위 관광지·장소 그룹을 겹쳐 볼 수 있음 */
   routes?: () => LatLngPair[][]
 }
 
@@ -202,7 +202,7 @@ export function useLeafletMap(defaultZoom = 12, options: LeafletMapOptions = {})
   const getOverlayLayer = (L: typeof import('leaflet'), id: OverlayId): LType.Layer =>
     overlayLayers[id] ||= isPlaceOverlay(id) ? L.layerGroup() : createWmsLayer(L, id as WmsOverlayId)
 
-  /** VWorld 를 못 쓰면 관광지와 장소 묶음만 고를 수 있음 */
+  /** VWorld 를 못 쓰면 관광지와 장소 그룹만 고를 수 있음 */
   const availableOverlays = (): OverlayId[] => {
     if (!options.routes) return []
     const groups = mapBase.placeGroups.value.map(({ name }): OverlayId => `group:${name}`)

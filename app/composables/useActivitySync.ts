@@ -149,7 +149,7 @@ export const useActivitySync = () => {
     }
   }
 
-  /** 앱과 장소 이름·묶음을 서로 맞춤. 결과가 없으면 실패한 것 */
+  /** 앱과 장소 이름·그룹을 서로 맞춤. 결과가 없으면 실패한 것 */
   const triggerPlaceSync = async (): Promise<PlaceSyncReport | undefined> => {
     isSyncingPlaces.value = true
     try {

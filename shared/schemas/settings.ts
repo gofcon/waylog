@@ -43,13 +43,13 @@ export const importPlacesSchema = z.object({
 })
 
 const placeGroupUidSchema = z.string().trim().min(1).max(64)
-const placeGroupNameSchema = z.string().trim().min(1, '묶음 이름을 입력해주세요.').max(40)
+const placeGroupNameSchema = z.string().trim().min(1, '그룹 이름을 입력해주세요.').max(40)
 const placeIdsSchema = z.array(z.coerce.number().int().positive()).max(5000)
 
-/** 장소 묶음 만들기 (고른 장소를 바로 넣을 수 있음) */
+/** 장소 그룹 만들기 (고른 장소를 바로 넣을 수 있음) */
 export const createPlaceGroupSchema = z.object({ name: placeGroupNameSchema, placeIds: placeIdsSchema.default([]) })
 
-/** 장소 묶음 고치기: 이름 · 넣을 장소 · 뺄 장소 */
+/** 장소 그룹 고치기: 이름 · 넣을 장소 · 뺄 장소 */
 export const updatePlaceGroupSchema = z.object({
   uid: placeGroupUidSchema,
   name: placeGroupNameSchema.optional(),
@@ -57,7 +57,7 @@ export const updatePlaceGroupSchema = z.object({
   removeIds: placeIdsSchema.default([])
 })
 
-/** 장소 묶음 삭제 */
+/** 장소 그룹 삭제 */
 export const deletePlaceGroupSchema = z.object({ uid: placeGroupUidSchema })
 
 /** 장소 삭제: id 목록 또는 좌표 키 목록 (단건 id / coord_key 도 허용) */

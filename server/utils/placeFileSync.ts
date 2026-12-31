@@ -27,9 +27,9 @@ type Statement = { sql: string, args: SqlArg[] }
 
 /** 앱에 보낼 시스템 장소 (user_storages.place_groups_json) */
 export interface PlaceSendSelection {
-  /** 시스템 묶음의 uid */
+  /** 시스템 그룹의 uid */
   groups: string[]
-  /** 어느 시스템 묶음에도 없는 장소도 보냄 */
+  /** 어느 시스템 그룹에도 없는 장소도 보냄 */
   ungrouped: boolean
 }
 
@@ -334,7 +334,7 @@ export async function syncPlaceFiles(db: WaylogDb, userId: string): Promise<Plac
   }
 }
 
-/** 웹에서 내 장소·묶음을 고친 뒤 glog.json 만 다시 씀. 응답을 기다리게 하지 않음 */
+/** 웹에서 내 장소·그룹을 고친 뒤 glog.json 만 다시 씀. 응답을 기다리게 하지 않음 */
 export async function writePlaceFileInBackground(db: WaylogDb, actor: { userId: string, isAdmin?: boolean }): Promise<void> {
   if (actor.isAdmin) return
   await runInBackground('place file', async () => {

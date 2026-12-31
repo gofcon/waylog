@@ -1834,7 +1834,7 @@ test('mapOverlays: near-route attractions, WMS tile box and saved choice', () =>
   const far = [[37.5665, 126.978], [35.1796, 129.0756]]
   assert.deepEqual(placesNearRoutes([at('중간', 36.373, 128.027), at('끝', 35.16, 129.1)], [], [far]).map(a => a.name), ['끝'])
 
-  // 묶음: 관광지와 같은 곳은 묶음 쪽만 남고 유명한 정도를 물려받음
+  // 그룹: 관광지와 같은 곳은 그룹 쪽만 남고 유명한 정도를 물려받음
   const temples = { name: '전통사찰', places: [['가까운 절', 37.56, 126.98], ['조계사', 37.574, 126.9818], ['먼 절', 35.16, 129.16]] }
   const merged = placesNearRoutes([['조계사', 'Jogyesa', 37.5739, 126.9817, 12, 'temple']], [temples], [seoul])
   assert.deepEqual(merged.map(p => [p.name, p.overlay, p.rank]), [['조계사', 'group:전통사찰', 12], ['가까운 절', 'group:전통사찰', 0]])
@@ -1961,7 +1961,7 @@ test('place sync: the same place made on both sides becomes one with GLog\'s num
   const state = syncState({ mine: [syncPlace('web', '카페')], others: [syncPlace('sys', '공원', { lat: 37.6 })] })
   const file = placeFile([
     syncPlace('x', '카페', { lat: 37.5001 }), syncPlace('y', '공원', { lat: 37.6 }), syncPlace('z', '카페', { lat: 37.7 }), syncPlace('sys', '남의 번호', { editedAt: 999 })
-  ], [{ uid: 'g', name: '묶음', items: ['x', 'y', 'z', 'nope'], editedAt: 5 }])
+  ], [{ uid: 'g', name: '그룹', items: ['x', 'y', 'z', 'nope'], editedAt: 5 }])
   assert.deepEqual(changeTypes(mergePlaceFile(state, file, SYNC_NOW)), ['mergePlace:x', 'mergePlace:y', 'insertPlace:z', 'insertGroup:g'])
   assert.deepEqual(state.groups.get('g').items, ['web', 'sys', 'z'])
   assert.deepEqual(mergePlaceFile(state, file, SYNC_NOW), [])
@@ -1997,27 +1997,27 @@ test('place sync: groups are taken whole, and same-named groups are joined', () 
     const changes = mergePlaceFile(state, placeFile(places, incoming), SYNC_NOW)
     return [changeTypes(changes), state.groups]
   }
-  assert.deepEqual(merge([group('g', '묶음', ['a'])], [group('g', '새 이름', ['b'], 101)])[1].get('g').items, ['b'])
-  assert.deepEqual(merge([group('g', '묶음', ['a'])], [group('g', '새 이름', ['b'], 100)])[0], [])
-  assert.deepEqual(merge([group('g', '묶음', ['a'])], [group('g', '', [], 101, true)])[1].get('g').deleted, true)
-  const [types, groups] = merge([group('web', '묶음', ['a'])], [group('app', '묶음', ['b'], 50)])
+  assert.deepEqual(merge([group('g', '그룹', ['a'])], [group('g', '새 이름', ['b'], 101)])[1].get('g').items, ['b'])
+  assert.deepEqual(merge([group('g', '그룹', ['a'])], [group('g', '새 이름', ['b'], 100)])[0], [])
+  assert.deepEqual(merge([group('g', '그룹', ['a'])], [group('g', '', [], 101, true)])[1].get('g').deleted, true)
+  const [types, groups] = merge([group('web', '그룹', ['a'])], [group('app', '그룹', ['b'], 50)])
   assert.deepEqual(types, ['updateGroup:web'])
   assert.deepEqual(groups.get('web').items, ['a', 'b'])
-  // 지운 묶음의 이름은 새 묶음이 쓸 수 있음
-  assert.deepEqual(merge([group('old', '묶음', ['a'])], [group('new', '묶음', ['b']), group('old', '', [], 101, true)])[0], ['updateGroup:old', 'insertGroup:new'])
+  // 지운 그룹의 이름은 새 그룹이 쓸 수 있음
+  assert.deepEqual(merge([group('old', '그룹', ['a'])], [group('new', '그룹', ['b']), group('old', '', [], 101, true)])[0], ['updateGroup:old', 'insertGroup:new'])
 })
 
 test('place sync: glog.json holds my places, chosen shared places and their originals only', () => {
   const state = syncState({
     mine: [syncPlace('b', '교보', { baseUid: 'sys1', lat: 37.12345678 }), syncPlace('a', '지운 곳', { deleted: true })],
     others: [syncPlace('sys1', '교보문고'), syncPlace('sys2', '공원'), syncPlace('sys3', '역'), syncPlace('sys4', '절')],
-    groups: [{ uid: 'g', name: '묶음', items: ['sys3', 'b'], editedAt: 7, deleted: false }]
+    groups: [{ uid: 'g', name: '그룹', items: ['sys3', 'b'], editedAt: 7, deleted: false }]
   })
   const out = buildPlaceFile(state, { sharedUids: ['sys2'] })
   assert.deepEqual(out.places.map(p => `${p.scope}:${p.uid}`), ['system:sys1', 'system:sys2', 'system:sys3', 'personal:a', 'personal:b'])
   assert.deepEqual(out.places[3], { uid: 'a', scope: 'personal', editedAt: 100, deleted: true })
   assert.equal(out.places[4].lat, 37.123457)
-  assert.deepEqual(out.groups, [{ uid: 'g', scope: 'personal', name: '묶음', items: ['b', 'sys3'], editedAt: 7 }])
+  assert.deepEqual(out.groups, [{ uid: 'g', scope: 'personal', name: '그룹', items: ['b', 'sys3'], editedAt: 7 }])
   // 앱도 이 파일을 읽을 수 있고, 자기 파일만 앱 파일로 봄
   assert.equal(parsePlaceFile(JSON.stringify(out)).skipped, 0)
   assert.deepEqual(['app-14f53158.json', 'glog.json', 'old/app-1.json', 'x-app-1.json'].map(name => isAppPlaceFile(`gtrace/places/${name}`, 'gtrace/places/')), [true, false, false, false])

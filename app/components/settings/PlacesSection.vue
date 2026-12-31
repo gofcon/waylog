@@ -24,7 +24,7 @@
 
     <USeparator />
 
-    <!-- 검색 · 범위 · 묶음 · 보기 -->
+    <!-- 검색 · 범위 · 그룹 · 보기 -->
     <div class="flex flex-wrap items-center gap-2">
       <UInput
         v-model="searchInput"
@@ -254,7 +254,7 @@ watch(searchInput, (value) => {
 })
 onBeforeUnmount(() => clearTimeout(searchTimer))
 const scopeFilter = ref<ScopeFilter>('personal')
-/** 'all' · 'none'(묶음 없는 장소) · 'uid:<묶음 번호>' */
+/** 'all' · 'none'(그룹 없는 장소) · 'uid:<그룹 번호>' */
 const groupFilter = ref('all')
 const sourceFilter = ref('all')
 const page = ref(1)
@@ -311,7 +311,7 @@ const groupFilterItems = computed(() => [
   }))
 ])
 
-/** 묶음에는 내 장소와 시스템 장소가 함께 들 수 있어 전체 범위로 봄 */
+/** 그룹에는 내 장소와 시스템 장소가 함께 들 수 있어 전체 범위로 봄 */
 const onGroupSelected = (value: unknown) => {
   if (String(value).startsWith('uid:')) scopeFilter.value = 'all'
 }

@@ -21,7 +21,7 @@ export async function loadPlaceSyncState(db: WaylogDb, { userId, isAdmin }: { us
     isAdmin,
     path: placesFolderOf(row?.root_folder),
     groups: systemGroups.map(g => ({ uid: g.uid, name: g.name, count: countById.get(Number(g.id)) ?? 0 })),
-    // 없어진 묶음은 뺌
+    // 없어진 그룹은 뺌
     selected: selection.groups.filter(uid => systemGroups.some(g => g.uid === uid)),
     ungrouped: selection.ungrouped,
     report

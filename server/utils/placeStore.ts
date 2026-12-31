@@ -81,7 +81,7 @@ export function loadVisiblePlacesInBox(db: WaylogDb, scope: PlaceScope, box: Pla
 
 /**
  * 새 장소를 넣을 때 겹치는지 볼 장소: 시스템 장소 + 내 장소
- * - 자동으로 찾은 주소는 뺌. 언제든 지워질 수 있어 묶음에 넣지 않음
+ * - 자동으로 찾은 주소는 뺌. 언제든 지워질 수 있어 그룹에 넣지 않음
  * - 내가 이름을 고친 원본도 넣음. 원래 이름으로 다시 가져와도 하나 더 생기지 않게 함
  */
 export function loadPlacesForDuplicateCheck(db: WaylogDb, userId: string, box: PlaceBox): Promise<PlaceRow[]> {
@@ -102,7 +102,7 @@ export async function loadMemberOrgIds(db: WaylogDb, userId: string): Promise<st
   return rows.map(r => r.organizationId).filter(Boolean)
 }
 
-/** 등록하고 가져온 장소와 묶음의 주인: 관리자면 시스템 공용(대표 관리자), 아니면 나 */
+/** 등록하고 가져온 장소와 그룹의 주인: 관리자면 시스템 공용(대표 관리자), 아니면 나 */
 export async function resolvePlaceOwnerId(db: WaylogDb, actor: { userId: string, isAdmin: boolean }): Promise<string> {
   return actor.isAdmin ? await getPrimaryAdminUserId(db) : actor.userId
 }
@@ -143,7 +143,7 @@ export function renameVisitsStatement(
   }
 }
 
-/* ── 장소 묶음 ─────────────────────────────── */
+/* ── 장소 그룹 ─────────────────────────────── */
 
 export interface PlaceGroupRow {
   id: number
@@ -159,7 +159,7 @@ const GROUP_SELECT_SQL = `
   FROM place_groups g
   LEFT JOIN user u ON g.user_id = u.id`
 
-/** 볼 수 있는 묶음: 시스템 묶음 + 내 묶음 */
+/** 볼 수 있는 그룹: 시스템 그룹 + 내 그룹 */
 export function loadVisibleGroups(db: WaylogDb, userId: string): Promise<PlaceGroupRow[]> {
   return db.all<PlaceGroupRow>(
     `${GROUP_SELECT_SQL} WHERE g.deleted_at IS NULL AND (${GROUP_SYSTEM_SQL} OR g.user_id = ?) ORDER BY is_system, g.name`,
@@ -171,14 +171,14 @@ export function canEditGroup(group: PlaceGroupRow, actor: { userId: string, isAd
   return group.is_system ? actor.isAdmin : group.user_id === actor.userId
 }
 
-/** 고칠 수 있는 묶음만 돌려줌: 내 묶음, 관리자면 시스템 묶음 */
+/** 고칠 수 있는 그룹만 돌려줌: 내 그룹, 관리자면 시스템 그룹 */
 export async function requireEditableGroup(
   db: WaylogDb,
   actor: { userId: string, isAdmin: boolean },
   uid: string
 ): Promise<PlaceGroupRow> {
   const group = (await loadVisibleGroups(db, actor.userId)).find(g => g.uid === uid && canEditGroup(g, actor))
-  if (!group) throw apiError(404, 'PLACE_GROUP_NOT_FOUND', '고칠 수 있는 장소 묶음을 찾을 수 없습니다.')
+  if (!group) throw apiError(404, 'PLACE_GROUP_NOT_FOUND', '고칠 수 있는 장소 그룹을 찾을 수 없습니다.')
   return group
 }
 
@@ -186,7 +186,7 @@ export function findGroupByName(db: WaylogDb, ownerId: string, name: string): Pr
   return db.get<PlaceGroupRow>(`${GROUP_SELECT_SQL} WHERE g.deleted_at IS NULL AND g.user_id = ? AND g.name = ?`, [ownerId, name])
 }
 
-/** 같은 이름의 묶음이 있으면 그것을, 없으면 새로 만들어 돌려줌 */
+/** 같은 이름의 그룹이 있으면 그것을, 없으면 새로 만들어 돌려줌 */
 export async function ensureGroup(db: WaylogDb, ownerId: string, name: string): Promise<PlaceGroupRow> {
   const existing = await findGroupByName(db, ownerId, name)
   if (existing) return existing
