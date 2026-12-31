@@ -2,12 +2,13 @@
   "menu": {
     "dashboard": "Dashboard",
     "activity": "Activity",
-    "location": "Places",
-    "locationDesc": "Review GPS visited places and travel routes on the map",
-    "messages": "Messages & Expenses",
+    "location": "Footprints",
+    "gps": "GPS",
+    "gpsDesc": "Altitude and speed from the GPS points the app recorded",
+    "messages": "Messages",
     "messagesDesc": "Review storage memos and earlier messages and payments",
     "photos": "Photos",
-    "photosDesc": "Preview R2 cloud photos and selectively reflect into timeline & journal",
+    "photosDesc": "View photos in your storage and attach them to places",
     "browse": "Web History",
     "browseDesc": "Review Chrome browsing history and reflect into journal",
     "ai": "AI usage",
@@ -513,7 +514,7 @@
       "photoAttachFailTitle": "Failed to Attach Photos"
     },
     "sidebar": {
-      "titleLocation": "Places",
+      "titleLocation": "Footprints",
       "titleMessages": "Messages & Expenses",
       "titleBrowse": "Web Browsing",
       "itemCount": "{count} items",
@@ -694,10 +695,6 @@
       "dragUpdatingDesc": "Looking up street address and place name for ({lat}, {lng}).",
       "locationUpdateFailTitle": "Failed to Update Location",
       "locationUpdateFailFallback": "An error occurred while updating the location."
-    },
-    "locationView": {
-      "map": "Route Map",
-      "altitude": "Elevation Chart"
     },
     "altitude": {
       "title": "Elevation over Time",

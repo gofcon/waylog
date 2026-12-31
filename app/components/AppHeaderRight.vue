@@ -4,7 +4,7 @@ const isHereActive = computed(() => route.path === '/here')
 </script>
 
 <template>
-  <div class="inline-flex items-center gap-1.5">
+  <div class="inline-flex items-center gap-1.5 xl:shrink-0 xl:whitespace-nowrap">
     <UTooltip :text="$t('here.quickButtonTooltip')">
       <UButton
         to="/here"
