@@ -682,27 +682,68 @@
       "unknownMember": "Member",
       "markerTitle": "#{index} {label}"
     },
-    "altitude": {
-      "title": "Elevation over Time",
+    "gps": {
+      "title": "GPS Records",
       "pointCount": "{count} points",
       "allDevices": "All devices",
       "deviceFilterAria": "Filter by device",
       "refresh": "Refresh",
-      "loading": "Loading GPS elevation data...",
-      "emptyTitle": "No elevation data to display",
-      "emptyDesc": "No GPS points with altitude were found for the selected period.",
-      "xLabel": "Time",
-      "yLabel": "Elevation (m)",
-      "chartAria": "Elevation over time chart",
-      "stats": {
-        "max": "Max elevation",
-        "min": "Min elevation",
-        "avg": "Avg elevation",
-        "gain": "Total ascent",
-        "loss": "Total descent"
+      "loading": "Loading GPS records...",
+      "emptyTitle": "No GPS records",
+      "emptyDesc": "The app has not uploaded any GPS records for the selected period.",
+      "truncated": "Only the first {count} points are shown. Choose a shorter period.",
+      "summary": {
+        "distance": "Distance",
+        "moving": "Moving time",
+        "stay": "Time at places",
+        "average": "Average moving speed",
+        "max": "Top speed",
+        "modes": "By transport",
+        "measuredHint": "The fastest speed measured by the device. Speeds marked with ~ in the chart are estimated from distance and time, so they can be higher.",
+        "estimatedHint": "The device did not measure speed, so this is estimated from the distance and time between two points."
       },
-      "tooltip": {
-        "speed": "{speed} km/h"
+      "value": {
+        "km": "{km} km",
+        "meters": "{meters} m",
+        "kmh": "{speed} km/h",
+        "estimatedKmh": "~{speed} km/h",
+        "percent": "{percent}%",
+        "minutes": "{minutes} min",
+        "hours": "{hours} h",
+        "hoursMinutes": "{hours} h {minutes} min"
+      },
+      "map": {
+        "aria": "Map of the GPS route colored by speed",
+        "empty": "No movement recorded",
+        "fit": "Fit route",
+        "start": "Start",
+        "end": "End",
+        "gap": "No record",
+        "band": {
+          "walk": "Under 7 km/h",
+          "slow": "7–25 km/h",
+          "city": "25–60 km/h",
+          "fast": "60 km/h or more"
+        }
+      },
+      "chart": {
+        "metricAria": "Value shown in the chart",
+        "altitude": "Elevation",
+        "speed": "Speed",
+        "battery": "Battery",
+        "xLabel": "Time",
+        "altitudeAxis": "Elevation (m)",
+        "speedAxis": "Speed (km/h)",
+        "batteryAxis": "Battery (%)",
+        "aria": "{metric} over time",
+        "empty": "No {metric} records for this period",
+        "max": "Max",
+        "min": "Min",
+        "avg": "Average",
+        "gain": "Total ascent",
+        "loss": "Total descent",
+        "first": "First",
+        "last": "Last"
       }
     },
     "node": {

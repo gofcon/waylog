@@ -15,6 +15,7 @@ import {
   movePlacePhotoLine,
   withEditedHeadings
 } from '../server/utils/journalSync.ts'
+import { buildGpsTrack, fastestPoint, speedBandOf, summarizeMoves } from '../shared/utils/gpsTrack.ts'
 import { refineTimelineEvents } from '../server/utils/timelineRefiner.ts'
 import { buildZipBuffer } from '../server/utils/zipBuilder.ts'
 import {
@@ -2077,4 +2078,58 @@ test('timeline: app visits stay as sent and guessed links are ignored', () => {
   assert.deepEqual(list.map(e => e.id), ['trace_1', 'memo_1', 'memo_2', 'trace_2'])
   assert.equal(list.find(e => e.id === 'memo_1').node_event_id, null)
   assert.equal(list.find(e => e.id === 'memo_2').node_event_id, 'trace_1')
+})
+
+test('GPS 경로: 여러 점이 튀었다 돌아온 구간과 제자리 흔들림을 빼고 속도를 채움', () => {
+  let id = 0
+  const pt = (time, lat, lng, accuracy, speed = null) => ({ id: ++id, time: `2026-12-30T${time}Z`, lat, lng, accuracy, altitude: 60, speed, battery: 80, device: 'a' })
+  const track = buildGpsTrack([
+    pt('07:27:33', 37.261032, 127.039528, 30),
+    pt('07:28:34', 37.256689, 127.036802, 41),
+    pt('07:29:39', 37.2685, 127.00601, 86),
+    pt('07:30:41', 37.271251, 127.014992, 43),
+    pt('07:31:43', 37.261114, 127.039734, 93),
+    pt('07:32:46', 37.247858, 127.029492, 43, 54)
+  ])
+  assert.deepEqual(track.map(p => p.id), [1, 2, 5, 6])
+  assert.equal(track[0].from, null)
+  assert.equal(track[1].speedEstimated, true)
+  assert.ok(track[1].speedKmh > 25 && track[1].speedKmh < 40)
+  // 기기가 잰 속도(km/h)는 바꾸지 않음
+  assert.equal(track[3].speedKmh, 54)
+  assert.equal(track[3].speedEstimated, false)
+  assert.equal(fastestPoint(track).id, 6)
+
+  const still = buildGpsTrack([pt('01:00:00', 37.5, 127, 20), pt('01:10:00', 37.5001, 127.0001, 60), pt('03:00:00', 37.6, 127, 20)])
+  assert.equal(still[1].hopMeters, 0)
+  assert.equal(still[1].speedKmh, 0)
+  assert.equal(still[2].isGap, true)
+  assert.equal(still[2].speedKmh, null)
+
+  // 기기가 다르면 서로 잇지 않음
+  const two = buildGpsTrack([pt('01:00:00', 37.5, 127, 20), { ...pt('01:01:00', 37.6, 127, 20), device: 'b' }])
+  assert.ok(two.every(p => p.from === null))
+})
+
+test('GPS 이동 요약: 앱이 나눈 이동을 수단별로 더하고, 없으면 경로로 계산', () => {
+  const move = (activity_type, distance_meters, duration_minutes) => ({ is_activity: true, activity_type, distance_meters, duration_minutes })
+  const summary = summarizeMoves([
+    move('IN_BUS', 1000, 5), move('WALKING', 500, 10), move('IN_BUS', 2000, 7),
+    { is_activity: false, activity_type: null, distance_meters: null, duration_minutes: 60 }
+  ], [])
+  assert.equal(summary.meters, 3500)
+  assert.equal(summary.minutes, 22)
+  assert.equal(summary.stayMinutes, 60)
+  assert.deepEqual(summary.modes[0], { type: 'IN_BUS', meters: 3000, minutes: 12 })
+
+  const base = { accuracy: 10, altitude: null, speed: null, battery: null, device: '' }
+  const track = buildGpsTrack([
+    { ...base, id: 1, time: '2026-12-30T01:00:00Z', lat: 37.5, lng: 127 },
+    { ...base, id: 2, time: '2026-12-30T01:10:00Z', lat: 37.51, lng: 127 }
+  ])
+  const fallback = summarizeMoves([], track)
+  assert.equal(Math.round(fallback.meters / 100), 11)
+  assert.equal(fallback.minutes, 10)
+  assert.deepEqual(fallback.modes, [])
+  assert.deepEqual([6.9, 7, 30, 80].map(speedBandOf), ['walk', 'slow', 'city', 'fast'])
 })

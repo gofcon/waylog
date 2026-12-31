@@ -28,6 +28,11 @@ const activityLabelMap: Record<string, { labelKey: string, icon: string }> = {
   FLYING: { labelKey: 'flight', icon: 'i-lucide-plane' }
 }
 
+/** 이동 수단의 이름 키(activity.node.transport.*)와 아이콘 */
+export function getTransportInfo(activityType?: string | null): { labelKey: string, icon: string } {
+  return (activityType && activityLabelMap[activityType]) || { labelKey: 'move', icon: 'i-lucide-navigation' }
+}
+
 /**
  * 개인 색상(Hex)을 체류 시간에 따라 연하게(양수: 흰색 혼합) 또는 진하게(음수: 검정 혼합) 보정
  */
