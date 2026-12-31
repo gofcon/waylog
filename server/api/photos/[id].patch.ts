@@ -1,6 +1,7 @@
 import { requirePhotoAccess, requireViewableEvent, resolveDataScope } from '../../utils/dataScope'
 import { getDb } from '../../utils/db'
 import { markPhotosManual } from '../../utils/photoStorage'
+import { syncPlaceJournal } from '../../utils/placeJournalSync'
 import { updatePhotoSchema } from '#shared/schemas/photos'
 import { readBodyWith } from '../../utils/validation'
 
@@ -42,7 +43,10 @@ export default defineEventHandler(async (event) => {
     [nextCaption, nextEventId, nextDate, nextShared, scope.userId, id]
   )
 
-  if (nextEventId !== existing.event_id && existing.file_path) await markPhotosManual(db, scope.userId, [existing.file_path])
+  if (nextEventId !== existing.event_id) {
+    if (existing.file_path) await markPhotosManual(db, scope.userId, [existing.file_path])
+    await syncPlaceJournal(db, scope, [existing.journal_date, nextDate], { photoIds: [id] })
+  }
 
   return {
     success: true,

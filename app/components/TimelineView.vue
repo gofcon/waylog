@@ -130,15 +130,14 @@
                       {{ $t('diary.timeline.amountUnit', { amount: f.number(linked.amount) }) }}
                     </span>
                     <UButton
-                      v-if="linked.can_modify !== false"
                       size="xs"
                       color="neutral"
                       variant="ghost"
                       square
-                      icon="i-lucide-pencil"
+                      :icon="isAppRecord(linked) ? 'i-lucide-eye' : 'i-lucide-pencil'"
                       class="shrink-0 p-0.5 opacity-0 group-hover/linked:opacity-100 transition-opacity"
-                      :title="$t('diary.timeline.editTooltip')"
-                      :aria-label="$t('diary.timeline.editTooltip')"
+                      :title="$t(isAppRecord(linked) ? 'diary.timeline.viewTooltip' : 'diary.timeline.editTooltip')"
+                      :aria-label="$t(isAppRecord(linked) ? 'diary.timeline.viewTooltip' : 'diary.timeline.editTooltip')"
                       @click="openEditModal(linked)"
                     />
                   </li>
@@ -189,15 +188,15 @@
                 />
 
                 <UButton
-                  v-if="ev.can_modify !== false"
+                  v-if="isAppRecord(ev) || ev.can_modify !== false"
                   size="xs"
                   color="neutral"
                   variant="ghost"
                   square
-                  icon="i-lucide-pencil"
+                  :icon="isAppRecord(ev) ? 'i-lucide-eye' : 'i-lucide-pencil'"
                   class="text-muted hover:text-primary-500 p-1 rounded hover:bg-primary-50 dark:hover:bg-primary-950/50 transition-colors cursor-pointer"
-                  :title="$t('diary.timeline.editTooltip')"
-                  :aria-label="$t('diary.timeline.editTooltip')"
+                  :title="$t(isAppRecord(ev) ? 'diary.timeline.viewTooltip' : 'diary.timeline.editTooltip')"
+                  :aria-label="$t(isAppRecord(ev) ? 'diary.timeline.viewTooltip' : 'diary.timeline.editTooltip')"
                   @click="openEditModal(ev)"
                 />
 
@@ -273,6 +272,7 @@
 </template>
 
 <script setup lang="ts">
+import { isAppMessageSource, isVisitSource } from '#shared/utils/eventSources'
 import dayjs from 'dayjs'
 import 'dayjs/locale/ko'
 import 'dayjs/locale/en'
@@ -315,6 +315,9 @@ const emit = defineEmits<{
 const isAddModalOpen = ref(false)
 const isEditModalOpen = ref(false)
 const editingEvent = ref<TimelineEvent | null>(null)
+
+/** 앱의 기록(방문 · 메시지)은 내용을 고치지 않고 봄. 붙은 메시지 · 사진만 바로잡음 */
+const isAppRecord = (ev: TimelineEvent) => isVisitSource(ev.source) || isAppMessageSource(ev.source)
 
 const openEditModal = (ev: TimelineEvent) => {
   editingEvent.value = { ...ev, journal_date: props.currentDate }

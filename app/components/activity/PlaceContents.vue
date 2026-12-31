@@ -1,70 +1,91 @@
 <template>
-  <!-- 장소 수정 창 안: 이 장소에 붙은 메시지 · 사진 보기, 떼기, 붙이기 (누르면 바로 저장) -->
-  <div class="space-y-4">
-    <section class="space-y-2">
-      <GIconText
-        as="h4"
-        icon="i-lucide-message-circle"
-        class="gap-1.5 text-xs font-semibold text-toned"
-        :label="$t('activity.placeContents.messages', { count: linkedMessages.length })"
+  <!-- 장소 창 안: 이 장소에 붙은 메시지 · 사진 (붙이고 떼면 바로 저장) -->
+  <div class="space-y-4 text-sm">
+    <section>
+      <header class="flex items-center justify-between min-h-8">
+        <GIconText
+          as="h4"
+          icon="i-lucide-message-circle"
+          class="gap-1.5 text-xs font-semibold text-toned"
+          :label="$t('activity.placeContents.messages', { count: linkedMessages.length })"
+        />
+        <UButton
+          v-if="!readonly && otherMessages.length > 0"
+          size="sm"
+          color="neutral"
+          variant="ghost"
+          :icon="isPicking ? 'i-lucide-x' : 'i-lucide-plus'"
+          :aria-label="$t('activity.placeContents.attachMessage')"
+          :title="$t('activity.placeContents.attachMessage')"
+          :aria-expanded="isPicking"
+          @click="isPicking = !isPicking"
+        />
+      </header>
+      <USelect
+        v-if="isPicking"
+        :model-value="undefined"
+        :items="otherMessages"
+        :placeholder="$t('activity.placeContents.attachMessage')"
+        icon="i-lucide-plus"
+        class="w-full mb-1"
+        :loading="isAttaching"
+        :disabled="isAttaching"
+        @update:model-value="attachMessage"
       />
       <GLoading v-if="isLoading" variant="inline" />
       <p v-else-if="linkedMessages.length === 0" class="text-xs text-muted">
         {{ $t('activity.placeContents.noMessages') }}
       </p>
       <ul v-else class="divide-y divide-default">
-        <li v-for="message in linkedMessages" :key="message.id" class="flex items-start gap-2 py-2">
-          <div class="flex-1 min-w-0">
-            <p class="flex items-baseline gap-2">
-              <GTime :value="message.timestamp" format="time" class="shrink-0 font-mono text-xs text-muted" />
-              <span class="font-semibold break-words min-w-0">{{ message.custom_title || message.title }}</span>
-            </p>
-            <ActivityExpandableText v-if="message.description" :text="message.description" class="text-xs text-toned mt-0.5" />
-          </div>
-          <template v-if="message.can_modify !== false">
-            <UButton
-              size="xs"
-              color="neutral"
-              variant="ghost"
-              icon="i-lucide-pencil"
-              :aria-label="$t('activity.messageList.editTooltip')"
-              :title="$t('activity.messageList.editTooltip')"
-              @click="editingMessage = message"
-            />
-            <UButton
-              size="xs"
-              color="neutral"
-              variant="ghost"
-              icon="i-lucide-unlink"
-              :loading="busyId === message.id"
-              :aria-label="$t('activity.placeContents.detach')"
-              :title="$t('activity.placeContents.detach')"
-              @click="linkMessage(message, null)"
-            />
-          </template>
+        <li v-for="message in linkedMessages" :key="message.id">
+          <UButton
+            color="neutral"
+            variant="ghost"
+            class="w-full items-center gap-2 px-1 py-2 font-normal text-left"
+            trailing-icon="i-lucide-chevron-right"
+            :title="$t('activity.placeContents.openMessage')"
+            @click="emit('openMessage', message)"
+          >
+            <GTime :value="message.timestamp" format="time" class="shrink-0 font-mono text-xs text-muted" />
+            <span class="flex-1 min-w-0">
+              <span class="block truncate font-medium text-highlighted">{{ message.custom_title || message.title }}</span>
+              <span v-if="message.description" class="block truncate text-xs text-muted">{{ message.description }}</span>
+            </span>
+          </UButton>
         </li>
       </ul>
-      <USelect
-        v-if="!readonly && otherMessages.length > 0"
-        :key="pickerKey"
-        :model-value="undefined"
-        :items="otherMessages"
-        :placeholder="$t('activity.placeContents.attachMessage')"
-        icon="i-lucide-plus"
-        size="sm"
-        class="w-full"
-        :disabled="Boolean(busyId)"
-        @update:model-value="attachMessage"
-      />
     </section>
 
-    <section class="space-y-2">
-      <GIconText
-        as="h4"
-        icon="i-lucide-images"
-        class="gap-1.5 text-xs font-semibold text-toned"
-        :label="$t('activity.placeContents.photos', { count: photos.length })"
-      />
+    <USeparator />
+
+    <section>
+      <header class="flex items-center justify-between min-h-8">
+        <GIconText
+          as="h4"
+          icon="i-lucide-images"
+          class="gap-1.5 text-xs font-semibold text-toned"
+          :label="$t('activity.placeContents.photos', { count: photos.length })"
+        />
+        <UButton
+          v-if="!readonly && canUpload"
+          size="sm"
+          color="neutral"
+          variant="ghost"
+          icon="i-lucide-plus"
+          :loading="isUploading"
+          :aria-label="$t('activity.placeContents.addPhoto')"
+          :title="$t('activity.placeContents.addPhoto')"
+          @click="fileInput?.click()"
+        />
+        <input
+          ref="fileInput"
+          type="file"
+          multiple
+          accept="image/jpeg,image/png,image/webp,image/gif"
+          class="hidden"
+          @change="addPhotos"
+        >
+      </header>
       <p v-if="photos.length === 0" class="text-xs text-muted">
         {{ $t('activity.placeContents.noPhotos') }}
       </p>
@@ -93,32 +114,13 @@
             variant="solid"
             icon="i-lucide-unlink"
             class="absolute top-1 right-1"
-            :loading="busyId === photo.id"
+            :loading="busyPhotoId === photo.id"
             :aria-label="$t('activity.placeContents.detach')"
             :title="$t('activity.placeContents.detach')"
             @click="detachPhoto(photo)"
           />
         </li>
       </ul>
-      <template v-if="!readonly && canUpload">
-        <UButton
-          size="sm"
-          color="neutral"
-          variant="outline"
-          icon="i-lucide-image-up"
-          :label="$t('activity.placeContents.addPhoto')"
-          :loading="isUploading"
-          @click="fileInput?.click()"
-        />
-        <input
-          ref="fileInput"
-          type="file"
-          multiple
-          accept="image/jpeg,image/png,image/webp,image/gif"
-          class="hidden"
-          @change="addPhotos"
-        >
-      </template>
     </section>
 
     <PhotoLightboxModal
@@ -131,13 +133,6 @@
       @deleted="onPhotoDeleted"
       @updated="onCaptionUpdated"
     />
-    <EditEventModal
-      v-if="editingMessage"
-      is-open
-      :event-data="editingMessage"
-      @close="editingMessage = null"
-      @updated="reload"
-    />
   </div>
 </template>
 
@@ -148,7 +143,10 @@ const props = defineProps<{
   place: TimelineEvent | RefinedTimelineEvent
   readonly?: boolean
 }>()
-const emit = defineEmits<{ changed: [] }>()
+const emit = defineEmits<{
+  changed: []
+  openMessage: [message: RefinedTimelineEvent]
+}>()
 
 const { t } = useI18n()
 const f = useFormat()
@@ -160,8 +158,6 @@ const { uploadPhotos } = usePhotoUpload()
 // ---------- 메시지 ----------
 const messages = ref<RefinedTimelineEvent[]>([])
 const isLoading = ref(true)
-const busyId = ref<string | null>(null)
-const editingMessage = ref<RefinedTimelineEvent | null>(null)
 
 // 목록에서 하나로 합쳐진 방문에 붙은 것까지 이 장소의 것
 const placeIds = computed(() => new Set([props.place.id, ...('merged_node_ids' in props.place ? props.place.merged_node_ids || [] : [])]))
@@ -193,28 +189,22 @@ const reload = async () => {
   emit('changed')
 }
 
-const run = async (id: string, request: () => Promise<unknown>) => {
-  busyId.value = id
+defineExpose({ reload })
+
+// 붙일 메시지 고르기: 하나 붙이면 닫힘
+const isPicking = ref(false)
+const isAttaching = ref(false)
+const attachMessage = async (id: unknown) => {
+  isAttaching.value = true
   try {
-    await request()
-    return true
+    await eventApi.linkNode(String(id), props.place.id)
+    isPicking.value = false
+    await reload()
   } catch (err) {
     notify.fromError(err, t('activity.nodeLink.saveFailTitle'))
-    return false
   } finally {
-    busyId.value = null
+    isAttaching.value = false
   }
-}
-
-const linkMessage = async (message: RefinedTimelineEvent, placeId: string | null) => {
-  if (await run(message.id, () => eventApi.linkNode(message.id, placeId))) await reload()
-}
-// 고른 값이 칸에 남지 않게, 붙이고 나면 고르기 칸을 새로 그림
-const pickerKey = ref(0)
-const attachMessage = async (id: unknown) => {
-  const message = messages.value.find(item => item.id === id)
-  if (message) await linkMessage(message, props.place.id)
-  pickerKey.value++
 }
 
 // ---------- 사진 ----------
@@ -233,9 +223,17 @@ const onCaptionUpdated = ({ id, caption }: { id: string, caption: string }) => {
   emit('changed')
 }
 
+const busyPhotoId = ref<string | null>(null)
 const detachPhoto = async (photo: EventPhoto) => {
-  const ok = await run(photo.id, () => $fetch(`/api/photos/${encodeURIComponent(photo.id)}`, { method: 'PATCH', body: { eventId: null } }))
-  if (ok) onPhotoDeleted(photo.id)
+  busyPhotoId.value = photo.id
+  try {
+    await $fetch(`/api/photos/${encodeURIComponent(photo.id)}`, { method: 'PATCH', body: { eventId: null } })
+    onPhotoDeleted(photo.id)
+  } catch (err) {
+    notify.fromError(err, t('activity.nodeLink.saveFailTitle'))
+  } finally {
+    busyPhotoId.value = null
+  }
 }
 
 const addPhotos = async (event: Event) => {

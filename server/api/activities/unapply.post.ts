@@ -4,8 +4,8 @@ import { loadEventsByIds } from '../../utils/eventRows'
 import { linkedItemIds, loadJournalDayNodes } from '../../utils/nodeLinks'
 import type { TimelineEvent } from '#shared/types/domain'
 import { getDb } from '../../utils/db'
-import { removeEventsFromJournalContent } from '../../utils/journalSync'
-import { unmarkEventsApplied, updateJournalContent } from '../../utils/journalStore'
+import { removeEventsFromJournalContent, withEditedHeadings } from '../../utils/journalSync'
+import { loadAppliedPlaces, unmarkEventsApplied, updateJournalContent } from '../../utils/journalStore'
 import { isShownByDefault } from '../../utils/journalVisibility'
 import { writeJournalFilesInBackground } from '../../utils/journalStorage'
 import { applyEventsBodySchema } from '#shared/schemas/events'
@@ -50,6 +50,10 @@ export default defineEventHandler(async (event) => {
   let unappliedCount = 0
   const updatedDates: string[] = []
 
+  const appliedPlaces = new Map(await Promise.all([...eventsByDate.keys()].map(async date =>
+    [date, await loadAppliedPlaces(db, scope.userId, date)] as const
+  )))
+
   await db.transaction(async (tx) => {
     // 1. 본인 기준 반영 상태 해제 (일기는 사람마다 따로 → 다른 구성원 일기에는 영향 없음)
     // - 방문 · 메시지 · 웹 기록은 반영 상태만으로 일기 노출이 결정되므로 숨기지 않음
@@ -71,7 +75,7 @@ export default defineEventHandler(async (event) => {
     // 2. 본인 일기 본문에서 자동 반영된 라인만 안전하게 제거 (사용자 작성 문장 보호)
     for (const [date, evList] of eventsByDate.entries()) {
       const changed = await updateJournalContent(tx, scope.userId, date, content =>
-        content ? removeEventsFromJournalContent(content, evList) : null
+        content ? removeEventsFromJournalContent(content, withEditedHeadings(content, evList, appliedPlaces.get(date) || [])) : null
       )
       if (changed) updatedDates.push(date)
       unappliedCount += evList.length

@@ -1,11 +1,14 @@
 <template>
-  <Teleport to="body">
-    <div
-      v-if="isOpen && currentPhoto"
-      class="fixed inset-0 z-50 bg-black/90 backdrop-blur-sm flex items-center justify-center p-4"
-      @click.self="emit('close')"
-    >
-      <div class="relative w-full max-w-4xl bg-neutral-900 border border-neutral-800 rounded-2xl overflow-hidden shadow-2xl flex flex-col max-h-[92vh]">
+  <!-- 드로어 · 다른 창 위에서도 눌리도록 UModal 로, 열 때 만들어 맨 위에 놓음 -->
+  <UModal
+    v-if="isOpen && currentPhoto"
+    open
+    :title="placeTitle || currentPhoto?.original_name"
+    :ui="{ overlay: 'bg-black/90 backdrop-blur-sm', content: 'max-w-4xl bg-neutral-900 ring-neutral-800 divide-neutral-800 rounded-2xl' }"
+    @update:open="value => { if (!value) emit('close') }"
+  >
+    <template #content>
+      <div v-if="currentPhoto" class="min-h-0 flex flex-col overflow-y-auto">
         <!-- 상단 헤더 -->
         <div class="flex items-center justify-between gap-3 px-4 py-3 border-b border-neutral-800 text-neutral-200 text-xs">
           <div class="flex items-center gap-2 min-w-0">
@@ -56,7 +59,7 @@
         </div>
 
         <!-- 이미지 뷰어 영역 -->
-        <div class="relative flex-1 bg-black flex items-center justify-center min-h-[320px] max-h-[68vh] overflow-hidden select-none">
+        <div class="relative flex-1 bg-black flex items-center justify-center shrink-0 min-h-[240px] lg:min-h-[320px] max-h-[68vh] overflow-hidden select-none">
           <NuxtImg
             provider="none"
             :src="currentPhoto.url"
@@ -138,8 +141,8 @@
           />
         </div>
       </div>
-    </div>
-  </Teleport>
+    </template>
+  </UModal>
 </template>
 
 <script setup lang="ts">
@@ -226,9 +229,9 @@ const nextPhoto = () => {
 }
 
 const onKeydown = (e: KeyboardEvent) => {
-  if (!props.isOpen) return
-  if (e.key === 'Escape') emit('close')
-  else if (e.key === 'ArrowLeft') prevPhoto()
+  // 사진 메모를 쓰는 중에는 화살표로 사진을 넘기지 않음
+  if (!props.isOpen || e.target instanceof HTMLInputElement) return
+  if (e.key === 'ArrowLeft') prevPhoto()
   else if (e.key === 'ArrowRight') nextPhoto()
 }
 

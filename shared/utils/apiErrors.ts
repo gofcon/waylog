@@ -15,7 +15,8 @@ export const API_ERROR_CODES = [
   'PLACE_NOT_FOUND',
   'PLACE_GROUP_NOT_FOUND',
   'PLACE_GROUP_NAME_TAKEN',
-  'NODE_LINK_INVALID'
+  'NODE_LINK_INVALID',
+  'VISIT_READONLY'
 ] as const
 
 export type ApiErrorCode = typeof API_ERROR_CODES[number]

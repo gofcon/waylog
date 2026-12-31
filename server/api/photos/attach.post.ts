@@ -3,6 +3,7 @@ import { getDb } from '../../utils/db'
 import { requireViewableEvent, resolveDataScope } from '../../utils/dataScope'
 import { detectImageMimeFromMagicBytes, extractExifFromJpeg } from '../../utils/exifParser'
 import { insertPhotoStatement, markPhotosManual } from '../../utils/photoStorage'
+import { syncPlaceJournal } from '../../utils/placeJournalSync'
 import { getS3ObjectRangeWithMeta } from '../../utils/s3Client'
 import { requireUserStorage } from '../../utils/userStorage'
 import { readBodyWith } from '../../utils/validation'
@@ -96,6 +97,7 @@ export default defineEventHandler(async (event) => {
         }
       : insertPhotoStatement(photo)))
     await markPhotosManual(db, userId, paths)
+    await syncPlaceJournal(db, scope, [target.journal_date], { photoIds: photos.map(photo => loose.get(photo.filePath) || photo.id) })
   }
 
   const name = target.custom_title || target.title

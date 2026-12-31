@@ -287,7 +287,8 @@
       "removeTooltip": "Remove from my journal",
       "removeConfirmTitle": "Remove from your journal?",
       "removeConfirmMessage": "\"{name}\" will be removed from your journal. The original record and other members' journals are not affected, and you can add it back from the activity screen.",
-      "removeConfirmLabel": "Remove from journal"
+      "removeConfirmLabel": "Remove from journal",
+      "viewTooltip": "View"
     },
     "map": {
       "title": "Today's Route & Places",
@@ -295,8 +296,7 @@
       "fitBoundsTooltip": "Fit map view to show the entire route",
       "fitBounds": "Fit Route",
       "emptyTitle": "No location coordinates recorded today.",
-      "emptyDesc": "Upload a Google Timeline JSON or add a place event.",
-      "dragToMove": "✋ Drag to move location"
+      "emptyDesc": "Upload a Google Timeline JSON or add a place event."
     },
     "summary": {
       "expenseTitle": "Today's Expense Summary",
@@ -350,14 +350,9 @@
       "priorityBadge": "Primary",
       "displayNamePlaceholder": "Enter a display name for this place or activity",
       "displayNameHint": "* This name is displayed on timeline nodes and in journal entries.",
-      "originalTitleLabel": "Original Collected Name (API / Raw Record)",
-      "originalTitlePlaceholder": "Original collected name",
-      "coordinates": "Coords: {lat}, {lng}",
-      "coordinatesHint": "* Drag the marker on the map to adjust coordinates",
       "timeLabel": "Time",
       "amountLabel": "Amount (KRW)",
       "amountPlaceholder": "e.g. 15000",
-      "addressLabel": "Address / Location Details",
       "memoLabel": "Memo / URL",
       "descriptionPlaceholder": "Enter details or address.",
       "cancel": "Cancel",
@@ -368,8 +363,7 @@
       },
       "shareLabel": "Share with organization members",
       "shareHint": "When on, members of your organization can see this entry. Private by default.",
-      "messageTitle": "Message",
-      "placeTitle": "Place"
+      "messageTitle": "Message"
     },
     "photoModal": {
       "externalRefTooltip": "External folder original reference",
@@ -496,8 +490,6 @@
       "bulkUnapplyConfirmTitle": "Unreflect Selected Items",
       "bulkUnapplyConfirmMessage": "Remove {count} selected items from your journal and timeline?",
       "bulkUnapplySuccessTitle": "Bulk Unreflect Complete",
-      "locationUpdateSuccessTitle": "Location Updated",
-      "locationUpdateSuccessDesc": "Location and address updated to [{name}].",
       "editSuccessTitle": "Item Updated",
       "editSuccessDesc": "[{name}] has been updated successfully.",
       "deleteConfirmTitle": "Delete Activity Item",
@@ -543,12 +535,12 @@
       "unapply": "Unreflect",
       "unapplyTooltip": "Remove from journal and timeline",
       "attachPhotoTooltip": "Attach photos directly to this place",
-      "edit": "Edit",
-      "editTooltip": "Edit details (title, time, description, etc.)",
       "deleteTooltip": "Delete item",
       "journal": "Journal",
       "goToJournalTooltip": "View journal for this date",
-      "moveDuration": "{minutes} min move"
+      "moveDuration": "{minutes} min move",
+      "view": "View",
+      "viewTooltip": "View linked messages and photos"
     },
     "messageList": {
       "expand": "Show more",
@@ -685,16 +677,10 @@
       "popupOriginal": "(Original: {title})",
       "popupReflected": "✓ Reflected",
       "popupUnreflected": "Unreflected",
-      "popupDragTooltip": "Drag this marker on the map to adjust its location.",
-      "popupDragLabel": "✋ Drag to move",
       "togetherTitle": "Shared place · {count} people",
       "togetherMarkerTitle": "Shared place: {names}",
       "unknownMember": "Member",
-      "markerTitle": "#{index} {label} (Drag to reposition)",
-      "dragUpdatingTitle": "📍 Updating address...",
-      "dragUpdatingDesc": "Looking up street address and place name for ({lat}, {lng}).",
-      "locationUpdateFailTitle": "Failed to Update Location",
-      "locationUpdateFailFallback": "An error occurred while updating the location."
+      "markerTitle": "#{index} {label}"
     },
     "altitude": {
       "title": "Elevation over Time",
@@ -861,14 +847,22 @@
       "aria": "Record by {name}"
     },
     "placeContents": {
-      "messages": "Messages ({count})",
+      "messages": "Messages {count}",
       "noMessages": "No linked messages.",
       "attachMessage": "Pick a message to attach",
-      "photos": "Photos ({count})",
+      "photos": "Photos {count}",
       "noPhotos": "No linked photos.",
       "addPhoto": "Upload photos",
       "detach": "Remove from this place",
-      "loadFailed": "Could not load messages"
+      "loadFailed": "Could not load messages",
+      "openMessage": "View or edit message",
+      "back": "Back to place",
+      "messageSaved": "Message saved",
+      "duration": {
+        "minutes": "{m} min",
+        "hours": "{h} h",
+        "hoursMinutes": "{h} h {m} min"
+      }
     }
   },
   "settings": {
@@ -1417,7 +1411,8 @@
     "NODE_LINK_INVALID": "This record can only be linked to a visited place on the same day.",
     "PLACE_NOT_FOUND": "Place not found.",
     "PLACE_GROUP_NOT_FOUND": "No editable place group was found.",
-    "PLACE_GROUP_NAME_TAKEN": "A place group with the same name already exists."
+    "PLACE_GROUP_NAME_TAKEN": "A place group with the same name already exists.",
+    "VISIT_READONLY": "Places come from the app and cannot be changed on the web."
   },
   "share": {
     "title": "Save shared content",

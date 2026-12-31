@@ -188,7 +188,6 @@ export function buildLeafletNodeMarkerHtml(options: {
   size?: number
   isSelected?: boolean
   title?: string
-  draggable?: boolean
 }): string {
   const size = options.size ?? 24
   const isDiamond = options.shape === 'diamond'
@@ -197,7 +196,6 @@ export function buildLeafletNodeMarkerHtml(options: {
   const borderRadius = isSquare ? '6px' : isDiamond ? '4px' : '50%'
   const borderStyle = options.isSelected ? '3px solid #f59e0b' : '2px solid white'
   const fontSize = Math.max(9, Math.round(size * 0.46))
-  const cursor = options.draggable ? 'grab' : 'pointer'
   const scaleTransform = options.isSelected ? 'scale(1.25)' : ''
   const rotateTransform = isDiamond ? 'rotate(45deg)' : ''
   const combinedTransform = [rotateTransform, scaleTransform].filter(Boolean).join(' ')
@@ -226,7 +224,7 @@ export function buildLeafletNodeMarkerHtml(options: {
         color: white;
         font-size: ${fontSize}px;
         font-weight: 800;
-        cursor: ${cursor};
+        cursor: pointer;
         user-select: none;
         transition: transform 0.2s ease, box-shadow 0.2s ease;
         ${combinedTransform ? `transform: ${combinedTransform};` : ''}

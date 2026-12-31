@@ -69,10 +69,6 @@ const props = defineProps<{
   events: TimelineEvent[]
 }>()
 
-const emit = defineEmits<{
-  (e: 'refresh'): void
-}>()
-
 let markersLayer: LType.LayerGroup | null = null
 let polylineLayers: LType.Polyline[] = []
 
@@ -143,8 +139,6 @@ const initOrUpdateMap = async () => {
     const color = colorInfo.color
 
     const nodeNum = p.activity_node_number || (idx + 1)
-    // 본인 기록만 드래그로 위치 이동 (가족 기록은 고정)
-    const canDrag = p.can_modify !== false
     const safeDescAttr = escapeMapHtml(colorInfo.desc)
     const customIcon = L.divIcon({
       className: 'custom-map-pin',
@@ -153,7 +147,6 @@ const initOrUpdateMap = async () => {
         color,
         shape: colorInfo.shape,
         size: 22,
-        draggable: canDrag,
         title: `#${nodeNum} ${safeDescAttr}`
       }),
       iconSize: [22, 22],
@@ -164,33 +157,14 @@ const initOrUpdateMap = async () => {
     const safeTitle = escapeMapHtml(p.custom_title || p.title)
     const safeDescription = p.description ? escapeMapHtml(p.description) : ''
     const marker = L.marker(pos, {
-      icon: customIcon,
-      draggable: canDrag
+      icon: customIcon
     }).bindPopup(`
       <div style="font-family: sans-serif; font-size: 12px; line-height: 1.4;">
         <strong>#${nodeNum}. ${safeTitle}</strong><br/>
         <span style="color: #64748b;">${time}</span><br/>
         ${safeDescription ? `<span style="font-size: 11px;">${safeDescription}</span><br/>` : ''}
-        ${canDrag ? `<span style="font-size: 10px; color: #6366f1; font-weight: 600;">${escapeMapHtml(t('diary.map.dragToMove'))}</span>` : ''}
       </div>
     `)
-
-    marker.on('dragend', async () => {
-      const newPos = marker.getLatLng()
-      try {
-        await $fetch('/api/events/update-location', {
-          method: 'POST',
-          body: {
-            id: p.id,
-            lat: newPos.lat,
-            lng: newPos.lng
-          }
-        })
-        emit('refresh')
-      } catch {
-        marker.setLatLng(pos)
-      }
-    })
 
     markersLayer?.addLayer(marker)
   })

@@ -142,15 +142,14 @@
           <!-- 이 장소에 연결된 메시지 · 카드내역 · 메모 -->
           <ul v-if="item.linked_items && item.linked_items.length > 0" class="mt-1.5 space-y-0.5" @click.stop>
             <li v-for="linked in item.linked_items" :key="linked.id">
-              <!-- 누르면 장소 수정 창에서 메시지 전체 내용을 봄 -->
+              <!-- 누르면 장소 창에서 메시지 전체 내용을 봄 -->
               <UButton
                 color="neutral"
                 variant="ghost"
                 size="xs"
                 class="w-full gap-1.5 px-1 py-0.5 text-[11px] font-normal"
-                :disabled="item.can_modify === false"
                 :title="linked.node_link_source === 'manual' ? $t('activity.nodeLink.manualTooltip') : $t('activity.nodeLink.appTooltip')"
-                @click="emit('edit', item)"
+                @click="emit('open', item)"
               >
                 <UIcon :name="linkedItemIcon(linked)" class="size-3 shrink-0 text-muted" />
                 <span class="min-w-0 flex-1 truncate text-left text-toned">{{ linked.title }}</span>
@@ -229,15 +228,14 @@
               />
 
               <UButton
-                v-if="item.can_modify !== false"
                 size="xs"
                 color="neutral"
                 variant="ghost"
-                icon="i-lucide-pencil"
-                :title="$t('activity.timelineList.editTooltip')"
-                @click.stop="emit('edit', item)"
+                icon="i-lucide-eye"
+                :title="$t('activity.timelineList.viewTooltip')"
+                @click.stop="emit('open', item)"
               >
-                {{ $t('activity.timelineList.edit') }}
+                {{ $t('activity.timelineList.view') }}
               </UButton>
 
               <UButton
@@ -298,7 +296,7 @@ const emit = defineEmits<{
   'focus': [item: RefinedTimelineEvent]
   'apply': [item: RefinedTimelineEvent]
   'unapply': [item: RefinedTimelineEvent]
-  'edit': [item: RefinedTimelineEvent]
+  'open': [item: RefinedTimelineEvent]
   'delete': [item: RefinedTimelineEvent]
   'attachPhoto': [item: RefinedTimelineEvent]
   'openPhoto': [item: RefinedTimelineEvent, photoIndex: number]

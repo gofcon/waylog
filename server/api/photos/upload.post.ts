@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto'
 import { getDb } from '../../utils/db'
 import { detectImageMimeFromMagicBytes, extractExifFromJpeg } from '../../utils/exifParser'
 import { buildUserPhotoKey, insertPhotoStatement, resolvePhotoClientUrl } from '../../utils/photoStorage'
+import { syncPlaceJournal } from '../../utils/placeJournalSync'
 import { putS3Object } from '../../utils/s3Client'
 import { assertWritableStorage, requireUserStorage } from '../../utils/userStorage'
 import { normalizeKstTimestamp, toKstIso } from '#shared/utils/date'
@@ -77,6 +78,7 @@ export default defineEventHandler(async (event) => {
   }
 
   const attached: Record<string, unknown>[] = []
+  const attachedIds: string[] = []
   const unmatched: Record<string, unknown>[] = []
   const errors: { fileName: string, message: string }[] = []
 
@@ -124,6 +126,7 @@ export default defineEventHandler(async (event) => {
         storageType: 's3'
       })
       await db.run(row.sql, row.args)
+      attachedIds.push(photoId)
 
       attached.push({
         fileName: file.filename,
@@ -157,6 +160,8 @@ export default defineEventHandler(async (event) => {
       hasGps: exif.lat !== null && exif.lng !== null
     })
   }
+
+  if (directEvent) await syncPlaceJournal(db, scope, [directEvent.journal_date], { photoIds: attachedIds })
 
   return {
     success: true,

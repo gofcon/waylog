@@ -53,7 +53,7 @@
                 @focus="selectItem"
                 @apply="applySingleItem"
                 @unapply="unapplySingleItem"
-                @edit="openEditModal"
+                @open="openEditModal"
                 @delete="deleteSingleItem"
                 @attach-photo="triggerDirectPhotoUpload"
                 @open-photo="openPhotoLightbox"
@@ -73,7 +73,6 @@
             :items="currentList"
             :selected-id="focusedItemId"
             @select="handleMapSelect"
-            @location-updated="handleLocationUpdated"
           />
           <template #fallback>
             <GLoading
@@ -121,7 +120,6 @@ const {
   deleteSingleItem,
   deleteSelectedItems,
   openEditModal,
-  handleLocationUpdated,
   triggerDirectPhotoUpload,
   openPhotoLightbox,
   goToJournal,
