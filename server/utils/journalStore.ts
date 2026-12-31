@@ -93,6 +93,17 @@ export async function updateJournalContent(
 
 /* ---------------- 일기 반영 상태 (사용자별) ---------------- */
 
+/** 그날 내 일기에 반영한 장소 */
+export function loadAppliedPlaces(db: Pick<WaylogQueryRunner, 'all'>, userId: string, date: string) {
+  return db.all<{ id: string, timestamp: string, category: string, title: string, custom_title: string | null }>(
+    `SELECT id, timestamp, category, title, custom_title FROM timeline_events
+     WHERE journal_date = ? AND category = 'location'
+       AND (id IN (SELECT event_id FROM journal_applied_events WHERE user_id = ?) OR (user_id = ? AND is_applied = 1))
+     ORDER BY timestamp ASC`,
+    [date, userId, userId]
+  )
+}
+
 /** 이벤트를 본인 일기에 반영됨으로 기록 */
 export async function markEventsApplied(
   db: WaylogQueryRunner,

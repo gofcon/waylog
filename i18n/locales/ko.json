@@ -287,7 +287,8 @@
       "removeTooltip": "내 일기에서 빼기",
       "removeConfirmTitle": "일기에서 뺄까요?",
       "removeConfirmMessage": "\"{name}\" 항목을 내 일기에서 뺍니다. 원본 기록과 다른 구성원의 일기는 그대로 유지되며, 활동 화면에서 다시 반영할 수 있습니다.",
-      "removeConfirmLabel": "일기에서 빼기"
+      "removeConfirmLabel": "일기에서 빼기",
+      "viewTooltip": "보기"
     },
     "map": {
       "title": "오늘의 동선 & 장소",
@@ -295,8 +296,7 @@
       "fitBoundsTooltip": "모든 이동 경로가 한눈에 보이도록 지도 맞추기",
       "fitBounds": "경로 맞춤",
       "emptyTitle": "오늘 기록된 위치 좌표가 없습니다.",
-      "emptyDesc": "Google Timeline JSON을 업로드하거나 장소 이벤트를 추가해보세요.",
-      "dragToMove": "✋ 드래그로 위치 변경"
+      "emptyDesc": "Google Timeline JSON을 업로드하거나 장소 이벤트를 추가해보세요."
     },
     "summary": {
       "expenseTitle": "오늘의 지출 분석",
@@ -350,14 +350,9 @@
       "priorityBadge": "우선 표시",
       "displayNamePlaceholder": "표시할 장소명 또는 활동 이름을 입력하세요",
       "displayNameHint": "* 타임라인 노드 및 일기 본문에 이 이름이 표시됩니다.",
-      "originalTitleLabel": "수집 원본 장소명 (API/기록 원본)",
-      "originalTitlePlaceholder": "수집 원본 장소명",
-      "coordinates": "좌표: {lat}, {lng}",
-      "coordinatesHint": "* 지도의 마커를 드래그하여 좌표 변경 가능",
       "timeLabel": "시간",
       "amountLabel": "금액 (원)",
       "amountPlaceholder": "예: 15000",
-      "addressLabel": "도로명 주소 / 상세 위치",
       "memoLabel": "상세 메모 / URL",
       "descriptionPlaceholder": "상세 설명이나 주소를 입력하세요.",
       "cancel": "취소",
@@ -368,8 +363,7 @@
       },
       "shareLabel": "조직 구성원에게 공유",
       "shareHint": "켜면 같은 조직 구성원이 이 기록을 볼 수 있습니다. 기본은 나만 보기입니다.",
-      "messageTitle": "메시지",
-      "placeTitle": "장소"
+      "messageTitle": "메시지"
     },
     "photoModal": {
       "externalRefTooltip": "외부 폴더 원본 참조",
@@ -496,8 +490,6 @@
       "bulkUnapplyConfirmTitle": "선택 항목 반영 취소",
       "bulkUnapplyConfirmMessage": "선택한 {count}개 항목을 일기 및 타임라인에서 제외(반영 취소)하시겠습니까?",
       "bulkUnapplySuccessTitle": "일괄 반영 취소 완료",
-      "locationUpdateSuccessTitle": "노드 위치 이동 완료",
-      "locationUpdateSuccessDesc": "[{name}] (으)로 위치 및 주소가 자동 갱신되었습니다.",
       "editSuccessTitle": "정보 수정 완료",
       "editSuccessDesc": "[{name}] 정보가 성공적으로 수정되었습니다.",
       "deleteConfirmTitle": "활동 항목 삭제",
@@ -543,12 +535,12 @@
       "unapply": "반영 취소",
       "unapplyTooltip": "일기 및 타임라인에서 제외(반영 취소)",
       "attachPhotoTooltip": "이 위치에 사진 직접 첨부",
-      "edit": "수정",
-      "editTooltip": "정보 수정 (표시명, 시간, 설명 등)",
       "deleteTooltip": "항목 삭제",
       "journal": "일기",
       "goToJournalTooltip": "해당 날짜 일기 보기",
-      "moveDuration": "{minutes}분 이동"
+      "moveDuration": "{minutes}분 이동",
+      "view": "보기",
+      "viewTooltip": "붙은 메시지와 사진 보기"
     },
     "messageList": {
       "expand": "더 보기",
@@ -685,16 +677,10 @@
       "popupOriginal": "(원본: {title})",
       "popupReflected": "✓ 일기 반영됨",
       "popupUnreflected": "미반영",
-      "popupDragTooltip": "지도의 마커를 잡고 끌어 원하는 위치로 옮길 수 있습니다.",
-      "popupDragLabel": "✋ 드래그로 위치 이동",
       "togetherTitle": "함께 머문 장소 · {count}명",
       "togetherMarkerTitle": "함께 머문 장소: {names}",
       "unknownMember": "구성원",
-      "markerTitle": "#{index} {label} (드래그하여 위치 이동 가능)",
-      "dragUpdatingTitle": "📍 새 위치 주소 갱신 중...",
-      "dragUpdatingDesc": "좌표({lat}, {lng})의 도로명 및 장소명을 검색하고 있습니다.",
-      "locationUpdateFailTitle": "위치 변경 실패",
-      "locationUpdateFailFallback": "위치 갱신 중 오류가 발생했습니다."
+      "markerTitle": "#{index} {label}"
     },
     "altitude": {
       "title": "시간별 고도 변화",
@@ -861,14 +847,22 @@
       "aria": "{name}의 기록"
     },
     "placeContents": {
-      "messages": "메시지 {count}건",
+      "messages": "메시지 {count}",
       "noMessages": "붙은 메시지가 없습니다.",
       "attachMessage": "이 장소에 붙일 메시지 고르기",
-      "photos": "사진 {count}장",
+      "photos": "사진 {count}",
       "noPhotos": "붙은 사진이 없습니다.",
       "addPhoto": "사진 올리기",
       "detach": "이 장소에서 떼기",
-      "loadFailed": "메시지를 불러오지 못했습니다"
+      "loadFailed": "메시지를 불러오지 못했습니다",
+      "openMessage": "메시지 보기 · 수정",
+      "back": "장소로 돌아가기",
+      "messageSaved": "메시지를 저장했습니다",
+      "duration": {
+        "minutes": "{m}분",
+        "hours": "{h}시간",
+        "hoursMinutes": "{h}시간 {m}분"
+      }
     }
   },
   "settings": {
@@ -1417,7 +1411,8 @@
     "NODE_LINK_INVALID": "이 기록은 같은 날짜의 방문 장소에만 연결할 수 있습니다.",
     "PLACE_NOT_FOUND": "해당 장소를 찾을 수 없습니다.",
     "PLACE_GROUP_NOT_FOUND": "고칠 수 있는 장소 묶음을 찾을 수 없습니다.",
-    "PLACE_GROUP_NAME_TAKEN": "같은 이름의 장소 묶음이 있습니다."
+    "PLACE_GROUP_NAME_TAKEN": "같은 이름의 장소 묶음이 있습니다.",
+    "VISIT_READONLY": "방문 장소는 앱의 기록이라 웹에서 바꿀 수 없습니다."
   },
   "share": {
     "title": "공유 받은 내용 저장",

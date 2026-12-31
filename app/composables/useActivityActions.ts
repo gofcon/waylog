@@ -215,26 +215,6 @@ export function useActivityActions(feed: ActivityFeed, displayedList: Ref<Refine
     refresh()
   }
 
-  // 지도에서 노드를 끌어 위치를 옮긴 경우
-  const handleLocationUpdated = (updatedEvent: RefinedTimelineEvent) => {
-    if (!updatedEvent?.id) return
-    if (data.value && Array.isArray(data.value.activities)) {
-      const target = data.value.activities.find(a => a.id === updatedEvent.id)
-      if (target) {
-        target.lat = updatedEvent.lat
-        target.lng = updatedEvent.lng
-        target.title = updatedEvent.title
-        target.description = updatedEvent.description
-        if (updatedEvent.custom_title !== undefined) target.custom_title = updatedEvent.custom_title
-      }
-    }
-    notify.success(
-      t('activity.workspace.locationUpdateSuccessTitle'),
-      t('activity.workspace.locationUpdateSuccessDesc', { name: updatedEvent.custom_title || updatedEvent.title })
-    )
-    refresh()
-  }
-
   // ---------- 사진 직접 첨부 / 라이트박스 ----------
   const directPhotoInputRef = ref<HTMLInputElement | null>(null)
   const directPhotoTargetItem = ref<RefinedTimelineEvent | null>(null)
@@ -379,7 +359,6 @@ export function useActivityActions(feed: ActivityFeed, displayedList: Ref<Refine
     openEditModal,
     onItemUpdated,
     refresh,
-    handleLocationUpdated,
     setPhotoInput,
     uploadingPhotoItemId,
     lightboxState,

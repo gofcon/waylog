@@ -4,6 +4,7 @@ import { readBodyWith } from '../../../utils/validation'
 import { apiError } from '../../../utils/apiError'
 import { NODE_LINKABLE_SOURCES } from '../../../utils/nodeLinks'
 import { isVisitSource } from '#shared/utils/eventSources'
+import { syncPlaceJournal } from '../../../utils/placeJournalSync'
 import { nodeLinkBodySchema } from '#shared/schemas/events'
 
 interface EventRow {
@@ -47,5 +48,6 @@ export default defineEventHandler(async (event) => {
     'UPDATE timeline_events SET node_event_id = ?, node_link_source = \'manual\' WHERE id = ?',
     [nodeEventId, id]
   )
+  await syncPlaceJournal(db, scope, [item.journal_date], { messageIds: [id] })
   return { success: true, id, nodeEventId }
 })

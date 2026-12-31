@@ -10,7 +10,10 @@ import {
   nestLinkedEventLines,
   removeEventsFromJournalContent,
   stripLocationAddresses,
-  renameEventLine
+  renameEventLine,
+  moveLinkedEventLine,
+  movePlacePhotoLine,
+  withEditedHeadings
 } from '../server/utils/journalSync.ts'
 import { refineTimelineEvents } from '../server/utils/timelineRefiner.ts'
 import { buildZipBuffer } from '../server/utils/zipBuilder.ts'
@@ -58,7 +61,6 @@ import { API_ERROR_CODES, getApiErrorData } from '../shared/utils/apiErrors.ts'
 import {
   createEventSchema,
   eventIdsBodySchema,
-  updateEventLocationSchema,
   updateEventSchema
 } from '../shared/schemas/events.ts'
 import {
@@ -1117,7 +1119,6 @@ test('schemas: event inputs are coerced and validated', () => {
 
   assert.deepEqual(eventIdsBodySchema.parse({ ids: ['a', 'a', '', 3, 'b'] }).ids, ['a', 'b'])
   assert.equal(eventIdsBodySchema.safeParse({ ids: ['', 1] }).success, false)
-  assert.equal(updateEventLocationSchema.safeParse({ id: 'e1', lat: '37.5', lng: 'abc' }).success, false)
 })
 
 test('apiErrors: every code is translated in ko and en, and fetch errors expose the code', () => {
@@ -1253,6 +1254,50 @@ test('journal: applying a place adds its linked records under the heading once',
   assert.equal(insertLinkedEventLines(next, place, items), next)
   assert.equal(insertLinkedEventLines('직접 쓴 글', place, items), '직접 쓴 글')
   assert.equal(removeEventsFromJournalContent(next, [place, ...items]), '직접 쓴 글\n\n## 2. 집 [18:00]')
+})
+
+test('journal: a place is still found after its heading was renamed in the diary', () => {
+  const at = (id, time, title) => ({ id, category: 'location', title, timestamp: `2026-12-30T${time}:00+09:00` })
+  const cafe = at('c', '09:10', '예시커피')
+  const home = at('h', '18:00', '집')
+  const content = '## 1. 친구와 커피 [09:10]\n![a](/api/photos/x)\n\n직접 쓴 글\n\n## 2. 집 [18:00]'
+  const resolved = withEditedHeadings(content, [cafe], [cafe, home])
+  assert.equal(resolved[0].edited_title, '친구와 커피')
+  assert.equal(removeEventsFromJournalContent(content, resolved), '직접 쓴 글\n\n## 2. 집 [18:00]')
+  // 반영하지 않은 장소, 같은 시각이 둘, 다른 장소의 제목이면 짝짓지 않음
+  assert.equal(withEditedHeadings(content, [cafe], [home])[0].edited_title, undefined)
+  assert.equal(withEditedHeadings(content, [cafe], [cafe, at('d', '09:10', '옆 가게')])[0].edited_title, undefined)
+  assert.equal(withEditedHeadings('## 1. 옆 가게 [09:10]', [cafe], [cafe, at('d', '09:10', '옆 가게')])[0].edited_title, undefined)
+  // 앱이 시각을 바꾸면 고쳐 쓴 이름은 두고 시각만 맞춤
+  assert.ok(renameEventLine(content, cafe, at('c', '09:20', '새 원본')).startsWith('## 1. 친구와 커피 [09:20]\n'))
+})
+
+test('journal: linking and unlinking messages and photos keeps the diary in step', () => {
+  const cafe = { id: 'c', category: 'location', title: '카페', timestamp: '2026-12-30T09:10:00+09:00' }
+  const home = { id: 'h', category: 'location', title: '집', timestamp: '2026-12-30T18:00:00+09:00' }
+  const memo = { id: 'm', category: 'message', source: 'sms', title: '010', description: '안녕_하세요', timestamp: '2026-12-30T09:20:00+09:00' }
+  const base = '## 1. 카페 [09:10]\n\n직접 쓴 글\n\n## 2. 집 [18:00]'
+  const line = '- [09:20] **010** (안녕_하세요)'
+
+  const linked = moveLinkedEventLine(base, memo, cafe)
+  assert.equal(linked, `## 1. 카페 [09:10]\n${line}\n\n직접 쓴 글\n\n## 2. 집 [18:00]`)
+  assert.equal(moveLinkedEventLine(linked, memo, home), `${base}\n${line}`)
+  assert.equal(moveLinkedEventLine(linked.replace('안녕_', '안녕\\_'), memo, null), base)
+  // 말을 덧붙인 줄은 그대로, 없는 줄을 빼면 그대로
+  const extended = linked.replace(line, `${line} 반가웠다`)
+  assert.equal(moveLinkedEventLine(extended, memo, null), extended)
+  assert.equal(moveLinkedEventLine(base, memo, null), base)
+
+  const photo = { id: 'p1', alt: '창가' }
+  const withPhoto = movePlacePhotoLine(linked, photo, [cafe, home], cafe)
+  assert.ok(withPhoto.startsWith(`## 1. 카페 [09:10]\n![창가](/api/photos/p1)\n${line}\n`))
+  assert.equal(movePlacePhotoLine(withPhoto, photo, [cafe, home], cafe), withPhoto)
+  assert.equal(movePlacePhotoLine(withPhoto, photo, [cafe, home], null), linked)
+  assert.ok(movePlacePhotoLine(withPhoto, photo, [cafe, home], home).endsWith('## 2. 집 [18:00]\n![창가](/api/photos/p1)'))
+  // 글 사이에 직접 넣은 사진은 빼지도, 또 넣지도 않음
+  const byHand = base.replace('직접 쓴 글', '직접 쓴 글\n\n![창가](/api/photos/p1)')
+  assert.equal(movePlacePhotoLine(byHand, photo, [cafe, home], null), byHand)
+  assert.equal(movePlacePhotoLine(byHand, photo, [cafe, home], cafe), byHand)
 })
 
 test('journal: linked messages and card records nest under their place line', () => {

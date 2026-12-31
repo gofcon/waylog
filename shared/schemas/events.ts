@@ -3,8 +3,6 @@ import {
   dateStrSchema,
   idListSchema,
   idSchema,
-  latSchema,
-  lngSchema,
   nullableLatSchema,
   nullableLngSchema,
   nullableNumberSchema
@@ -39,12 +37,6 @@ export const updateEventSchema = z.object({
   timestamp: z.string().trim().min(1).max(40).optional(),
   amount: nullableNumberSchema.optional(),
   is_shared: z.boolean().optional()
-})
-
-export const updateEventLocationSchema = z.object({
-  id: idSchema,
-  lat: latSchema,
-  lng: lngSchema
 })
 
 export const eventIdsBodySchema = z.object({ ids: idListSchema })

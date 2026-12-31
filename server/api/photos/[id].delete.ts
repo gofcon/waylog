@@ -1,6 +1,7 @@
 import { requirePhotoAccess, resolveDataScope } from '../../utils/dataScope'
 import { getDb } from '../../utils/db'
 import { deleteStoredPhotoBacking, markPhotosManual } from '../../utils/photoStorage'
+import { syncPlaceJournal } from '../../utils/placeJournalSync'
 
 export default defineEventHandler(async (event) => {
   const id = getRouterParam(event, 'id')
@@ -12,8 +13,8 @@ export default defineEventHandler(async (event) => {
   const row = await requirePhotoAccess(
     db,
     scope,
-    await db.get<{ id: string, event_id: string | null, file_path: string, storage_type: string, user_id: string | null }>(
-      'SELECT id, event_id, file_path, COALESCE(storage_type, \'local_upload\') as storage_type, user_id FROM event_photos WHERE id = ?',
+    await db.get<{ id: string, event_id: string | null, journal_date: string, file_path: string, storage_type: string, user_id: string | null }>(
+      'SELECT id, event_id, journal_date, file_path, COALESCE(storage_type, \'local_upload\') as storage_type, user_id FROM event_photos WHERE id = ?',
       [id]
     ),
     'modify'
@@ -23,6 +24,7 @@ export default defineEventHandler(async (event) => {
   // 앱의 동선에 있는 사진이라도 다시 붙지 않게 함
   if (row.file_path) await markPhotosManual(db, row.user_id || scope.userId, [row.file_path])
   await deleteStoredPhotoBacking(db, row.storage_type, row.file_path, row.user_id)
+  if (row.event_id) await syncPlaceJournal(db, scope, [row.journal_date], { photoIds: [id] })
 
   return {
     success: true,

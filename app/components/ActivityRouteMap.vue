@@ -84,7 +84,6 @@ import {
 
 const { t, locale } = useI18n()
 const { currentColor } = useActivityTheme()
-const notify = useNotify()
 const { mapContainerRef, ensureMap, getMap, fitPoints } = useLeafletMap(12, {
   // 날짜·구성원별 경로. 장소 없이 이동만 있는 날은 이동 구간
   routes: () => {
@@ -108,14 +107,12 @@ const props = defineProps<{
 
 const emit = defineEmits<{
   select: [itemId: string]
-  locationUpdated: [event: RefinedTimelineEvent]
 }>()
 
 let markersLayer: LType.LayerGroup | null = null
 let polylinesLayerGroup: LType.LayerGroup | null = null
 const markerMap = new Map<string, LType.Marker>()
 const polylineMap = new Map<string, LType.Polyline>()
-let isUpdatingFromDrag = false
 let lastFittedSignature = ''
 
 // 1. 유효한 좌표를 가진 항목 필터링 (지도 마커는 실제 방문 장소만 표시, 이동 구간은 경로선/목록으로 표현)
@@ -314,23 +311,9 @@ const getPopupHtml = (
         }">
           ${escapeMapHtml(p.isIncludedInJournal ? t('activity.routeMap.popupReflected') : t('activity.routeMap.popupUnreflected'))}
         </span>
-        <span style="font-size: 10px; color: #6366f1; font-weight: 600; display: inline-flex; align-items: center; gap: 2px;" title="${escapeMapHtml(t('activity.routeMap.popupDragTooltip'))}">
-          ${escapeMapHtml(t('activity.routeMap.popupDragLabel'))}
-        </span>
       </div>
     </div>
   `
-}
-
-// 특정 일자의 구성원별 경로선(Polyline) 실시간 갱신
-const updatePolylineForDate = (dateKey: string) => {
-  const pts = pointsByDate.value.get(dateKey) || []
-  for (const [ownerKey, ownerPts] of groupPointsByOwner(pts)) {
-    const line = polylineMap.get(`${dateKey}|${ownerKey}`)
-    if (line && ownerPts.length > 1) {
-      line.setLatLngs(ownerPts.map(pt => [pt.lat, pt.lng] as LType.LatLngTuple))
-    }
-  }
 }
 
 // 여러 구성원이 같은 장소에 머문 경우: 아바타처럼 겹친 번호 마커 + 구성원 목록 팝업
@@ -502,7 +485,6 @@ const initOrUpdateMap = async (shouldFit = true) => {
         shape: colorInfo.shape,
         size: 26,
         isSelected,
-        draggable: p.can_modify !== false,
         title: escapeMapHtml(t('activity.routeMap.markerTitle', { index: idx + 1, label: colorInfo.label }))
       })
 
@@ -521,100 +503,10 @@ const initOrUpdateMap = async (shouldFit = true) => {
         markerBgColor
       )
 
-      // 본인 기록만 드래그로 위치 이동 (가족 기록은 고정)
-      const marker = L.marker(pos, {
-        icon: customIcon,
-        draggable: p.can_modify !== false
-      }).bindPopup(popupContent)
+      const marker = L.marker(pos, { icon: customIcon }).bindPopup(popupContent)
 
       marker.on('click', () => {
         emit('select', p.id)
-      })
-
-      // 마커 드래그 시작 시 팝업 닫기
-      marker.on('dragstart', () => {
-        marker.closePopup()
-      })
-
-      // 마커 드래그 종료 시: 새 좌표 획득, 역지오코딩 및 DB 갱신 API 호출
-      marker.on('dragend', async () => {
-        const newLatLng = marker.getLatLng()
-        const prevLat = lat
-        const prevLng = lng
-
-        // 드래그 중 임시 안내 팝업 표출
-        marker
-          .setPopupContent(
-            `
-          <div style="font-family: sans-serif; font-size: 12px; padding: 6px 4px; text-align: center;">
-            <div style="font-weight: 700; color: #4f46e5; margin-bottom: 2px;">${escapeMapHtml(t('activity.routeMap.dragUpdatingTitle'))}</div>
-            <div style="font-size: 11px; color: #64748b;">${escapeMapHtml(t('activity.routeMap.dragUpdatingDesc', { lat: newLatLng.lat.toFixed(4), lng: newLatLng.lng.toFixed(4) }))}</div>
-          </div>
-        `
-          )
-          .openPopup()
-
-        try {
-          isUpdatingFromDrag = true
-          const res = await $fetch<{
-            success: boolean
-            event: {
-              id: string
-              lat: number
-              lng: number
-              title: string
-              description: string
-            }
-            message: string
-          }>('/api/events/update-location', {
-            method: 'POST',
-            body: {
-              id: p.id,
-              lat: newLatLng.lat,
-              lng: newLatLng.lng
-            }
-          })
-
-          if (res?.success && res.event) {
-            // 로컬 포인트 속성 즉시 갱신
-            p.lat = res.event.lat
-            p.lng = res.event.lng
-            p.title = res.event.title
-            p.description = res.event.description
-
-            // 팝업 내용 갱신
-            const updatedPopupHtml = getPopupHtml(
-              p,
-              idx,
-              dateKey,
-              colorInfo,
-              markerBgColor
-            )
-            marker.setPopupContent(updatedPopupHtml).openPopup()
-
-            // 해당 일자의 Polyline 경로선 실시간 갱신
-            updatePolylineForDate(dateKey)
-
-            // 상위 컴포넌트로 변경 사실 전달
-            emit('locationUpdated', res.event)
-          }
-        } catch (err: unknown) {
-          console.error('노드 위치 변경 실패:', err)
-          marker.setLatLng([prevLat, prevLng])
-          marker
-            .setPopupContent(
-              getPopupHtml(p, idx, dateKey, colorInfo, markerBgColor)
-            )
-            .openPopup()
-          notify.error(
-            t('activity.routeMap.locationUpdateFailTitle'),
-            toErrorMessage(err, t('activity.routeMap.locationUpdateFailFallback'))
-          )
-        } finally {
-          setTimeout(() => {
-            isUpdatingFromDrag = false
-          }, 600)
-        }
       })
 
       markerMap.set(p.id, marker)
@@ -718,7 +610,6 @@ watch(
 watch(
   () => props.items,
   () => {
-    if (isUpdatingFromDrag) return
     nextTick(() => {
       const nextSignature = getDisplayedRouteSignature()
       const shouldAutoFit = Boolean(nextSignature) && nextSignature !== lastFittedSignature

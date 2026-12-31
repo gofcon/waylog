@@ -5,6 +5,7 @@ import { ORG_SHARED_EVENT_SOURCES, PRIVATE_EVENT_SOURCES } from '../../utils/dat
 import { updateJournalContent } from '../../utils/journalStore'
 import { writeJournalFilesInBackground } from '../../utils/journalStorage'
 import { normalizeKstTimestamp } from '#shared/utils/date'
+import { isVisitSource } from '#shared/utils/eventSources'
 import { updateEventSchema } from '#shared/schemas/events'
 import { readBodyWith } from '../../utils/validation'
 import { apiError } from '../../utils/apiError'
@@ -18,6 +19,11 @@ export default defineEventHandler(async (event) => {
   const body = await readBodyWith(event, updateEventSchema)
   const [db, scope] = await Promise.all([getDb(), resolveDataScope(event)])
   const existing = await requireModifiableEvent<TimelineEvent>(db, scope, id)
+
+  // 방문 · 이동은 앱(휴대폰)이 정한 기록: 웹에서는 바꾸지 않음
+  if (isVisitSource(existing.source) && existing.category === 'location') {
+    throw apiError(400, 'VISIT_READONLY', '방문 장소는 앱의 기록이라 웹에서 바꿀 수 없습니다.')
+  }
 
   const customTitle = body.custom_title !== undefined
     ? (body.custom_title?.trim() || null)

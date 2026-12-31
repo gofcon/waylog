@@ -31,7 +31,7 @@
     <!-- Right 패널: 지도 경로 프리뷰 + 지출/활동 분석 -->
     <AppPanelTeleport to="right">
       <div class="h-full min-h-0 p-3 flex flex-col gap-4">
-        <MapPreview class="flex-1 min-h-0" :events="eventsList" @refresh="refreshData" />
+        <MapPreview class="flex-1 min-h-0" :events="eventsList" />
         <ContextSummary class="shrink-0 max-h-[42%] overflow-y-auto custom-scrollbar" :events="eventsList" />
       </div>
     </AppPanelTeleport>

@@ -9,11 +9,12 @@ import {
   insertLinkedEventLines,
   nestLinkedEventLines,
   stripLocationAddresses,
+  withEditedHeadings,
   type JournalSyncEvent,
   type JournalSyncPhoto
 } from '../../utils/journalSync'
 import { linkedItemIds, loadJournalDayNodes, type JournalDayNodes } from '../../utils/nodeLinks'
-import { markEventsApplied, updateJournalContent } from '../../utils/journalStore'
+import { loadAppliedPlaces, markEventsApplied, updateJournalContent } from '../../utils/journalStore'
 import { writeJournalFilesInBackground } from '../../utils/journalStorage'
 import { applyEventsBodySchema } from '#shared/schemas/events'
 import { readBodyWith } from '../../utils/validation'
@@ -82,6 +83,9 @@ export default defineEventHandler(async (event) => {
     }
   }
 
+  // 전에 반영한 장소: 일기에서 이름을 고쳐 썼으면 그 제목으로 알아보고 또 넣지 않음
+  const appliedPlaces = new Map(await Promise.all(dates.map(async date => [date, await loadAppliedPlaces(db, scope.userId, date)] as const)))
+
   await db.transaction(async (tx) => {
     // 1. 본인 기록의 숨김만 복원 (다른 구성원 기록은 수정하지 않음) + 본인 기준 반영 상태 기록
     for (let i = 0; i < uniqueIds.length; i += SQLITE_CHUNK_SIZE) {
@@ -96,9 +100,10 @@ export default defineEventHandler(async (event) => {
     await markEventsApplied(tx, scope.userId, events)
 
     // 2. 본인 일기 본문에 내용 반영
-    for (const [date, evList] of eventsByDate.entries()) {
+    for (const [date, dayEvents] of eventsByDate.entries()) {
       const day = days.get(date)!
-      const dayEventMap = new Map<string, JournalSyncEvent>(evList.map(e => [e.id, e]))
+      const applied = appliedPlaces.get(date) || []
+      const dayEventMap = new Map<string, JournalSyncEvent>(dayEvents.map(e => [e.id, e]))
       // 연결된 부모 장소가 이번 요청에 없어도 매칭할 수 있도록 해당 날짜 위치 이벤트도 맵에 포함
       const dayLocations = await tx.all<JournalSyncEvent>(
         `SELECT id, timestamp, source, category, title, custom_title, description, amount
@@ -116,6 +121,8 @@ export default defineEventHandler(async (event) => {
         date,
         (content) => {
           let nextContent = content || ''
+          const evList = withEditedHeadings(nextContent, dayEvents, applied)
+          for (const place of withEditedHeadings(nextContent, [...dayEventMap.values()], applied)) dayEventMap.set(place.id, place)
           const placeIds = new Set(evList.filter(ev => ev.category === 'location').map(ev => ev.id))
           for (const ev of evList) {
             // 반영하는 장소에 연결된 기록은 아래에서 그 장소 밑에 넣음
@@ -138,7 +145,7 @@ export default defineEventHandler(async (event) => {
         },
         { createIfMissing: true, defaultTitle: `${date} 하루 기록` }
       )
-      appliedCount += evList.length
+      appliedCount += dayEvents.length
       updatedDates.push(date)
     }
   })

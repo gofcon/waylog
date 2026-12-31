@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { getDb } from '../../utils/db'
 import { insertPhotoStatement, resolvePhotoClientUrl } from '../../utils/photoStorage'
+import { syncPlaceJournal } from '../../utils/placeJournalSync'
 import { requireViewableEvent, resolveDataScope } from '../../utils/dataScope'
 import { assertWritableStorage, getUserStorage } from '../../utils/userStorage'
 import { readBodyWith } from '../../utils/validation'
@@ -53,6 +54,7 @@ export default defineEventHandler(async (event) => {
   const photosFolder = storage.folders.photos
 
   const attached: Record<string, unknown>[] = []
+  const attachedIds: string[] = []
   const unmatched: Record<string, unknown>[] = []
 
   for (const item of items) {
@@ -90,6 +92,7 @@ export default defineEventHandler(async (event) => {
         storageType: 's3'
       }, { replace: true })
       await db.run(row.sql, row.args)
+      attachedIds.push(photoId)
 
       attached.push({
         fileName,
@@ -117,6 +120,8 @@ export default defineEventHandler(async (event) => {
     // 장소를 정하지 않은 사진은 저장소에만 두고, 사용자가 고른 장소로 다시 호출됨
     unmatched.push({ photoId, objectKey, fileName, mimeType, fileSize, lat, lng, takenAt, hasGps: lat !== null && lng !== null })
   }
+
+  if (directEvent) await syncPlaceJournal(db, scope, [directEvent.journal_date], { photoIds: attachedIds })
 
   return {
     success: true,
