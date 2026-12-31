@@ -3,7 +3,7 @@ import type { RefinedTimelineEvent, RouteNodeBadgeInfo } from '#shared/types/dom
 import { getNodeColorInfo } from '~/utils/nodeColor'
 
 /**
- * 활동 > 장소: 지도 · 목록이 함께 쓰는 경로 정보
+ * 발자취: 지도 · 목록이 함께 쓰는 경로 정보
  * - routeIndexMap: 날짜별 방문 순번 · 출발/도착 · 체류 배지, 이동 항목은 수단 아이콘 배지
  * - longStayVisitList: 15분 이상 머문 미반영 방문 (일괄 선택용)
  * - focusedItemId: 지도 ↔ 목록 포커스

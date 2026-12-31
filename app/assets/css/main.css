@@ -341,3 +341,10 @@ button[disabled] {
   flex: 1;
   min-width: 0;
 }
+
+/* 헤더 동기화 버튼이 옆 버튼과 겹치지 않게. 더 좁은 창에서는 오른쪽 끝이 잘리므로 줄어들게 둠 */
+@media (min-width: 1280px) {
+  #header-actions {
+    flex-shrink: 0;
+  }
+}

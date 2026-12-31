@@ -1,5 +1,5 @@
 <template>
-  <div class="inline-flex items-center gap-1.5">
+  <div class="inline-flex items-center gap-1.5 xl:shrink-0 xl:whitespace-nowrap">
     <!-- Android 폰에서 GTrace 앱 동기화 바로 실행 버튼 -->
     <UButton
       v-if="showGtraceQuickButton"

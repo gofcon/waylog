@@ -5,14 +5,19 @@
     "to": "/"
   },
   {
+    "label": "menu.location",
+    "icon": "i-lucide-footprints",
+    "to": "/activity/location"
+  },
+  {
     "label": "menu.activity",
     "icon": "i-lucide-activity",
     "children": [
       {
-        "label": "menu.location",
-        "description": "menu.locationDesc",
-        "icon": "i-lucide-map-pin",
-        "to": "/activity/location"
+        "label": "menu.gps",
+        "description": "menu.gpsDesc",
+        "icon": "i-lucide-satellite",
+        "to": "/activity/gps"
       },
       {
         "label": "menu.messages",
@@ -27,11 +32,6 @@
         "to": "/activity/photos"
       }
     ]
-  },
-  {
-    "label": "menu.here",
-    "icon": "i-lucide-locate-fixed",
-    "to": "/here"
   },
   {
     "label": "menu.diary",

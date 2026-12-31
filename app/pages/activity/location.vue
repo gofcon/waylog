@@ -3,7 +3,7 @@
     <!-- Left 패널: 일괄 작업 바 + 방문 · 이동 목록 -->
     <AppPanelTeleport to="left">
       <ActivitySidebar
-        icon="i-lucide-map-pin"
+        icon="i-lucide-footprints"
         :title="$t('activity.sidebar.titleLocation')"
         :count="currentList.length"
       >
@@ -65,20 +65,10 @@
       </ActivitySidebar>
     </AppPanelTeleport>
 
-    <!-- Main 영역: 지도 / 고도 차트 전환 -->
+    <!-- Main 영역: 이동 경로 지도 -->
     <section class="flex-1 min-h-0 w-full flex flex-col">
-      <div class="shrink-0 px-3 pt-2 border-b border-default flex items-center justify-between gap-2">
-        <UTabs
-          v-model="viewMode"
-          :items="viewModeItems"
-          :content="false"
-          size="xs"
-          variant="link"
-        />
-      </div>
-
       <div class="flex-1 min-h-0 w-full">
-        <ClientOnly v-if="viewMode === 'map'">
+        <ClientOnly>
           <ActivityRouteMap
             :items="currentList"
             :selected-id="focusedItemId"
@@ -92,14 +82,6 @@
             />
           </template>
         </ClientOnly>
-
-        <ActivityAltitudeChart
-          v-else
-          :date="queryDate"
-          :from-date="queryFrom"
-          :items="currentList"
-          :selected-id="focusedItemId"
-        />
       </div>
     </section>
 
@@ -116,15 +98,8 @@ definePageMeta({
   }
 })
 
-const { t } = useI18n()
 const feed = useActivityFeed('timeline')
-const { data, pending, currentList, onlyUnreflected, sortOrder, selectedUserId, queryDate, queryFrom } = feed
-
-const viewMode = ref<'map' | 'altitude'>('map')
-const viewModeItems = computed(() => [
-  { label: t('activity.locationView.map'), value: 'map', icon: 'i-lucide-map' },
-  { label: t('activity.locationView.altitude'), value: 'altitude', icon: 'i-lucide-mountain' }
-])
+const { data, pending, currentList, onlyUnreflected, sortOrder, selectedUserId } = feed
 
 // 장소 화면은 필터 없이 받은 목록 그대로 표시 · 선택
 const actions = useActivityActions(feed, currentList)
