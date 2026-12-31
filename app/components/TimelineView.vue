@@ -320,7 +320,13 @@ const editingEvent = ref<TimelineEvent | null>(null)
 const isAppRecord = (ev: TimelineEvent) => isVisitSource(ev.source) || isAppMessageSource(ev.source)
 
 const openEditModal = (ev: TimelineEvent) => {
-  editingEvent.value = { ...ev, journal_date: props.currentDate }
+  const host = props.events.find(place => place.id === ev.journal_node_id)
+  editingEvent.value = {
+    ...ev,
+    journal_date: props.currentDate,
+    node_title: host ? host.custom_title || host.title : ev.node_title,
+    linked_items: (linkedByNode.value.get(ev.id) || []).map(linked => ({ ...linked, title: linked.custom_title || linked.title }))
+  }
   isEditModalOpen.value = true
 }
 

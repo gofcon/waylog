@@ -154,8 +154,10 @@ const isNodeLinkable = computed(() => isMessage.value && !isReadonly.value)
 
 // 같은 날 방문 장소 목록 (이동·경로 노드 제외)
 const eventApi = useEventApi()
-type DayNode = RefinedTimelineEvent & { order: number }
-const dayNodes = ref<DayNode[]>([])
+const dayPlaces = useDayPlaces()
+// 선택지는 기록 주인의 방문지만
+const dayNodes = computed(() => (dayPlaces.byDate.value[props.eventData.journal_date] || [])
+  .filter(node => (node.user_id || null) === (props.eventData.user_id || null)))
 const isLoadingNodes = ref(false)
 const initialNodeId = ref(NO_NODE)
 const nodeOptions = computed(() => {
@@ -174,40 +176,18 @@ const nodeOptions = computed(() => {
   ]
   // 목록에 없는 장소(숨김 처리 등)에 연결돼 있으면 이름으로라도 표시
   if (form.node_event_id !== NO_NODE && !options.some(option => option.value === form.node_event_id)) {
-    options.push({ label: props.eventData.node_title || t('activity.nodeLink.unknownPlace'), value: form.node_event_id })
+    options.push({ label: props.eventData.node_title || (isLoadingNodes.value ? '…' : t('activity.nodeLink.unknownPlace')), value: form.node_event_id })
   }
   return options
 })
 
 watch(() => props.eventData.id, async () => {
-  dayNodes.value = []
-  if (!isNodeLinkable.value || !props.eventData.journal_date) return
-  isLoadingNodes.value = true
-  try {
-    const res = await $fetch<{ activities: RefinedTimelineEvent[] }>('/api/activities', {
-      query: { type: 'timeline', date: props.eventData.journal_date, sort: 'asc' }
-    })
-    // 번호는 장소 목록과 같게 (그날 방문지 시간순), 선택지는 기록 주인의 방문지만
-    const owner = props.eventData.user_id || null
-    dayNodes.value = res.activities
-      .filter(node => !node.is_activity && !node.is_path)
-      .map((node, index) => ({ ...node, order: index + 1 }))
-      .filter(node => (node.user_id || null) === owner)
-
-    // 연결된 원본 노드가 장소 목록에서 다른 노드에 병합됐으면 그 노드로 표시
-    const linkedId = form.node_event_id
-    if (linkedId !== NO_NODE && !dayNodes.value.some(node => node.id === linkedId)) {
-      const host = dayNodes.value.find(node => node.merged_node_ids?.includes(linkedId))
-      if (host) {
-        form.node_event_id = host.id
-        initialNodeId.value = host.id
-      }
-    }
-  } catch {
-    dayNodes.value = []
-  } finally {
-    isLoadingNodes.value = false
-  }
+  const date = props.eventData.journal_date
+  if (!isNodeLinkable.value || !date) return
+  // 받아 둔 목록이 있으면 바로 보여 주고 뒤에서 새로 받음
+  isLoadingNodes.value = !dayPlaces.byDate.value[date]
+  await dayPlaces.load(date).catch(() => null)
+  isLoadingNodes.value = false
 }, { immediate: true })
 
 watch(() => props.eventData, (item) => {
@@ -220,6 +200,16 @@ watch(() => props.eventData, (item) => {
   form.time = item.timestamp?.includes('T')
     ? item.timestamp.split('T')[1]!.slice(0, 5)
     : item.timestamp ? dayjs(item.timestamp).format('HH:mm') : '12:00'
+}, { immediate: true })
+
+// 연결된 원본 노드가 장소 목록에서 다른 노드에 병합됐으면 그 노드로 표시
+watch(dayNodes, (nodes) => {
+  const linkedId = form.node_event_id
+  if (linkedId === NO_NODE || linkedId !== initialNodeId.value || nodes.some(node => node.id === linkedId)) return
+  const host = nodes.find(node => node.merged_node_ids?.includes(linkedId))
+  if (!host) return
+  form.node_event_id = host.id
+  initialNodeId.value = host.id
 }, { immediate: true })
 
 const notify = useNotify()

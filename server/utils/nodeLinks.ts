@@ -16,6 +16,8 @@ export interface LinkedItemSummary {
   category: string
   timestamp: string
   title: string
+  /** 앞부분만 */
+  description?: string | null
   amount?: number | null
   node_link_source?: string | null
 }
@@ -45,7 +47,7 @@ export async function attachNodeLinks(
   for (let i = 0; i < nodeIds.length; i += CHUNK) {
     const chunk = nodeIds.slice(i, i + CHUNK)
     const rows = await db.all<LinkedItemSummary & { node_event_id: string }>(
-      `SELECT e.id, e.source, e.category, e.timestamp, COALESCE(e.custom_title, e.title) AS title, e.amount, e.node_event_id, e.node_link_source
+      `SELECT e.id, e.source, e.category, e.timestamp, COALESCE(e.custom_title, e.title) AS title, SUBSTR(e.description, 1, 200) AS description, e.amount, e.node_event_id, e.node_link_source
        FROM timeline_events e
        WHERE e.node_event_id IN (${chunk.map(() => '?').join(', ')})
          AND ${usedLinkSql('e')}
