@@ -1,6 +1,6 @@
 import { resolveDataScope } from '../../utils/dataScope'
 import { eventScopeCondition } from '../../utils/dataScopeRules'
-import { listJournals } from '../../utils/journalStore'
+import { listJournalSummaries } from '../../utils/journalStore'
 
 export default defineEventHandler(async (event) => {
   const [db, scope] = await Promise.all([
@@ -26,11 +26,11 @@ export default defineEventHandler(async (event) => {
   const [eventStats, journals] = await Promise.all([
     db.all<{ date: string, event_count: number, total_expense: number }>(eventSql, params),
     // 일기 요약은 본인 일기만
-    listJournals(db, scope.userId)
+    listJournalSummaries(db, scope.userId)
       .then(list => list.map(j => ({
         date: j.date,
-        title: j.title || '',
-        has_content: String(j.content || '').trim().length > 0 ? 1 : 0
+        title: j.title,
+        has_content: j.hasContent ? 1 : 0
       })))
   ])
 

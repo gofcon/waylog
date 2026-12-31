@@ -249,7 +249,7 @@ export const useActivitySync = () => {
         query: {
           type: 'timeline',
           date: selectedDate.value,
-          today: dayjs().format('YYYY-MM-DD')
+          lite: true
         }
       })
       photoModalEvents.value = res.activities || []

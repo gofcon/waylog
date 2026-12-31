@@ -361,7 +361,7 @@ const markImageFailed = (key: string) => {
 const activityQuery = computed(() => ({
   type: 'timeline',
   date: sharedDate.value,
-  today: dayjs().format('YYYY-MM-DD')
+  lite: true
 }))
 
 const { data: timelineData } = useLazyFetch<ActivitiesApiResponse>('/api/activities', {
