@@ -682,27 +682,68 @@
       "unknownMember": "구성원",
       "markerTitle": "#{index} {label}"
     },
-    "altitude": {
-      "title": "시간별 고도 변화",
+    "gps": {
+      "title": "GPS 기록",
       "pointCount": "{count}개 지점",
       "allDevices": "모든 기기",
       "deviceFilterAria": "기기 필터",
       "refresh": "새로고침",
-      "loading": "GPS 고도 데이터를 불러오는 중입니다...",
-      "emptyTitle": "표시할 고도 데이터가 없습니다",
-      "emptyDesc": "선택한 기간에 고도(altitude) 정보가 포함된 GPS 기록이 없습니다.",
-      "xLabel": "시간",
-      "yLabel": "고도 (m)",
-      "chartAria": "시간에 따른 고도 변화 차트",
-      "stats": {
-        "max": "최고 고도",
-        "min": "최저 고도",
-        "avg": "평균 고도",
-        "gain": "누적 상승",
-        "loss": "누적 하강"
+      "loading": "GPS 기록을 불러오는 중입니다...",
+      "emptyTitle": "GPS 기록이 없습니다",
+      "emptyDesc": "선택한 기간에 앱이 올린 GPS 기록이 없습니다.",
+      "truncated": "기록이 많아 앞의 {count}개 지점만 표시합니다. 기간을 줄여 주세요.",
+      "summary": {
+        "distance": "이동 거리",
+        "moving": "이동 시간",
+        "stay": "머문 시간",
+        "average": "이동 평균 속도",
+        "max": "최고 속도",
+        "modes": "이동 수단별",
+        "measuredHint": "기기가 직접 잰 속도 중 가장 빠른 값입니다. 그래프에서 '약'이 붙은 속도는 두 지점 사이의 거리와 시간으로 추정한 값이라 이보다 클 수 있습니다.",
+        "estimatedHint": "기기가 잰 속도가 없어 두 지점 사이의 거리와 시간으로 추정한 값입니다."
       },
-      "tooltip": {
-        "speed": "{speed} km/h"
+      "value": {
+        "km": "{km} km",
+        "meters": "{meters} m",
+        "kmh": "{speed} km/h",
+        "estimatedKmh": "약 {speed} km/h",
+        "percent": "{percent}%",
+        "minutes": "{minutes}분",
+        "hours": "{hours}시간",
+        "hoursMinutes": "{hours}시간 {minutes}분"
+      },
+      "map": {
+        "aria": "속도별 색으로 표시한 GPS 이동 경로 지도",
+        "empty": "이동한 경로가 없습니다",
+        "fit": "경로 맞춤",
+        "start": "시작",
+        "end": "끝",
+        "gap": "기록 없음",
+        "band": {
+          "walk": "7 km/h 미만",
+          "slow": "7~25 km/h",
+          "city": "25~60 km/h",
+          "fast": "60 km/h 이상"
+        }
+      },
+      "chart": {
+        "metricAria": "그래프에 표시할 값",
+        "altitude": "고도",
+        "speed": "속도",
+        "battery": "배터리",
+        "xLabel": "시간",
+        "altitudeAxis": "고도 (m)",
+        "speedAxis": "속도 (km/h)",
+        "batteryAxis": "배터리 (%)",
+        "aria": "시간에 따른 {metric} 그래프",
+        "empty": "이 기간에는 {metric} 기록이 없습니다",
+        "max": "최고",
+        "min": "최저",
+        "avg": "평균",
+        "gain": "누적 상승",
+        "loss": "누적 하강",
+        "first": "처음",
+        "last": "마지막"
       }
     },
     "node": {
