@@ -7,7 +7,7 @@
           as="h4"
           icon="i-lucide-message-circle"
           class="gap-1.5 text-xs font-semibold text-toned"
-          :label="$t('activity.placeContents.messages', { count: linkedMessages.length })"
+          :label="$t('activity.placeContents.messages', { count: messageRows.length })"
         />
         <UButton
           v-if="!readonly && otherMessages.length > 0"
@@ -32,23 +32,25 @@
         :disabled="isAttaching"
         @update:model-value="attachMessage"
       />
-      <GLoading v-if="isLoading" variant="inline" />
-      <p v-else-if="linkedMessages.length === 0" class="text-xs text-muted">
+      <GLoading v-if="isLoading && messageRows.length === 0" variant="inline" />
+      <p v-else-if="messageRows.length === 0" class="text-xs text-muted">
         {{ $t('activity.placeContents.noMessages') }}
       </p>
       <ul v-else class="divide-y divide-default">
-        <li v-for="message in linkedMessages" :key="message.id">
+        <li v-for="message in messageRows" :key="message.id">
           <UButton
             color="neutral"
             variant="ghost"
             class="w-full items-center gap-2 px-1 py-2 font-normal text-left"
             trailing-icon="i-lucide-chevron-right"
+            :loading="openingId === message.id"
+            trailing
             :title="$t('activity.placeContents.openMessage')"
-            @click="emit('openMessage', message)"
+            @click="openMessage(message.id)"
           >
             <GTime :value="message.timestamp" format="time" class="shrink-0 font-mono text-xs text-muted" />
             <span class="flex-1 min-w-0">
-              <span class="block truncate font-medium text-highlighted">{{ message.custom_title || message.title }}</span>
+              <span class="block truncate font-medium text-highlighted">{{ message.title }}</span>
               <span v-if="message.description" class="block truncate text-xs text-muted">{{ message.description }}</span>
             </span>
           </UButton>
@@ -156,14 +158,19 @@ const { canUpload } = useUserStorage()
 const { uploadPhotos } = usePhotoUpload()
 
 // ---------- 메시지 ----------
-const messages = ref<RefinedTimelineEvent[]>([])
-const isLoading = ref(true)
+/** 그날 메시지 전체. 받기 전에는 null */
+const messages = ref<RefinedTimelineEvent[] | null>(null)
+const isLoading = ref(false)
 
 // 목록에서 하나로 합쳐진 방문에 붙은 것까지 이 장소의 것
 const placeIds = computed(() => new Set([props.place.id, ...('merged_node_ids' in props.place ? props.place.merged_node_ids || [] : [])]))
 const isLinkedHere = (message: RefinedTimelineEvent) => placeIds.value.has(message.node_event_id || '')
-const linkedMessages = computed(() => messages.value.filter(isLinkedHere))
-const otherMessages = computed(() => messages.value
+const linkedMessages = computed(() => (messages.value || []).filter(isLinkedHere))
+// 받는 동안은 목록 화면이 이미 가진 요약을 바로 보여 줌
+const messageRows = computed(() => messages.value
+  ? linkedMessages.value.map(({ id, timestamp, title, custom_title, description }) => ({ id, timestamp, title: custom_title || title, description }))
+  : props.place.linked_items || [])
+const otherMessages = computed(() => (messages.value || [])
   .filter(message => !isLinkedHere(message) && message.can_modify !== false)
   .map(message => ({
     label: [f.time(message.timestamp), message.custom_title || message.title, message.node_title ? `(${message.node_title})` : ''].filter(Boolean).join(' '),
@@ -171,9 +178,10 @@ const otherMessages = computed(() => messages.value
   })))
 
 const loadMessages = async () => {
+  isLoading.value = true
   try {
     const res = await $fetch<{ activities: RefinedTimelineEvent[] }>('/api/activities', {
-      query: { type: 'messages', date: props.place.journal_date, sort: 'asc' }
+      query: { type: 'messages', date: props.place.journal_date, sort: 'asc', lite: true }
     })
     messages.value = res.activities
   } catch (err) {
@@ -182,7 +190,24 @@ const loadMessages = async () => {
     isLoading.value = false
   }
 }
-onMounted(loadMessages)
+let firstLoad: Promise<void> | null = null
+const dayPlaces = useDayPlaces()
+onMounted(() => {
+  firstLoad = loadMessages()
+  // 메시지 화면의 '연결된 장소'가 바로 보이게 미리 받아 둠
+  if (!props.readonly) dayPlaces.load(props.place.journal_date).catch(() => null)
+})
+
+const openingId = ref<string | null>(null)
+const openMessage = async (id: string) => {
+  openingId.value = id
+  if (!messages.value) await (isLoading.value ? firstLoad : loadMessages())
+  // 기다리는 사이 다른 것을 눌렀으면 그것만 엶
+  if (openingId.value !== id) return
+  openingId.value = null
+  const message = messages.value?.find(item => item.id === id)
+  if (message) emit('openMessage', message)
+}
 
 const reload = async () => {
   await loadMessages()

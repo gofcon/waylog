@@ -39,6 +39,8 @@ export interface NodeLinkedItem {
   category: string
   timestamp: string
   title: string
+  /** 앞부분만 */
+  description?: string | null
   amount?: number | null
   node_link_source?: string | null
 }

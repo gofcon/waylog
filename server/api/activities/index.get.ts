@@ -20,6 +20,8 @@ export default defineEventHandler(async (event) => {
         ? new Date(Date.parse(dateFilter) - 30 * 86400000).toISOString().slice(0, 10)
         : fromRaw)
     : ''
+  // 기록 창처럼 하루의 목록만 필요할 때: 날짜 집계 · 구성원 · 사진 · 일기 본문을 빼고 빠르게
+  const isLite = query.lite === 'true' && dateFilter !== 'auto'
   const userFilter = query.userId as string // 'all' | specific userId
   const onlyUnreflected = query.unreflected === 'true'
   const sortParam = (query.sort as string) || 'asc'
@@ -69,17 +71,17 @@ export default defineEventHandler(async (event) => {
     let sql = `
       SELECT 
         e.*, 
-        ${journalJoin.contentExpr} as journal_content,
-        ${journalJoin.titleExpr} as journal_title,
+        ${isLite ? 'NULL' : journalJoin.contentExpr} as journal_content,
+        ${isLite ? 'NULL' : journalJoin.titleExpr} as journal_title,
         u.name as user_name,
         u.email as user_email,
         u.image as user_image
       FROM timeline_events e
-      ${journalJoin.join}
+      ${isLite ? '' : journalJoin.join}
       LEFT JOIN user u ON e.user_id = u.id
       WHERE ${rowScope.sql}
     `
-    const params: SqlArg[] = [...journalJoin.args, ...rowScope.args]
+    const params: SqlArg[] = [...(isLite ? [] : journalJoin.args), ...rowScope.args]
 
     sql += typeCondition('e')
 
@@ -147,9 +149,9 @@ export default defineEventHandler(async (event) => {
 
   if (dateFilter !== 'auto') {
     const [allDateRows, fetchedRows, fetchedMembers] = await Promise.all([
-      db.all<{ journal_date: string, cnt: number }>(dateQuerySql, dateParams),
+      isLite ? [] : db.all<{ journal_date: string, cnt: number }>(dateQuerySql, dateParams),
       fetchEvents(dateFilter),
-      fetchFamilyMembers()
+      isLite ? [] : fetchFamilyMembers()
     ])
     dateRows = allDateRows
     allDates = allDateRows.map(r => r.journal_date)
@@ -189,8 +191,7 @@ export default defineEventHandler(async (event) => {
 
   // 주인 색과 사진 메타데이터를 병렬 결합
   await Promise.all([
-    attachOwnerColorToEvents(db, filtered),
-    attachPhotosToEvents(db, filtered, scope.userId),
+    ...(isLite ? [] : [attachOwnerColorToEvents(db, filtered), attachPhotosToEvents(db, filtered, scope.userId)]),
     markModifiableEvents(db, scope, filtered),
     attachNodeLinks(db, filtered, rowScope.sql, rowScope.args)
   ])
