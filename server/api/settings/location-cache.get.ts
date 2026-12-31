@@ -10,7 +10,7 @@ export default defineEventHandler(async (event) => {
   const query = getQuery(event)
   const search = typeof query.search === 'string' ? query.search.trim() : ''
   const source = typeof query.source === 'string' ? query.source.trim() : 'all'
-  // all: 전체 · none: 묶음 없는 장소 · uid:<묶음 번호>: 그 묶음만
+  // all: 전체 · none: 그룹 없는 장소 · uid:<그룹 번호>: 그 그룹만
   const group = typeof query.group === 'string' ? query.group.trim() : 'all'
   const scope = typeof query.scope === 'string' ? query.scope.trim() : 'all'
   const grouped = query.grouped !== 'false'
@@ -65,7 +65,7 @@ export default defineEventHandler(async (event) => {
       const itemsSql = `SELECT location_id FROM place_group_items WHERE group_id IN (${wanted.map(g => Number(g.id)).join(', ') || '0'})`
       whereClause += group === 'none'
         ? ` AND lc.id NOT IN (${itemsSql})`
-        // 묶음에 든 장소의 이름을 고쳤으면 고친 내 장소가 나옴
+        // 그룹에 든 장소의 이름을 고쳤으면 고친 내 장소가 나옴
         : ` AND (lc.id IN (${itemsSql}) OR (lc.user_id = ? AND lc.base_uid IN (SELECT uid FROM location_cache WHERE uid IS NOT NULL AND id IN (${itemsSql}))))`
       if (group !== 'none') params.push(actor.userId)
     }

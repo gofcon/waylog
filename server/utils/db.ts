@@ -433,7 +433,7 @@ async function initializeSchema(db: WaylogDb) {
     { table: 'user_storages', column: 'drafts_folder', definition: 'TEXT NOT NULL DEFAULT \'\'' },
     { table: 'user_storages', column: 'storage_provider', definition: 'TEXT NOT NULL DEFAULT \'gsync\'' },
     { table: 'user_storages', column: 'gsync_folders_json', definition: 'TEXT DEFAULT NULL' },
-    // 앱에 보낼 시스템 장소 묶음 (place_groups.uid 목록)
+    // 앱에 보낼 시스템 장소 그룹 (place_groups.uid 목록)
     { table: 'user_storages', column: 'place_groups_json', definition: 'TEXT DEFAULT NULL' }
   ]
 

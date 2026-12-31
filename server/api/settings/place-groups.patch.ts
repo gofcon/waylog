@@ -7,7 +7,7 @@ import { changeGroupItems } from '../../utils/placeGroupItems'
 import { resolveLocationActor } from '../../utils/security'
 import { readBodyWith } from '../../utils/validation'
 
-/** 장소 묶음 고치기: 이름 바꾸기, 장소 넣고 빼기 */
+/** 장소 그룹 고치기: 이름 바꾸기, 장소 넣고 빼기 */
 export default defineEventHandler(async (event) => {
   const { uid, name, addIds, removeIds } = await readBodyWith(event, updatePlaceGroupSchema)
   const actor = await resolveLocationActor(event)
@@ -16,7 +16,7 @@ export default defineEventHandler(async (event) => {
 
   if (name && name !== group.name) {
     if (await findGroupByName(db, group.user_id, name)) {
-      throw apiError(409, 'PLACE_GROUP_NAME_TAKEN', '같은 이름의 장소 묶음이 있습니다.')
+      throw apiError(409, 'PLACE_GROUP_NAME_TAKEN', '같은 이름의 장소 그룹이 있습니다.')
     }
     await db.batch([
       { sql: 'UPDATE place_groups SET name = ? WHERE id = ?', args: [name, group.id] },

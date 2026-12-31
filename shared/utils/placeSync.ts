@@ -53,7 +53,7 @@ export interface PlaceSyncState {
   mine: Map<string, SyncedPlace>
   /** 볼 수 있는 남의 장소: 시스템 장소, 조직에 공유된 장소 */
   others: Map<string, SyncedPlace>
-  /** 내 묶음 (삭제 표시 포함) */
+  /** 내 그룹 (삭제 표시 포함) */
   groups: Map<string, SyncedGroup>
   merged: Map<string, MergedPlace>
 }
@@ -240,7 +240,7 @@ export function mergePlaceFile(state: PlaceSyncState, file: ParsedPlaceFile, now
     changes.push({ type: 'insertPlace', place: next })
   }
 
-  // ── 묶음 ── 묶음 단위로 나중 것을 씀
+  // ── 그룹 ── 그룹 단위로 나중 것을 씀
   const resolve = (uid: string): string | null => {
     const target = merged.get(uid)?.into ?? uid
     const own = mine.get(target)
@@ -257,9 +257,9 @@ export function mergePlaceFile(state: PlaceSyncState, file: ParsedPlaceFile, now
   }
   const listed = new Set(file.groups.map(g => g.uid))
 
-  // 지운 묶음과 이름을 바꾼 묶음이 이름을 비켜 준 뒤 새 묶음을 넣음
+  // 지운 그룹과 이름을 바꾼 그룹이 이름을 비켜 준 뒤 새 그룹을 넣음
   const known = file.groups.filter(g => groups.has(g.uid)).sort((a, b) => Number(b.deleted) - Number(a.deleted))
-  // 두 묶음이 이름을 주고받았으면 두 번째에 모두 들어감
+  // 두 그룹이 이름을 주고받았으면 두 번째에 모두 들어감
   for (const group of [...known, ...known]) {
     const row = groups.get(group.uid)!
     const at = timeOf(group.editedAt)
@@ -285,7 +285,7 @@ export function mergePlaceFile(state: PlaceSyncState, file: ParsedPlaceFile, now
       changes.push({ type: 'insertGroup', group: next })
       continue
     }
-    // 양쪽에서 따로 만든 같은 이름의 묶음: GLog 의 묶음에 모음. 앱은 같은 이름을 보고 GLog 의 번호로 바꿈
+    // 양쪽에서 따로 만든 같은 이름의 그룹: GLog 의 그룹에 모음. 앱은 같은 이름을 보고 GLog 의 번호로 바꿈
     if (listed.has(twin.uid)) continue
     const both = [...new Set([...twin.items, ...items])]
     if (both.length > twin.items.length) updateGroup(twin, { ...twin, items: both, editedAt: Math.max(now, twin.editedAt + 1) })
@@ -294,7 +294,7 @@ export function mergePlaceFile(state: PlaceSyncState, file: ParsedPlaceFile, now
 }
 
 export interface PlaceFileSelection {
-  /** 앱에 보낼 남의 장소. 내 장소의 원본과 내 묶음에 든 장소는 적지 않아도 함께 보냄 */
+  /** 앱에 보낼 남의 장소. 내 장소의 원본과 내 그룹에 든 장소는 적지 않아도 함께 보냄 */
   sharedUids: Iterable<string>
 }
 

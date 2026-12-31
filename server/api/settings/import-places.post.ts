@@ -13,7 +13,7 @@ export default defineEventHandler(async (event) => {
   const { url: rawUrl, fileContent, fileName, groupName: requestedGroup, radius } = await readBodyWith(event, importPlacesSchema)
 
   const actor = await resolveLocationActor(event)
-  // 관리자가 가져오면 시스템 공용, 일반 계정이 가져오면 내 장소와 내 묶음
+  // 관리자가 가져오면 시스템 공용, 일반 계정이 가져오면 내 장소와 내 그룹
   const scopeLabel = actor.isAdmin ? '시스템 공용' : '내 장소'
 
   const places: ImportedPlace[] = []
@@ -85,7 +85,7 @@ export default defineEventHandler(async (event) => {
   let newCount = 0
   let existingCount = 0
   let groupedCount = 0
-  // 함께 실행해야 하는 문장끼리 묶음 (장소를 넣은 바로 다음에 last_insert_rowid() 로 묶음에 연결)
+  // 함께 실행해야 하는 문장끼리 묶음 (장소를 넣은 바로 다음에 last_insert_rowid() 로 그룹에 연결)
   const writes: { sql: string, args: SqlArg[] }[][] = []
 
   for (const p of places) {
@@ -108,7 +108,7 @@ export default defineEventHandler(async (event) => {
         }])
         dup.address = p.address
       }
-      // 이미 있던 장소는 이름·반경을 그대로 두고 이 묶음에도 넣음 (다른 묶음은 유지)
+      // 이미 있던 장소는 이름·반경을 그대로 두고 이 그룹에도 넣음 (다른 그룹은 유지)
       if (group && dup.id !== undefined && !dup.groups?.includes(groupName)) {
         groupedCount++
         writes.push([{
@@ -197,7 +197,7 @@ export default defineEventHandler(async (event) => {
     message = `[${scopeLabel}] 신규 장소 ${newCount}개가 추가되었습니다. (기존 ${existingCount}개 등록 유지)`
   }
 
-  if (groupedCount > 0) message += ` 이미 있던 ${groupedCount}개를 '${groupName}' 묶음에 넣었습니다.`
+  if (groupedCount > 0) message += ` 이미 있던 ${groupedCount}개를 '${groupName}' 그룹에 넣었습니다.`
 
   return {
     success: true,

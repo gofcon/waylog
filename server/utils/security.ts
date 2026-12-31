@@ -30,7 +30,7 @@ export const SYSTEM_LOCATION_SQL_EXPR
   = '(UPPER(COALESCE(u.admin_yn, \'N\')) = \'Y\' OR lc.user_id = \'system\')'
 
 /**
- * 대표 관리자 user.id 조회 (시스템 공용 장소와 묶음의 주인)
+ * 대표 관리자 user.id 조회 (시스템 공용 장소와 그룹의 주인)
  * - user.admin_yn = 'Y' 인 최초 관리자 반환, 등록된 사용자가 아직 없을 때만 'system' 폴백
  */
 export async function getPrimaryAdminUserId(dbArg?: Awaited<ReturnType<typeof getDb>>): Promise<string> {

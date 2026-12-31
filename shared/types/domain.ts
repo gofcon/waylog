@@ -193,7 +193,7 @@ export interface LocationCacheItem {
   group_size?: number
 }
 
-/** 장소 묶음과 장소 수 (관리 화면) */
+/** 장소 그룹과 장소 수 (관리 화면) */
 export interface PlaceGroupSummary {
   uid: string
   name: string
@@ -202,7 +202,7 @@ export interface PlaceGroupSummary {
   editable: boolean
 }
 
-/** 지도에 겹쳐 보는 장소 묶음 */
+/** 지도에 겹쳐 보는 장소 그룹 */
 export interface MapPlaceGroup {
   name: string
   places: [title: string, lat: number, lng: number][]
@@ -263,11 +263,11 @@ export interface PlaceSyncReport {
 export interface PlaceSyncState {
   isAdmin: boolean
   path: string
-  /** 고를 수 있는 시스템 묶음 */
+  /** 고를 수 있는 시스템 그룹 */
   groups: { uid: string, name: string, count: number }[]
-  /** 앱에 보낼 시스템 묶음의 uid */
+  /** 앱에 보낼 시스템 그룹의 uid */
   selected: string[]
-  /** 묶음에 없는 시스템 장소도 보냄 */
+  /** 그룹에 없는 시스템 장소도 보냄 */
   ungrouped: boolean
   report: PlaceSyncReport | null
 }

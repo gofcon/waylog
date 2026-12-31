@@ -95,7 +95,7 @@ CREATE UNIQUE INDEX idx_location_cache_override ON location_cache(user_id, base_
 CREATE TABLE place_groups (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   uid TEXT NOT NULL,
-  user_id TEXT NOT NULL,          -- 관리자면 시스템 묶음, 아니면 내 묶음
+  user_id TEXT NOT NULL,          -- 관리자면 시스템 그룹, 아니면 내 그룹
   organization_id TEXT NOT NULL DEFAULT 'own',  -- own = 나만 봄
   name TEXT NOT NULL,
   edited_at INTEGER NOT NULL,     -- 이름이나 들어 있는 장소가 바뀐 시각
@@ -107,7 +107,7 @@ CREATE UNIQUE INDEX idx_place_groups_name ON place_groups(user_id, name) WHERE d
 CREATE TABLE place_group_items (
   group_id INTEGER NOT NULL REFERENCES place_groups(id) ON DELETE CASCADE,
   location_id INTEGER NOT NULL REFERENCES location_cache(id) ON DELETE CASCADE,
-  is_origin INTEGER NOT NULL DEFAULT 0,  -- 이 묶음을 가져오면서 생긴 장소
+  is_origin INTEGER NOT NULL DEFAULT 0,  -- 이 그룹을 가져오면서 생긴 장소
   PRIMARY KEY (group_id, location_id)
 );
 
