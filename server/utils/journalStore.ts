@@ -1,5 +1,5 @@
 import type { Journal } from '#shared/types/domain'
-import type { SqlArg, WaylogQueryRunner } from './db'
+import type { WaylogQueryRunner } from './db'
 
 /**
  * 일기는 사용자별 개인 전용 항목 — `user_journals (user_id, date)` 에 저장하며 공유하지 않는다.
@@ -9,25 +9,22 @@ export type JournalFields = Pick<Journal, 'title' | 'content' | 'tags'>
 const DEFAULT_FIELDS: JournalFields = { title: '', content: '', tags: '' }
 const FIELD_KEYS = Object.keys(DEFAULT_FIELDS) as (keyof JournalFields)[]
 
-/**
- * timeline_events 조회에 본인 일기 본문·제목을 붙이는 JOIN 절과 컬럼식
- * - eventAlias.journal_date 기준, Turso 호환(상관 서브쿼리 없음)
- */
-export function journalJoinSql(eventAlias: string, userId: string): { join: string, contentExpr: string, titleExpr: string, args: SqlArg[] } {
-  return {
-    join: `LEFT JOIN user_journals uj ON uj.date = ${eventAlias}.journal_date AND uj.user_id = ?`,
-    contentExpr: 'uj.content',
-    titleExpr: 'uj.title',
-    args: [userId]
-  }
-}
-
 /** 본인 일기 1건 */
 export function getJournal(db: WaylogQueryRunner, userId: string, date: string): Promise<Journal | undefined> {
   return db.get<Journal>('SELECT * FROM user_journals WHERE user_id = ? AND date = ?', [userId, date])
 }
 
-/** 본인 일기 목록 (캘린더·내보내기용, 날짜 내림차순) */
+/** 본인 일기의 날짜 · 제목 · 쓴 내용이 있는지 (집계용. 본문은 읽지 않음) */
+export async function listJournalSummaries(db: Pick<WaylogQueryRunner, 'all'>, userId: string) {
+  const rows = await db.all<{ date: string, title: string | null, has_content: number }>(
+    `SELECT date, title, TRIM(COALESCE(content, ''), ' ' || char(9, 10, 13)) <> '' AS has_content
+     FROM user_journals WHERE user_id = ? ORDER BY date DESC`,
+    [userId]
+  )
+  return rows.map(row => ({ date: row.date, title: row.title || '', hasContent: Boolean(row.has_content) }))
+}
+
+/** 본인 일기 목록 (내보내기용, 날짜 내림차순) */
 export function listJournals(db: WaylogQueryRunner, userId: string): Promise<Journal[]> {
   return db.all<Journal>('SELECT * FROM user_journals WHERE user_id = ? ORDER BY date DESC', [userId])
 }

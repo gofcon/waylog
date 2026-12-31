@@ -1,6 +1,6 @@
 import { markModifiableEvents, resolveDataScope } from '../../utils/dataScope'
 import { eventScopeCondition } from '../../utils/dataScopeRules'
-import { applyViewerAppliedState, journalJoinSql } from '../../utils/journalStore'
+import { applyViewerAppliedState } from '../../utils/journalStore'
 import { sourceListSql, VISIT_SOURCES } from '#shared/utils/eventSources'
 import { getTodayKst } from '#shared/utils/date'
 import type { FamilyMember } from '#shared/types/domain'
@@ -34,11 +34,10 @@ export default defineEventHandler(async (event) => {
   ])
 
   const activeOrgId = scope.orgId
-  const journalJoin = journalJoinSql('e', scope.userId)
   const dateScope = eventScopeCondition('timeline_events', scope)
   const rowScope = eventScopeCondition('e', scope)
 
-  // 1. 전체 존재하는 날짜 목록 쿼리 준비
+  // 1. 전체 존재하는 날짜 목록 쿼리 준비 (모든 날을 읽으므로 AI 화면과 날짜 자동 선택에서만)
   // 날짜마다 원본 기록 개수도 함께 (활동 > AI 날짜 목록용 — 장소는 정교화 전 개수라 화면 개수와 다를 수 있음)
   let dateQuerySql = `
     SELECT journal_date, COUNT(*) AS cnt
@@ -66,22 +65,27 @@ export default defineEventHandler(async (event) => {
   }
   dateQuerySql += ` GROUP BY journal_date ORDER BY journal_date DESC`
 
+  const fetchJournals = (targetDate?: string) => {
+    const range = targetDate ? ' AND date BETWEEN ? AND ?' : ''
+    return db.all<{ date: string, title: string | null, content: string | null }>(
+      `SELECT date, title, content FROM user_journals WHERE user_id = ?${range}`,
+      targetDate ? [scope.userId, rangeFrom || targetDate, targetDate] : [scope.userId]
+    )
+  }
+
   // 2. 해당 조건의 이벤트 조회 헬퍼
-  const fetchEvents = (targetDate?: string) => {
+  const fetchEvents = async (targetDate?: string) => {
     let sql = `
       SELECT 
         e.*, 
-        ${isLite ? 'NULL' : journalJoin.contentExpr} as journal_content,
-        ${isLite ? 'NULL' : journalJoin.titleExpr} as journal_title,
         u.name as user_name,
         u.email as user_email,
         u.image as user_image
       FROM timeline_events e
-      ${isLite ? '' : journalJoin.join}
       LEFT JOIN user u ON e.user_id = u.id
       WHERE ${rowScope.sql}
     `
-    const params: SqlArg[] = [...(isLite ? [] : journalJoin.args), ...rowScope.args]
+    const params: SqlArg[] = [...rowScope.args]
 
     sql += typeCondition('e')
 
@@ -100,7 +104,18 @@ export default defineEventHandler(async (event) => {
 
     sql += ` ORDER BY e.timestamp ASC LIMIT ${rangeFrom ? 5000 : 1000}`
     // 일기 반영 상태는 요청 사용자 기준으로 다시 계산
-    return db.all<RawTimelineRow>(sql, params).then(rows => applyViewerAppliedState(db, scope.userId, rows))
+    const [rows, journals] = await Promise.all([
+      db.all<RawTimelineRow>(sql, params).then(found => applyViewerAppliedState(db, scope.userId, found)),
+      isLite ? [] : fetchJournals(targetDate)
+    ])
+    // 반영 여부 판단에 쓰는 내 일기는 날짜마다 한 번만 읽어 붙임
+    const journalOf = new Map(journals.map(journal => [journal.date, journal]))
+    for (const row of rows) {
+      const journal = journalOf.get(row.journal_date)
+      row.journal_content = journal?.content ?? null
+      row.journal_title = journal?.title ?? null
+    }
+    return rows
   }
 
   // 3. 구성원 목록 조회 헬퍼 (활성 조직이 있으면 조직 멤버, 없으면 본인만)
@@ -149,7 +164,7 @@ export default defineEventHandler(async (event) => {
 
   if (dateFilter !== 'auto') {
     const [allDateRows, fetchedRows, fetchedMembers] = await Promise.all([
-      isLite ? [] : db.all<{ journal_date: string, cnt: number }>(dateQuerySql, dateParams),
+      type !== 'ai' ? [] : db.all<{ journal_date: string, cnt: number }>(dateQuerySql, dateParams),
       fetchEvents(dateFilter),
       isLite ? [] : fetchFamilyMembers()
     ])
@@ -190,6 +205,9 @@ export default defineEventHandler(async (event) => {
     : activities
 
   // 주인 색과 사진 메타데이터를 병렬 결합
+  // 일기 본문은 반영 여부 판단에만 쓰고 화면에는 보내지 않음
+  for (const activity of filtered) delete activity.journal_content
+
   await Promise.all([
     ...(isLite ? [] : [attachOwnerColorToEvents(db, filtered), attachPhotosToEvents(db, filtered, scope.userId)]),
     markModifiableEvents(db, scope, filtered),

@@ -4,7 +4,7 @@ import { getTodayKst } from '#shared/utils/date'
 import type { SqlArg } from '../../utils/db'
 import { resolveDataScope } from '../../utils/dataScope'
 import { eventScopeCondition } from '../../utils/dataScopeRules'
-import { listJournals } from '../../utils/journalStore'
+import { listJournalSummaries } from '../../utils/journalStore'
 
 const ALLOWED_DAYS = new Set([7, 30, 90])
 
@@ -79,7 +79,7 @@ export default defineEventHandler(async (event): Promise<DashboardApiResponse> =
          AND (user_id = ? OR user_id IS NULL OR is_shared = 1)`,
       [from, to, scope.userId]
     ),
-    listJournals(db, scope.userId),
+    listJournalSummaries(db, scope.userId),
     db.get<{ cnt: number, max_alt: number | null }>(
       `SELECT COUNT(id) as cnt, MAX(altitude) as max_alt
        FROM gps_points
@@ -90,7 +90,7 @@ export default defineEventHandler(async (event): Promise<DashboardApiResponse> =
 
   const allDiaryDates = new Set(
     allJournals
-      .filter(j => String(j.content || '').trim().length > 0 || String(j.title || '').trim().length > 0)
+      .filter(j => j.hasContent || j.title.trim().length > 0)
       .map(j => j.date)
   )
   const rangeJournals = allJournals.filter(j => j.date >= from && j.date <= to && allDiaryDates.has(j.date))

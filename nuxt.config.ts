@@ -34,6 +34,10 @@ export default defineNuxtConfig({
   },
   compatibilityDate: '2026-09-06',
   nitro: {
+    vercel: {
+      // DB(Turso 도쿄)와 같은 지역에서 실행. 기본값(미국 동부)이면 DB 를 부를 때마다 0.15초쯤 걸림
+      functions: { regions: ['hnd1'] }
+    },
     imports: {
       // nuxtbase 의 useDB() 대신 앱 DB 연결 (server/lib/useDB.ts)
       imports: [{ name: 'useDB', from: useDBPath, priority: 10 }]
