@@ -76,20 +76,6 @@ export function formatKstKorean(isoStr?: string | null, fallback = ''): string {
   }).format(d)
 }
 
-/** 상대 시각 표시 (예: '방금 전', '5분 전', '3시간 전') */
-export function formatTimeAgo(isoStr: string): string {
-  const d = new Date(isoStr)
-  const diffSec = Math.floor((Date.now() - d.getTime()) / 1000)
-  if (isNaN(diffSec) || diffSec < 0) return '방금 전'
-  if (diffSec < 60) return `${diffSec}초 전`
-  const diffMin = Math.floor(diffSec / 60)
-  if (diffMin < 60) return `${diffMin}분 전`
-  const diffHours = Math.floor(diffMin / 60)
-  if (diffHours < 24) return `${diffHours}시간 전`
-  const diffDays = Math.floor(diffHours / 24)
-  return `${diffDays}일 전`
-}
-
 /** ISO 또는 로컬 타임스탬프에서 HH:mm 추출 */
 export function extractTimeHHmm(ts?: string | null): string {
   if (!ts) return ''

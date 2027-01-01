@@ -1,5 +1,4 @@
 import { getDb } from '../../utils/db'
-import { clearMemoryCache } from '../../utils/geocoding'
 import { findRadiusDuplicate, findRenamedGroupPlace, formatCoordKey } from '../../utils/locationMatcher'
 import { ensureGroup, insertPlaceStatement, loadPlacesForDuplicateCheck, PRIVATE_ORG_ID, resolvePlaceOwnerId, touchGroupStatement, type PlaceRow } from '../../utils/placeStore'
 import { writePlaceFileInBackground } from '../../utils/placeFileSync'
@@ -185,7 +184,6 @@ export default defineEventHandler(async (event) => {
     await db.batch(writes.slice(i, i + WRITE_CHUNK).flat())
   }
 
-  clearMemoryCache()
   await writePlaceFileInBackground(db, actor)
 
   let message: string

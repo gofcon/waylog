@@ -1,6 +1,5 @@
 import { deletePlaceGroupSchema } from '#shared/schemas/settings'
 import { getDb } from '../../utils/db'
-import { clearMemoryCache } from '../../utils/geocoding'
 import { deletePlaceStatements, requireEditableGroup, type PlaceRow } from '../../utils/placeStore'
 import { writePlaceFileInBackground } from '../../utils/placeFileSync'
 import { resolveLocationActor } from '../../utils/security'
@@ -37,7 +36,6 @@ export default defineEventHandler(async (event) => {
     { sql: 'DELETE FROM place_group_items WHERE group_id = ?', args: [group.id] },
     { sql: 'UPDATE place_groups SET deleted_at = ?, edited_at = MAX(?, edited_at + 1) WHERE id = ?', args: [Date.now(), Date.now(), group.id] }
   ])
-  clearMemoryCache()
   await writePlaceFileInBackground(db, actor)
   return { success: true, deletedCount: places.length }
 })

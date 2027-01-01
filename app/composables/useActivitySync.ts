@@ -1,4 +1,3 @@
-import dayjs from 'dayjs'
 import type { DropdownMenuItem } from '@nuxt/ui'
 import type {
   ActivitiesApiResponse,
@@ -22,7 +21,6 @@ export const useActivitySync = () => {
   const isSyncingLocation = useState<boolean>('activity-sync-location', () => false)
   const isSyncingMemos = useState<boolean>('activity-sync-memos', () => false)
   const isSyncingPlaces = useState<boolean>('activity-sync-places', () => false)
-  const isSyncingChrome = useState<boolean>('activity-sync-chrome', () => false)
   const isSyncingTrace = useState<boolean>('activity-sync-trace', () => false)
   const isPhotoUploadModalOpen = useState<boolean>('activity-sync-photo-modal', () => false)
   const photoModalEvents = useState<RefinedTimelineEvent[]>('activity-sync-photo-events', () => [])
@@ -41,7 +39,7 @@ export const useActivitySync = () => {
   }
 
   const isAnySyncing = computed(() =>
-    isSyncingLocation.value || isSyncingMemos.value || isSyncingPlaces.value || isSyncingChrome.value || isSyncingTrace.value
+    isSyncingLocation.value || isSyncingMemos.value || isSyncingPlaces.value || isSyncingTrace.value
   )
 
   const notifySyncCompleted = () => {
@@ -80,50 +78,6 @@ export const useActivitySync = () => {
       }
     } catch (err) {
       notify.error(t('sync.trackStorageFailed'), toErrorMessage(err, t('sync.errors.storageConnection')))
-    } finally {
-      isSyncingLocation.value = false
-    }
-  }
-
-  const triggerTimelineStorageSync = async (options?: { date?: string, days?: number }) => {
-    isSyncingLocation.value = true
-    try {
-      let offset = 0
-      let totalImported = 0
-      let totalSkipped = 0
-      let lastMessage = ''
-      for (let round = 0; round < 30; round++) {
-        const res = await $fetch<{
-          success: boolean
-          importedCount: number
-          skippedCount: number
-          nextOffset?: number
-          hasMore?: boolean
-          message: string
-        }>('/api/sync/timeline-storage', {
-          method: 'POST',
-          body: {
-            // 직접 고른 날짜 · 기간은 이미 읽은 파일도 다시 읽음
-            all: true,
-            date: options?.date || undefined,
-            days: options?.days || undefined,
-            offset,
-            limit: 150
-          }
-        })
-        totalImported += res.importedCount || 0
-        totalSkipped += res.skippedCount || 0
-        lastMessage = res.message
-        if (!res.hasMore || !res.nextOffset || res.nextOffset <= offset) break
-        offset = res.nextOffset
-      }
-      const summary = offset > 0
-        ? `${lastMessage} (누적 신규 ${totalImported}건 · 중복 ${totalSkipped}건)`
-        : lastMessage
-      notify.success(t('sync.storageSuccess'), summary)
-      notifySyncCompleted()
-    } catch (err) {
-      notify.error(t('sync.storageFailed'), toErrorMessage(err, t('sync.errors.storageConnection')))
     } finally {
       isSyncingLocation.value = false
     }
@@ -173,27 +127,6 @@ export const useActivitySync = () => {
       notify.error(t('sync.places.failed'), toErrorMessage(err, t('sync.errors.storageConnection')))
     } finally {
       isSyncingPlaces.value = false
-    }
-  }
-
-  const triggerChromeSync = async () => {
-    isSyncingChrome.value = true
-    try {
-      const targetDate = selectedDate.value || dayjs().format('YYYY-MM-DD')
-      const res = await $fetch<{ success: boolean, message: string, importedCount?: number }>('/api/sync/chrome', {
-        method: 'POST',
-        body: { date: targetDate }
-      })
-      if (res.success) {
-        notify.success(t('sync.chromeSuccess'), res.message)
-        notifySyncCompleted()
-      } else {
-        notify.error(t('sync.chromeFailed'), res.message)
-      }
-    } catch (err) {
-      notify.error(t('sync.chromeFailed'), toErrorMessage(err, t('sync.errors.chromeSync')))
-    } finally {
-      isSyncingChrome.value = false
     }
   }
 
@@ -287,16 +220,6 @@ export const useActivitySync = () => {
         onSelect: () => triggerTrackStorageSync({ all: true })
       },
       {
-        label: t('sync.storageByDate', { date: selectedDate.value }),
-        icon: 'i-lucide-hard-drive-download',
-        onSelect: () => triggerTimelineStorageSync({ date: selectedDate.value })
-      },
-      {
-        label: t('sync.storageRecent7d'),
-        icon: 'i-lucide-cloud-download',
-        onSelect: () => triggerTimelineStorageSync({ days: 7 })
-      },
-      {
         label: t('sync.places.menu'),
         icon: 'i-lucide-map-pinned',
         onSelect: () => {
@@ -341,7 +264,6 @@ export const useActivitySync = () => {
     isSyncingLocation,
     isSyncingMemos,
     isSyncingPlaces,
-    isSyncingChrome,
     isSyncingTrace,
     isAnySyncing,
     isStorageConfigured,
@@ -353,10 +275,8 @@ export const useActivitySync = () => {
     notifySyncCompleted,
     triggerGtraceAppSync,
     triggerTrackStorageSync,
-    triggerTimelineStorageSync,
     triggerMemoStorageSync,
     triggerPlaceSync,
-    triggerChromeSync,
     triggerTraceSync,
     openPhotoUploadModal
   }

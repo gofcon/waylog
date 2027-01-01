@@ -1,8 +1,8 @@
 import { isAppPlaceFile } from '../../shared/utils/placeSync.ts'
 import { matchStorageFolderKind, type StorageFolderKind } from '../../shared/utils/storageFolders.ts'
 
-/** 동기화 웹훅이 실행할 수 있는 작업 (실행 순서: 장소 맞추기 → 앱의 동선 → 트랙 적재 → GPS 정제 → 타임라인 → 메시지) */
-export const SYNC_WEBHOOK_SOURCES = ['places', 'trace', 'track', 'gps', 'timeline', 'memos'] as const
+/** 동기화 웹훅이 실행할 수 있는 작업 (실행 순서: 장소 맞추기 → 앱의 동선 → GPS 좌표 → 메시지) */
+export const SYNC_WEBHOOK_SOURCES = ['places', 'trace', 'track', 'memos'] as const
 export type SyncWebhookSource = typeof SYNC_WEBHOOK_SOURCES[number]
 
 const isSource = (value: string): value is SyncWebhookSource =>
@@ -13,7 +13,7 @@ const inOrder = (sources: Iterable<SyncWebhookSource>) => {
   return SYNC_WEBHOOK_SOURCES.filter(s => set.has(s))
 }
 
-/** 저장된 대기 목록("gps,photos,") → 실행 순서대로 */
+/** 저장된 대기 목록("trace,memos,") → 실행 순서대로 */
 export function parsePendingSources(pending?: string | null): SyncWebhookSource[] {
   return inOrder((pending || '').split(',').filter(isSource))
 }
@@ -56,7 +56,7 @@ function hasAnyFolder(folders?: Partial<Record<StorageFolderKind, string | strin
 
 /**
  * 웹훅 요청이 무엇을 동기화할지 결정
- * 1. ?source=places|trace|gps|timeline|memos (쉼표로 여러 개, 모르는 값이면 null). photos 는 앱의 동선에 들어 있어 trace 와 같음
+ * 1. ?source=places|trace|track|memos (쉼표로 여러 개, 모르는 값이면 null). photos 는 앱의 동선에 들어 있어 trace 와 같음
  * 2. 본문에 파일 경로가 있으면:
  *    - 사용자 저장소 폴더(folders)가 주어지면 최장 경로 우선(Longest Prefix Match)으로 식별 (미지원 폴더 파일만 있으면 [])
  *    - 폴더 정보가 없으면 경로 · 확장자로 판단
@@ -74,7 +74,8 @@ export function resolveSyncWebhookSources(
   const requested = (typeof querySource === 'string' ? querySource : '')
     .split(',').map(s => s.trim().toLowerCase()).filter(Boolean)
   if (requested.length > 0 && !requested.includes('all')) {
-    const sources = requested.map(s => s === 'photos' ? 'trace' : s)
+    // gps 는 예전 이름: 앱이 올린 좌표만 읽음
+    const sources = requested.map(s => s === 'photos' ? 'trace' : s === 'gps' ? 'track' : s)
     return sources.every(isSource) ? inOrder(sources) : null
   }
   if (requested.length === 0) {
@@ -86,11 +87,11 @@ export function resolveSyncWebhookSources(
         if (traceFolder && key.startsWith(traceFolder)) return ['trace']
         if (hasFolderConfig && folders) {
           const matched = matchStorageFolderKind(key, folders)
-          return matched && matched !== 'photos' ? [matched] : []
+          return matched && matched !== 'photos' && matched !== 'timeline' ? [matched] : []
         }
         if (/(?:^|\/)trace\/\d{4}\//.test(key)) return ['trace']
         if (/\.jsonl$/i.test(key) || /\/\d{4}\/\d{2}\/\d{2}\/[^/]+\.json$/.test(key) || /(?:^|\/)files\//.test(key)) return ['memos']
-        return /\.json$/i.test(key) ? ['timeline'] : []
+        return []
       })
       if (fromKeys.length > 0) return inOrder(fromKeys)
       // 다른 폴더의 파일이나 사진만 올라온 알림은 할 일이 없음 (사진은 앱의 동선에 적혀 옴)

@@ -33,11 +33,8 @@ import { getS3ObjectReadUrl, presignS3Url } from '../server/utils/s3Client.ts'
 import { readdirSync, readFileSync } from 'node:fs'
 import { join, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { detectAiOrigin, detectAiService } from '../shared/utils/aiService.ts'
-import { aiPreviewText, parseAiConversation } from '../shared/utils/aiConversation.ts'
-import { aiEventCondition } from '../server/utils/aiEvents.ts'
-import { chunkAiExportRecords, parseAiExportJson, toAiExportRecords } from '../shared/utils/aiExport.ts'
-import { readZipTextEntries } from '../shared/utils/zipReader.ts'
+import { detectAiService } from '../shared/utils/aiService.ts'
+import { parseAiConversation } from '../shared/utils/aiConversation.ts'
 import { buildPlaceFile, isAppPlaceFile, mergePlaceFile, parsePlaceFile } from '../shared/utils/placeSync.ts'
 import { isTestNotification, parsePendingSources, resolveSyncWebhookSources } from '../server/utils/syncWebhookSources.ts'
 import { PUBLIC_API_ROUTES } from '../shared/utils/publicApiRoutes.ts'
@@ -55,8 +52,6 @@ import { formatExportPoints, resolveExportRange, zonedStartOfDay } from '../shar
 import { isInVworldRegion, osmTileUrl, parseMapBase, usesVworldTile, vworldTileUrl } from '../app/utils/mapLayers.ts'
 import { ATTRACTION_ICONS, parseHiddenGroups, parseMapOverlays, placesNearRoutes, usesWmsTile, vworldWmsTileUrl } from '../app/utils/mapOverlays.ts'
 import { handleMcpBody, McpToolError, toolText } from '../shared/utils/mcpProtocol.ts'
-import { cleanGpsPoints, clusterGpsSegments, removeGpsSpikes } from '../server/utils/gpsSegments.ts'
-import { parseStoredGpsEvent, planGpsEventChanges } from '../server/utils/gpsReconcile.ts'
 import { parseGoogleMapsUrl, parsePlacesFile } from '../server/utils/placeImportParser.ts'
 import { API_ERROR_CODES, getApiErrorData } from '../shared/utils/apiErrors.ts'
 import {
@@ -85,12 +80,6 @@ import {
   toKstLocalIso,
   toKstTime
 } from '../shared/utils/date.ts'
-import {
-  generateTimelineEventId,
-  parseGoogleTimelineSegments,
-  parseLatLngStr,
-  summarizeTimelineEntries
-} from '../shared/utils/timelineParser.mjs'
 
 test('date utils convert UTC timestamps to KST accurately', () => {
   assert.equal(isValidDateStr('2026-12-07'), true)
@@ -103,120 +92,6 @@ test('date utils convert UTC timestamps to KST accurately', () => {
   assert.equal(toKstLocalIso(Date.parse('2026-12-06T15:30:00.000Z')), '2026-12-07T00:30:00')
   assert.equal(extractTimeHHmm('2026-12-07T09:45:00'), '09:45')
   assert.ok(formatKstKorean('2026-12-06T15:30:00.000Z').includes('00:30:00'))
-})
-
-test('timelineParser parses visits and activities consistently', () => {
-  assert.deepEqual(parseLatLngStr('37.5665°, 126.9780°'), { lat: 37.5665, lng: 126.978 })
-  assert.equal(parseLatLngStr('invalid'), null)
-
-  const entries = parseGoogleTimelineSegments({
-    semanticSegments: [
-      {
-        startTime: '2026-12-07T09:00:00+09:00',
-        endTime: '2026-12-07T10:00:00+09:00',
-        visit: {
-          probability: 0.95,
-          topCandidate: {
-            semanticType: 'HOME',
-            placeId: 'p-home',
-            placeLocation: { latLng: '37.5, 127.0' }
-          }
-        }
-      },
-      {
-        startTime: '2026-12-07T10:00:00+09:00',
-        endTime: '2026-12-07T10:25:00+09:00',
-        activity: {
-          distanceMeters: 5400,
-          start: { latLng: '37.5, 127.0' },
-          topCandidate: { type: 'IN_PASSENGER_VEHICLE' }
-        }
-      }
-    ]
-  })
-
-  assert.equal(entries.length, 2)
-  assert.equal(entries[0].kind, 'visit')
-  assert.equal(entries[0].title, '집')
-  assert.equal(entries[1].kind, 'activity')
-  assert.equal(entries[1].title, '차량 이동')
-  assert.equal(entries[1].description, '5.4km 이동')
-  assert.equal(
-    generateTimelineEventId('timeline', entries[0].timestamp, entries[0].title, entries[0].lat, entries[0].lng).length,
-    32
-  )
-})
-
-test('timelineParser supports geo: strings, Takeout E7 timelineObjects, Records.json, and date ranges', () => {
-  assert.deepEqual(parseLatLngStr('geo:37.5665,126.9780'), { lat: 37.5665, lng: 126.978 })
-  assert.deepEqual(parseLatLngStr({ latitudeE7: 375665000, longitudeE7: 1269780000 }), { lat: 37.5665, lng: 126.978 })
-
-  // Takeout Semantic Location History (timelineObjects + E7)
-  const takeoutEntries = parseGoogleTimelineSegments({
-    timelineObjects: [
-      {
-        placeVisit: {
-          location: {
-            latitudeE7: 374979000,
-            longitudeE7: 1270276000,
-            name: '강남역',
-            address: '서울특별시 강남구',
-            placeId: 'p-gn'
-          },
-          duration: {
-            startTimestamp: '2026-12-06T16:00:00.000Z', // KST 2026-12-07 01:00
-            endTimestamp: '2026-12-06T17:00:00.000Z'
-          }
-        }
-      },
-      {
-        activitySegment: {
-          startLocation: { latitudeE7: 374979000, longitudeE7: 1270276000 },
-          duration: {
-            startTimestamp: '2026-12-08T01:00:00.000Z', // KST 2026-12-08 10:00
-            endTimestamp: '2026-12-08T01:30:00.000Z'
-          },
-          activityType: 'WALKING',
-          distance: 1250
-        }
-      }
-    ]
-  })
-
-  assert.equal(takeoutEntries.length, 2)
-  assert.equal(takeoutEntries[0].journalDate, '2026-12-07')
-  assert.equal(takeoutEntries[0].title, '강남역')
-  assert.equal(takeoutEntries[0].lat, 37.4979)
-  assert.equal(takeoutEntries[1].journalDate, '2026-12-08')
-  assert.equal(takeoutEntries[1].title, '도보 이동')
-  assert.equal(takeoutEntries[1].description, '1.3km 이동')
-
-  // 기간 필터링 및 요약
-  const filtered = parseGoogleTimelineSegments(
-    {
-      semanticSegments: [
-        {
-          startTime: '2026-12-01T09:00:00+09:00',
-          visit: { topCandidate: { placeLocation: 'geo:37.5,127.0' } }
-        },
-        {
-          startTime: '2026-12-10T09:00:00+09:00',
-          visit: { topCandidate: { placeLocation: 'geo:37.51,127.01', semanticType: 'INFERRED_WORK' } }
-        }
-      ]
-    },
-    { fromDate: '2026-12-05', toDate: '2026-12-12' }
-  )
-  assert.equal(filtered.length, 1)
-  assert.equal(filtered[0].title, '직장')
-  assert.equal(filtered[0].lat, 37.51)
-
-  const summary = summarizeTimelineEntries(takeoutEntries)
-  assert.equal(summary.totalCount, 2)
-  assert.equal(summary.visitCount, 1)
-  assert.equal(summary.activityCount, 1)
-  assert.equal(summary.minDate, '2026-12-07')
-  assert.equal(summary.maxDate, '2026-12-08')
 })
 
 test('journalSync preserves user-written prose while removing auto-reflected lines', () => {
@@ -1171,25 +1046,6 @@ test('placeImportParser: parses GeoJSON, JSON arrays, CSV and Google Maps URLs',
   assert.equal(parseGoogleMapsUrl('https://maps.google.com/'), null)
 })
 
-test('gps: cleaning, spike removal, visit/activity and clustering', () => {
-  const at = (min, lat, lng, extra = {}) => ({ id: min, source: 'owntracks', timestamp: new Date(Date.UTC(2026, 0, 1, 0, min)).toISOString(), lat, lng, ...extra })
-  const cleaned = cleanGpsPoints([at(2, 37.5, 127), at(1, 37.5, 127), at(3, 0, 0), at(4, 37.5, 127, { accuracy: 900 })])
-  assert.deepEqual(cleaned.map(p => p.id), [1, 2])
-
-  // 1→2(약 1.1km 튐)→3(원위치): 2 제거
-  assert.deepEqual(removeGpsSpikes([at(1, 37.5, 127), at(2, 37.51, 127), at(3, 37.5, 127)]).map(p => p.id), [1, 3])
-
-  // 머무름(1,2) → 이동(3,4) → 멈춤(5,6)
-  const segs = clusterGpsSegments([
-    at(1, 37.5, 127), at(2, 37.5002, 127),
-    at(3, 37.505, 127), at(4, 37.51, 127),
-    at(5, 37.5101, 127), at(6, 37.5102, 127)
-  ])
-  assert.deepEqual(segs.map(s => [s.type, s.points.map(p => p.id)]), [
-    ['visit', [1, 2]], ['activity', [2, 3, 4]], ['visit', [5, 6]]
-  ])
-})
-
 test('journal visibility: per-user diary rules for own and family records', () => {
   const base = { id: 'e1', title: '카페', timestamp: '2026-12-18T10:00:00', is_hidden: 0, is_applied: 0 }
   // 내 메모·지출: 항상 표시 / 가족이 공유한 메모: 내가 반영했을 때만
@@ -1342,31 +1198,11 @@ test('journal: linked messages and card records nest under their place line', ()
   assert.match(memoRemoved, /^- \[09:30\] \*\*편의점\*\*/m)
 })
 
-test('shared text: detects AI service and merges title/text/url without duplicates', async () => {
-  const { detectShareKind, composeSharedText, sharedTitleFrom } = await import('../shared/utils/sharedText.ts')
-  assert.equal(detectShareKind('', 'https://claude.ai/chat/abc'), 'claude')
-  assert.equal(detectShareKind('답변 https://chatgpt.com/share/x'), 'chatgpt')
-  assert.equal(detectShareKind('', 'https://gemini.google.com/app/1'), 'gemini')
-  assert.equal(detectShareKind('그냥 메모', 'https://notclaude.ai.example.com'), 'memo')
-  assert.equal(composeSharedText('제목', '제목 본문 https://a.b/c', 'https://a.b/c'), '제목 본문 https://a.b/c')
-  assert.equal(composeSharedText('제목', '본문', 'https://a.b'), '제목\n\n본문\n\nhttps://a.b')
-  assert.equal(composeSharedText('Claude', '본문'), '본문')
-  assert.equal(sharedTitleFrom('https://a.b\n  첫 줄 내용\n둘째'), '첫 줄 내용')
-  assert.equal(sharedTitleFrom('가'.repeat(100), 10).length, 10)
-})
-
-test('AI 기록: 서비스 · 가져온 곳 판별', async () => {
-  const { detectShareKind } = await import('../shared/utils/sharedText.ts')
+test('AI 기록: 서비스 판별', () => {
   assert.equal(detectAiService({ category: 'ai-claude' }), 'claude')
   assert.equal(detectAiService({ category: 'browse', description: 'https://chatgpt.com/c/123' }), 'chatgpt')
   assert.equal(detectAiService({ category: 'memo', description: '링크 https://share.gemini.google/abc' }), 'gemini')
   assert.equal(detectAiService({ category: 'memo', description: '그냥 메모' }), null)
-  assert.equal(detectAiOrigin({ source: 'chrome', category: 'browse' }), 'web')
-  assert.equal(detectAiOrigin({ source: 'telegram' }), 'message')
-  assert.equal(detectAiOrigin({ source: 'manual', category: 'ai-gemini' }), 'share')
-  assert.equal(detectShareKind('', 'https://share.gemini.google/abc'), 'gemini')
-  // NULL 컬럼에서도 NOT 조건이 행을 빼지 않도록 COALESCE
-  assert.match(aiEventCondition('e'), /COALESCE\(e\.category, ''\) LIKE 'ai-%'/)
 })
 
 test('AI 기록: 질문 · 답변 나누기', () => {
@@ -1394,84 +1230,6 @@ test('AI 기록: 질문 · 답변 나누기', () => {
   ])
 })
 
-test('AI 내보내기: zip 읽기 (deflate · UTF-8 이름 · 거르기)', async () => {
-  const zip = buildZipBuffer([
-    { filename: 'conversations.json', content: '[{"name":"한글 대화"}]' },
-    { filename: 'users.json', content: '{}' }
-  ])
-  const entries = await readZipTextEntries(zip, name => name.startsWith('conv'))
-  assert.deepEqual(entries, [{ name: 'conversations.json', text: '[{"name":"한글 대화"}]' }])
-  await assert.rejects(readZipTextEntries(new Uint8Array([1, 2, 3])), /zip_invalid/)
-})
-
-test('AI 내보내기: Claude · ChatGPT 대화 → 날짜별 기록', () => {
-  const claude = [{
-    uuid: 'c-1',
-    name: 'Nuxt 질문',
-    created_at: '2026-12-17T14:00:00Z',
-    chat_messages: [
-      { sender: 'human', created_at: '2026-12-17T14:00:00Z', text: '', content: [{ type: 'text', text: '질문 하나' }], attachments: [{ file_name: 'a.txt' }] },
-      { sender: 'assistant', created_at: '2026-12-17T14:01:00Z', content: [{ type: 'thinking', thinking: '...' }, { type: 'text', text: 'A: 답변 하나\nhttps://nuxt.com' }] },
-      // KST 로는 다음 날(12-18 09:30) → 다른 기록
-      // 검색한 답변: 도구 사이 글은 빼고 마지막 도구 뒤 글만
-      { sender: 'human', created_at: '2026-12-17T14:02:00Z', text: '찾아줘' },
-      { sender: 'assistant', created_at: '2026-12-17T14:03:00Z', content: [{ type: 'text', text: '찾아보겠습니다.' }, { type: 'tool_use', name: 'web_search' }, { type: 'tool_result', content: [] }, { type: 'text', text: '더 찾아봅니다.' }, { type: 'tool_use', name: 'web_search' }, { type: 'tool_result', content: [] }, { type: 'text', text: '찾은 결과입니다.' }] },
-      { sender: 'human', created_at: '2026-12-18T00:30:00Z', text: '질문 둘' },
-      // 그림 블록 자리 안내문은 지움
-      { sender: 'assistant', created_at: '2026-12-18T00:31:00Z', text: '\n```\nThis block is not supported on your current device yet.\n```\n\n답변 둘' }
-    ]
-  }]
-  const chatgpt = [{
-    id: 'g-1',
-    title: 'GPT 대화',
-    create_time: 1797500000,
-    current_node: 'n3',
-    mapping: {
-      root: { id: 'root', parent: null, message: null },
-      n1: { id: 'n1', parent: 'root', message: { author: { role: 'user' }, create_time: 1797500000, content: { content_type: 'text', parts: ['물어봄'] } } },
-      // 다시 생성해서 버려진 답변 갈래
-      old: { id: 'old', parent: 'n1', message: { author: { role: 'assistant' }, create_time: 1797500001, content: { content_type: 'text', parts: ['버린 답'] } } },
-      n2: { id: 'n2', parent: 'n1', message: { author: { role: 'tool' }, create_time: 1797500002, content: { content_type: 'code', text: 'x' } } },
-      n3: { id: 'n3', parent: 'n2', message: { author: { role: 'assistant' }, create_time: 1797500003, content: { content_type: 'text', parts: ['최종 답'] } } }
-    }
-  }]
-
-  const records = toAiExportRecords([...parseAiExportJson(claude), ...parseAiExportJson({ conversations: chatgpt })])
-  assert.deepEqual(records.map(r => [r.service, r.date, r.questionCount, r.answerCount]), [
-    ['chatgpt', '2026-12-17', 1, 1],
-    ['claude', '2026-12-17', 2, 2],
-    ['claude', '2026-12-18', 1, 1]
-  ])
-
-  const first = records.find(r => r.key === 'claude:c-1:2026-12-17')
-  assert.equal(first.timestamp, '2026-12-17T23:00:00+09:00')
-  assert.equal(first.title, 'Nuxt 질문')
-  assert.ok(first.description.startsWith('https://claude.ai/chat/c-1\n\n[Q]\n질문 하나\n\n📎 a.txt'))
-  assert.ok(!first.description.includes('...'))
-
-  // 본문 안의 "A:" 줄 · 주소는 그대로, 원본 주소만 링크로
-  const parsed = parseAiConversation({ title: first.title, description: first.description })
-  assert.deepEqual(parsed.links, ['https://claude.ai/chat/c-1'])
-  assert.deepEqual(parsed.turns.map(t => t.role), ['question', 'answer', 'question', 'answer'])
-  assert.equal(parsed.turns[3].text, '찾은 결과입니다.')
-  assert.equal(parsed.turns[1].text, 'A: 답변 하나\nhttps://nuxt.com')
-
-  const gpt = records.find(r => r.service === 'chatgpt')
-  assert.ok(gpt.description.includes('최종 답') && !gpt.description.includes('버린 답') && !gpt.description.includes('[A]\nx'))
-
-  assert.ok(records.find(r => r.date === '2026-12-18').description.endsWith('[A]\n답변 둘'))
-
-  // 모르는 형식은 무시
-  assert.deepEqual(parseAiExportJson({ hello: 1 }), [])
-
-  // 목록 미리보기: 주소 · 표시 없이 첫 질문
-  assert.equal(aiPreviewText(first.description), '질문 하나 📎 a.txt')
-  assert.equal(aiPreviewText('https://share.gemini.google/x\n\n답만 옴'), '답만 옴')
-
-  const chunks = chunkAiExportRecords(records, 10, 200)
-  assert.equal(chunks.length, 3)
-})
-
 test('AI 기록 일기 반영 줄: 본문 대신 제목 + 원본 주소', () => {
   const line = formatJournalEventLine({
     id: 'e1',
@@ -1484,68 +1242,22 @@ test('AI 기록 일기 반영 줄: 본문 대신 제목 + 원본 주소', () => 
   assert.equal(line, '- [09:30] [Nuxt 질문](https://claude.ai/chat/c-1)\n')
 })
 
-test('gps: late points fix existing visits/trips instead of duplicating them', () => {
-  const at = (min, lat) => ({ id: min, source: 'owntracks', timestamp: new Date(Date.UTC(2026, 0, 1, 1, min)).toISOString(), lat, lng: 127 })
-  const kst = min => `2026-01-01T${String(10 + Math.floor(min / 60)).padStart(2, '0')}:${String(min % 60).padStart(2, '0')}:00`
-  const visit = (id, from, to, lat, pointCount, extra = {}) => parseStoredGpsEvent({
-    id, timestamp: kst(from), lat, lng: 127, metadata_json: JSON.stringify({ semanticType: 'VISIT', startTime: kst(from), endTime: kst(to), pointCount }), ...extra
-  })
-  const trip = (id, from, to, count) => parseStoredGpsEvent({
-    id, timestamp: kst(from), lat: 37.5, lng: 127, metadata_json: JSON.stringify({ activityType: 'WALKING', startTime: kst(from), endTime: kst(to), simplifiedRawPath: Array(count).fill([37.5, 127]) })
-  })
-  const plan = (points, stored, lateIds) =>
-    planGpsEventChanges(clusterGpsSegments(points), stored, points, p => lateIds.includes(p.id))
-  const summary = changes => changes.map(c => c.kind === 'insert'
-    ? ['insert', c.segment.type, c.segment.points.map(p => p.id)]
-    : [c.kind, c.id, c.points ? c.points.map(p => p.id) : [(c.startMs - Date.UTC(2026, 0, 1, 1)) / 60000, (c.endMs - Date.UTC(2026, 0, 1, 1)) / 60000]])
-
-  // 이동 중간 좌표가 늦게 도착: 기존 이동의 경로만 채움
-  const tripPoints = [at(0, 37.5), at(10, 37.5), at(15, 37.52), at(20, 37.54), at(30, 37.5401)]
-  const tripStored = [visit('home', 0, 10, 37.5, 2), trip('trip', 10, 20, 2), visit('work', 30, 30, 37.5401, 1)]
-  assert.deepEqual(summary(plan(tripPoints, tripStored, [15])), [['activity-path', 'trip', [10, 15, 20]]])
-  // 새 좌표도 바뀐 것도 없으면 아무것도 하지 않음 (다시 동기화해도 중복 없음)
-  const full = [tripStored[0], trip('trip', 10, 20, 3), tripStored[2]]
-  assert.deepEqual(plan(tripPoints, full, tripPoints.map(p => p.id)), [])
-
-  // 이어지는 체류는 같은 방문을 늘림
-  assert.deepEqual(summary(plan([at(0, 37.5), at(10, 37.5), at(40, 37.5)], [visit('home', 0, 10, 37.5, 2)], [40])), [['visit-time', 'home', [0, 40]]])
-
-  // 집에 계속 있던 것으로 저장됐는데 중간 외출이 늦게 도착: 방문을 나누고 외출을 추가
-  const split = [at(0, 37.5), at(10, 37.5), at(20, 37.52), at(25, 37.5201), at(40, 37.5), at(50, 37.5)]
-  assert.deepEqual(summary(plan(split, [visit('home', 0, 50, 37.5, 4)], [20, 25])), [
-    ['visit-time', 'home', [0, 10]],
-    ['insert', 'activity', [10, 20]],
-    ['insert', 'visit', [25]],
-    ['insert', 'activity', [25, 40]],
-    ['insert', 'visit', [50]]
-  ])
-
-  // 원래 좌표가 DB 에 다 없는 기록(중계기)은 줄이지 않고, 지운 기록은 되살리지 않음
-  assert.deepEqual(plan([at(0, 37.5), at(10, 37.5)], [visit('relay', 0, 50, 37.5, 9)], [10]), [])
-  assert.deepEqual(summary(plan(tripPoints, [tripStored[0], tripStored[2]], [30])), [])
-
-  // 사용자가 시각을 고친 방문은 시작을 바꾸지 않음
-  const edited = visit('edited', 5, 10, 37.5, 2, { timestamp: kst(7) })
-  assert.equal(edited.timeEdited, true)
-  assert.deepEqual(summary(plan([at(0, 37.5), at(5, 37.5), at(10, 37.5), at(20, 37.5)], [edited], [0, 20])), [['visit-time', 'edited', [5, 20]]])
-})
-
 test('sync webhook: decides what to sync from the query, then the file path, else everything', () => {
-  const all = ['places', 'trace', 'track', 'gps', 'timeline', 'memos']
+  const all = ['places', 'trace', 'track', 'memos']
   assert.deepEqual(resolveSyncWebhookSources(undefined, null), all)
   assert.deepEqual(resolveSyncWebhookSources('all', null), all)
-  assert.deepEqual(resolveSyncWebhookSources('photos, GPS', null), ['trace', 'gps'])
+  assert.deepEqual(resolveSyncWebhookSources('photos, GPS', null), ['trace', 'track'])
   assert.equal(resolveSyncWebhookSources('photos,nope', null), null)
   assert.deepEqual(resolveSyncWebhookSources(undefined, { object: { key: 'photos/u/1/a.JPG' } }), [])
   assert.deepEqual(resolveSyncWebhookSources(undefined, { object: { key: 'gtrace/trace/2026/12/2026-12-30-ab12cd34.jsonl' } }), ['trace'])
-  assert.deepEqual(resolveSyncWebhookSources(undefined, { Records: [{ s3: { object: { key: 'timeline/1/latest.json' } } }] }), ['timeline'])
+  assert.deepEqual(resolveSyncWebhookSources(undefined, { Records: [{ s3: { object: { key: 'timeline/1/latest.json' } } }] }), all)
   assert.deepEqual(resolveSyncWebhookSources(undefined, { key: 'messages/2026/12/22/131536-abc.json' }), ['memos'])
   assert.deepEqual(resolveSyncWebhookSources(undefined, { key: 'messages/2026/12/2026-12-22.jsonl' }), ['memos'])
   assert.deepEqual(resolveSyncWebhookSources(undefined, { key: 'messages/files/20261222-131536-123-a.jpg' }), ['memos'])
   assert.deepEqual(resolveSyncWebhookSources('memos', null), ['memos'])
   assert.deepEqual(resolveSyncWebhookSources(undefined, { source: 'someapp', hello: 1 }), all)
-  assert.deepEqual(resolveSyncWebhookSources('gps', { key: 'a.jpg' }), ['gps'])
-  assert.deepEqual(parsePendingSources('trace,gps,trace,x,'), ['trace', 'gps'])
+  assert.deepEqual(resolveSyncWebhookSources('gps', { key: 'a.jpg' }), ['track'])
+  assert.deepEqual(parsePendingSources('trace,gps,track,trace,x,'), ['trace', 'track'])
   assert.deepEqual(parsePendingSources(null), [])
 
   for (const body of [{ test: true }, { event: 'test' }, { type: 'webhook.test' }, { Event: 's3:TestEvent' }, { event_type: 'test_notification' }, { type: 'PING' }]) {
@@ -1680,7 +1392,7 @@ test('storage notifications: file paths, tracks, drafts', () => {
   assert.equal(matchStorageFolderKind('waylog/timeline-backup/old.json', nestedFolders), 'timeline')
   assert.deepEqual(
     resolveSyncWebhookSources(undefined, { objects: [{ key: 'waylog/logs/timeline/2026.json' }] }, nestedFolders),
-    ['timeline']
+    []
   )
 
   // 사용자 폴더 prefix 기반 웹훅 소스 식별 및 일반폴더 무시

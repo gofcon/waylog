@@ -1,6 +1,5 @@
 import { getDb } from '../../utils/db'
 import { apiError } from '../../utils/apiError'
-import { clearMemoryCache } from '../../utils/geocoding'
 import {
   calculateDistanceMeters,
   DEFAULT_LOCATION_RADIUS_METERS,
@@ -155,7 +154,6 @@ export default defineEventHandler(async (event) => {
       }
     }
 
-    clearMemoryCache()
     await writePlaceFileInBackground(db, actor)
 
     const saved = await findPlaceById(db, savedId)

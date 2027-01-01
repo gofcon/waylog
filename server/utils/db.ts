@@ -456,13 +456,7 @@ async function initializeSchema(db: WaylogDb) {
     await db.exec(alterStatements.join('\n'))
   }
 
-  const defaultChromePath = !db.isVercel && process.env.LOCALAPPDATA
-    ? path.join(process.env.LOCALAPPDATA, 'Google', 'Chrome', 'User Data', 'Default', 'History')
-    : ''
-
   await db.batch([
-    { sql: 'INSERT OR IGNORE INTO settings (key, value) VALUES (?, ?)', args: ['chrome_path', defaultChromePath] },
-    { sql: 'INSERT OR IGNORE INTO settings (key, value) VALUES (?, ?)', args: ['chrome_enabled', db.isVercel ? 'false' : 'true'] },
     { sql: 'INSERT OR IGNORE INTO settings (key, value) VALUES (?, ?)', args: ['timeline_enabled', 'true'] }
   ])
 

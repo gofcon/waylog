@@ -1,20 +1,14 @@
 import type { SyncWebhookResults, SyncWebhookState, SyncWebhookStepResult } from '#shared/types/domain'
 import type { WaylogDb } from './db'
-import { syncGpsPoints } from './gpsSync'
 import { syncPlaceFiles } from './placeFileSync'
 import { syncMemosFromStorage } from './memoStorageSync'
 import { parsePendingSources, type SyncWebhookSource } from './syncWebhookSources'
-import { syncTimelineFromStorage } from './timelineStorageSync'
 import { syncTraceFromStorage } from './traceSync'
 import { syncTrackFromStorage } from './trackStorageSync'
 import { getUserStorageRow } from './userStorage'
 
 /** 실행 중 표시가 이 시간을 넘기면 중단된 것으로 보고 다음 요청이 이어받음 */
 const LEASE_MS = 5 * 60 * 1000
-/** 좌표가 올 때마다 다시 계산하면 방문이 잘게 나뉘므로 GPS 는 모아서 처리 */
-const GPS_MIN_INTERVAL_MS = 10 * 60 * 1000
-const TIMELINE_DAYS = 7
-const TIMELINE_CHUNK = 200
 const MAX_ROUNDS = 5
 
 export interface SyncWebhookRow {
@@ -44,10 +38,6 @@ export function toSyncWebhookState(row?: SyncWebhookRow | null): SyncWebhookStat
 }
 
 async function runSource(db: WaylogDb, userId: string, source: SyncWebhookSource): Promise<SyncWebhookStepResult> {
-  if (source === 'gps') {
-    const res = await syncGpsPoints()
-    return { status: 'ok', count: (res.eventsCreated || 0) + (res.eventsUpdated || 0) }
-  }
   // 개인 저장소가 없으면 건너뜀
   if (!(await getUserStorageRow(db, userId))) return { status: 'skipped' }
 
@@ -59,7 +49,7 @@ async function runSource(db: WaylogDb, userId: string, source: SyncWebhookSource
   }
 
   if (source === 'track') {
-    const res = await syncTrackFromStorage(db, userId, { runGpsSync: true })
+    const res = await syncTrackFromStorage(db, userId)
     return { status: 'ok', count: res.insertedPoints }
   }
 
@@ -68,24 +58,8 @@ async function runSource(db: WaylogDb, userId: string, source: SyncWebhookSource
     return { status: 'ok', count: res.importedCount }
   }
 
-  if (source === 'trace') {
-    const res = await syncTraceFromStorage(db, userId)
-    return { status: 'ok', count: res.visitCount }
-  }
-
-  const user = await db.get<{ email: string | null }>('SELECT email FROM user WHERE id = ?', [userId])
-  let count = 0
-  let offset = 0
-  for (let hasMore = true; hasMore;) {
-    const res = await syncTimelineFromStorage(
-      { userId, userEmail: user?.email },
-      { days: TIMELINE_DAYS, offset, limit: TIMELINE_CHUNK }
-    )
-    count += res.importedCount
-    offset = res.nextOffset
-    hasMore = res.hasMore
-  }
-  return { status: 'ok', count }
+  const res = await syncTraceFromStorage(db, userId)
+  return { status: 'ok', count: res.visitCount }
 }
 
 async function runSourceSafely(db: WaylogDb, userId: string, source: SyncWebhookSource): Promise<SyncWebhookStepResult> {
@@ -132,18 +106,14 @@ export async function drainSyncWebhook(db: WaylogDb, userId: string): Promise<vo
   const results: SyncWebhookResults = {}
   try {
     for (let round = 0; round < MAX_ROUNDS; round++) {
-      const row = await db.get<{ pending: string, last_gps_at: number }>(
-        'SELECT pending, last_gps_at FROM user_sync_webhooks WHERE user_id = ?',
+      const row = await db.get<{ pending: string }>(
+        'SELECT pending FROM user_sync_webhooks WHERE user_id = ?',
         [userId]
       )
       if (!row) return
-      const now = Date.now()
       const pending = parsePendingSources(row.pending)
-      const waitingGps = pending.includes('gps') && now - Number(row.last_gps_at) < GPS_MIN_INTERVAL_MS
-      const runnable = pending.filter(s => s !== 'gps' || !waitingGps)
-      if (waitingGps && !results.gps) results.gps = { status: 'waiting' }
 
-      if (runnable.length === 0) {
+      if (pending.length === 0) {
         // 읽은 뒤 새 알림이 들어왔으면 끝내지 않고 한 번 더 확인
         const released = await db.run(
           'UPDATE user_sync_webhooks SET lease_until = 0, last_result = ? WHERE user_id = ? AND pending = ?',
@@ -155,16 +125,10 @@ export async function drainSyncWebhook(db: WaylogDb, userId: string): Promise<vo
 
       // 읽은 만큼만 지움: 그 사이 새로 들어온 알림은 뒤에 남아 다음 차례에 처리
       await db.run(
-        'UPDATE user_sync_webhooks SET pending = ? || SUBSTR(pending, ?), last_gps_at = ?, lease_until = ? WHERE user_id = ?',
-        [
-          waitingGps ? 'gps,' : '',
-          row.pending.length + 1,
-          runnable.includes('gps') ? now : Number(row.last_gps_at),
-          now + LEASE_MS,
-          userId
-        ]
+        'UPDATE user_sync_webhooks SET pending = SUBSTR(pending, ?), lease_until = ? WHERE user_id = ?',
+        [row.pending.length + 1, Date.now() + LEASE_MS, userId]
       )
-      for (const source of runnable) results[source] = await runSourceSafely(db, userId, source)
+      for (const source of pending) results[source] = await runSourceSafely(db, userId, source)
     }
     await db.run('UPDATE user_sync_webhooks SET last_result = ? WHERE user_id = ?', [JSON.stringify(results), userId])
   } finally {

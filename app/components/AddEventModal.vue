@@ -143,15 +143,13 @@ const isSubmitting = ref(false)
 const categories = computed(() => [
   { id: 'location', label: t('diary.addModal.categories.location'), icon: 'i-lucide-map-pin' },
   { id: 'expense', label: t('diary.addModal.categories.expense'), icon: 'i-lucide-credit-card' },
-  { id: 'meal', label: t('diary.addModal.categories.meal'), icon: 'i-lucide-utensils' },
-  { id: 'browse', label: t('diary.addModal.categories.browse'), icon: 'i-lucide-globe' }
+  { id: 'meal', label: t('diary.addModal.categories.meal'), icon: 'i-lucide-utensils' }
 ])
 
 const sourceOptions = computed(() => [
   { label: t('diary.addModal.sources.manual'), value: 'manual' },
   { label: t('diary.addModal.sources.card'), value: 'card' },
-  { label: t('diary.addModal.sources.google'), value: 'google' },
-  { label: t('diary.addModal.sources.chrome'), value: 'chrome' }
+  { label: t('diary.addModal.sources.google'), value: 'google' }
 ])
 
 const form = reactive({

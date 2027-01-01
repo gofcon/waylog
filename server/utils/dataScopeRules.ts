@@ -73,17 +73,6 @@ export function eventScopeCondition(alias: string, scope: DataScope): { sql: str
   return { sql: `((${parts.join('\n    OR ')}) AND NOT COALESCE(${replacedByTraceSql(alias)}, 0))`, args }
 }
 
-/**
- * 사진 조회 조건 (이벤트 조회 범위를 통과한 사진 중)
- * - 본인 사진은 항상, 다른 사용자 사진은 공유(is_shared 기본 1)된 경우만
- */
-export function photoVisibilityCondition(alias: string, userId: string): { sql: string, args: SqlArg[] } {
-  return {
-    sql: `(${alias}.user_id = ? OR COALESCE(${alias}.is_shared, 1) = 1)`,
-    args: [userId]
-  }
-}
-
 type EventOwnership = { user_id?: string | null }
 
 /**

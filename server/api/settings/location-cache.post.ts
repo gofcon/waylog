@@ -1,5 +1,4 @@
 import { getDb } from '../../utils/db'
-import { clearMemoryCache } from '../../utils/geocoding'
 import { DEFAULT_LOCATION_RADIUS_METERS, findRadiusDuplicate, formatCoordKey, normalizeLocationRadius } from '../../utils/locationMatcher'
 import { boxAround, findPlaceById, insertPlaceStatement, loadPlacesForDuplicateCheck, resolvePlaceOwnerId } from '../../utils/placeStore'
 import { writePlaceFileInBackground } from '../../utils/placeFileSync'
@@ -39,7 +38,6 @@ export default defineEventHandler(async (event) => {
     radius
   })
   const res = await db.run(insert.sql, insert.args)
-  clearMemoryCache()
   await writePlaceFileInBackground(db, actor)
 
   const newId = Number(res.lastInsertRowid ?? 0)

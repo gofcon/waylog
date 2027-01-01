@@ -9,7 +9,7 @@ import {
 } from './common.ts'
 
 /** 수동 입력 화면(AddEventModal)에서 고를 수 있는 소스 */
-export const MANUAL_EVENT_SOURCES = ['manual', 'card', 'google', 'chrome'] as const
+export const MANUAL_EVENT_SOURCES = ['manual', 'card', 'google'] as const
 
 export const createEventSchema = z.object({
   id: idSchema.optional(),
