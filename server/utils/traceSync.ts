@@ -96,12 +96,6 @@ function toRow(entry: TraceEntry, userId: string) {
   }
 }
 
-/** 앱이 동선을 정한 날 */
-export async function loadTraceDates(db: Pick<WaylogQueryRunner, 'all'>, userId: string): Promise<Set<string>> {
-  const rows = await db.all<{ journal_date: string }>('SELECT DISTINCT journal_date FROM trace_days WHERE user_id = ?', [userId])
-  return new Set(rows.map(r => r.journal_date))
-}
-
 /**
  * 하루치 동선 파일로 그날 방문 · 이동을 바꿈
  * - 웹이 GPS · 구글로 만든 그날 방문은 지우지 않고 조회에서만 빠짐 (eventScopeCondition)

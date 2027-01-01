@@ -6,7 +6,6 @@ import {
   type PlaceSyncChange, type PlaceSyncState, type SyncedGroup, type SyncedPlace
 } from '#shared/utils/placeSync'
 import type { SqlArg, WaylogDb } from './db'
-import { clearMemoryCache } from './geocoding'
 import { DEFAULT_LOCATION_RADIUS_METERS, formatCoordKey } from './locationMatcher'
 import {
   deletePlaceStatements, insertPlaceStatement, loadMemberOrgIds, loadVisibleGroups, PLACE_SELECT_SQL, PRIVATE_ORG_ID, renameVisitsStatement, type PlaceRow
@@ -311,7 +310,6 @@ export async function syncPlaceFiles(db: WaylogDb, userId: string): Promise<Plac
     }
     if (changes.length > 0) {
       await applyChanges(db, userId, changes, state)
-      clearMemoryCache()
       const count = (type: PlaceSyncChange['type']) => changes.filter(c => c.type === type).length
       report.added = count('insertPlace')
       report.updated = count('updatePlace')

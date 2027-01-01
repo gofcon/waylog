@@ -148,11 +148,3 @@ export const placeLinkBadges = defineBadgeMap({
   linked: { label: 'activity.status.placeLinked', color: 'primary', icon: 'i-lucide-map-pin-check' },
   unlinked: { label: 'activity.status.placeUnlinked', color: 'neutral' }
 })
-
-/** AI 기록을 가져온 곳 (활동 > AI) */
-export const aiOriginBadges = defineBadgeMap({
-  share: { label: 'activity.ai.originShare', color: 'neutral', icon: 'i-lucide-share-2' },
-  web: { label: 'activity.ai.originWeb', color: 'neutral', icon: 'i-lucide-globe' },
-  message: { label: 'activity.ai.originMessage', color: 'neutral', icon: 'i-lucide-message-circle' },
-  export: { label: 'activity.ai.originExport', color: 'neutral', icon: 'i-lucide-file-archive' }
-})

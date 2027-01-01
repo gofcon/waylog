@@ -1,25 +1,5 @@
-import { timingSafeEqual } from 'node:crypto'
 import type { H3Event } from 'h3'
 import { getDb } from './db'
-
-/**
- * 상수 시간 문자열 비교 (타이밍 공격 방지)
- */
-export function timingSafeTokenEqual(a?: string | null, b?: string | null): boolean {
-  if (!a || !b) return false
-  const bufA = Buffer.from(a, 'utf8')
-  const bufB = Buffer.from(b, 'utf8')
-  if (bufA.length !== bufB.length) return false
-  return timingSafeEqual(bufA, bufB)
-}
-
-/**
- * 조직 내 소유자/관리자 여부 확인
- */
-export async function isOrgAdminOrOwner(userId: string, organizationId?: string | null): Promise<boolean> {
-  const role = await getOrganizationRole(userId, organizationId)
-  return role === 'owner' || role === 'admin'
-}
 
 export const SYSTEM_FALLBACK_USER_ID = 'system'
 

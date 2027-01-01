@@ -1,5 +1,5 @@
 /** 활동 목록 조회 종류 (/api/activities?type=) */
-export type ActivityFeedType = 'timeline' | 'messages' | 'browse' | 'ai'
+export type ActivityFeedType = 'timeline' | 'messages'
 export type ActivityMessageSourceFilter = string
 
 /** 활동 화면 왼쪽 패널 필터 항목 (ActivityFilterList) */
@@ -15,13 +15,3 @@ export interface ActivityFilterItem {
   /** 말줄임된 라벨 전체를 보여줄 툴팁 */
   title?: string
 }
-
-export interface BrowseDomainSummary {
-  domain: string
-  count: number
-}
-
-/** 활동 > AI 왼쪽 필터 */
-export type AiReflectFilter = 'all' | 'unreflected' | 'reflected'
-export type AiServiceFilter = 'all' | 'claude' | 'chatgpt' | 'gemini' | 'other'
-export type AiOriginFilter = 'all' | 'share' | 'web' | 'message' | 'export'

@@ -7,16 +7,6 @@ export const webhookToggleSchema = z.object({
   regenerate: z.boolean().optional()
 })
 
-export const whatsappLinkSchema = z.object({
-  phoneNumber: z.string().trim().max(30).optional(),
-  enabled: z.boolean().optional()
-})
-
-export const telegramLinkSchema = z.object({
-  chatId: z.string().trim().max(40).optional(),
-  enabled: z.boolean().optional()
-})
-
 const placeIdSchema = z.coerce.number().int('유효한 장소 ID가 필요합니다.').positive('유효한 장소 ID가 필요합니다.')
 
 export const placeShareToggleSchema = z.object({ id: placeIdSchema, shared: z.boolean() })
@@ -27,10 +17,6 @@ export const createPlaceSchema = z.object({
   lat: latSchema,
   lng: lngSchema,
   radius: z.unknown().optional()
-})
-
-export const kakaoKeyTestSchema = z.object({
-  apiKey: z.string().trim().max(200).default('')
 })
 
 /** 장소 가져오기: 지도 공유 링크 또는 파일 내용 (Vercel 4.5MB 본문 제한 이내) */
@@ -66,13 +52,4 @@ export const deletePlacesSchema = z.object({
   id: z.coerce.number().int().positive().optional(),
   coord_keys: z.array(z.string().trim().min(1).max(100)).max(5000).optional(),
   coord_key: z.string().trim().max(100).optional()
-})
-
-/** 결제 알림 파싱 테스트 */
-export const expenseTestSchema = z.object({
-  mode: z.enum(['preview', 'save']).optional().default('preview'),
-  rawText: z.string().trim().max(5000).optional().default(''),
-  notificationTitle: z.string().trim().max(500).optional().default(''),
-  appName: z.string().trim().max(100).optional().default(''),
-  timestamp: z.string().trim().max(40).optional()
 })

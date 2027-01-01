@@ -161,14 +161,6 @@ export interface ActivitiesApiResponse {
   activeOrgId: string | null
 }
 
-export interface OrganizationSummary {
-  id: string
-  name: string
-  slug: string
-  role?: string
-  logo?: string | null
-}
-
 export interface LocationCacheItem {
   id: number
   coord_key: string
@@ -208,15 +200,6 @@ export interface MapPlaceGroup {
   places: [title: string, lat: number, lng: number][]
 }
 
-export interface LocationCacheStats {
-  totalCount: number
-  kakaoCount: number
-  osmCount: number
-  customCount?: number
-  personalCount?: number
-  recentPlaces: LocationCacheItem[]
-}
-
 export interface LocationCachePageResponse {
   success: boolean
   list: LocationCacheItem[]
@@ -234,12 +217,11 @@ export interface LocationCachePageResponse {
 }
 
 export interface SyncWebhookStepResult {
-  /** waiting: GPS 는 10분 간격으로 모아서 처리 */
-  status: 'ok' | 'skipped' | 'waiting' | 'failed'
+  status: 'ok' | 'skipped' | 'failed'
   count?: number
 }
 
-export type SyncWebhookResults = Partial<Record<'places' | 'trace' | 'track' | 'gps' | 'timeline' | 'memos' | 'test', SyncWebhookStepResult>>
+export type SyncWebhookResults = Partial<Record<'places' | 'trace' | 'track' | 'memos' | 'test', SyncWebhookStepResult>>
 
 /** 앱과 장소를 맞춘 결과 */
 export interface PlaceSyncReport {

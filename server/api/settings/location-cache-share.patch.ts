@@ -1,5 +1,4 @@
 import { getDb } from '../../utils/db'
-import { clearMemoryCache } from '../../utils/geocoding'
 import { findPlaceById, PRIVATE_ORG_ID } from '../../utils/placeStore'
 import { isSystemLocationCandidate } from '../../utils/locationMatcher'
 import { resolveLocationActor } from '../../utils/security'
@@ -41,8 +40,6 @@ export default defineEventHandler(async (event) => {
     'UPDATE location_cache SET organization_id = ?, updated_at = ? WHERE id = ?',
     [organizationId, Date.now(), rawId]
   )
-
-  clearMemoryCache()
 
   return {
     success: true,

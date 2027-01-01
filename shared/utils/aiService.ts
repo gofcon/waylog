@@ -23,13 +23,3 @@ export function detectAiService(item: { category?: string | null, description?: 
   if ((AI_SERVICES as readonly string[]).includes(fromCategory)) return fromCategory as AiService
   return detectAiServiceFromText(item.description)
 }
-
-/** AI 기록을 어디서 가져왔는지: 휴대폰 공유 · 웹 기록 · 메신저 · 내보내기 파일 */
-export type AiOrigin = 'share' | 'web' | 'message' | 'export'
-
-export function detectAiOrigin(item: { source?: string | null, category?: string | null }): AiOrigin {
-  if (item.source === 'ai') return 'export'
-  if (item.source === 'chrome' || item.category === 'browse') return 'web'
-  if (['telegram', 'whatsapp', 'sms', 'notification', 'memo'].includes(item.source || '')) return 'message'
-  return 'share'
-}

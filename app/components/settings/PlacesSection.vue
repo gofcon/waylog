@@ -70,16 +70,6 @@
       />
     </div>
 
-    <UAlert
-      v-if="reGeocodeMessage"
-      color="primary"
-      variant="subtle"
-      icon="i-lucide-map-pinned"
-      :description="reGeocodeMessage"
-      :close="{ 'aria-label': $t('settings.geocoding.closeResultAria') }"
-      @update:open="reGeocodeMessage = ''"
-    />
-
     <!-- 지도 -->
     <ClientOnly v-if="viewMode === 'map'">
       <SettingsLocationGeofenceMap
@@ -411,24 +401,6 @@ const removeOne = async (place: LocationCacheItem) => {
   if (done) isEditOpen.value = false
 }
 
-// ── 장소명 일괄 반영
-const isReGeocoding = ref(false)
-const reGeocodeMessage = ref('')
-const runReGeocode = async () => {
-  isReGeocoding.value = true
-  reGeocodeMessage.value = t('settings.geocoding.reGeocodeInProgress')
-  try {
-    const res = await $fetch<{ message: string }>('/api/sync/re-geocode', { method: 'POST' })
-    reGeocodeMessage.value = res.message
-    await refreshAll()
-  } catch (err) {
-    reGeocodeMessage.value = ''
-    notify.fromError(err, t('settings.geocoding.toast.reGeocodeFailedTitle'))
-  } finally {
-    isReGeocoding.value = false
-  }
-}
-
 const SOURCES = ['all', 'custom', 'csv', 'naver', 'google', 'kakao', 'osm'] as const
 const extraMenuItems = computed<DropdownMenuItem[][]>(() => [
   [
@@ -459,12 +431,6 @@ const extraMenuItems = computed<DropdownMenuItem[][]>(() => [
           onSelect: () => toggleExpandAll()
         }]
       : [])
-  ],
-  [{
-    label: t('settings.geocoding.actions.reGeocode'),
-    icon: 'i-lucide-map-pinned',
-    disabled: isReGeocoding.value,
-    onSelect: () => { void runReGeocode() }
-  }]
+  ]
 ])
 </script>

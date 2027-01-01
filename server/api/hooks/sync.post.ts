@@ -57,7 +57,7 @@ export default defineEventHandler(async (event) => {
     storageRow && placesFolderOf(storageRow.root_folder),
     storageRow && joinStorageFolder(storageRow.root_folder, TRACE_FOLDER)
   )
-  if (!sources) throw apiError(400, 'INVALID_INPUT', 'source 는 places, trace, track, gps, timeline, memos 중에서 지정해 주세요.')
+  if (!sources) throw apiError(400, 'INVALID_INPUT', 'source 는 places, trace, track, memos 중에서 지정해 주세요.')
   if (sources.length === 0) return { success: true, accepted: [] }
 
   await enqueueSyncWebhook(db, webhook.user_id, sources)

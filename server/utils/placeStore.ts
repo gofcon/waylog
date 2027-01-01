@@ -7,9 +7,6 @@ import { getPrimaryAdminUserId, SYSTEM_FALLBACK_USER_ID, SYSTEM_LOCATION_SQL_EXP
 /** 아직 아무에게도 공유하지 않은 내 것 (앱과 같은 글자). 항상 user_id 와 함께 조회할 것 */
 export const PRIVATE_ORG_ID = 'own'
 
-/** 자동으로 찾은 주소의 주인. uid 가 없고, 지울 때 행을 정말 지움 */
-export const AUTO_PLACE_OWNER_ID = SYSTEM_FALLBACK_USER_ID
-
 export type PlaceRow = SavedLocationCandidate & {
   id: number
   uid: string | null

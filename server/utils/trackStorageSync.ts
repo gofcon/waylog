@@ -1,6 +1,5 @@
 import { isOwnedByFolderKind, parseTrackJsonl, type StoredTrackPoint } from '#shared/utils/storageFolders'
 import type { SqlArg, WaylogDb } from './db'
-import { syncGpsPoints } from './gpsSync'
 import { getS3ObjectText, listS3Objects, type S3ListedObject } from './s3Client'
 import { fileFingerprint, getProcessedFiles, markFilesProcessed, requireUserStorage } from './userStorage'
 
@@ -17,8 +16,6 @@ function fallbackDeviceFromKey(key: string): string {
 export interface TrackStorageSyncOptions {
   date?: string
   all?: boolean
-  /** 새 좌표를 넣은 뒤 방문/이동 타임라인 정제(syncGpsPoints)까지 바로 실행할지 (기본 true) */
-  runGpsSync?: boolean
 }
 
 export interface TrackStorageSyncResult {
@@ -29,14 +26,12 @@ export interface TrackStorageSyncResult {
   parsedPoints: number
   insertedPoints: number
   skippedPoints: number
-  eventsCreated: number
-  eventsUpdated: number
   message: string
 }
 
 /**
  * 개인 저장소의 GPS 트랙 폴더(files/track 등)에서 GTrace 위치 JSONL 파일을 읽어
- * gps_points 에 중복 없이(external_id 기준) 적재하고, 필요 시 방문/이동 타임라인까지 정제한다.
+ * gps_points 에 중복 없이(external_id 기준) 적재한다. 방문·이동은 앱이 계산해 trace/ 로 보낸다.
  * - 저장소 주인(user_id)의 좌표로 넣는다.
  */
 export async function syncTrackFromStorage(
@@ -57,8 +52,6 @@ export async function syncTrackFromStorage(
       parsedPoints: 0,
       insertedPoints: 0,
       skippedPoints: 0,
-      eventsCreated: 0,
-      eventsUpdated: 0,
       message: 'GPS 트랙 폴더가 지정되지 않았습니다. 설정 > 개인 저장소에서 트랙 폴더를 지정해 주세요.'
     }
   }
@@ -82,16 +75,6 @@ export async function syncTrackFromStorage(
     .slice(0, MAX_TRACK_FILES)
 
   if (!changed.length) {
-    let eventsCreated = 0
-    let eventsUpdated = 0
-    if (options.runGpsSync !== false) {
-      const gpsRes = await syncGpsPoints({ date: options.date })
-      eventsCreated = gpsRes.eventsCreated || 0
-      eventsUpdated = gpsRes.eventsUpdated || 0
-    }
-    const syncedNote = (eventsCreated > 0 || eventsUpdated > 0)
-      ? ` · 타임라인 반영 +${eventsCreated}/갱신 ${eventsUpdated}`
-      : ' · 이미 최신 상태입니다'
     return {
       success: true,
       folder,
@@ -100,10 +83,8 @@ export async function syncTrackFromStorage(
       parsedPoints: 0,
       insertedPoints: 0,
       skippedPoints: 0,
-      eventsCreated,
-      eventsUpdated,
       message: jsonlFiles.length
-        ? `GPS 트랙 폴더(${folder})에 새로 바뀐 파일이 없습니다 (파일 ${jsonlFiles.length}개${syncedNote})`
+        ? `GPS 트랙 폴더(${folder})에 새로 바뀐 파일이 없습니다 (파일 ${jsonlFiles.length}개 · 이미 최신 상태입니다)`
         : `GPS 트랙 폴더(${folder})에 .jsonl 파일이 없습니다.`
     }
   }
@@ -175,17 +156,9 @@ export async function syncTrackFromStorage(
     await markFilesProcessed(db, userId, 'track', succeededFiles)
   }
 
-  let eventsCreated = 0
-  let eventsUpdated = 0
-  if (options.runGpsSync !== false && (insertedPoints > 0 || options.date)) {
-    const gpsRes = await syncGpsPoints({ date: options.date })
-    eventsCreated = gpsRes.eventsCreated || 0
-    eventsUpdated = gpsRes.eventsUpdated || 0
-  }
-
   const skippedPoints = Math.max(0, parsedPoints - insertedPoints)
   const message = insertedPoints > 0
-    ? `GPS 트랙 ${changed.length}개 파일에서 신규 좌표 ${insertedPoints}건 적재 (중복 ${skippedPoints}건, 방문/이동 +${eventsCreated}/갱신 ${eventsUpdated})`
+    ? `GPS 트랙 ${changed.length}개 파일에서 신규 좌표 ${insertedPoints}건 적재 (중복 ${skippedPoints}건)`
     : `GPS 트랙 ${changed.length}개 파일 확인 완료 (신규 좌표 없음, 중복 ${skippedPoints}건)`
 
   return {
@@ -196,8 +169,6 @@ export async function syncTrackFromStorage(
     parsedPoints,
     insertedPoints,
     skippedPoints,
-    eventsCreated,
-    eventsUpdated,
     message
   }
 }

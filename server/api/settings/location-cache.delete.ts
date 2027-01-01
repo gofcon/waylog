@@ -1,5 +1,4 @@
 import { getDb, type SqlArg } from '../../utils/db'
-import { clearMemoryCache } from '../../utils/geocoding'
 import { isSystemLocationCandidate } from '../../utils/locationMatcher'
 import { deletePlaceStatements, PLACE_SELECT_SQL, type PlaceRow } from '../../utils/placeStore'
 import { writePlaceFileInBackground } from '../../utils/placeFileSync'
@@ -49,7 +48,6 @@ export default defineEventHandler(async (event) => {
 
     const statements = await deletePlaceStatements(db, targets)
     for (let i = 0; i < statements.length; i += CHUNK) await db.batch(statements.slice(i, i + CHUNK))
-    clearMemoryCache()
     await writePlaceFileInBackground(db, actor)
 
     return {

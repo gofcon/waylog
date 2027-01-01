@@ -28,13 +28,7 @@ export default defineAppConfig({
     themeColor: '#505f6d',
     // 홈 화면 설치 (nuxtbase site.manifest)
     manifest: {
-      shortName: 'GLog',
-      // 휴대폰 공유 목록에 GLog 추가 → /share?title=&text=&url= (nuxtbase v1.6.1+)
-      shareTarget: {
-        action: '/share',
-        method: 'GET',
-        params: { title: 'title', text: 'text', url: 'url' }
-      }
+      shortName: 'GLog'
     }
   },
 

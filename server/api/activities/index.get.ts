@@ -1,17 +1,16 @@
 import { markModifiableEvents, resolveDataScope } from '../../utils/dataScope'
 import { eventScopeCondition } from '../../utils/dataScopeRules'
 import { applyViewerAppliedState } from '../../utils/journalStore'
-import { sourceListSql, VISIT_SOURCES } from '#shared/utils/eventSources'
+import { MESSAGE_SOURCES, sourceListSql, VISIT_SOURCES } from '#shared/utils/eventSources'
 import { getTodayKst } from '#shared/utils/date'
 import type { FamilyMember } from '#shared/types/domain'
 import { attachOwnerColorToEvents } from '../../utils/eventOwnerColor'
 import { attachPhotosToEvents } from '../../utils/photoStorage'
 import { attachNodeLinks } from '../../utils/nodeLinks'
-import { MESSAGE_SOURCES_SQL, aiEventCondition } from '../../utils/aiEvents'
 
 export default defineEventHandler(async (event) => {
   const query = getQuery(event)
-  const type = (query.type as string) || 'all' // 'all' | 'timeline' | 'messages' | 'browse' | 'ai'
+  const type = (query.type as string) || 'all' // 'all' | 'timeline' | 'messages'
   const dateFilter = query.date as string // 'YYYY-MM-DD' or undefined
   // 조회 구간 시작일 (date 가 구간의 마지막 날) — 목록 조회 전용, 최대 31일
   const fromRaw = typeof query.from === 'string' ? query.from : ''
@@ -37,24 +36,19 @@ export default defineEventHandler(async (event) => {
   const dateScope = eventScopeCondition('timeline_events', scope)
   const rowScope = eventScopeCondition('e', scope)
 
-  // 1. 전체 존재하는 날짜 목록 쿼리 준비 (모든 날을 읽으므로 AI 화면과 날짜 자동 선택에서만)
-  // 날짜마다 원본 기록 개수도 함께 (활동 > AI 날짜 목록용 — 장소는 정교화 전 개수라 화면 개수와 다를 수 있음)
+  // 1. 전체 존재하는 날짜 목록 쿼리 준비 (모든 날을 읽으므로 날짜 자동 선택에서만)
   let dateQuerySql = `
-    SELECT journal_date, COUNT(*) AS cnt
+    SELECT journal_date
     FROM timeline_events 
     WHERE journal_date IS NOT NULL
       AND ${dateScope.sql}
   `
   const dateParams: SqlArg[] = [...dateScope.args]
 
-  // 메시지 · 웹 기록 중 AI 서비스 기록은 AI 화면(type=ai)으로 따로 모음
   const typeCondition = (alias: string) => {
     const p = alias ? `${alias}.` : ''
-    const ai = aiEventCondition(alias)
     if (type === 'timeline') return ` AND ${p}source IN ${sourceListSql(VISIT_SOURCES)}`
-    if (type === 'messages') return ` AND ${p}source IN ${MESSAGE_SOURCES_SQL} AND NOT ${ai}`
-    if (type === 'browse') return ` AND (${p}source = 'chrome' OR ${p}category = 'browse') AND NOT ${ai}`
-    if (type === 'ai') return ` AND (${p}source IN ${MESSAGE_SOURCES_SQL} OR ${p}source IN ('chrome', 'ai') OR ${p}category = 'browse') AND ${ai}`
+    if (type === 'messages') return ` AND ${p}source IN ${sourceListSql(MESSAGE_SOURCES)}`
     return ''
   }
 
@@ -156,28 +150,23 @@ export default defineEventHandler(async (event) => {
 
   // 날짜가 명시된 경우 3개 쿼리를 모두 1회 왕복으로 병렬 실행
   const clientToday = (query.today as string) || getTodayKst()
-  let allDates: string[]
-  let dateRows: { journal_date: string, cnt: number }[]
+  let allDates: string[] = []
   let resolvedDate = dateFilter
   let rows: RawTimelineRow[]
   let familyMembers: FamilyMember[]
 
   if (dateFilter !== 'auto') {
-    const [allDateRows, fetchedRows, fetchedMembers] = await Promise.all([
-      type !== 'ai' ? [] : db.all<{ journal_date: string, cnt: number }>(dateQuerySql, dateParams),
+    const [fetchedRows, fetchedMembers] = await Promise.all([
       fetchEvents(dateFilter),
       isLite ? [] : fetchFamilyMembers()
     ])
-    dateRows = allDateRows
-    allDates = allDateRows.map(r => r.journal_date)
     rows = fetchedRows
     familyMembers = fetchedMembers
   } else {
     const [allDateRows, fetchedMembers] = await Promise.all([
-      db.all<{ journal_date: string, cnt: number }>(dateQuerySql, dateParams),
+      db.all<{ journal_date: string }>(dateQuerySql, dateParams),
       fetchFamilyMembers()
     ])
-    dateRows = allDateRows
     allDates = allDateRows.map(r => r.journal_date)
     familyMembers = fetchedMembers
 
@@ -219,7 +208,6 @@ export default defineEventHandler(async (event) => {
     filteredCount: filtered.length,
     activities: filtered,
     allDates,
-    dateCounts: Object.fromEntries(dateRows.map(r => [r.journal_date, Number(r.cnt)])),
     selectedDate: resolvedDate || '',
     rangeFrom: rangeFrom || null,
     familyMembers,

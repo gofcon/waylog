@@ -5,7 +5,6 @@ export default withNuxt(
   {
     ignores: [
       'docs/archive/**',
-      'src-tauri/**',
       'oci-relay/**'
     ]
   },
