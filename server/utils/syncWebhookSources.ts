@@ -61,7 +61,7 @@ function hasAnyFolder(folders?: Partial<Record<StorageFolderKind, string | strin
  *    - 사용자 저장소 폴더(folders)가 주어지면 최장 경로 우선(Longest Prefix Match)으로 식별 (미지원 폴더 파일만 있으면 [])
  *    - 폴더 정보가 없으면 경로 · 확장자로 판단
  *      (메모 형식: …/2026/12/22/131536-id.json, …/2026/12/2026-12-22.jsonl, …/files/… → 메모)
- *    - 장소 파일은 앱이 쓴 것만 봄. GLog 가 쓴 glog.json 의 알림으로 되풀이되지 않게 함
+ *    - 장소 파일은 앱이 쓴 것만 봄. GDiary 가 쓴 glog.json 의 알림으로 되풀이되지 않게 함
  * 3. 알 수 없으면 전부
  */
 export function resolveSyncWebhookSources(

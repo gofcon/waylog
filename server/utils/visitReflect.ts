@@ -1,4 +1,4 @@
-import type { WaylogQueryRunner } from './db'
+import type { GDiaryQueryRunner } from './db'
 import { isTraceEventSql, TRACE_ID_PREFIX } from './dataScopeRules'
 import { markEventsApplied, updateJournalContent } from './journalStore'
 import { appendEventLinesToJournalContent, formatJournalEventLine, hasEventInJournalContent } from './journalSync'
@@ -14,7 +14,7 @@ export interface ReflectableVisit {
 }
 
 /** 오래 머문 방문을 주인의 일기 본문에 넣음. 이미 있으면 그대로 @returns 본문이 바뀌었는지 */
-export async function reflectVisitToJournal(tx: WaylogQueryRunner, visit: ReflectableVisit): Promise<boolean> {
+export async function reflectVisitToJournal(tx: GDiaryQueryRunner, visit: ReflectableVisit): Promise<boolean> {
   const sameKind = `${visit.id.startsWith(TRACE_ID_PREFIX) ? '' : 'NOT '}${isTraceEventSql('timeline_events')}`
   const dayRows = await tx.all<{ id: string, metadata_json: string | null }>(
     `SELECT id, metadata_json FROM timeline_events

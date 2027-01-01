@@ -1,5 +1,5 @@
 import type { SyncWebhookResults, SyncWebhookState, SyncWebhookStepResult } from '#shared/types/domain'
-import type { WaylogDb } from './db'
+import type { GDiaryDb } from './db'
 import { syncPlaceFiles } from './placeFileSync'
 import { syncMemosFromStorage } from './memoStorageSync'
 import { parsePendingSources, type SyncWebhookSource } from './syncWebhookSources'
@@ -37,7 +37,7 @@ export function toSyncWebhookState(row?: SyncWebhookRow | null): SyncWebhookStat
   }
 }
 
-async function runSource(db: WaylogDb, userId: string, source: SyncWebhookSource): Promise<SyncWebhookStepResult> {
+async function runSource(db: GDiaryDb, userId: string, source: SyncWebhookSource): Promise<SyncWebhookStepResult> {
   // 개인 저장소가 없으면 건너뜀
   if (!(await getUserStorageRow(db, userId))) return { status: 'skipped' }
 
@@ -62,7 +62,7 @@ async function runSource(db: WaylogDb, userId: string, source: SyncWebhookSource
   return { status: 'ok', count: res.visitCount }
 }
 
-async function runSourceSafely(db: WaylogDb, userId: string, source: SyncWebhookSource): Promise<SyncWebhookStepResult> {
+async function runSourceSafely(db: GDiaryDb, userId: string, source: SyncWebhookSource): Promise<SyncWebhookStepResult> {
   try {
     return await runSource(db, userId, source)
   } catch (err: unknown) {
@@ -72,7 +72,7 @@ async function runSourceSafely(db: WaylogDb, userId: string, source: SyncWebhook
 }
 
 /** 시험 알림: 동기화 없이 받은 것만 기록 */
-export async function recordSyncWebhookTest(db: WaylogDb, userId: string): Promise<void> {
+export async function recordSyncWebhookTest(db: GDiaryDb, userId: string): Promise<void> {
   await db.run(
     `UPDATE user_sync_webhooks
      SET last_received_at = CURRENT_TIMESTAMP, received_count = received_count + 1, last_result = ?
@@ -82,7 +82,7 @@ export async function recordSyncWebhookTest(db: WaylogDb, userId: string): Promi
 }
 
 /** 할 일을 대기 목록에 적음 (응답 전에 저장해 두어, 실행이 끊겨도 다음 알림 때 이어서 처리) */
-export async function enqueueSyncWebhook(db: WaylogDb, userId: string, sources: SyncWebhookSource[]): Promise<void> {
+export async function enqueueSyncWebhook(db: GDiaryDb, userId: string, sources: SyncWebhookSource[]): Promise<void> {
   await db.run(
     `UPDATE user_sync_webhooks
      SET pending = pending || ?, last_received_at = CURRENT_TIMESTAMP, received_count = received_count + 1, last_result = NULL
@@ -95,7 +95,7 @@ export async function enqueueSyncWebhook(db: WaylogDb, userId: string, sources: 
  * 대기 목록을 실행. 이미 실행 중이면 바로 끝내고 실행 중인 쪽이 이어서 처리
  * (사진 여러 장의 알림이 한꺼번에 와도 동시에 실행되지 않아 사진이 중복 연결되지 않음)
  */
-export async function drainSyncWebhook(db: WaylogDb, userId: string): Promise<void> {
+export async function drainSyncWebhook(db: GDiaryDb, userId: string): Promise<void> {
   const claimedAt = Date.now()
   const claimed = await db.run(
     'UPDATE user_sync_webhooks SET lease_until = ? WHERE user_id = ? AND lease_until < ?',

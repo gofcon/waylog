@@ -3,7 +3,7 @@ import { getTodayKst, isValidDateStr } from '#shared/utils/date'
 import { resolveExportRange } from '#shared/utils/exportData'
 import { McpToolError, toolText, type McpServerDef, type McpToolInfo, type McpToolResult } from '#shared/utils/mcpProtocol'
 import type { StorageFolderKind } from '#shared/utils/storageFolders'
-import type { WaylogDb, SqlArg } from './db'
+import type { GDiaryDb, SqlArg } from './db'
 import { eventScopeCondition, type DataScope } from './dataScopeRules'
 import { loadGpsDevices } from './gpsDevices'
 import { queryUserLocations } from './exportLocations'
@@ -12,7 +12,7 @@ import { getS3ObjectRangeWithMeta, listS3Objects } from './s3Client'
 import { getUserStorage, getUserStorageRow, type UserStorage } from './userStorage'
 
 /**
- * GLog MCP 도구 (AI 가 API 키 주인의 데이터를 읽기만 함)
+ * GDiary MCP 도구 (AI 가 API 키 주인의 데이터를 읽기만 함)
  * - 범위: 키 주인 본인 기록·본인 기기 기록만 (조직 구성원 기록은 넣지 않음)
  * - 쓰기 · 삭제 도구는 없음
  */
@@ -28,7 +28,7 @@ const IMAGE_TYPES: Record<string, string> = { jpg: 'image/jpeg', jpeg: 'image/jp
 const FOLDER_KINDS = ['photos', 'memos', 'timeline', 'track'] as const satisfies readonly StorageFolderKind[]
 
 export interface McpContext {
-  db: WaylogDb
+  db: GDiaryDb
   userId: string
 }
 
@@ -65,7 +65,7 @@ async function ownScope(ctx: McpContext): Promise<DataScope> {
 
 async function requireStorage(ctx: McpContext): Promise<UserStorage> {
   const storage = await getUserStorage(ctx.db, ctx.userId)
-  if (!storage) throw new McpToolError('개인 저장소가 연결되어 있지 않습니다. GLog 설정 > 개인 저장소에서 먼저 연결해 주세요.')
+  if (!storage) throw new McpToolError('개인 저장소가 연결되어 있지 않습니다. GDiary 설정 > 개인 저장소에서 먼저 연결해 주세요.')
   return storage
 }
 
@@ -106,8 +106,8 @@ const defineTool = <S extends z.ZodType>(def: ToolDef<S>) => def
 const toIso = (ms?: number | null) => (ms ? new Date(ms).toISOString() : null)
 
 const overviewTool = defineTool({
-  name: 'glog_overview',
-  title: 'GLog overview',
+  name: 'gdiary_overview',
+  title: 'GDiary overview',
   description: 'Start here. Returns today\'s date (KST), the date range and counts of records by source, the diary count, location point count, devices, and whether a personal storage bucket is connected with its folders.',
   schema: z.object({}),
   async run(ctx) {
@@ -164,9 +164,9 @@ const overviewTool = defineTool({
 })
 
 const listEventsTool = defineTool({
-  name: 'glog_list_events',
+  name: 'gdiary_list_events',
   title: 'List records',
-  description: 'Lists records (visits, moves, memos, expenses, messages, web history, AI chats) in time order. Give a date range (KST, at most 31 days; default today), and optionally sources and a text query. With only a query and no dates, searches all dates (newest first). Each item has photo ids you can open with glog_get_photo.',
+  description: 'Lists records (visits, moves, memos, expenses, messages, web history, AI chats) in time order. Give a date range (KST, at most 31 days; default today), and optionally sources and a text query. With only a query and no dates, searches all dates (newest first). Each item has photo ids you can open with gdiary_get_photo.',
   schema: z.object({
     from: dateStr.optional().describe('First day, YYYY-MM-DD (KST)'),
     to: dateStr.optional().describe('Last day, YYYY-MM-DD (KST), inclusive'),
@@ -263,7 +263,7 @@ const listEventsTool = defineTool({
 })
 
 const journalsTool = defineTool({
-  name: 'glog_get_diaries',
+  name: 'gdiary_get_diaries',
   title: 'Read diary entries',
   description: 'Returns the user\'s diary entries (title, content, tags) for a date range (KST, at most 31 days; default today).',
   schema: z.object({
@@ -289,7 +289,7 @@ const journalsTool = defineTool({
 })
 
 const locationsTool = defineTool({
-  name: 'glog_list_locations',
+  name: 'gdiary_list_locations',
   title: 'List GPS points',
   description: 'Returns raw GPS points from the user\'s phones in time order: time (UTC), lat, lng, accuracy in meters, device. Use from/to (KST days) or days. Results come in pages: when hasMore is true, call again with after = next.',
   schema: z.object({
@@ -324,9 +324,9 @@ const locationsTool = defineTool({
 })
 
 const listFilesTool = defineTool({
-  name: 'glog_list_storage_files',
+  name: 'gdiary_list_storage_files',
   title: 'List storage files',
-  description: 'Lists files in the user\'s personal storage bucket. Pick a folder kind (photos, memos, timeline, track) or a path prefix relative to the storage root. Paths returned can be passed to glog_read_storage_file.',
+  description: 'Lists files in the user\'s personal storage bucket. Pick a folder kind (photos, memos, timeline, track) or a path prefix relative to the storage root. Paths returned can be passed to gdiary_read_storage_file.',
   schema: z.object({
     folder: z.enum(FOLDER_KINDS).optional(),
     prefix: z.string().max(300).optional().describe('Path prefix relative to the storage root, e.g. "memos/2026/12/"'),
@@ -361,7 +361,7 @@ const listFilesTool = defineTool({
 })
 
 const readFileTool = defineTool({
-  name: 'glog_read_storage_file',
+  name: 'gdiary_read_storage_file',
   title: 'Read a storage file',
   description: `Reads one file from the personal storage bucket by its path (relative to the storage root). Text files (json, jsonl, txt, md, csv, gpx, …) return up to ${MAX_TEXT_BYTES / 1024}KB of text; jpg/png/gif/webp images up to ${MAX_IMAGE_BYTES / 1024 / 1024}MB are returned as images.`,
   schema: z.object({
@@ -394,9 +394,9 @@ const readFileTool = defineTool({
 })
 
 const photoTool = defineTool({
-  name: 'glog_get_photo',
+  name: 'gdiary_get_photo',
   title: 'Open a photo',
-  description: `Opens one of the user's photos by id (ids come from glog_list_events). Returns the image (jpg/png/gif/webp up to ${MAX_IMAGE_BYTES / 1024 / 1024}MB) with when and where it was taken.`,
+  description: `Opens one of the user's photos by id (ids come from gdiary_list_events). Returns the image (jpg/png/gif/webp up to ${MAX_IMAGE_BYTES / 1024 / 1024}MB) with when and where it was taken.`,
   schema: z.object({
     id: z.string().regex(/^[a-zA-Z0-9_-]{8,64}$/)
   }),
@@ -440,11 +440,11 @@ function toToolInfo(tool: ToolDef<z.ZodType>): McpToolInfo {
 
 export const MCP_TOOL_INFOS: McpToolInfo[] = TOOLS.map(toToolInfo)
 
-export function createGlogMcpServer(ctx: McpContext): McpServerDef {
+export function createGDiaryMcpServer(ctx: McpContext): McpServerDef {
   return {
-    name: 'glog',
+    name: 'gdiary',
     version: '1.0.0',
-    instructions: 'GLog is the user\'s personal life log: places visited, GPS tracks, memos, expenses, diary entries, photos and files in their own storage bucket. All tools are read-only and return only this user\'s own data. Call glog_overview first to see what exists and today\'s date. Dates are KST (Asia/Seoul) calendar days.',
+    instructions: 'GDiary is the user\'s personal life log: places visited, GPS tracks, memos, expenses, diary entries, photos and files in their own storage bucket. All tools are read-only and return only this user\'s own data. Call gdiary_overview first to see what exists and today\'s date. Dates are KST (Asia/Seoul) calendar days.',
     tools: MCP_TOOL_INFOS,
     async callTool(name, rawArgs) {
       const tool = TOOLS.find(t => t.name === name)!

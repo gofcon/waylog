@@ -20,15 +20,15 @@ export default defineAppConfig({
   },
 
   site: {
-    name: 'GLog',
-    logo: '/images/waylog-logo.png',
+    name: 'GDiary',
+    logo: '/images/gdiary-logo.png',
     description: 'Personal Lifelog & Markdown Journal',
     ogImage: '/android-chrome-512x512.png',
     lang: 'ko',
     themeColor: '#505f6d',
     // 홈 화면 설치 (nuxtbase site.manifest)
     manifest: {
-      shortName: 'GLog'
+      shortName: 'GDiary'
     }
   },
 
@@ -82,6 +82,6 @@ export default defineAppConfig({
   },
 
   footer: {
-    copyright: 'GLog · GOF'
+    copyright: 'GDiary · GOF'
   }
 })

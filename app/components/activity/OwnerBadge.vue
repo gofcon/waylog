@@ -30,7 +30,7 @@ const props = defineProps<{
   item: Pick<RefinedTimelineEvent, 'user_name' | 'owner_color' | 'metadata_json'>
 }>()
 
-/** WhatsApp 단체방처럼 GLog 사용자가 없는 글은 보낸 사람 이름 */
+/** WhatsApp 단체방처럼 GDiary 사용자가 없는 글은 보낸 사람 이름 */
 function senderOf(metadataJson?: string | null): string {
   if (!metadataJson) return ''
   try {

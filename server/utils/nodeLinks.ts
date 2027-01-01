@@ -1,5 +1,5 @@
 import { isVisitSource, MESSAGE_SOURCES, sourceListSql, VISIT_SOURCES } from '#shared/utils/eventSources'
-import type { SqlArg, WaylogDb } from './db'
+import type { SqlArg, GDiaryDb } from './db'
 import { applyViewerAppliedState } from './journalStore'
 import { refineTimelineEvents, type RawTimelineRow } from './timelineRefiner'
 
@@ -31,7 +31,7 @@ type LinkTarget = { id: string, source?: string | null, node_event_id?: string |
  * - scopeSql/scopeArgs: eventScopeCondition('e', scope) — 조회 권한을 같은 조건으로 확인
  */
 export async function attachNodeLinks(
-  db: Pick<WaylogDb, 'all'>,
+  db: Pick<GDiaryDb, 'all'>,
   events: LinkTarget[],
   scopeSql: string,
   scopeArgs: SqlArg[]
@@ -116,7 +116,7 @@ export interface JournalDayNodes {
  * @param applyingIds 지금 반영하려는 기록. 합칠 때 이미 반영한 것처럼 남김
  */
 export async function loadJournalDayNodes(
-  db: WaylogDb,
+  db: GDiaryDb,
   userId: string,
   date: string,
   scopeOf: { sql: string, args: SqlArg[] },

@@ -10,7 +10,7 @@ import {
 import { toKstIso } from '#shared/utils/date'
 import { resolveAppMessageSource } from '#shared/utils/eventSources'
 import { MEMO_EXPENSE_CATEGORIES, parseExpenseFromStoredMemo } from '#shared/utils/memoExpenseParser'
-import type { SqlArg, WaylogDb } from './db'
+import type { SqlArg, GDiaryDb } from './db'
 import { writeJournalFilesInBackground } from './journalStorage'
 import { updateJournalContent } from './journalStore'
 import { renameEventLine } from './journalSync'
@@ -69,7 +69,7 @@ interface ExistingMemo {
  * - 이미 가져온 메시지는 제목 · 내용 · 분류 · 금액을 앱의 지금 값으로 맞춤 (표시명 · 공유 · 장소 연결은 그대로)
  * - 메모는 본인만 보임 (공유 안 함이 기본)
  */
-export async function syncMemosFromStorage(db: WaylogDb, userId: string, options: { all?: boolean } = {}): Promise<MemoSyncResult> {
+export async function syncMemosFromStorage(db: GDiaryDb, userId: string, options: { all?: boolean } = {}): Promise<MemoSyncResult> {
   const storage = await requireUserStorage(db, userId)
   const memoFolders = storage.folderLists.memos
   const folder = memoFolders.join(', ')

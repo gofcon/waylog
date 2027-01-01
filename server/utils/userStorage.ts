@@ -1,4 +1,4 @@
-import type { WaylogDb } from './db'
+import type { GDiaryDb } from './db'
 import type { S3Config } from './s3Client'
 import { openSecret } from './secretBox'
 import { JOURNALS_FOLDER, joinStorageFolder, joinStorageFolderList, type StorageFolderKind } from '#shared/utils/storageFolders'
@@ -48,7 +48,7 @@ export interface UserStorage {
   readOnly: boolean
 }
 
-export async function getUserStorageRow(db: WaylogDb, userId: string): Promise<UserStorageRow | undefined> {
+export async function getUserStorageRow(db: GDiaryDb, userId: string): Promise<UserStorageRow | undefined> {
   return db.get<UserStorageRow>('SELECT * FROM user_storages WHERE user_id = ?', [userId])
 }
 
@@ -93,14 +93,14 @@ export function assertWritableStorage(storage: UserStorage): void {
 }
 
 /** 등록 안 됐거나 비밀 키를 열 수 없으면 null */
-export async function getUserStorage(db: WaylogDb, userId: string | null | undefined): Promise<UserStorage | null> {
+export async function getUserStorage(db: GDiaryDb, userId: string | null | undefined): Promise<UserStorage | null> {
   if (!userId) return null
   const row = await getUserStorageRow(db, userId)
   return row ? toUserStorage(row) : null
 }
 
 /** 쓰려는 곳의 저장소. 없으면 409 로 안내 */
-export async function requireUserStorage(db: WaylogDb, userId: string | null | undefined): Promise<UserStorage> {
+export async function requireUserStorage(db: GDiaryDb, userId: string | null | undefined): Promise<UserStorage> {
   if (!userId) {
     throw createError({ statusCode: 401, statusMessage: '로그인이 필요합니다.' })
   }
@@ -119,7 +119,7 @@ export async function requireUserStorage(db: WaylogDb, userId: string | null | u
 
 type ProcessedFileKind = StorageFolderKind | 'places' | 'trace'
 
-export async function getProcessedFiles(db: WaylogDb, userId: string, kind: ProcessedFileKind): Promise<Map<string, string>> {
+export async function getProcessedFiles(db: GDiaryDb, userId: string, kind: ProcessedFileKind): Promise<Map<string, string>> {
   const rows = await db.all<{ object_key: string, etag: string }>(
     'SELECT object_key, etag FROM user_storage_files WHERE user_id = ? AND kind = ?',
     [userId, kind]
@@ -128,7 +128,7 @@ export async function getProcessedFiles(db: WaylogDb, userId: string, kind: Proc
 }
 
 export async function markFilesProcessed(
-  db: WaylogDb,
+  db: GDiaryDb,
   userId: string,
   kind: ProcessedFileKind,
   files: { key: string, etag: string, size: number }[]
@@ -156,7 +156,7 @@ const DELETED_KIND = 'memos_deleted'
 export const isStoredEventId = (id: string) => id.startsWith('memo_') || id.startsWith('trace_')
 
 export async function recordDeletedEventIds(
-  runner: Pick<WaylogDb, 'run'>,
+  runner: Pick<GDiaryDb, 'run'>,
   userId: string | null | undefined,
   eventIds: string[]
 ): Promise<void> {
@@ -170,7 +170,7 @@ export async function recordDeletedEventIds(
   }
 }
 
-export async function getDeletedEventIds(db: WaylogDb, userId: string): Promise<Set<string>> {
+export async function getDeletedEventIds(db: GDiaryDb, userId: string): Promise<Set<string>> {
   const rows = await db.all<{ object_key: string }>(
     'SELECT object_key FROM user_storage_files WHERE user_id = ? AND kind = ?',
     [userId, DELETED_KIND]

@@ -14,7 +14,7 @@
     "calendar": "캘린더",
     "doc": "문서",
     "userGuide": "사용자 설명서",
-    "userGuideDesc": "GLog 시작하기, 개인 저장소(GTrace) 연결 및 일상 활용법",
+    "userGuideDesc": "GDiary 시작하기, 개인 저장소(GTrace) 연결 및 일상 활용법",
     "techDoc": "Tech Doc",
     "techDocDesc": "시스템 아키텍처, 파이프라인, API 레퍼런스 및 배포 가이드",
     "settings": "설정"
@@ -411,10 +411,10 @@
   },
   "doc": {
     "sidebar": {
-      "title": "GLog Docs",
+      "title": "GDiary Docs",
       "subtitle": "시스템 설계 · 운영 · API 레퍼런스",
       "userGuideTitle": "사용자 설명서",
-      "userGuideSubtitle": "GLog 시작하기 · 저장소 · 일상 활용",
+      "userGuideSubtitle": "GDiary 시작하기 · 저장소 · 일상 활용",
       "techDocTitle": "Tech Doc",
       "techDocSubtitle": "시스템 설계 · 운영 · API 레퍼런스",
       "searchPlaceholder": "문서 제목 검색...",
@@ -1098,7 +1098,7 @@
         "tooltip": "버킷 안의 폴더 경로입니다. 루트 폴더를 정하면 타임라인 · 사진 · 메모 폴더는 그 아래 경로가 됩니다. 비워 두면 버킷 맨 위부터 봅니다. GTrace 앱의 폴더 설정과 같게 맞추면 됩니다.",
         "root": {
           "label": "루트 폴더",
-          "description": "이 앱이 쓰는 폴더의 맨 위 경로입니다. 예: waylog/ 로 정하면 타임라인은 waylog/timeline/ 에서 읽습니다.",
+          "description": "이 앱이 쓰는 폴더의 맨 위 경로입니다. 예: gdiary/ 로 정하면 타임라인은 gdiary/timeline/ 에서 읽습니다.",
           "placeholder": "비워 두면 버킷 맨 위"
         },
         "fileCount": "파일 {count}{more}개",
@@ -1297,7 +1297,7 @@
       "mcp": {
         "title": "AI 연결 (MCP)",
         "tooltip": "MCP 는 AI 앱이 외부 데이터를 도구처럼 불러 쓰는 표준입니다. 위에서 만든 API 키를 그대로 씁니다. AI 용으로 키를 따로 하나 만들어 두면 나중에 그 키만 지워 연결을 끊을 수 있습니다.",
-        "description": "Claude, Gemini CLI 같은 AI 앱에 GLog 를 연결하면 AI 가 방문 기록, 메모, 일기, 위치, 저장소 파일과 사진을 직접 찾아 읽고 답합니다. AI 는 읽기만 하고 아무것도 바꾸지 않습니다.",
+        "description": "Claude, Gemini CLI 같은 AI 앱에 GDiary 를 연결하면 AI 가 방문 기록, 메모, 일기, 위치, 저장소 파일과 사진을 직접 찾아 읽고 답합니다. AI 는 읽기만 하고 아무것도 바꾸지 않습니다.",
         "urlLabel": "MCP 서버 주소",
         "privacy": "연결한 AI 앱은 내 기록과 개인 저장소 파일을 읽을 수 있고, 읽은 내용은 그 AI 회사로 보내집니다. 믿을 수 있는 앱에만 연결하고, 그만 쓰려면 위 목록에서 그 키를 삭제하세요. 조직 구성원의 기록은 보내지 않습니다.",
         "clients": {
@@ -1308,13 +1308,13 @@
           "other": "MCP 를 지원하는 다른 앱(Cursor, VS Code 등)은 아래 주소와 헤더로 원격 MCP 서버를 추가합니다."
         },
         "tools": {
-          "glog_overview": "전체 요약: 오늘 날짜, 기록 종류별 개수와 기간, 기기, 저장소 폴더",
-          "glog_list_events": "기간·종류·검색어로 기록 목록 (방문, 메모, 지출, 메시지 등, 최대 31일)",
-          "glog_get_diaries": "기간의 일기 본문",
-          "glog_list_locations": "휴대폰 GPS 위치 점 (나눠서 받기)",
-          "glog_list_storage_files": "개인 저장소 파일 목록 (폴더 또는 경로로)",
-          "glog_read_storage_file": "저장소 파일 읽기 (텍스트, 이미지)",
-          "glog_get_photo": "기록에 붙은 사진 보기"
+          "gdiary_overview": "전체 요약: 오늘 날짜, 기록 종류별 개수와 기간, 기기, 저장소 폴더",
+          "gdiary_list_events": "기간·종류·검색어로 기록 목록 (방문, 메모, 지출, 메시지 등, 최대 31일)",
+          "gdiary_get_diaries": "기간의 일기 본문",
+          "gdiary_list_locations": "휴대폰 GPS 위치 점 (나눠서 받기)",
+          "gdiary_list_storage_files": "개인 저장소 파일 목록 (폴더 또는 경로로)",
+          "gdiary_read_storage_file": "저장소 파일 읽기 (텍스트, 이미지)",
+          "gdiary_get_photo": "기록에 붙은 사진 보기"
         }
       }
     }

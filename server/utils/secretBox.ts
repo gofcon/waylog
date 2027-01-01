@@ -7,6 +7,7 @@ import { createCipheriv, createDecipheriv, createHash, randomBytes } from 'node:
  */
 const VERSION = 'v1'
 
+/** 'waylog-' 는 이미 저장된 비밀 값을 여는 데 쓰이므로 이름이 바뀌어도 고치지 않음 */
 function deriveKey(secret: string): Buffer {
   return createHash('sha256').update(`waylog-secret-box:${secret}`).digest()
 }

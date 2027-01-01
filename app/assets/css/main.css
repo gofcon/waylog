@@ -1,4 +1,4 @@
-/* GLog app-specific styles (tailwindcss, @nuxt/ui, Pretendard, gof theme inherited from gofcon/nuxtbase) */
+/* GDiary app-specific styles (tailwindcss, @nuxt/ui, Pretendard, gof theme inherited from gofcon/nuxtbase) */
 
 /* 헤더 로고 및 앱 이름 크기 확대 (nuxtbase AppHeader를 덮어쓰지 않고 스타일만 조정) */
 header.gof-header a[href="/"]:has(> img) > img {
@@ -22,7 +22,7 @@ header.gof-header a[href="/"]:has(> img) > span {
 }
 
 /* 로고 이미지는 흰색: 밝은 바탕에 놓이는 본문(로그인 카드)에서만 라이트 모드일 때 반전. 헤더는 항상 어두운 바탕이라 그대로 둠 */
-html:not(.dark) main img[src*="waylog-logo"] {
+html:not(.dark) main img[src*="gdiary-logo"] {
   filter: invert(1);
 }
 

@@ -9,7 +9,7 @@ import { resolveExportUser } from '../../utils/exportKey'
 export default defineEventHandler(async (event) => {
   await resolveExportUser(event, await getDb())
   return {
-    app: 'glog',
+    app: 'gdiary',
     version: 1,
     auth: 'Authorization: Bearer <API key>',
     datasets: [

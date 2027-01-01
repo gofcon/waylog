@@ -24,12 +24,12 @@ export default defineEventHandler(async (event) => {
     )
 
     if (!session?.user) {
-      return { status: 'ok', app: 'glog', timestamp: new Date().toISOString() }
+      return { status: 'ok', app: 'gdiary', timestamp: new Date().toISOString() }
     }
 
     return {
       status: 'ok',
-      app: 'glog',
+      app: 'gdiary',
       runtime: isVercelEnvironment() ? 'vercel' : 'node',
       dbProvider: db.provider,
       dbTarget: db.dbTargetLabel,
@@ -42,11 +42,11 @@ export default defineEventHandler(async (event) => {
     const errObj = err as { code?: string, message?: string }
     setResponseStatus(event, 503)
     if (!session?.user) {
-      return { status: 'error', app: 'glog', timestamp: new Date().toISOString() }
+      return { status: 'error', app: 'gdiary', timestamp: new Date().toISOString() }
     }
     return {
       status: 'error',
-      app: 'glog',
+      app: 'gdiary',
       runtime: isVercelEnvironment() ? 'vercel' : 'node',
       envCheck,
       errorCode: errObj?.code || null,

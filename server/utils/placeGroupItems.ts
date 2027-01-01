@@ -1,4 +1,4 @@
-import type { SqlArg, WaylogDb } from './db'
+import type { SqlArg, GDiaryDb } from './db'
 import { PLACE_SELECT_SQL, touchGroupStatement, visiblePlaceCondition, type PlaceRow } from './placeStore'
 
 const CHUNK = 200
@@ -8,7 +8,7 @@ const CHUNK = 200
  * - 넣을 때는 볼 수 있는 장소만. 자동으로 찾은 주소는 번호(uid)가 없어 넣지 않음
  */
 export async function changeGroupItems(
-  db: WaylogDb,
+  db: GDiaryDb,
   actor: { userId: string, activeOrgId: string | null },
   groupId: number,
   { addIds = [], removeIds = [] }: { addIds?: number[], removeIds?: number[] }

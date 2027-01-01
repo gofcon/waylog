@@ -1,4 +1,4 @@
-# 🧭 GLog — Personal Lifelog & Markdown Journal
+# 🧭 GDiary — Personal Lifelog & Markdown Journal
 
 개인 저장소 기반의 라이프로그 및 마크다운 일기 애플리케이션입니다.  
 방문 장소, 카드 결제(식사/지출), 웹 브라우징 기록을 시간대별 타임라인으로 모으고, 이를 참고하여 마크다운으로 하루의 일기를 작성 및 보관합니다.
@@ -71,7 +71,7 @@ node .output/server/index.mjs
 ## 📂 프로젝트 구조
 
 ```
-waylog/
+gdiary/
 ├── app/
 │   ├── app.vue                 # 앱 루트 (UApp 래퍼)
 │   ├── layouts/

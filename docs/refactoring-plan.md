@@ -1,4 +1,4 @@
-# GLog (Waylog) 리팩터링 분석 및 작업계획
+# GDiary 리팩터링 분석 및 작업계획
 
 > 기준 커밋: `191b972` · 분석일: 2026-12-17 · 기준 규칙: `AGENTS.md`
 > 현재 상태: `pnpm test` 통과(fail 0), `eslint` 0 errors / 9 warnings
@@ -267,7 +267,7 @@ PR 5·7은 서버 작업(1~4)과 파일이 겹치지 않아 병렬 진행 가능
   - 타임라인: 폴더의 JSON 을 모두 읽음. 동기화 버튼 · 메뉴는 고른 기간을 다시 읽고(`all`), 웹훅은 바뀐 파일만
   - 사진: 폴더 스캔으로 방문 장소에 연결. 앱에서 올린 사진은 `{사진 폴더}{yyyy}/{MM}/{id}.{ext}`
   - 메모: gsync 메시지 형식(`{폴더}/yyyy/MM/dd/HHmmss-id.json`, `{폴더}/yyyy/MM/yyyy-MM-dd.jsonl`, `{폴더}/files/…`)을 출처 `memo` 로 가져옴. 본인만 보임, 첨부 사진은 `s3_ref`
-- gsync 연결 코드로 등록 (`POST /api/user/storage/gsync`): GLog 서버가 `{gsync}/api/app-link` 에 코드와 내 동기화 웹훅 주소를 보내고, 받은 저장소 정보 · 읽기 전용 키 · 알림 서명 비밀 값 · 앱 토큰을 암호화해 저장. gsync 의 basePath 가 루트 폴더
+- gsync 연결 코드로 등록 (`POST /api/user/storage/gsync`): GDiary 서버가 `{gsync}/api/app-link` 에 코드와 내 동기화 웹훅 주소를 보내고, 받은 저장소 정보 · 읽기 전용 키 · 알림 서명 비밀 값 · 앱 토큰을 암호화해 저장. gsync 의 basePath 가 루트 폴더
   - 웹훅은 `X-Gsync-Signature` 가 오면 서명 확인(틀리면 401), gsync 알림의 `objects[].key` 로 동기화 대상 판단
   - 읽기 전용 키(`read_only`)면 앱에서 사진 올리기 409, 사진 삭제 시 저장소 파일은 남김. 연결 해제 시 gsync 쪽 연결도 끊음
 - 사진 주소는 항상 `/api/photos/{id}` 이고, 올린 사람의 저장소 임시 주소로 넘겨 줌
@@ -280,7 +280,7 @@ PR 5·7은 서버 작업(1~4)과 파일이 겹치지 않아 병렬 진행 가능
 
 - `main`과 `refactor/followups`가 같은 커밋(`b328e65`). 다음 작업은 `refactor/followups`에서 이어 가고, 요청 없이 새 브랜치를 만들지 않음
 - 운영 DB: 새 컬럼 `node_event_id`·`node_link_source`는 스키마 초기화에서 자동 추가(추가만, 기존 데이터 변경 없음)
-- 공유 목록: 배포 후 휴대폰에서 기존 GLog 앱을 설치 삭제하고 Chrome에서 "앱 설치"를 다시 해야 목록에 나옴 (manifest 캐시 1시간). **아직 실기기 확인 안 함.** 공유 페이지 저장도 실제로 눌러 확인하지 않음
+- 공유 목록: 배포 후 휴대폰에서 기존 GDiary 앱을 설치 삭제하고 Chrome에서 "앱 설치"를 다시 해야 목록에 나옴 (manifest 캐시 1시간). **아직 실기기 확인 안 함.** 공유 페이지 저장도 실제로 눌러 확인하지 않음
 - iPhone은 웹 앱 공유 대상 미지원 → 필요하면 단축어로 `/share?text=` 호출
 - 과거 데이터
   - 장소 표시 기능 배포 전 운영 웹훅으로 받은 메시지(`@우리집 메모 테스트 3`, `/우리집 ...`)는 제목에 표시가 그대로 남아 있음
@@ -299,7 +299,7 @@ PR 5·7은 서버 작업(1~4)과 파일이 겹치지 않아 병렬 진행 가능
 - 사진 연동은 저장소 방식으로 나눔: gsync 연결은 읽기 전용이라 조회만(앱 업로드 버튼 · 메뉴 숨김), 직접 등록은 조회 + 업로드. gsync 연결 중에는 동기화 웹훅 재발급 · 삭제 · 끄기를 서버에서 409 로 막음(gsync 알림 주소가 끊기지 않게).
 - 설정 메뉴 그룹: 조직 및 계정 / 환경 설정 / 동기화 및 연동(개인 저장소 · 동기화 웹훅 · 외부 데이터 연동) / GPS 동기화(기기 등록 · 위치 동기화) / 지도 관리(시스템 장소 · 개인 장소) / 시스템(GPS 수신 · gsync 서버 · 데이터베이스). 동기화 웹훅은 외부 데이터 연동에서 별도 메뉴로 분리.
 - 외부 데이터 연동 메뉴를 정리: 외부 지도 장소 가져오기는 지도 관리 아래 별도 메뉴, Chrome 방문 기록은 일단 숨김, 남은 사진 연동은 메뉴 이름을 사진 연동으로 바꾸고 개인 저장소를 등록했을 때만 보임 (예전 ?tab=integrations 는 사진 연동으로).
-- 데이터 내보내기 API: 다른 앱(gsync 등)이 내 OwnTracks 위치를 받아 감. `GET /api/export/locations` (Bearer `glog_ex_` 키, 해시만 저장) + 조건 from · to | days · after(이어받기) · device · maxAccuracy · format(json · jsonl · geojson · csv) · limit · tz. 안내는 `GET /api/export`. 설정 > 동기화 및 연동 > 데이터 내보내기 API 에서 키 발급 · 조건별 주소 만들기 · 미리보기.
+- 데이터 내보내기 API: 다른 앱(gsync 등)이 내 OwnTracks 위치를 받아 감. `GET /api/export/locations` (Bearer `gdiary_ex_` 키, 해시만 저장) + 조건 from · to | days · after(이어받기) · device · maxAccuracy · format(json · jsonl · geojson · csv) · limit · tz. 안내는 `GET /api/export`. 설정 > 동기화 및 연동 > 데이터 내보내기 API 에서 키 발급 · 조건별 주소 만들기 · 미리보기.
 - 공용 OwnTracks 토큰 제거: 위치 수신(`/api/owntracks/push`)과 Automate 타임라인 동기화는 기기 토큰만 받음. 설정 키 `owntracks_ingest_token` · `owntracks_shared_token_enabled`, 환경변수 `OWNTRACKS_INGEST_TOKEN` 은 더 이상 쓰지 않음. 공용 토큰으로 들어온 `owntracks_points`(`user_id` 없음)는 삭제.
 - AI 연결(MCP): `POST /api/mcp` (Streamable HTTP, 세션 없이 JSON 응답). 인증은 데이터 내보내기 API 키만 받음. 도구 7개 모두 읽기 전용, 키 주인 본인 기록만 (조직 구성원 기록 제외). 설정 > 데이터 내보내기 API 에 연결 안내.
 

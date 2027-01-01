@@ -270,7 +270,7 @@ export function buildJournalMarkdown(journal: ParsedDraftMarkdown & { date: stri
     `title: ${text(journal.title)}`,
     `tags: [${tags.map(text).join(', ')}]`,
     'status: done',
-    'source: glog',
+    'source: gdiary',
     '---',
     '',
     `${(journal.content || '').trim()}\n`

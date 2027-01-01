@@ -2,9 +2,11 @@ import { createHash, randomBytes } from 'node:crypto'
 import type { H3Event } from 'h3'
 import type { ExportKeyItem } from '#shared/types/domain'
 import { apiError } from './apiError'
-import type { WaylogDb } from './db'
+import type { GDiaryDb } from './db'
 
-const TOKEN_PREFIX = 'glog_ex_'
+const TOKEN_PREFIX = 'gdiary_ex_'
+/** 이름을 바꾸기 전에 발급한 키. 계속 쓸 수 있음 */
+const OLD_TOKEN_PREFIX = 'glog_ex_'
 export const MAX_EXPORT_KEYS = 20
 
 export interface ExportKeyRow {
@@ -32,7 +34,7 @@ export function toExportKeyItem(row: ExportKeyRow): ExportKeyItem {
   }
 }
 
-export async function listExportKeys(db: WaylogDb, userId: string): Promise<ExportKeyItem[]> {
+export async function listExportKeys(db: GDiaryDb, userId: string): Promise<ExportKeyItem[]> {
   const rows = await db.all<ExportKeyRow>(
     'SELECT * FROM user_export_keys WHERE user_id = ? ORDER BY created_at DESC, id DESC',
     [userId]
@@ -42,7 +44,7 @@ export async function listExportKeys(db: WaylogDb, userId: string): Promise<Expo
 
 /** 새 키 추가 발급 (기존 키는 유지). 키는 이 응답에서만 보여 주고 해시만 저장 */
 export async function issueExportKey(
-  db: WaylogDb,
+  db: GDiaryDb,
   userId: string,
   rawName = ''
 ): Promise<{ key: ExportKeyItem, token: string }> {
@@ -68,7 +70,7 @@ export async function issueExportKey(
 }
 
 /** 특정 키 1개만 삭제 (다른 키는 그대로 유지) */
-export async function deleteExportKey(db: WaylogDb, userId: string, keyId: string): Promise<void> {
+export async function deleteExportKey(db: GDiaryDb, userId: string, keyId: string): Promise<void> {
   const id = keyId.trim()
   if (!id) throw apiError(400, 'INVALID_INPUT', '삭제할 API 키 ID가 필요합니다.')
   const res = await db.run(
@@ -81,14 +83,14 @@ export async function deleteExportKey(db: WaylogDb, userId: string, keyId: strin
 }
 
 /**
- * 요청 헤더의 API 키로 사용자 찾기 (Authorization: Bearer glog_ex_… 또는 X-Api-Key)
+ * 요청 헤더의 API 키로 사용자 찾기 (Authorization: Bearer gdiary_ex_… 또는 X-Api-Key)
  * - 키가 없으면 null, 키가 틀리면 401
  */
-export async function findExportKeyUser(event: H3Event, db: WaylogDb): Promise<string | null> {
+export async function findExportKeyUser(event: H3Event, db: GDiaryDb): Promise<string | null> {
   const auth = getHeader(event, 'authorization') || ''
   const token = (auth.startsWith('Bearer ') ? auth.slice(7) : getHeader(event, 'x-api-key') || '').trim()
   if (!token) return null
-  const row = token.startsWith(TOKEN_PREFIX)
+  const row = token.startsWith(TOKEN_PREFIX) || token.startsWith(OLD_TOKEN_PREFIX)
     ? await db.get<{ id: string, user_id: string }>(
         'SELECT id, user_id FROM user_export_keys WHERE token_hash = ?',
         [hashToken(token)]
@@ -104,10 +106,10 @@ export async function findExportKeyUser(event: H3Event, db: WaylogDb): Promise<s
 
 /**
  * 내보내기 API 호출자
- * - 다른 앱: Authorization: Bearer glog_ex_… (또는 X-Api-Key)
+ * - 다른 앱: Authorization: Bearer gdiary_ex_… (또는 X-Api-Key)
  * - 로그인한 화면: 세션 (설정의 "받아 보기")
  */
-export async function resolveExportUser(event: H3Event, db: WaylogDb): Promise<string> {
+export async function resolveExportUser(event: H3Event, db: GDiaryDb): Promise<string> {
   const keyUser = await findExportKeyUser(event, db)
   if (keyUser) return keyUser
   const session = await getAuthSession(event)

@@ -1,6 +1,6 @@
 import type { UserStorageState } from '#shared/types/domain'
 
-const STORAGE_STATE_KEY = 'waylog-user-storage'
+const STORAGE_STATE_KEY = 'gdiary-user-storage'
 
 /** 개인 저장소 등록 여부 */
 export type UserStorageMode = 'none' | 'connected'

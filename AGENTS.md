@@ -1,8 +1,8 @@
 ---
-description: GLog UI 레이아웃·반응형·컴포넌트·i18n 원칙 및 프로젝트 개발 가이드라인
+description: GDiary UI 레이아웃·반응형·컴포넌트·i18n 원칙 및 프로젝트 개발 가이드라인
 ---
 
-# GLog (Waylog) 프로젝트 작업 규칙
+# GDiary 프로젝트 작업 규칙
 
 ## 1. UI 레이아웃 및 공통 컴포넌트 원칙 (Nuxt UI 시맨틱 컴포넌트 · `nuxtbase` `G*` 우선)
 - 불필요한 중첩 `div`와 과도한 카드형 UI(카드 안에 또 카드를 넣거나 모든 영역을 `rounded-2xl border shadow` 박스로 감싸는 패턴)를 지양한다.

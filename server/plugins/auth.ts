@@ -7,6 +7,7 @@ import { getDb, getRawLibsqlClient, isVercelEnvironment } from '../utils/db'
  * - 로그인 방법 · 조직 · API 보호는 app.config.ts 의 auth, 세션 조회는 getAuthSession / requireAuthSession (layer)
  */
 
+/** 'waylog-' 로 시작하는 글자는 로그인 세션을 만드는 씨앗. 바꾸면 대체 값을 쓰는 서버의 로그인이 모두 풀림 */
 function resolveAuthSecret(): string {
   const envSecret = process.env.BETTER_AUTH_SECRET?.trim()
   if (envSecret && envSecret.length >= 32) {

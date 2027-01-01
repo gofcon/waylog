@@ -2,12 +2,13 @@ import { distanceMeters } from './geo.ts'
 
 /**
  * 앱(GTrace)과 장소를 맞추는 저장소 파일의 형식과 합치는 규칙. 순수 함수만 (tests/ 에서 바로 불러 씀)
- * - {루트}/places/glog.json 은 GLog 만, {루트}/places/app-<기기>.json 은 그 폰만 씀. 서로의 파일은 읽기만 함
+ * - {루트}/places/glog.json 은 GDiary 만, {루트}/places/app-<기기>.json 은 그 폰만 씀. 서로의 파일은 읽기만 함
  * - 규칙은 앱의 PlaceFile.kt · PlaceMerge.kt 와 같아야 함
  */
 
 export const PLACES_FOLDER = 'places/'
-export const GLOG_PLACE_FILE = 'glog.json'
+/** GTrace 앱이 이 이름으로 읽으므로 앱과 함께가 아니면 바꾸지 않음 */
+export const GDIARY_PLACE_FILE = 'glog.json'
 
 /** 뜻이 바뀌는 변경 때만 올림 */
 const VERSION = 1
@@ -165,7 +166,7 @@ const sameItems = (a: string[], b: string[]) => a.length === b.length && a.every
 
 /**
  * 앱 파일을 합침. state 도 함께 바뀌므로 여러 파일을 이어서 합칠 수 있음
- * - 나중에 고친 쪽을 씀. 시각이 같은데 내용이 다르면 GLog 쪽을 그대로 둠
+ * - 나중에 고친 쪽을 씀. 시각이 같은데 내용이 다르면 GDiary 쪽을 그대로 둠
  * - 파일에 없다고 지우지 않음
  */
 export function mergePlaceFile(state: PlaceSyncState, file: ParsedPlaceFile, now: number): PlaceSyncChange[] {
@@ -285,7 +286,7 @@ export function mergePlaceFile(state: PlaceSyncState, file: ParsedPlaceFile, now
       changes.push({ type: 'insertGroup', group: next })
       continue
     }
-    // 양쪽에서 따로 만든 같은 이름의 그룹: GLog 의 그룹에 모음. 앱은 같은 이름을 보고 GLog 의 번호로 바꿈
+    // 양쪽에서 따로 만든 같은 이름의 그룹: GDiary 의 그룹에 모음. 앱은 같은 이름을 보고 GDiary 의 번호로 바꿈
     if (listed.has(twin.uid)) continue
     const both = [...new Set([...twin.items, ...items])]
     if (both.length > twin.items.length) updateGroup(twin, { ...twin, items: both, editedAt: Math.max(now, twin.editedAt + 1) })

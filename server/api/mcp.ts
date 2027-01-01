@@ -1,7 +1,7 @@
 import { handleMcpBody } from '#shared/utils/mcpProtocol'
 import { getDb } from '../utils/db'
 import { findExportKeyUser } from '../utils/exportKey'
-import { createGlogMcpServer } from '../utils/mcpTools'
+import { createGDiaryMcpServer } from '../utils/mcpTools'
 
 /**
  * AI 연결용 MCP 서버 (Streamable HTTP, 세션 없이 JSON 응답)
@@ -20,9 +20,9 @@ export default defineEventHandler(async (event) => {
   const db = await getDb()
   const userId = await findExportKeyUser(event, db).catch(() => null)
   if (!userId) {
-    setHeader(event, 'WWW-Authenticate', 'Bearer realm="glog", error="invalid_token"')
+    setHeader(event, 'WWW-Authenticate', 'Bearer realm="gdiary", error="invalid_token"')
     setResponseStatus(event, 401)
-    return { jsonrpc: '2.0', id: null, error: { code: -32001, message: 'API key required: Authorization: Bearer glog_ex_...' } }
+    return { jsonrpc: '2.0', id: null, error: { code: -32001, message: 'API key required: Authorization: Bearer gdiary_ex_...' } }
   }
 
   let body: unknown
@@ -33,7 +33,7 @@ export default defineEventHandler(async (event) => {
     return { jsonrpc: '2.0', id: null, error: { code: -32700, message: 'Parse error' } }
   }
 
-  const response = await handleMcpBody(body, createGlogMcpServer({ db, userId }))
+  const response = await handleMcpBody(body, createGDiaryMcpServer({ db, userId }))
   setHeader(event, 'Cache-Control', 'no-store')
   if (response === null) {
     setResponseStatus(event, 202)

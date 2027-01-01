@@ -365,7 +365,7 @@ const activityQuery = computed(() => ({
 }))
 
 const { data: timelineData } = useLazyFetch<ActivitiesApiResponse>('/api/activities', {
-  key: 'waylog-photos-page-places',
+  key: 'gdiary-photos-page-places',
   query: activityQuery
 })
 

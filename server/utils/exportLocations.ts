@@ -1,5 +1,5 @@
 import type { ExportPoint, ExportRange } from '#shared/utils/exportData'
-import type { WaylogQueryRunner, SqlArg } from './db'
+import type { GDiaryQueryRunner, SqlArg } from './db'
 import { toRawPoint, type GpsPointRow } from './gpsSegments'
 
 export interface UserLocationQuery {
@@ -17,7 +17,7 @@ export interface UserLocationQuery {
  * - id 순으로 limit 줄까지 살펴보고, 묶음 안에서는 시각 순
  */
 export async function queryUserLocations(
-  db: WaylogQueryRunner,
+  db: GDiaryQueryRunner,
   userId: string,
   query: UserLocationQuery
 ): Promise<{ points: ExportPoint[], hasMore: boolean, next: number | null }> {

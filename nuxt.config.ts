@@ -10,7 +10,7 @@ export default defineNuxtConfig({
   ssr: false,
   app: {
     head: {
-      title: 'GLog — Personal Lifelog & Markdown Journal',
+      title: 'GDiary — Personal Lifelog & Markdown Journal',
       meta: [
         { name: 'description', content: 'Personal lifelogging with your own cloud storage, GPS route timeline, and markdown journal' }
       ],

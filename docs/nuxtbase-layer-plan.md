@@ -1,17 +1,17 @@
 # nuxtbase layer 이전 계획
 
-Waylog 에 있는 공통 기능을 `github:gofcon/nuxtbase`(로컬 `D:\Nuxt\layer\nuxtbase`)로 옮기는 계획.
-작업은 nuxtbase 에서 하고, 버전마다 Waylog 의 `extends` 를 올려 바꿔 끼운다.
+GDiary 에 있는 공통 기능을 `github:gofcon/nuxtbase`(로컬 `D:\Nuxt\layer\nuxtbase`)로 옮기는 계획.
+작업은 nuxtbase 에서 하고, 버전마다 GDiary 의 `extends` 를 올려 바꿔 끼운다.
 
-- 현재 (2026-12-19): Waylog `extends: ['github:gofcon/nuxtbase#v1.9.0']`. 1~3단계는 nuxtbase 가 `v1.9.0` 하나로 냈고 Waylog 적용 완료, 남은 것은 4단계
-- 원칙: **일반 기능은 layer, Waylog 데이터 모델에 묶인 것은 앱**. layer 화면은 slot 으로 앱 정보를 끼울 자리를 둔다
+- 현재 (2026-12-19): GDiary `extends: ['github:gofcon/nuxtbase#v1.9.0']`. 1~3단계는 nuxtbase 가 `v1.9.0` 하나로 냈고 GDiary 적용 완료, 남은 것은 4단계
+- 원칙: **일반 기능은 layer, GDiary 데이터 모델에 묶인 것은 앱**. layer 화면은 slot 으로 앱 정보를 끼울 자리를 둔다
 - layer 규칙: i18n 키는 `nuxtbase.*`, 설정은 `app.config.ts`, 공통 컴포넌트는 `G*` / `GBlock*`, README 에 사용법 기록
 
 ---
 
 ## 적용 결과 (v1.9.0, 2026-12-19)
 
-| 기능 | layer 것을 씀 | Waylog 에 남긴 것 |
+| 기능 | layer 것을 씀 | GDiary 에 남긴 것 |
 |---|---|---|
 | 로그인 서버 | `serverAuth`, `getAuthSession`, `requireAuthSession`, `/api/auth/**` | `server/plugins/auth.ts`: DB 연결(kysely), `admin_yn`, secret · 주소, `ready: getDb` |
 | API 보호 | `auth.protectApi` + 서버 미들웨어 | 공개 웹훅 목록 `shared/utils/publicApiRoutes.ts` |
@@ -35,7 +35,7 @@ layer 에서 고치면 좋은 것 (다음 버전)
 ## 0. 먼저 정할 것 (작업 전)
 
 ### 0-1. 인증 DB 열 이름이 다름 ⚠️
-| | nuxtbase | Waylog |
+| | nuxtbase | GDiary |
 |---|---|---|
 | 연결 | drizzle (`server/database/schema.ts`) | kysely `LibsqlDialect` (better-auth 기본) |
 | 열 이름 | **snake_case** (`email_verified`, `created_at`, `user_id`) | **camelCase** (`emailVerified`, `createdAt`, `userId`) |
@@ -45,7 +45,7 @@ layer 에서 고치면 좋은 것 (다음 버전)
 
 **결정: layer 를 better-auth 기본 이름(camelCase)으로 맞춘다** (2026-12-19)
 - better-auth 의 기본 열 이름이 camelCase(`emailVerified`, `userId`, `activeOrganizationId`)이고, 공식 문서 · CLI(`npx @better-auth/cli generate`) · 플러그인(organization 등)이 모두 이 이름을 기준으로 함. snake_case 는 `fields` 매핑을 열마다 따로 적어야 하고 플러그인을 켤 때마다 늘어남
-- nuxtbase 를 쓰는 다른 앱이 없어 layer 쪽 변경 영향이 없고, Waylog 운영 DB(Turso)는 이미 camelCase 라 데이터 변경 없음
+- nuxtbase 를 쓰는 다른 앱이 없어 layer 쪽 변경 영향이 없고, GDiary 운영 DB(Turso)는 이미 camelCase 라 데이터 변경 없음
 - 할 일: `server/database/schema.ts` 의 열 이름만 camelCase 로 (`integer('emailVerified', …)` 등, TS 속성 이름은 그대로). layer 로컬 `.data/auth.db` 는 지우고 `db:push` 다시
 - 규칙: **better-auth 가 만드는 테이블 = camelCase, 앱 테이블 = snake_case**
   - better-auth 테이블: `user`, `session`, `account`, `verification` + organization 플러그인 `organization`, `member`(`organizationId`, `userId`), `invitation`(`organizationId`, `inviterId`), `session.activeOrganizationId`
@@ -53,10 +53,10 @@ layer 에서 고치면 좋은 것 (다음 버전)
   - `user` 에 앱이 더하는 열: 새 열은 camelCase 로 (`color` 처럼 한 단어면 상관없음). 기존 `admin_yn` 은 그대로 두되 layer 로 옮길 일이 생기면 그때 이름 정리
 
 ### 0-2. 다른 앱 영향
-현재 nuxtbase 를 쓰는 앱은 Waylog 하나 (2026-12-19 확인). 새 앱이 생기기 전에 2단계(인증 통합)까지 끝내는 것이 좋음.
+현재 nuxtbase 를 쓰는 앱은 GDiary 하나 (2026-12-19 확인). 새 앱이 생기기 전에 2단계(인증 통합)까지 끝내는 것이 좋음.
 
 ### 0-3. 개발 방식
-layer 변경을 바로 확인하려면 Waylog `nuxt.config.ts` 를 잠시 로컬 경로로:
+layer 변경을 바로 확인하려면 GDiary `nuxt.config.ts` 를 잠시 로컬 경로로:
 ```ts
 extends: ['../../Nuxt/layer/nuxtbase'] // 확인 끝나면 github:gofcon/nuxtbase#vX.Y.Z 로 되돌림
 ```
@@ -74,21 +74,21 @@ extends: ['../../Nuxt/layer/nuxtbase'] // 확인 끝나면 github:gofcon/nuxtbas
 2. **화면 설정 블록** `GBlockAppearance` (가칭)
    - 라이트 · 다크 · 시스템 (`useColorMode`), 언어 (`useUiLocale` / `setLocale`), 개인 색 선택
    - slot: `preview` (앱이 개인 색 미리보기를 끼움), `extra` (앱 전용 행 추가)
-   - 데이터 배열 기반 `URadioGroup` (지금 Waylog `ColorSwatchPicker` 를 `GColorSwatchPicker` 로 이전)
+   - 데이터 배열 기반 `URadioGroup` (지금 GDiary `ColorSwatchPicker` 를 `GColorSwatchPicker` 로 이전)
 3. **개인 색 (사용자마다 하나)**
    - `app.config.ts`: `personalColor: { enabled, default: '#4f46e5', presets: [{ id, color }] }`
    - 서버: better-auth `user.additionalFields.color` (input: false) + drizzle `user.color` 열, `PUT /api/nuxtbase/user/color` (zod HEX 검증)
    - 클라이언트: `useUserColor()` → `{ color, presetId, presets, setColor }` (세션의 `user.color`, 없으면 기본 색, 저장 후 세션 다시 읽기)
-   - 공용 함수: `resolvePersonalColor()`, `isHexColor()` (Waylog `shared/utils/personalColor.ts` 이전)
+   - 공용 함수: `resolvePersonalColor()`, `isHexColor()` (GDiary `shared/utils/personalColor.ts` 이전)
 4. i18n `nuxtbase.appearance.*`, README "화면 설정 · 개인 색" 절
 5. 태그 `v1.7.0`
 
-### Waylog 바꿔 끼우기
+### GDiary 바꿔 끼우기
 - `nuxt.config.ts` extends → `#v1.7.0`
 - `location.vue` 등 `definePageMeta({ panels: { left: { mobileSize: 'md' } } })` → `main.css` 임시 규칙, `ActivitySidebar` `mobileWide`, `AiDetail` `data-mobile-panel` 삭제 (`docs/refactoring-plan.md` "임시 CSS")
 - `AppearanceSection.vue` → `GBlockAppearance` + `#preview` slot 에 지도 노드 미리보기만 남김
 - `useActivityTheme()` → `useUserColor()` 를 감싸는 얇은 래퍼 (기기 색 대체 `setLegacyColor` 는 앱에 남김), `ColorSwatchPicker.vue` · `PUT /api/user/color` 삭제
-- 인증이 아직 앱 것이므로 **Waylog `server/utils/auth.ts` 의 `color` 필드는 유지** (layer 엔드포인트 대신 앱 엔드포인트를 쓰거나, 2단계까지 앱 엔드포인트 유지)
+- 인증이 아직 앱 것이므로 **GDiary `server/utils/auth.ts` 의 `color` 필드는 유지** (layer 엔드포인트 대신 앱 엔드포인트를 쓰거나, 2단계까지 앱 엔드포인트 유지)
 
 ### 확인
 - 라이트/다크 · 언어 · 개인 색 저장 → 새로고침 후 유지, 다른 브라우저에서도 같은 색
@@ -98,10 +98,10 @@ extends: ['../../Nuxt/layer/nuxtbase'] // 확인 끝나면 github:gofcon/nuxtbas
 
 ## 2단계 — v1.8.0: 인증 통합 (큼, 로그인에 직접 영향) ✅ v1.9.0 에 포함
 
-Waylog 가 layer 인증을 통째로 덮어쓰는 구조를 없앤다. 3단계(조직)의 전제.
+GDiary 가 layer 인증을 통째로 덮어쓰는 구조를 없앤다. 3단계(조직)의 전제.
 
 ### 지금 차이
-| | nuxtbase | Waylog |
+| | nuxtbase | GDiary |
 |---|---|---|
 | 서버 | `serverAuth()`, `getAuthSession()`, `requireUser()` | `auth`(lazy), `getOptionalSession()`, `requireAuthSession()` (event.context 캐시, 401 코드 `UNAUTHORIZED`) |
 | 로그인 방식 | Google | Google + **이메일 · 비밀번호** |
@@ -116,13 +116,13 @@ Waylog 가 layer 인증을 통째로 덮어쓰는 구조를 없앤다. 3단계(�
 1. **인증 옵션 주입**: 앱이 better-auth 옵션을 더할 수 있게
    - 서버 util `defineNuxtbaseAuth()` 또는 Nitro 훅 `nuxtbase:auth-options` 로 `plugins`, `user.additionalFields`, `databaseHooks`, `database`(0-1 A안), `trustedOrigins` 를 합침
    - `app.config.ts`: `auth.providers: ['google', 'email']` (이메일 · 비밀번호 켜기)
-2. **스키마 검사 순서** 보장: better-auth 는 스키마 검사 실패를 **프로세스가 끝날 때까지 기억**함 → 세션 조회 · `/api/auth/**` 전에 항상 앱 스키마 준비 훅을 먼저 기다리게 (`nuxtbase:db-ready` 같은 훅, Waylog 에선 `getDb()`)
+2. **스키마 검사 순서** 보장: better-auth 는 스키마 검사 실패를 **프로세스가 끝날 때까지 기억**함 → 세션 조회 · `/api/auth/**` 전에 항상 앱 스키마 준비 훅을 먼저 기다리게 (`nuxtbase:db-ready` 같은 훅, GDiary 에선 `getDb()`)
 3. **클라이언트 하나로**: `useAuth()` 가 better-auth client 를 노출 (`useAuth().client`), 플러그인(organizationClient 등)은 옵션으로. 세션 상태도 하나 (`useState('auth-session')`)
 4. **서버 API 보호(선택 켜기)**: `server/middleware` 로 `/api/**` 로그인 필수 + 공개 경로 목록 (`app.config` 또는 `defineNuxtbasePublicRoutes()`), 401 은 오류 코드 형식(아래 4단계와 맞춤)
 5. **로그인 화면**: 이메일 · 비밀번호 폼 포함, 문구 i18n, 로그인 후 이동은 기존 `safeRedirect`
 6. 태그 `v1.8.0`
 
-### Waylog 바꿔 끼우기
+### GDiary 바꿔 끼우기
 - `server/utils/auth.ts` → 옵션 주입 파일로 축소 (organization 플러그인 · 개인 조직 훅 · `admin_yn`/`color` · libsql 연결)
 - `security.ts` 의 `getOptionalSession`/`requireAuthSession` → layer 것 사용 (이름 다르면 래퍼), `server/middleware/auth.ts` · `apiAccess.ts` → layer 공개 경로 목록으로
 - `app/utils/auth-client.ts` 삭제 → `useAuth()` 로 (`settings.vue`, `AppUserMenu.vue`, `AppLoginForm.vue`, `useActivityTheme.ts`)
@@ -138,7 +138,7 @@ Waylog 가 layer 인증을 통째로 덮어쓰는 구조를 없앤다. 3단계(�
 ## 3단계 — v1.9.0: 조직 · 멤버 관리 ✅ v1.9.0 에 포함
 
 ### 나누기
-| layer (일반) | Waylog (앱 전용) |
+| layer (일반) | GDiary (앱 전용) |
 |---|---|
 | 조직 만들기 · 전환 · 개수 제한 | 조직별 기기 수 · 통계 (slot) |
 | 초대 보내기 · 받은 초대 수락 / 거절 / 취소 | 기록 공유 규칙 (방문 공유, 메모 · 지출 비공개 등 — `dataScope*.ts`) |
@@ -149,13 +149,13 @@ Waylog 가 layer 인증을 통째로 덮어쓰는 구조를 없앤다. 3단계(�
 1. `app.config.ts`: `auth.organization: { enabled, limit, autoPersonalOrg }` → 켜면 better-auth `organization` 플러그인 + 클라이언트 `organizationClient`
 2. 스키마: `organization`, `member`, `invitation` 테이블 + `session.activeOrganizationId` (0-1 결정에 맞춰)
 3. `useOrganization()`: 활성 조직, 내 조직 목록, 멤버, 받은 초대, 동작(create / setActive / invite / accept / reject / cancel / removeMember)
-   - Waylog 의 `/api/organization/actions.post.ts` 대부분은 better-auth 조직 엔드포인트(`/api/auth/organization/*`)를 클라이언트에서 바로 부르면 됨 → layer 서버 코드 최소화
+   - GDiary 의 `/api/organization/actions.post.ts` 대부분은 better-auth 조직 엔드포인트(`/api/auth/organization/*`)를 클라이언트에서 바로 부르면 됨 → layer 서버 코드 최소화
 4. 화면 `GBlockOrganization` (가칭): 받은 초대 · 활성 조직 카드 · 조직 목록 · 멤버 · 초대
    - slot: `stats` (활성 조직 카드 통계), `member-extra` (멤버 행 오른쪽)
 5. 개인 조직 자동 생성 (`ensureUserDefaultOrganization` 이전, 이름 · slug 규칙은 옵션)
 6. i18n `nuxtbase.organization.*`, 태그 `v1.9.0`
 
-### Waylog 바꿔 끼우기
+### GDiary 바꿔 끼우기
 - `OrganizationSection.vue`(534줄) → `GBlockOrganization` + `#stats` 에 기기 수
 - `useOrganizationApi.ts`, `/api/organization/actions.post.ts`, `details.get.ts` → 앱 통계가 필요한 부분만 남기고 삭제
 - `server/utils/organization.ts` → layer 것 사용
@@ -170,9 +170,9 @@ Waylog 가 layer 인증을 통째로 덮어쓰는 구조를 없앤다. 3단계(�
 
 ## 4단계 — v1.10.0 이후: 추가로 옮길 공통 기능
 
-Waylog 코드를 훑어 일반 기능으로 보이는 것. 위 단계와 독립이라 순서는 필요에 따라.
+GDiary 코드를 훑어 일반 기능으로 보이는 것. 위 단계와 독립이라 순서는 필요에 따라.
 
-| 우선 | 기능 | Waylog 위치 | layer 형태 | 비고 |
+| 우선 | 기능 | GDiary 위치 | layer 형태 | 비고 |
 |---|---|---|---|---|
 | 높음 | **API 오류 코드 체계** | `shared/utils/apiErrors.ts`, `server/utils/apiError.ts`, `app/plugins/api-errors.ts`, `app/utils/toErrorMessage.ts` | 서버 `apiError(status, code, msg)`, 클라이언트 `toErrorMessage` 가 `data.code` 를 i18n 으로 번역. 코드 목록은 앱이 확장 | layer 에 이미 `toErrorMessage` 가 있음 → **앱이 덮어쓰는 중**, 합쳐야 함 |
 | 높음 | **zod 요청 검증** | `server/utils/validation.ts` (`readBodyWith`) | `readBodyWith(event, schema)` → 400 + `INVALID_INPUT` + issues | 오류 코드 체계와 같이 |
@@ -196,7 +196,7 @@ nuxtbase
 - [ ] `pnpm lint` · 타입 확인, 다른 앱 영향 확인 (0-2)
 - [ ] 태그 `vX.Y.Z` 푸시
 
-Waylog
+GDiary
 - [ ] 로컬 경로 extends 로 먼저 확인 → `github:gofcon/nuxtbase#vX.Y.Z` 로 바꿈
 - [ ] 앱 쪽 중복 코드 삭제, `npm test` · lint · 브라우저 확인 (데스크톱 + 모바일 375px)
 - [ ] `docs/refactoring-plan.md` 진행 기록, 운영 DB 변경이 있으면 백업 후 수동 적용 안내
