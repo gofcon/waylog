@@ -1,5 +1,5 @@
 import type { EventPhoto } from '#shared/types/domain'
-import type { SqlArg, WaylogDb } from './db'
+import type { SqlArg, GDiaryDb } from './db'
 import { deleteS3Object } from './s3Client'
 import { getUserStorage } from './userStorage'
 
@@ -51,7 +51,7 @@ export function insertPhotoStatement(photo: NewPhoto, options: { replace?: boole
   }
 }
 
-export async function deleteStoredPhotoBacking(db: WaylogDb, storageType: string, filePath: string, ownerUserId: string | null) {
+export async function deleteStoredPhotoBacking(db: GDiaryDb, storageType: string, filePath: string, ownerUserId: string | null) {
   if (storageType === 's3_ref' || !filePath) {
     // 저장소에서 스캔·참조한 사진은 원본 파일을 절대 삭제하지 않음
     return
@@ -71,7 +71,7 @@ export async function deleteStoredPhotoBacking(db: WaylogDb, storageType: string
 }
 
 /** 기록을 지우기 전에 그 기록의 사진도 지움 (앱에서 올린 파일은 저장소에서도) */
-export async function deletePhotosForEventIds(db: WaylogDb, eventIds: string[]) {
+export async function deletePhotosForEventIds(db: GDiaryDb, eventIds: string[]) {
   if (!eventIds || eventIds.length === 0) return
   const placeholders = eventIds.map(() => '?').join(',')
   const rows = await db.all<{ file_path: string, storage_type: string, user_id: string | null }>(
@@ -99,7 +99,7 @@ export function resolvePhotoClientUrl(row: { id: string }): string {
  */
 /** 합쳐진 방문(merged_node_ids)에 연결된 사진은 화면에 남은 방문에 붙임 */
 export async function attachPhotosToEvents<T extends { id: string, photos?: EventPhoto[], merged_node_ids?: string[] }>(
-  db: WaylogDb,
+  db: GDiaryDb,
   events: T[],
   viewerUserId?: string
 ): Promise<T[]> {
@@ -147,7 +147,7 @@ export async function attachPhotosToEvents<T extends { id: string, photos?: Even
 }
 
 /** 사용자가 웹에서 직접 정한 저장소 사진으로 표시. 앱의 연결이 덮어쓰지 않음 */
-export async function markPhotosManual(db: Pick<WaylogDb, 'run'>, userId: string, filePaths: string[]): Promise<void> {
+export async function markPhotosManual(db: Pick<GDiaryDb, 'run'>, userId: string, filePaths: string[]): Promise<void> {
   for (const path of filePaths) {
     await db.run('INSERT OR IGNORE INTO manual_photos (user_id, file_path) VALUES (?, ?)', [userId, path])
   }

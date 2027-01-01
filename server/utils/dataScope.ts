@@ -1,5 +1,5 @@
 import type { H3Event } from 'h3'
-import { getDb, type WaylogQueryRunner } from './db'
+import { getDb, type GDiaryQueryRunner } from './db'
 import { canModifyEvent, canModifyPhoto, eventScopeCondition, type DataScope } from './dataScopeRules'
 import { apiError } from './apiError'
 
@@ -44,7 +44,7 @@ export async function resolveDataScope(event: H3Event, requestedOrgId?: string |
  * - 판단 규칙은 assertCanModifyEvents 와 동일 (화면은 이 값으로 버튼을 끄고, 서버는 다시 검사)
  */
 export async function markModifiableEvents<T extends { user_id?: string | null }>(
-  db: WaylogQueryRunner,
+  db: GDiaryQueryRunner,
   scope: DataScope,
   events: T[]
 ): Promise<void> {
@@ -58,7 +58,7 @@ export async function markModifiableEvents<T extends { user_id?: string | null }
  * 이벤트 수정/삭제 권한 검사 — 본인 소유 항목만 (하나라도 권한이 없으면 403)
  */
 export async function assertCanModifyEvents(
-  db: WaylogQueryRunner,
+  db: GDiaryQueryRunner,
   scope: DataScope,
   events: { user_id?: string | null }[]
 ): Promise<void> {
@@ -72,7 +72,7 @@ export async function assertCanModifyEvents(
  * 단일 이벤트 조회 + 수정 권한 검사 (없으면 404, 권한 없으면 403)
  */
 export async function requireModifiableEvent<T extends { user_id?: string | null }>(
-  db: WaylogQueryRunner,
+  db: GDiaryQueryRunner,
   scope: DataScope,
   eventId: string
 ): Promise<T> {
@@ -87,7 +87,7 @@ export async function requireModifiableEvent<T extends { user_id?: string | null
 /**
  * 이벤트 조회 권한 검사 (범위 밖이면 존재 여부를 노출하지 않도록 404)
  */
-export async function assertCanViewEvents(db: WaylogQueryRunner, scope: DataScope, eventIds: string[]): Promise<void> {
+export async function assertCanViewEvents(db: GDiaryQueryRunner, scope: DataScope, eventIds: string[]): Promise<void> {
   const ids = Array.from(new Set(eventIds.filter(Boolean)))
   if (ids.length === 0) return
   const cond = eventScopeCondition('e', scope)
@@ -106,7 +106,7 @@ export async function assertCanViewEvents(db: WaylogQueryRunner, scope: DataScop
 /**
  * 단일 이벤트 조회 (조회 범위 밖이거나 없으면 404) — 본인 사진을 공유된 방문 기록에 첨부할 때 사용
  */
-export async function requireViewableEvent<T>(db: WaylogQueryRunner, scope: DataScope, eventId: string): Promise<T> {
+export async function requireViewableEvent<T>(db: GDiaryQueryRunner, scope: DataScope, eventId: string): Promise<T> {
   const cond = eventScopeCondition('e', scope)
   const row = await db.get<T>(`SELECT e.* FROM timeline_events e WHERE e.id = ? AND ${cond.sql}`, [eventId, ...cond.args])
   if (!row) {
@@ -115,7 +115,7 @@ export async function requireViewableEvent<T>(db: WaylogQueryRunner, scope: Data
   return row
 }
 
-export async function assertCanViewEvent(db: WaylogQueryRunner, scope: DataScope, eventId: string): Promise<void> {
+export async function assertCanViewEvent(db: GDiaryQueryRunner, scope: DataScope, eventId: string): Promise<void> {
   await assertCanViewEvents(db, scope, [eventId])
 }
 
@@ -125,7 +125,7 @@ export async function assertCanViewEvent(db: WaylogQueryRunner, scope: DataScope
  * - modify: 사진 소유자 본인 (소유자 미지정 레거시 사진은 이벤트 수정 권한)
  */
 export async function requirePhotoAccess<T extends { event_id: string | null, user_id?: string | null, is_shared?: number | null }>(
-  db: WaylogQueryRunner,
+  db: GDiaryQueryRunner,
   scope: DataScope,
   photo: T | undefined,
   mode: 'view' | 'modify'

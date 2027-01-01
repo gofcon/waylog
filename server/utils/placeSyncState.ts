@@ -1,11 +1,11 @@
 import type { PlaceSyncState } from '#shared/types/domain'
-import type { WaylogDb } from './db'
+import type { GDiaryDb } from './db'
 import { getPlaceSyncReport, parsePlaceSendSelection, placesFolderOf } from './placeFileSync'
 import { loadVisibleGroups } from './placeStore'
 import { getUserStorageRow } from './userStorage'
 
 /** 설정 화면에 보일 장소 맞추기 상태 */
-export async function loadPlaceSyncState(db: WaylogDb, { userId, isAdmin }: { userId: string, isAdmin: boolean }): Promise<PlaceSyncState> {
+export async function loadPlaceSyncState(db: GDiaryDb, { userId, isAdmin }: { userId: string, isAdmin: boolean }): Promise<PlaceSyncState> {
   const [row, groups, counts, report] = await Promise.all([
     getUserStorageRow(db, userId),
     loadVisibleGroups(db, userId),

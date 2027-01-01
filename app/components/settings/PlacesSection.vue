@@ -270,7 +270,7 @@ watch(tableData, (value) => {
 
 const { data: mapData, pending: isMapLoading, execute: fetchMap } = useLazyFetch<LocationCachePageResponse>(
   '/api/settings/location-cache',
-  { key: 'waylog-places-map', immediate: false, watch: false, query: { ...filters, grouped: 'false', limit: 'all' } }
+  { key: 'gdiary-places-map', immediate: false, watch: false, query: { ...filters, grouped: 'false', limit: 'all' } }
 )
 watch([viewMode, search, sourceFilter, scopeQuery, groupFilter], () => {
   if (viewMode.value === 'map') fetchMap()

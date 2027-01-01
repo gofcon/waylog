@@ -341,7 +341,7 @@ test('timelineRefiner filters GPS-bounce/wrapping activities while keeping genui
 })
 
 test('zipBuilder creates valid PKZIP archive with UTF-8 markdown contents', () => {
-  const sampleMd = '---\ndate: "2026-12-07"\ntitle: "Waylog 테스트"\n---\n\n오늘의 기록\n'
+  const sampleMd = '---\ndate: "2026-12-07"\ntitle: "GDiary 테스트"\n---\n\n오늘의 기록\n'
   const zip = buildZipBuffer([
     { filename: '2026-12-07.md', content: sampleMd },
     { filename: '2026-12-06.md', content: '# 어제\n' }
@@ -655,7 +655,7 @@ test('exifParser extracts GPS coordinates and DateTimeOriginal from JPEG APP1', 
 test('s3Client generates valid AWS SigV4 pre-signed URLs for R2 and OCI S3', () => {
   const cfg = {
     endpoint: 'https://abc123.r2.cloudflarestorage.com',
-    bucket: 'waylog-photos',
+    bucket: 'gdiary-photos',
     region: 'auto',
     accessKeyId: 'AKIAEXAMPLE',
     secretAccessKey: 'super-secret-key'
@@ -666,7 +666,7 @@ test('s3Client generates valid AWS SigV4 pre-signed URLs for R2 and OCI S3', () 
   const parsed = new URL(putUrl)
 
   assert.equal(parsed.origin, 'https://abc123.r2.cloudflarestorage.com')
-  assert.equal(parsed.pathname, '/waylog-photos/photos/2026-12/test-photo.jpg')
+  assert.equal(parsed.pathname, '/gdiary-photos/photos/2026-12/test-photo.jpg')
   assert.equal(parsed.searchParams.get('X-Amz-Algorithm'), 'AWS4-HMAC-SHA256')
   assert.equal(parsed.searchParams.get('X-Amz-Credential'), 'AKIAEXAMPLE/20261207/auto/s3/aws4_request')
   assert.equal(parsed.searchParams.get('X-Amz-Date'), '20261207T020000Z')
@@ -675,10 +675,10 @@ test('s3Client generates valid AWS SigV4 pre-signed URLs for R2 and OCI S3', () 
   assert.match(parsed.searchParams.get('X-Amz-Signature') || '', /^[0-9a-f]{64}$/)
 
   const publicUrl = getS3ObjectReadUrl(
-    { ...cfg, publicBaseUrl: 'https://cdn.waylog.app' },
+    { ...cfg, publicBaseUrl: 'https://cdn.gdiary.app' },
     'photos/2026-12/test-photo.jpg'
   )
-  assert.equal(publicUrl, 'https://cdn.waylog.app/photos/2026-12/test-photo.jpg')
+  assert.equal(publicUrl, 'https://cdn.gdiary.app/photos/2026-12/test-photo.jpg')
 })
 
 test('shared Uint8Array exifParser runs identically without Node Buffer', () => {
@@ -745,7 +745,7 @@ test('s3Client signs ListObjectsV2 URL and parses XML response with XML entity d
 
   const cfg = {
     endpoint: 'https://account123.r2.cloudflarestorage.com',
-    bucket: 'glog-photos',
+    bucket: 'gdiary-photos',
     region: 'auto',
     accessKeyId: 'AKIAEXAMPLE',
     secretAccessKey: 'SECRETEXAMPLE'
@@ -756,7 +756,7 @@ test('s3Client signs ListObjectsV2 URL and parses XML response with XML entity d
     { prefix: 'photos/u/user_01/', maxKeys: 200 },
     { now: new Date('2026-12-15T00:00:00Z'), expiresIn: 300 }
   )
-  assert.ok(listUrl.startsWith('https://account123.r2.cloudflarestorage.com/glog-photos?'))
+  assert.ok(listUrl.startsWith('https://account123.r2.cloudflarestorage.com/gdiary-photos?'))
   assert.ok(listUrl.includes('list-type=2'))
   assert.ok(listUrl.includes('prefix=photos%2Fu%2Fuser_01%2F'))
   assert.ok(listUrl.includes('X-Amz-Signature='))
@@ -1275,9 +1275,9 @@ test('personal storage: folders, endpoint and sealed secrets', () => {
   assert.equal(normalizeStorageFolder(' /timeline//2026 '), 'timeline/2026/')
   assert.equal(normalizeStorageFolder(''), '')
   assert.equal(normalizeStorageFolder('a/../b'), null)
-  assert.equal(joinStorageFolder(normalizeStorageFolder('/waylog'), 'timeline/'), 'waylog/timeline/')
+  assert.equal(joinStorageFolder(normalizeStorageFolder('/gdiary'), 'timeline/'), 'gdiary/timeline/')
   assert.equal(joinStorageFolder('', 'photos/'), 'photos/')
-  assert.equal(joinStorageFolder('waylog/', ''), 'waylog/')
+  assert.equal(joinStorageFolder('gdiary/', ''), 'gdiary/')
   assert.equal(normalizeStorageEndpoint('https://abc.r2.cloudflarestorage.com/'), 'https://abc.r2.cloudflarestorage.com')
   assert.equal(normalizeStorageEndpoint('http://abc.example.com'), null)
 
@@ -1313,7 +1313,7 @@ test('personal storage: memo folder format', () => {
 })
 
 test('storage notifications: file paths, tracks, drafts', () => {
-  const body = JSON.stringify({ event: 'sync.completed', objects: [{ key: 'waylog/messages/2026/12/22/131536-a.json' }, { key: 'waylog/photos/2026/12/IMG_1.jpg' }] })
+  const body = JSON.stringify({ event: 'sync.completed', objects: [{ key: 'gdiary/messages/2026/12/22/131536-a.json' }, { key: 'gdiary/photos/2026/12/IMG_1.jpg' }] })
   assert.deepEqual(resolveSyncWebhookSources(undefined, JSON.parse(body)), ['memos'])
   assert.equal(isTestNotification(undefined, undefined, { event: 'webhook.test' }), true)
   assert.equal(isTestNotification(undefined, undefined, { event: 'sync.completed' }), false)
@@ -1382,24 +1382,24 @@ test('storage notifications: file paths, tracks, drafts', () => {
   // 다중 폴더 수집 + 같은 분류 중첩 합치기 + 다른 분류 중첩 시 최장 경로 우선(Longest Prefix Match)
   assert.deepEqual(collapseNestedFolders(['a/b/', 'a/', 'c/']), ['a/', 'c/'])
   const nestedFolders = {
-    timeline: ['waylog/logs/timeline/', 'waylog/timeline-backup/'],
-    photos: ['waylog/cam/'],
-    memos: ['waylog/logs/']
+    timeline: ['gdiary/logs/timeline/', 'gdiary/timeline-backup/'],
+    photos: ['gdiary/cam/'],
+    memos: ['gdiary/logs/']
   }
-  assert.equal(matchStorageFolderKind('waylog/logs/timeline/2026.json', nestedFolders), 'timeline')
-  assert.equal(isOwnedByFolderKind('waylog/logs/timeline/2026.json', 'memos', nestedFolders), false)
-  assert.equal(isOwnedByFolderKind('waylog/logs/memo/2026.json', 'memos', nestedFolders), true)
-  assert.equal(matchStorageFolderKind('waylog/timeline-backup/old.json', nestedFolders), 'timeline')
+  assert.equal(matchStorageFolderKind('gdiary/logs/timeline/2026.json', nestedFolders), 'timeline')
+  assert.equal(isOwnedByFolderKind('gdiary/logs/timeline/2026.json', 'memos', nestedFolders), false)
+  assert.equal(isOwnedByFolderKind('gdiary/logs/memo/2026.json', 'memos', nestedFolders), true)
+  assert.equal(matchStorageFolderKind('gdiary/timeline-backup/old.json', nestedFolders), 'timeline')
   assert.deepEqual(
-    resolveSyncWebhookSources(undefined, { objects: [{ key: 'waylog/logs/timeline/2026.json' }] }, nestedFolders),
+    resolveSyncWebhookSources(undefined, { objects: [{ key: 'gdiary/logs/timeline/2026.json' }] }, nestedFolders),
     []
   )
 
   // 사용자 폴더 prefix 기반 웹훅 소스 식별 및 일반폴더 무시
-  const userFolders = { timeline: 'waylog/gps-timeline/', photos: 'waylog/cam/', memos: 'waylog/inbox/' }
-  assert.deepEqual(resolveSyncWebhookSources(undefined, { objects: [{ key: 'waylog/cam/2026/12/a.jpg' }] }, userFolders), [])
-  assert.deepEqual(resolveSyncWebhookSources(undefined, { objects: [{ key: 'waylog/inbox/files/doc.pdf' }] }, userFolders), ['memos'])
-  assert.deepEqual(resolveSyncWebhookSources(undefined, { objects: [{ key: 'waylog/docs/manual.pdf' }] }, userFolders), [])
+  const userFolders = { timeline: 'gdiary/gps-timeline/', photos: 'gdiary/cam/', memos: 'gdiary/inbox/' }
+  assert.deepEqual(resolveSyncWebhookSources(undefined, { objects: [{ key: 'gdiary/cam/2026/12/a.jpg' }] }, userFolders), [])
+  assert.deepEqual(resolveSyncWebhookSources(undefined, { objects: [{ key: 'gdiary/inbox/files/doc.pdf' }] }, userFolders), ['memos'])
+  assert.deepEqual(resolveSyncWebhookSources(undefined, { objects: [{ key: 'gdiary/docs/manual.pdf' }] }, userFolders), [])
 
   // 타임라인 폴더를 지정하지 않으면 다른 폴더의 json 을 타임라인으로 보지 않음
   const noTimeline = { track: ['gtrace/gps/'], timeline: joinStorageFolderList('gtrace/', '', { allowEmpty: true }), photos: ['gtrace/photos/'], memos: ['gtrace/message/'] }
@@ -1409,9 +1409,9 @@ test('storage notifications: file paths, tracks, drafts', () => {
   assert.deepEqual(resolveSyncWebhookSources(undefined, { key: 'gtrace/journals/2026/12/2026-12-28.md' }, noTimeline), [])
 
   // 메모 첨부 파일 key 정규화 (서브폴더 files/ 포함)
-  assert.equal(resolveMemoAttachmentKey('files/20261222-a.pdf', 'waylog/', 'waylog/messages/'), 'waylog/messages/files/20261222-a.pdf')
-  assert.equal(resolveMemoAttachmentKey('messages/files/20261222-a.pdf', 'waylog/', 'waylog/messages/'), 'waylog/messages/files/20261222-a.pdf')
-  assert.equal(resolveMemoAttachmentKey('waylog/messages/files/20261222-a.pdf', 'waylog/', 'waylog/messages/'), 'waylog/messages/files/20261222-a.pdf')
+  assert.equal(resolveMemoAttachmentKey('files/20261222-a.pdf', 'gdiary/', 'gdiary/messages/'), 'gdiary/messages/files/20261222-a.pdf')
+  assert.equal(resolveMemoAttachmentKey('messages/files/20261222-a.pdf', 'gdiary/', 'gdiary/messages/'), 'gdiary/messages/files/20261222-a.pdf')
+  assert.equal(resolveMemoAttachmentKey('gdiary/messages/files/20261222-a.pdf', 'gdiary/', 'gdiary/messages/'), 'gdiary/messages/files/20261222-a.pdf')
 
   // 메모/지출 자동 판별
   const baseMemo = {
@@ -1499,7 +1499,7 @@ test('i18n: messages have no HTML-like tags (vue-i18n fails the build on them)',
 
 test('mcp: initialize, tools, errors and notifications follow JSON-RPC', async () => {
   const server = {
-    name: 'glog',
+    name: 'gdiary',
     version: '1.0.0',
     instructions: 'hi',
     tools: [{ name: 'echo', description: 'echo', inputSchema: { type: 'object' } }],
@@ -1510,7 +1510,7 @@ test('mcp: initialize, tools, errors and notifications follow JSON-RPC', async (
   }
   const init = await handleMcpBody({ jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2025-03-26' } }, server)
   assert.equal(init.result.protocolVersion, '2025-03-26')
-  assert.equal(init.result.serverInfo.name, 'glog')
+  assert.equal(init.result.serverInfo.name, 'gdiary')
   assert.ok(init.result.capabilities.tools)
   const unknownVersion = await handleMcpBody({ jsonrpc: '2.0', id: 2, method: 'initialize', params: { protocolVersion: '1999-01-01' } }, server)
   assert.equal(unknownVersion.result.protocolVersion, '2025-06-18')
@@ -1650,7 +1650,7 @@ test('place sync: rejects unknown files and skips wrong items only', () => {
   }
 })
 
-test('place sync: the later edit wins, and GLog wins a tie', () => {
+test('place sync: the later edit wins, and GDiary wins a tie', () => {
   const merge = (row, item) => {
     const state = syncState({ mine: [row] })
     return [changeTypes(mergePlaceFile(state, placeFile([item]), SYNC_NOW)), state.mine.get('a')]
@@ -1670,7 +1670,7 @@ test('place sync: the later edit wins, and GLog wins a tie', () => {
   assert.deepEqual(mergePlaceFile(syncState({ mine: [syncPlace('a', '집')] }), placeFile([]), SYNC_NOW), [])
 })
 
-test('place sync: the same place made on both sides becomes one with GLog\'s number', () => {
+test('place sync: the same place made on both sides becomes one with GDiary\'s number', () => {
   const state = syncState({ mine: [syncPlace('web', '카페')], others: [syncPlace('sys', '공원', { lat: 37.6 })] })
   const file = placeFile([
     syncPlace('x', '카페', { lat: 37.5001 }), syncPlace('y', '공원', { lat: 37.6 }), syncPlace('z', '카페', { lat: 37.7 }), syncPlace('sys', '남의 번호', { editedAt: 999 })

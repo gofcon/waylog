@@ -7,13 +7,13 @@ import { createClient as createHttpClient, type Client, type InValue, type Resul
 
 export type SqlArg = InValue | undefined
 
-export interface WaylogQueryRunner {
+export interface GDiaryQueryRunner {
   get<T = Record<string, unknown>>(sql: string, args?: SqlArg[]): Promise<T | undefined>
   all<T = Record<string, unknown>>(sql: string, args?: SqlArg[]): Promise<T[]>
   run(sql: string, args?: SqlArg[]): Promise<{ changes: number, lastInsertRowid?: bigint }>
 }
 
-export interface WaylogDb extends WaylogQueryRunner {
+export interface GDiaryDb extends GDiaryQueryRunner {
   readonly isCloud: boolean
   readonly isVercel: boolean
   readonly provider: 'turso' | 'local-libsql'
@@ -21,7 +21,7 @@ export interface WaylogDb extends WaylogQueryRunner {
   readonly rawClient: Client
   exec(sql: string): Promise<void>
   batch(statements: { sql: string, args?: SqlArg[] }[]): Promise<void>
-  transaction<T>(fn: (tx: WaylogQueryRunner) => Promise<T>): Promise<T>
+  transaction<T>(fn: (tx: GDiaryQueryRunner) => Promise<T>): Promise<T>
 }
 
 export function isVercelEnvironment(): boolean {
@@ -45,7 +45,7 @@ function rowsToObjects<T = Record<string, unknown>>(rs: ResultSet): T[] {
   })
 }
 
-function wrapRunner(executor: Client | Transaction): WaylogQueryRunner {
+function wrapRunner(executor: Client | Transaction): GDiaryQueryRunner {
   return {
     async get<T = Record<string, unknown>>(sql: string, args?: SqlArg[]): Promise<T | undefined> {
       const rs = await executor.execute({ sql, args: sanitizeArgs(args) })
@@ -68,7 +68,7 @@ function wrapRunner(executor: Client | Transaction): WaylogQueryRunner {
 
 let rawClientInstance: Client | null = null
 let resolvedMeta: { isCloud: boolean, provider: 'turso' | 'local-libsql', dbTargetLabel: string } | null = null
-let dbInitPromise: Promise<WaylogDb> | null = null
+let dbInitPromise: Promise<GDiaryDb> | null = null
 
 export function getRawLibsqlClient(): Client {
   if (rawClientInstance) return rawClientInstance
@@ -123,7 +123,7 @@ export function getRawLibsqlClient(): Client {
   return rawClientInstance
 }
 
-function buildWaylogDb(client: Client): WaylogDb {
+function buildGDiaryDb(client: Client): GDiaryDb {
   const runner = wrapRunner(client)
   const meta = resolvedMeta || {
     isCloud: false,
@@ -148,7 +148,7 @@ function buildWaylogDb(client: Client): WaylogDb {
         'write'
       )
     },
-    async transaction<T>(fn: (tx: WaylogQueryRunner) => Promise<T>): Promise<T> {
+    async transaction<T>(fn: (tx: GDiaryQueryRunner) => Promise<T>): Promise<T> {
       const tx = await client.transaction('write')
       try {
         const result = await fn(wrapRunner(tx))
@@ -164,11 +164,11 @@ function buildWaylogDb(client: Client): WaylogDb {
   }
 }
 
-export async function getDb(): Promise<WaylogDb> {
+export async function getDb(): Promise<GDiaryDb> {
   if (!dbInitPromise) {
     dbInitPromise = (async () => {
       const client = getRawLibsqlClient()
-      const db = buildWaylogDb(client)
+      const db = buildGDiaryDb(client)
       await initializeSchema(db)
       return db
     })().catch((err) => {
@@ -182,7 +182,7 @@ export async function getDb(): Promise<WaylogDb> {
 // 테이블/컬럼/인덱스 추가 시 반드시 버전을 올려야 기존 DB(Turso 포함)가 fast-path를 통과하지 않고 DDL을 적용함
 const SCHEMA_FAST_VERSION = '20261231_trace_days_v1'
 
-async function initializeSchema(db: WaylogDb) {
+async function initializeSchema(db: GDiaryDb) {
   // Fast-path: 최신 스키마 버전이 이미 적용된 DB(특히 Turso Cloud 콜드 스타트)는
   // 22회 직렬 DDL/PRAGMA/마이그레이션 왕복 대신 단 1회 SELECT로 즉시 통과
   try {
@@ -468,7 +468,7 @@ async function initializeSchema(db: WaylogDb) {
  * 옛 구조의 테이블이 남아 있으면 멈춤. 자료를 지워야 바꿀 수 있어 배포만으로는 바꾸지 않는다
  * (백업한 뒤 scripts/reset-common-tables.mjs 로 비우고 새로 만듦)
  */
-async function assertCommonTables(db: WaylogDb) {
+async function assertCommonTables(db: GDiaryDb) {
   for (const [table, column] of Object.entries(COMMON_TABLE_MARKERS)) {
     const cols = await db.all<{ name: string }>(`PRAGMA table_info(${table})`)
     if (cols.length > 0 && !cols.some(c => c.name === column)) {

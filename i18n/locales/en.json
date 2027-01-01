@@ -411,7 +411,7 @@
   },
   "doc": {
     "sidebar": {
-      "title": "GLog Docs",
+      "title": "GDiary Docs",
       "subtitle": "Architecture · Operations · API Reference",
       "userGuideTitle": "User Guide",
       "userGuideSubtitle": "Getting Started · Storage · Daily Usage",
@@ -1098,7 +1098,7 @@
         "tooltip": "Folder paths inside the bucket. With a root folder, the timeline, photo and memo folders sit under it. Leave empty to start from the top of the bucket. Match the folders you set in the GTrace app.",
         "root": {
           "label": "Root folder",
-          "description": "Top folder for everything this app uses. For example, with waylog/ the timeline is read from waylog/timeline/.",
+          "description": "Top folder for everything this app uses. For example, with gdiary/ the timeline is read from gdiary/timeline/.",
           "placeholder": "Empty = top of the bucket"
         },
         "fileCount": "{count}{more} files",
@@ -1194,7 +1194,7 @@
       },
       "places": {
         "title": "Sync places with the app",
-        "tooltip": "Keeps your places and place groups the same in GLog and the GTrace app. If both sides edited a place, the later edit is used.",
+        "tooltip": "Keeps your places and place groups the same in GDiary and the GTrace app. If both sides edited a place, the later edit is used.",
         "path": "Exchanged through the {path} folder in your storage. Edits made here reach the app the next time it exports.",
         "admin": "Places of an admin account are all system places, so they cannot sync with the app. Connect the storage from your everyday account instead.",
         "groupsLabel": "System places to send to the app",
@@ -1297,7 +1297,7 @@
       "mcp": {
         "title": "AI connection (MCP)",
         "tooltip": "MCP is the standard way for AI apps to use outside data as tools. It uses the API key made above. Make a separate key for AI so you can cut it off later by deleting just that key.",
-        "description": "Connect GLog to AI apps like Claude or Gemini CLI, and the AI can look up and read your visits, memos, diary, locations, storage files and photos to answer you. The AI only reads; it changes nothing.",
+        "description": "Connect GDiary to AI apps like Claude or Gemini CLI, and the AI can look up and read your visits, memos, diary, locations, storage files and photos to answer you. The AI only reads; it changes nothing.",
         "urlLabel": "MCP server address",
         "privacy": "A connected AI app can read your records and personal storage files, and what it reads is sent to that AI company. Connect only apps you trust, and delete the key above to stop. Records of organization members are never sent.",
         "clients": {
@@ -1308,13 +1308,13 @@
           "other": "Other apps with MCP support (Cursor, VS Code and so on) add a remote MCP server with this address and header."
         },
         "tools": {
-          "glog_overview": "Summary: today's date, record counts and date range by kind, devices, storage folders",
-          "glog_list_events": "Records by date range, kind or text (visits, memos, expenses, messages, up to 31 days)",
-          "glog_get_diaries": "Diary entries for a date range",
-          "glog_list_locations": "Phone GPS points (in pages)",
-          "glog_list_storage_files": "Files in personal storage (by folder or path)",
-          "glog_read_storage_file": "Read a storage file (text or image)",
-          "glog_get_photo": "Open a photo attached to a record"
+          "gdiary_overview": "Summary: today's date, record counts and date range by kind, devices, storage folders",
+          "gdiary_list_events": "Records by date range, kind or text (visits, memos, expenses, messages, up to 31 days)",
+          "gdiary_get_diaries": "Diary entries for a date range",
+          "gdiary_list_locations": "Phone GPS points (in pages)",
+          "gdiary_list_storage_files": "Files in personal storage (by folder or path)",
+          "gdiary_read_storage_file": "Read a storage file (text or image)",
+          "gdiary_get_photo": "Open a photo attached to a record"
         }
       }
     }

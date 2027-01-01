@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import type { SqlArg, WaylogDb } from './db'
+import type { SqlArg, GDiaryDb } from './db'
 import { apiError } from './apiError'
 import { DEFAULT_LOCATION_RADIUS_METERS, type SavedLocationCandidate } from './locationMatcher'
 import { getPrimaryAdminUserId, SYSTEM_FALLBACK_USER_ID, SYSTEM_LOCATION_SQL_EXPR } from './security'
@@ -68,7 +68,7 @@ export function boxAround(lat: number, lng: number, latDelta = 0.012): PlaceBox 
   return { minLat: lat - latDelta, maxLat: lat + latDelta, minLng: lng - lngDelta, maxLng: lng + lngDelta }
 }
 
-export function loadVisiblePlacesInBox(db: WaylogDb, scope: PlaceScope, box: PlaceBox): Promise<PlaceRow[]> {
+export function loadVisiblePlacesInBox(db: GDiaryDb, scope: PlaceScope, box: PlaceBox): Promise<PlaceRow[]> {
   const condition = visiblePlaceCondition(scope)
   return db.all<PlaceRow>(
     `${PLACE_SELECT_SQL} WHERE lc.lat BETWEEN ? AND ? AND lc.lng BETWEEN ? AND ? AND ${condition.sql}`,
@@ -81,7 +81,7 @@ export function loadVisiblePlacesInBox(db: WaylogDb, scope: PlaceScope, box: Pla
  * - 자동으로 찾은 주소는 뺌. 언제든 지워질 수 있어 그룹에 넣지 않음
  * - 내가 이름을 고친 원본도 넣음. 원래 이름으로 다시 가져와도 하나 더 생기지 않게 함
  */
-export function loadPlacesForDuplicateCheck(db: WaylogDb, userId: string, box: PlaceBox): Promise<PlaceRow[]> {
+export function loadPlacesForDuplicateCheck(db: GDiaryDb, userId: string, box: PlaceBox): Promise<PlaceRow[]> {
   return db.all<PlaceRow>(
     `${PLACE_SELECT_SQL}
      WHERE lc.lat BETWEEN ? AND ? AND lc.lng BETWEEN ? AND ?
@@ -90,17 +90,17 @@ export function loadPlacesForDuplicateCheck(db: WaylogDb, userId: string, box: P
   )
 }
 
-export function findPlaceById(db: WaylogDb, id: number): Promise<PlaceRow | undefined> {
+export function findPlaceById(db: GDiaryDb, id: number): Promise<PlaceRow | undefined> {
   return db.get<PlaceRow>(`${PLACE_SELECT_SQL} WHERE lc.id = ? AND lc.deleted_at IS NULL`, [id])
 }
 
-export async function loadMemberOrgIds(db: WaylogDb, userId: string): Promise<string[]> {
+export async function loadMemberOrgIds(db: GDiaryDb, userId: string): Promise<string[]> {
   const rows = await db.all<{ organizationId: string }>('SELECT organizationId FROM member WHERE userId = ?', [userId])
   return rows.map(r => r.organizationId).filter(Boolean)
 }
 
 /** 등록하고 가져온 장소와 그룹의 주인: 관리자면 시스템 공용(대표 관리자), 아니면 나 */
-export async function resolvePlaceOwnerId(db: WaylogDb, actor: { userId: string, isAdmin: boolean }): Promise<string> {
+export async function resolvePlaceOwnerId(db: GDiaryDb, actor: { userId: string, isAdmin: boolean }): Promise<string> {
   return actor.isAdmin ? await getPrimaryAdminUserId(db) : actor.userId
 }
 
@@ -157,7 +157,7 @@ const GROUP_SELECT_SQL = `
   LEFT JOIN user u ON g.user_id = u.id`
 
 /** 볼 수 있는 그룹: 시스템 그룹 + 내 그룹 */
-export function loadVisibleGroups(db: WaylogDb, userId: string): Promise<PlaceGroupRow[]> {
+export function loadVisibleGroups(db: GDiaryDb, userId: string): Promise<PlaceGroupRow[]> {
   return db.all<PlaceGroupRow>(
     `${GROUP_SELECT_SQL} WHERE g.deleted_at IS NULL AND (${GROUP_SYSTEM_SQL} OR g.user_id = ?) ORDER BY is_system, g.name`,
     [userId]
@@ -170,7 +170,7 @@ export function canEditGroup(group: PlaceGroupRow, actor: { userId: string, isAd
 
 /** 고칠 수 있는 그룹만 돌려줌: 내 그룹, 관리자면 시스템 그룹 */
 export async function requireEditableGroup(
-  db: WaylogDb,
+  db: GDiaryDb,
   actor: { userId: string, isAdmin: boolean },
   uid: string
 ): Promise<PlaceGroupRow> {
@@ -179,12 +179,12 @@ export async function requireEditableGroup(
   return group
 }
 
-export function findGroupByName(db: WaylogDb, ownerId: string, name: string): Promise<PlaceGroupRow | undefined> {
+export function findGroupByName(db: GDiaryDb, ownerId: string, name: string): Promise<PlaceGroupRow | undefined> {
   return db.get<PlaceGroupRow>(`${GROUP_SELECT_SQL} WHERE g.deleted_at IS NULL AND g.user_id = ? AND g.name = ?`, [ownerId, name])
 }
 
 /** 같은 이름의 그룹이 있으면 그것을, 없으면 새로 만들어 돌려줌 */
-export async function ensureGroup(db: WaylogDb, ownerId: string, name: string): Promise<PlaceGroupRow> {
+export async function ensureGroup(db: GDiaryDb, ownerId: string, name: string): Promise<PlaceGroupRow> {
   const existing = await findGroupByName(db, ownerId, name)
   if (existing) return existing
   await db.run('INSERT INTO place_groups (uid, user_id, organization_id, name, edited_at) VALUES (?, ?, ?, ?, ?)', [
@@ -199,7 +199,7 @@ export function touchGroupStatement(groupId: number, now = Date.now()): { sql: s
 
 /** 장소를 지우는 문장. 권한은 부르는 쪽에서 먼저 확인할 것 */
 export async function deletePlaceStatements(
-  db: WaylogDb,
+  db: GDiaryDb,
   places: Pick<PlaceRow, 'id' | 'uid' | 'base_uid' | 'user_id'>[],
   now = Date.now()
 ): Promise<{ sql: string, args: SqlArg[] }[]> {

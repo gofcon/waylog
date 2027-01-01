@@ -26,7 +26,7 @@ export const useActivitySync = () => {
   const photoModalEvents = useState<RefinedTimelineEvent[]>('activity-sync-photo-events', () => [])
   const syncVersion = useState<number>('activity-sync-version', () => 0)
   // 개인 저장소 상태 (읽기만. 불러오기는 useUserStorage 가 함). 읽기 전용 키면 앱에서 사진을 올리지 않음
-  const { data: storage } = useNuxtData<UserStorageState>('waylog-user-storage')
+  const { data: storage } = useNuxtData<UserStorageState>('gdiary-user-storage')
   const canUploadPhotos = computed(() => Boolean(storage.value?.configured && !storage.value.readOnly && storage.value.hasSecret))
   const isStorageConfigured = computed(() => Boolean(storage.value?.configured))
   const isAndroidDevice = computed(() => import.meta.client && /android/i.test(navigator.userAgent))

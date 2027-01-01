@@ -2,9 +2,9 @@ import type { MapPlaceGroup } from '#shared/types/domain'
 import { MAP_OVERLAY_IDS, parseHiddenGroups, parseMapOverlays, type MapOverlayId, type OverlayId } from '~/utils/mapOverlays'
 import { DEFAULT_MAP_BASE, parseMapBase, type MapBaseId } from '~/utils/mapLayers'
 
-const STORAGE_KEY = 'waylog:map-base'
-const OVERLAY_STORAGE_KEY = 'waylog:map-overlays'
-const HIDDEN_GROUPS_STORAGE_KEY = 'waylog:map-hidden-groups'
+const STORAGE_KEY = 'gdiary:map-base'
+const OVERLAY_STORAGE_KEY = 'gdiary:map-overlays'
+const HIDDEN_GROUPS_STORAGE_KEY = 'gdiary:map-hidden-groups'
 /** 장소 그룹은 이 시간이 지나면 다음 지도에서 다시 받음 */
 const PLACE_GROUPS_TTL_MS = 60_000
 /** 한 번도 성공하지 못하고 이만큼 실패하면 키를 쓸 수 없다고 봄 */
@@ -16,9 +16,12 @@ let placeGroupsLoadedAt = 0
 let vworldSucceeded = false
 let vworldFailures = 0
 
+/** 이름을 바꾸기 전의 키에 저장된 선택도 읽음 */
+const readItem = (key: string) => localStorage.getItem(key) ?? localStorage.getItem(key.replace('gdiary:', 'waylog:'))
+
 const readStored = (): MapBaseId => {
   try {
-    return parseMapBase(localStorage.getItem(STORAGE_KEY))
+    return parseMapBase(readItem(STORAGE_KEY))
   } catch {
     return DEFAULT_MAP_BASE
   }
@@ -26,7 +29,7 @@ const readStored = (): MapBaseId => {
 
 const readStoredOverlays = (): MapOverlayId[] => {
   try {
-    return parseMapOverlays(localStorage.getItem(OVERLAY_STORAGE_KEY))
+    return parseMapOverlays(readItem(OVERLAY_STORAGE_KEY))
   } catch {
     return parseMapOverlays(null)
   }
@@ -34,7 +37,7 @@ const readStoredOverlays = (): MapOverlayId[] => {
 
 const readHiddenGroups = (): string[] => {
   try {
-    return parseHiddenGroups(localStorage.getItem(HIDDEN_GROUPS_STORAGE_KEY))
+    return parseHiddenGroups(readItem(HIDDEN_GROUPS_STORAGE_KEY))
   } catch {
     return []
   }
@@ -45,12 +48,12 @@ const readHiddenGroups = (): string[] => {
  * - VWorld 키가 없거나 쓸 수 없으면 저장된 선택은 그대로 두고 OSM 을 보여 줌
  */
 export function useMapBase() {
-  const selected = useState<MapBaseId>('waylog:map-base', readStored)
-  const overlays = useState<MapOverlayId[]>('waylog:map-overlays', readStoredOverlays)
-  const hiddenGroups = useState<string[]>('waylog:map-hidden-groups', readHiddenGroups)
-  const placeGroups = useState<MapPlaceGroup[]>('waylog:map-place-groups', () => [])
-  const vworldKey = useState<string>('waylog:vworld-key', () => '')
-  const vworldBroken = useState<boolean>('waylog:vworld-broken', () => false)
+  const selected = useState<MapBaseId>('gdiary:map-base', readStored)
+  const overlays = useState<MapOverlayId[]>('gdiary:map-overlays', readStoredOverlays)
+  const hiddenGroups = useState<string[]>('gdiary:map-hidden-groups', readHiddenGroups)
+  const placeGroups = useState<MapPlaceGroup[]>('gdiary:map-place-groups', () => [])
+  const vworldKey = useState<string>('gdiary:vworld-key', () => '')
+  const vworldBroken = useState<boolean>('gdiary:vworld-broken', () => false)
 
   const vworldEnabled = computed(() => Boolean(vworldKey.value) && !vworldBroken.value)
   const activeBase = computed<MapBaseId>(() => (vworldEnabled.value ? selected.value : DEFAULT_MAP_BASE))

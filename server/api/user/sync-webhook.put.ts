@@ -13,7 +13,7 @@ export default defineEventHandler(async (event) => {
   const find = () => db.get<SyncWebhookRow>('SELECT * FROM user_sync_webhooks WHERE user_id = ?', [userId])
 
   const existing = await find()
-  const token = !existing || body.regenerate ? `glog_sy_${randomBytes(18).toString('hex')}` : existing.token
+  const token = !existing || body.regenerate ? `gdiary_sy_${randomBytes(18).toString('hex')}` : existing.token
   const enabled = body.enabled ?? (existing ? Number(existing.enabled) === 1 : true)
   await db.run(
     `INSERT INTO user_sync_webhooks (user_id, token, enabled) VALUES (?, ?, ?)

@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto'
 import { MESSAGE_SOURCES, sourceListSql } from '#shared/utils/eventSources'
 import { addDaysStr, kstToMs, normalizeKstTimestamp } from '#shared/utils/date'
 import { findSameVisit, parseTraceJsonl, parseTraceKey, traceActivityType, type TimeSpan, type TraceEntry } from '#shared/utils/trace'
-import type { WaylogDb, WaylogQueryRunner } from './db'
+import type { GDiaryDb, GDiaryQueryRunner } from './db'
 import { TRACE_ID_PREFIX, isTraceEventSql } from './dataScopeRules'
 import { writeJournalFilesInBackground } from './journalStorage'
 import { markEventsApplied, updateJournalContent } from './journalStore'
@@ -102,7 +102,7 @@ function toRow(entry: TraceEntry, userId: string) {
  * - 빠지는 방문에 있던 일기 반영 · 사진 · 직접 연결은 같은 시간대의 앱 방문으로 옮김
  */
 async function importTraceDay(
-  db: WaylogDb,
+  db: GDiaryDb,
   userId: string,
   day: { date: string, device: string, entries: TraceEntry[], deletedIds: Set<string> }
 ): Promise<{ visits: number, journalUsers: string[] }> {
@@ -214,7 +214,7 @@ async function importTraceDay(
 }
 
 /** 이 방문을 자기 일기에 넣은 사람 */
-async function loadReaders(tx: WaylogQueryRunner, ownerId: string, row: VisitRow): Promise<string[]> {
+async function loadReaders(tx: GDiaryQueryRunner, ownerId: string, row: VisitRow): Promise<string[]> {
   const readers = await tx.all<{ user_id: string }>('SELECT user_id FROM journal_applied_events WHERE event_id = ?', [row.id])
   return [...new Set([...readers.map(r => r.user_id), ...(row.is_applied === 1 ? [ownerId] : [])])]
 }
@@ -225,7 +225,7 @@ async function loadReaders(tx: WaylogQueryRunner, ownerId: string, row: VisitRow
  * - 동선 파일이 없는 날은 건드리지 않음
  * @returns 바뀐 메시지 · 사진 수
  */
-export async function linkTraceItems(db: Pick<WaylogQueryRunner, 'all' | 'run'>, userId: string, dates: Iterable<string>): Promise<number> {
+export async function linkTraceItems(db: Pick<GDiaryQueryRunner, 'all' | 'run'>, userId: string, dates: Iterable<string>): Promise<number> {
   let changed = 0
   for (const date of new Set(dates)) {
     // 자정을 넘긴 방문에 붙은 메시지까지 보도록 앞뒤 날을 함께 봄
@@ -267,7 +267,7 @@ export async function linkTraceItems(db: Pick<WaylogQueryRunner, 'all' | 'run'>,
 }
 
 async function linkTracePhotos(
-  db: Pick<WaylogQueryRunner, 'all' | 'run'>,
+  db: Pick<GDiaryQueryRunner, 'all' | 'run'>,
   userId: string,
   date: string,
   photos: Map<string, TraceLinks['photos'][number]>
@@ -331,7 +331,7 @@ async function linkTracePhotos(
 }
 
 /** 저장소 trace/ 에서 새로 바뀐 하루치 동선을 읽어 반영 (date: 그날 파일을 다시, all: 모두 다시) */
-export async function syncTraceFromStorage(db: WaylogDb, userId: string, options: { date?: string, all?: boolean } = {}): Promise<TraceSyncResult> {
+export async function syncTraceFromStorage(db: GDiaryDb, userId: string, options: { date?: string, all?: boolean } = {}): Promise<TraceSyncResult> {
   const storage = await requireUserStorage(db, userId)
   const { objects } = await listS3Objects(storage.s3, storage.traceFolder, { maxObjects: 10000 })
   const processed = options.all || options.date ? new Map<string, string>() : await getProcessedFiles(db, userId, 'trace')
@@ -371,7 +371,7 @@ export async function syncTraceFromStorage(db: WaylogDb, userId: string, options
 }
 
 /** 메시지를 새로 가져온 뒤: 먼저 들어와 있던 동선의 연결을 붙임 */
-export async function relinkTraceDates(db: WaylogDb, userId: string, dates: Iterable<string>): Promise<void> {
+export async function relinkTraceDates(db: GDiaryDb, userId: string, dates: Iterable<string>): Promise<void> {
   const around = [...dates].flatMap(date => [addDaysStr(date, -1), date])
   await linkTraceItems(db, userId, around)
 }

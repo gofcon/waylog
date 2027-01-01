@@ -1,4 +1,4 @@
--- GTrace(앱)와 GLog(웹)가 똑같이 갖는 테이블. 설명은 docs/plan-place-sync.ko.md 4장
+-- GTrace(앱)와 GDiary(웹)가 똑같이 갖는 테이블. 설명은 docs/plan-place-sync.ko.md 4장
 -- 두 프로젝트의 테스트가 실제 DB 의 열 이름과 타입을 이 파일과 비교함. 바꿀 때는 양쪽을 함께 바꿀 것
 -- ALTER TABLE 로 추가한 열은 순서, NOT NULL, 기본값, 외래 키가 다를 수 있음
 

@@ -1,10 +1,10 @@
 import type { TimelineEvent } from '#shared/types/domain'
-import type { WaylogDb } from './db'
+import type { GDiaryDb } from './db'
 
 const CHUNK = 500
 
 /** ID 로 기록 조회 (시간순) */
-export async function loadEventsByIds(db: Pick<WaylogDb, 'all'>, ids: string[]): Promise<TimelineEvent[]> {
+export async function loadEventsByIds(db: Pick<GDiaryDb, 'all'>, ids: string[]): Promise<TimelineEvent[]> {
   const events: TimelineEvent[] = []
   for (let i = 0; i < ids.length; i += CHUNK) {
     const chunk = ids.slice(i, i + CHUNK)

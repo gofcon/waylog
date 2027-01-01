@@ -2,10 +2,10 @@ import { createHash } from 'node:crypto'
 import type { PlaceSyncReport } from '#shared/types/domain'
 import { joinStorageFolder } from '#shared/utils/storageFolders'
 import {
-  buildPlaceFile, GLOG_PLACE_FILE, isAppPlaceFile, mergePlaceFile, parsePlaceFile, PLACES_FOLDER,
+  buildPlaceFile, GDIARY_PLACE_FILE, isAppPlaceFile, mergePlaceFile, parsePlaceFile, PLACES_FOLDER,
   type PlaceSyncChange, type PlaceSyncState, type SyncedGroup, type SyncedPlace
 } from '#shared/utils/placeSync'
-import type { SqlArg, WaylogDb } from './db'
+import type { SqlArg, GDiaryDb } from './db'
 import { DEFAULT_LOCATION_RADIUS_METERS, formatCoordKey } from './locationMatcher'
 import {
   deletePlaceStatements, insertPlaceStatement, loadMemberOrgIds, loadVisibleGroups, PLACE_SELECT_SQL, PRIVATE_ORG_ID, renameVisitsStatement, type PlaceRow
@@ -68,7 +68,7 @@ interface LoadedState extends PlaceSyncState {
   sharedUids: Set<string>
 }
 
-async function loadState(db: WaylogDb, userId: string, selection: PlaceSendSelection): Promise<LoadedState> {
+async function loadState(db: GDiaryDb, userId: string, selection: PlaceSendSelection): Promise<LoadedState> {
   const orgIds = await loadMemberOrgIds(db, userId)
   const orgSql = orgIds.length ? ` OR lc.organization_id IN (${orgIds.map(() => '?').join(', ')})` : ''
   const [mineRows, otherRows, groupRows, itemRows, mergedRows, systemGroups] = await Promise.all([
@@ -141,7 +141,7 @@ async function loadState(db: WaylogDb, userId: string, selection: PlaceSendSelec
 
 /* ── 합친 결과를 DB 에 ─────────────────────────────── */
 
-async function applyChanges(db: WaylogDb, userId: string, changes: PlaceSyncChange[], state: LoadedState): Promise<void> {
+async function applyChanges(db: GDiaryDb, userId: string, changes: PlaceSyncChange[], state: LoadedState): Promise<void> {
   const now = Date.now()
   const statements: Statement[] = []
   const useInsteadOfBase = (place: SyncedPlace) => {
@@ -236,8 +236,8 @@ const hash = (algorithm: 'sha256' | 'md5', value: string) => createHash(algorith
  * @param listedEtag 방금 목록에서 본 파일의 etag. 없으면 null, 목록을 보지 않았으면 생략
  * @returns 썼는지
  */
-async function putPlaceFile(db: WaylogDb, userId: string, storage: UserStorage, state: LoadedState, listedEtag?: string | null): Promise<boolean> {
-  const key = `${placesFolderOf(storage.rootFolder)}${GLOG_PLACE_FILE}`
+async function putPlaceFile(db: GDiaryDb, userId: string, storage: UserStorage, state: LoadedState, listedEtag?: string | null): Promise<boolean> {
+  const key = `${placesFolderOf(storage.rootFolder)}${GDIARY_PLACE_FILE}`
   const file = buildPlaceFile(state, { sharedUids: state.sharedUids })
   const contentHash = hash('sha256', JSON.stringify([storage.s3.endpoint, storage.s3.bucket, file]))
   const [oldHash, oldMd5] = ((await getProcessedFiles(db, userId, FILE_KIND)).get(key) ?? '').split(':')
@@ -255,7 +255,7 @@ async function putPlaceFile(db: WaylogDb, userId: string, storage: UserStorage, 
 
 /* ── 실행 ─────────────────────────────── */
 
-async function saveReport(db: WaylogDb, userId: string, report: PlaceSyncReport): Promise<PlaceSyncReport> {
+async function saveReport(db: GDiaryDb, userId: string, report: PlaceSyncReport): Promise<PlaceSyncReport> {
   await db.run(
     `INSERT INTO user_storage_files (user_id, kind, object_key, etag, size, processed_at) VALUES (?, ?, '', ?, 0, CURRENT_TIMESTAMP)
      ON CONFLICT(user_id, kind, object_key) DO UPDATE SET etag = excluded.etag, processed_at = CURRENT_TIMESTAMP`,
@@ -264,7 +264,7 @@ async function saveReport(db: WaylogDb, userId: string, report: PlaceSyncReport)
   return report
 }
 
-export async function getPlaceSyncReport(db: WaylogDb, userId: string): Promise<PlaceSyncReport | null> {
+export async function getPlaceSyncReport(db: GDiaryDb, userId: string): Promise<PlaceSyncReport | null> {
   const row = await db.get<{ etag: string }>('SELECT etag FROM user_storage_files WHERE user_id = ? AND kind = ?', [userId, STATUS_KIND])
   try {
     return row ? JSON.parse(row.etag) : null
@@ -273,7 +273,7 @@ export async function getPlaceSyncReport(db: WaylogDb, userId: string): Promise<
   }
 }
 
-const isAdminUser = async (db: WaylogDb, userId: string) =>
+const isAdminUser = async (db: GDiaryDb, userId: string) =>
   (await db.get<{ admin_yn: string | null }>('SELECT admin_yn FROM user WHERE id = ?', [userId]))?.admin_yn?.toUpperCase() === 'Y'
 
 /**
@@ -281,7 +281,7 @@ const isAdminUser = async (db: WaylogDb, userId: string) =>
  * - 관리자의 장소는 모두 시스템 장소라 내 장소를 주고받을 수 없음
  * - 저장소 오류는 결과에 남기고 그대로 던짐
  */
-export async function syncPlaceFiles(db: WaylogDb, userId: string): Promise<PlaceSyncReport> {
+export async function syncPlaceFiles(db: GDiaryDb, userId: string): Promise<PlaceSyncReport> {
   const report: PlaceSyncReport = { status: 'ok', at: Date.now(), added: 0, updated: 0, removed: 0, merged: 0, groups: 0, skipped: 0, badFiles: 0, written: false }
   if (await isAdminUser(db, userId)) return { ...report, status: 'admin' }
   const row = await getUserStorageRow(db, userId)
@@ -322,8 +322,8 @@ export async function syncPlaceFiles(db: WaylogDb, userId: string): Promise<Plac
 
     if (storage.readOnly) report.status = 'readOnly'
     else {
-      const glog = objects.find(o => o.key === `${folder}${GLOG_PLACE_FILE}`)
-      report.written = await putPlaceFile(db, userId, storage, state, glog ? glog.etag ?? '' : null)
+      const gdiary = objects.find(o => o.key === `${folder}${GDIARY_PLACE_FILE}`)
+      report.written = await putPlaceFile(db, userId, storage, state, gdiary ? gdiary.etag ?? '' : null)
     }
     return await saveReport(db, userId, report)
   } catch (err: unknown) {
@@ -333,7 +333,7 @@ export async function syncPlaceFiles(db: WaylogDb, userId: string): Promise<Plac
 }
 
 /** 웹에서 내 장소·그룹을 고친 뒤 glog.json 만 다시 씀. 응답을 기다리게 하지 않음 */
-export async function writePlaceFileInBackground(db: WaylogDb, actor: { userId: string, isAdmin?: boolean }): Promise<void> {
+export async function writePlaceFileInBackground(db: GDiaryDb, actor: { userId: string, isAdmin?: boolean }): Promise<void> {
   if (actor.isAdmin) return
   await runInBackground('place file', async () => {
     const row = await getUserStorageRow(db, actor.userId)

@@ -1,4 +1,4 @@
-import type { WaylogDb } from './db'
+import type { GDiaryDb } from './db'
 import { eventScopeCondition, type DataScope } from './dataScopeRules'
 import { loadEventsByIds } from './eventRows'
 import { writeJournalFilesInBackground } from './journalStorage'
@@ -12,7 +12,7 @@ import { loadJournalDayNodes } from './nodeLinks'
  * - 연결은 이미 저장됐으므로 실패해도 오류를 던지지 않음
  */
 export async function syncPlaceJournal(
-  db: WaylogDb,
+  db: GDiaryDb,
   scope: DataScope,
   dates: string[],
   changed: { messageIds?: string[], photoIds?: string[] }
@@ -30,7 +30,7 @@ export async function syncPlaceJournal(
   await writeJournalFilesInBackground(db, scope.userId, updated)
 }
 
-async function syncDay(db: WaylogDb, scope: DataScope, date: string, messageIds: string[], photoIds: string[]): Promise<boolean> {
+async function syncDay(db: GDiaryDb, scope: DataScope, date: string, messageIds: string[], photoIds: string[]): Promise<boolean> {
   const applied = await loadAppliedPlaces(db, scope.userId, date)
   if (applied.length === 0) return false
 

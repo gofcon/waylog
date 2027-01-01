@@ -19,9 +19,9 @@ export const MAX_RANGE_DAYS = 31
  * - rangeFrom ~ selectedDate 구간은 목록 조회(활동·사진)에만 사용
  */
 export function useSelectedDate() {
-  const selectedDate = useState<string>('waylog:selected-date', () => dayjs().format('YYYY-MM-DD'))
+  const selectedDate = useState<string>('gdiary:selected-date', () => dayjs().format('YYYY-MM-DD'))
   // 구간 시작일 (null = 단일 날짜)
-  const rangeStart = useState<string | null>('waylog:range-start', () => null)
+  const rangeStart = useState<string | null>('gdiary:range-start', () => null)
 
   const isRange = computed(() => Boolean(rangeStart.value && rangeStart.value < selectedDate.value))
   const rangeFrom = computed(() => (isRange.value ? rangeStart.value! : selectedDate.value))

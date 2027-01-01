@@ -1,5 +1,5 @@
 import { isOwnedByFolderKind, parseTrackJsonl, type StoredTrackPoint } from '#shared/utils/storageFolders'
-import type { SqlArg, WaylogDb } from './db'
+import type { SqlArg, GDiaryDb } from './db'
 import { getS3ObjectText, listS3Objects, type S3ListedObject } from './s3Client'
 import { fileFingerprint, getProcessedFiles, markFilesProcessed, requireUserStorage } from './userStorage'
 
@@ -35,7 +35,7 @@ export interface TrackStorageSyncResult {
  * - 저장소 주인(user_id)의 좌표로 넣는다.
  */
 export async function syncTrackFromStorage(
-  db: WaylogDb,
+  db: GDiaryDb,
   userId: string,
   options: TrackStorageSyncOptions = {}
 ): Promise<TrackStorageSyncResult> {

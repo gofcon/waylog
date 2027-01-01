@@ -417,10 +417,10 @@ const confirm = useConfirm()
 const f = useFormat()
 
 const { data: keyListData, pending: keyPending } = useLazyFetch<ExportKeyListResponse>('/api/user/export-key', {
-  key: 'waylog-user-export-key'
+  key: 'gdiary-user-export-key'
 })
 const { data: devicesData } = useLazyFetch<string[]>('/api/user/devices', {
-  key: 'waylog-gps-devices'
+  key: 'gdiary-gps-devices'
 })
 
 const exportKeys = computed<ExportKeyItem[]>(() => keyListData.value?.keys || [])
@@ -525,7 +525,7 @@ const exportUrl = computed(() => `${origin.value}${exportPath.value}`)
 const curlExample = computed(() => `curl -H "Authorization: Bearer <API_KEY>" "${exportUrl.value}"`)
 
 // ── AI 연결 (MCP)
-const MCP_TOOLS = ['glog_overview', 'glog_list_events', 'glog_get_diaries', 'glog_list_locations', 'glog_list_storage_files', 'glog_read_storage_file', 'glog_get_photo'] as const
+const MCP_TOOLS = ['gdiary_overview', 'gdiary_list_events', 'gdiary_get_diaries', 'gdiary_list_locations', 'gdiary_list_storage_files', 'gdiary_read_storage_file', 'gdiary_get_photo'] as const
 const mcpUrl = computed(() => `${origin.value}/api/mcp`)
 const mcpClientItems = computed(() => {
   const url = mcpUrl.value
@@ -535,19 +535,19 @@ const mcpClientItems = computed(() => {
       label: 'Claude Code',
       value: 'claude-code',
       hint: t('settings.exportApi.mcp.clients.claudeCode'),
-      snippet: `claude mcp add --transport http glog ${url} --header "Authorization: Bearer <API_KEY>"`
+      snippet: `claude mcp add --transport http gdiary ${url} --header "Authorization: Bearer <API_KEY>"`
     },
     {
       label: 'Claude Desktop',
       value: 'claude-desktop',
       hint: t('settings.exportApi.mcp.clients.claudeDesktop'),
-      snippet: json({ mcpServers: { glog: { command: 'npx', args: ['-y', 'mcp-remote', url, '--header', 'Authorization:Bearer <API_KEY>'] } } })
+      snippet: json({ mcpServers: { gdiary: { command: 'npx', args: ['-y', 'mcp-remote', url, '--header', 'Authorization:Bearer <API_KEY>'] } } })
     },
     {
       label: 'Gemini CLI',
       value: 'gemini-cli',
       hint: t('settings.exportApi.mcp.clients.geminiCli'),
-      snippet: json({ mcpServers: { glog: { httpUrl: url, headers: { Authorization: 'Bearer <API_KEY>' } } } })
+      snippet: json({ mcpServers: { gdiary: { httpUrl: url, headers: { Authorization: 'Bearer <API_KEY>' } } } })
     },
     {
       label: t('settings.exportApi.mcp.clients.otherLabel'),

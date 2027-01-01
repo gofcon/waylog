@@ -9,7 +9,7 @@ import { joinStorageFolder, joinStorageFolderList } from '#shared/utils/storageF
 import { TRACE_FOLDER } from '#shared/utils/trace'
 
 /**
- * 동기화 알림 웹훅 (POST /api/hooks/sync?token=glog_sy_...)
+ * 동기화 알림 웹훅 (POST /api/hooks/sync?token=gdiary_sy_...)
  * - 다른 앱이 "새 데이터가 들어왔다"고 호출하면 그 사용자의 동기화를 실행 (데이터 자체는 받지 않음)
  * - 바로 성공으로 응답하고 동기화는 뒤에서 실행 (결과는 설정 화면에서 확인)
  * - 시험 알림(isTestNotification)은 동기화 없이 성공만 응답
